@@ -852,14 +852,23 @@ class ModelingWorkflow(BaseWorkflow):
         
         return True
 
-    def _populate_modeling_results_from_cache(self, dwis, output_dir, context):
-        """Populate analysis inputs from every cached model derivative."""
-        modeling_results = context.setdefault('modeling_results', {})
-
-        # Use first DWI for naming; modeling results are per-subject/session here.
-        dwi = dwis[0] if dwis else None
-        if not dwi:
+    @staticmethod
+    def discover_cached_metrics(dwis, output_dir, context):
+        """Fill missing model maps from the published derivatives for this DWI group."""
+        if not dwis or not output_dir.is_dir():
             return
+        modeling_results = context.setdefault("modeling_results", {})
+        directories = {path.name.lower(): path for path in sorted(output_dir.iterdir()) if path.is_dir()}
+
+        def add_metrics(key, directory, model_name):
+            discovered = collect_model_derivatives(directory, model_name, dwis=dwis)
+            if not discovered:
+                return
+            key = next((existing for existing in modeling_results if existing.lower() == key.lower()), key)
+            bucket = modeling_results.setdefault(key, {})
+            for metric, path in discovered.items():
+                if not bucket.get(metric) or not Path(bucket[metric]).is_file():
+                    bucket[metric] = path
 
         model_specs = {
             'DTI': ('DTI', 'DTI'),
@@ -874,21 +883,20 @@ class ModelingWorkflow(BaseWorkflow):
         }
 
         for result_key, (dir_name, file_model_name) in model_specs.items():
-            model_dir = output_dir / dir_name
-            if not model_dir.exists():
-                continue
-            discovered = collect_model_derivatives(model_dir, file_model_name)
-            if discovered:
-                modeling_results.setdefault(result_key, {}).update(discovered)
+            if model_dir := directories.get(dir_name.lower()):
+                add_metrics(result_key, model_dir, file_model_name)
 
-        # Registry-driven dmipy models have dynamic directory and model names.
-        for model_dir in sorted(output_dir.glob('dmipy-*')):
-            if not model_dir.is_dir():
-                continue
-            model_name = model_dir.name.removeprefix('dmipy-')
-            discovered = collect_model_derivatives(model_dir, model_name)
-            if discovered:
-                modeling_results.setdefault(f'dmipy:{model_name}', {}).update(discovered)
+        for name, model_dir in directories.items():
+            if name.startswith("dmipy-"):
+                model_name = name.removeprefix("dmipy-")
+                add_metrics(f"dmipy:{model_name}", model_dir, model_name)
+
+    def _populate_modeling_results_from_cache(self, dwis, output_dir, context):
+        """Populate analysis inputs from cached model and tractography derivatives."""
+        if not dwis:
+            return
+        self.discover_cached_metrics(dwis, output_dir, context)
+        modeling_results = context.setdefault("modeling_results", {})
 
         tract_root = output_dir / "MRtrix"
         tract_dir = tract_root / "tractography"

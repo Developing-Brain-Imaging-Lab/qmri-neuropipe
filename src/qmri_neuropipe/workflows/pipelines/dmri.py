@@ -484,14 +484,25 @@ class DMRIPipeline(BasePipeline):
                             key = metric if len(gratio_results) == 1 else f"{metric}_set{result_index}"
                             bucket[key] = path
 
+            normalization_cfg = dmri_cfg.get("normalization") or {}
+            analysis_cfg = dmri_cfg.get("analysis") or {}
+            normalize = bool(normalization_cfg) and normalization_cfg.get("enabled") is not False
+            extract_rois = bool(analysis_cfg) and analysis_cfg.get("enabled") is not False
             if not fit_preferred and (
-                self.normalization.steps or dmri_cfg.get('normalization', {}).get('enabled')
+                (normalize and normalization_cfg.get("include_all_metrics", True)) or extract_rois
             ):
+                ModelingWorkflow.discover_cached_metrics(
+                    preprocessed_context.get("preprocessed_dwis", []),
+                    self._model_output_dir(preprocessed_context, output_dir),
+                    preprocessed_context,
+                )
+
+            if not fit_preferred and normalize:
                 self._run_normalization(
                     preprocessed_context, group_work_dir, output_dir, reporter
                 )
 
-            if not fit_preferred and (self.segmentation.steps or dmri_cfg.get('analysis')):
+            if not fit_preferred and extract_rois:
                 self._run_segmentation(
                     preprocessed_context, group_work_dir, output_dir, reporter
                 )
@@ -705,12 +716,7 @@ class DMRIPipeline(BasePipeline):
             result["preprocessing_rerun_from_step"] = rerun_from_step
         return result
 
-    def _run_modeling(self, context: dict, work_dir: Path, output_dir: Path, reporter):
-        """Run modeling workflow."""
-        self.logger.info("="*60)
-        self.logger.info("  RUNNING MODEL FITTING        ")
-        self.logger.info("="*60)
-        
+    def _model_output_dir(self, context: dict, output_dir: Path) -> Path:
         if self.config.models_dir:
             # Keep the same sub-*/ses-*/dwi hierarchy as the preprocessing
             # derivative while allowing models to use a separate root.
@@ -720,6 +726,12 @@ class DMRIPipeline(BasePipeline):
             models_out = output_dir / "models"
         if context.get("dwi_group"):
             models_out /= f"group-{context['dwi_group']}"
+        return models_out
+
+    def _run_modeling(self, context: dict, work_dir: Path, output_dir: Path, reporter):
+        """Run modeling workflow."""
+        self.logger.info("RUNNING MODEL FITTING")
+        models_out = self._model_output_dir(context, output_dir)
         models_out.mkdir(parents=True, exist_ok=True)
         
         self.modeling.build_pipeline(context)

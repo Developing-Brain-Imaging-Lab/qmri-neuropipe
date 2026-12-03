@@ -18,10 +18,20 @@ import json
 
 from ...core import BaseProcessingStep
 from ...core.caching import force_requested
-from ...io.bids import build_bids_name
+from ...io.bids import build_bids_name, parse_bids_filename
 
 
-def collect_model_derivatives(model_dir: Path, model_name: str) -> dict[str, Path]:
+def model_derivative_matches_dwis(path: Path, dwis) -> bool:
+    """Keep cached model maps scoped to the source acquisition."""
+    entities = parse_bids_filename(path)
+    identity = ("sub", "ses", "acq", "rec", "run", "dir", "task")
+    return any(
+        all(entities.get(key) == dwi.entities.get(key) for key in identity)
+        for dwi in dwis
+    )
+
+
+def collect_model_derivatives(model_dir: Path, model_name: str, *, dwis=None) -> dict[str, Path]:
     """Return every NIfTI derivative in *model_dir*, keyed by its full metric.
 
     Metric names are taken from the portion of the filename after the model
@@ -30,21 +40,23 @@ def collect_model_derivatives(model_dir: Path, model_name: str) -> dict[str, Pat
     """
     model_dir = Path(model_dir)
     results: dict[str, Path] = {}
-    marker = f"_model-{model_name}_"
-
     for path in sorted(model_dir.glob("*.nii.gz")):
-        stem = path.name[:-7]
-        marker_index = stem.lower().find(marker.lower())
-        if marker_index >= 0:
-            metric = stem[marker_index + len(marker):]
-        else:
-            # Backward-compatible fallback for older derivatives without a
-            # model entity in their filename.
-            metric = stem.rsplit("_", 1)[-1]
+        if dwis and not model_derivative_matches_dwis(path, dwis):
+            continue
+        metric = model_metric_name(path, model_name)
         if metric:
             results[metric] = path
 
     return results
+
+
+def model_metric_name(path: Path, model_name: str) -> str:
+    stem = path.name.removesuffix(".nii.gz").removesuffix(".nii")
+    marker = f"_model-{model_name}_"
+    marker_index = stem.lower().find(marker.lower())
+    if marker_index >= 0:
+        return stem[marker_index + len(marker):]
+    return stem.rsplit("_", 1)[-1]
 
 
 def _resolve_context_gnl_map(context: dict | object, dwi: object | None = None) -> Optional[Path]:

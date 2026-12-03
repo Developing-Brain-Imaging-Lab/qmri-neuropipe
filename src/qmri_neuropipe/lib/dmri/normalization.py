@@ -121,18 +121,21 @@ class NormalizationStep(BaseProcessingStep):
         ents['desc'] = 'robustiterative'
         return norm_out / build_bids_name(ents, extension='.json')
 
-    def _predicted_normalized_outputs(self, metrics_to_norm: dict[str, dict[str, Path]], norm_out: Path) -> list[tuple[str, str, Path]]:
+    def _normalized_metric_path(self, path: Path, model_name: str, norm_out: Path) -> Path:
         from ...io.bids import build_bids_name, get_entities_from_path
+        from .fitting import model_metric_name
 
-        predicted_outputs = []
-        for model_name, metrics in metrics_to_norm.items():
-            for name, path in metrics.items():
-                ents = get_entities_from_path(path)
-                ents['space'] = self.space_entity
-                if 'model' not in ents or not ents['model']:
-                    ents['model'] = model_name
-                predicted_outputs.append((model_name, name, norm_out / build_bids_name(ents)))
-        return predicted_outputs
+        entities = get_entities_from_path(path)
+        entities["space"] = self.space_entity
+        entities["model"] = entities.get("model") or model_name
+        return norm_out / build_bids_name(entities, suffix=model_metric_name(path, entities["model"]))
+
+    def _predicted_normalized_outputs(self, metrics_to_norm: dict[str, dict[str, Path]], norm_out: Path) -> list[tuple[str, str, Path]]:
+        return [
+            (model_name, name, self._normalized_metric_path(path, model_name, norm_out))
+            for model_name, metrics in metrics_to_norm.items()
+            for name, path in metrics.items()
+        ]
 
     def _populate_existing_normalized_results(
         self,
@@ -533,15 +536,20 @@ class NormalizationStep(BaseProcessingStep):
                         if p.exists():
                             candidate_dirs.add(p)
 
-            for model_dir in candidate_dirs:
-                for p in model_dir.glob("*.nii.gz"):
+            from .fitting import model_derivative_matches_dwis, model_metric_name
+
+            dwis = context.get("preprocessed_dwis") or []
+            for model_dir in sorted(candidate_dirs):
+                for p in sorted(model_dir.glob("*.nii.gz")):
                     ents = get_entities_from_path(p)
+                    if dwis and ents.get("model") and not model_derivative_matches_dwis(p, dwis):
+                        continue
                     model_name = ents.get("model") or model_dir.name
-                    metric_name = ents.get("suffix")
-                    if not metric_name:
-                        name_part = p.name.replace(".nii.gz", "")
-                        metric_name = name_part.split("_")[-1]
-                    _add_metric(model_name, metric_name, p)
+                    model_name = next(
+                        (key for key in metrics_to_norm if key.lower() == model_name.lower()),
+                        model_name,
+                    )
+                    _add_metric(model_name, model_metric_name(p, ents.get("model") or model_name), p)
 
         if not metrics_to_norm:
             self.logger.warning("Normalization skipped: No modeling results found.")
@@ -844,20 +852,13 @@ class NormalizationStep(BaseProcessingStep):
             return context
              
         # 3. Apply to all metrics
-        from ...io.bids import build_bids_name, get_entities_from_path
         normalized_results = {}
         normalized_results_by_model = {}
         
         for model_name, metrics in metrics_to_norm.items():
             for name, path in metrics.items():
-                 ents = get_entities_from_path(path)
-                 ents['space'] = self.space_entity
-                 if 'model' not in ents or not ents['model']:
-                      ents['model'] = model_name
-                 
-                 new_name = build_bids_name(ents)
-                 out_path = norm_out / new_name
-                 
+                 out_path = self._normalized_metric_path(path, model_name, norm_out)
+
                  if self.tool == 'ants':
                       try:
                           img_raw = ants.image_read(str(path))

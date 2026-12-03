@@ -76,3 +76,23 @@ def test_pipeline_cache_requires_all_outputs_for_each_enabled_model(tmp_path):
 
     _touch(tmp_path / "mapmri" / "sub-01_model-MAPMRI_NG_PAR.nii.gz")
     assert workflow._check_all_outputs_exist([dwi], tmp_path)
+
+
+def test_analysis_discovers_existing_sandi_for_current_run(tmp_path):
+    from qmri_neuropipe.lib.dmri.normalization import NormalizationStep
+
+    sandi = tmp_path / "SANDI"
+    current = _touch(sandi / "sub-01_run-01_model-sandi_d_in.nii.gz")
+    _touch(sandi / "sub-01_run-02_model-sandi_d_in.nii.gz")
+    fa = _touch(tmp_path / "DTI" / "sub-01_run-01_model-DTI_FA.nii.gz")
+    context = {"modeling_results": {"DTI": {"FA": fa}}}
+    dwi = SimpleNamespace(entities={"sub": "01", "run": "01"})
+
+    ModelingWorkflow.discover_cached_metrics([dwi], tmp_path, context)
+    assert context["modeling_results"] == {"DTI": {"FA": fa}, "SANDI": {"d_in": current}}
+
+    step = object.__new__(NormalizationStep)
+    step.space_entity = "Study"
+    name = step._normalized_metric_path(current, "SANDI", tmp_path).name
+    assert "space-Study" in name
+    assert name.endswith("_d_in.nii.gz")
