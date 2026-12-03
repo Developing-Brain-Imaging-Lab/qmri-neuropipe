@@ -65,8 +65,11 @@ class MergeStep(BaseProcessingStep):
         ents = first_dwi.entities.copy()
         ents['desc'] = 'merged'
         # Remove dir entity if present, as merged file contains multiple directions
-        if 'dir' in ents:
-            del ents['dir']
+        if not (
+            context.get("dwi_group")
+            and all(dwi.entities.get("dir") == ents.get("dir") for dwi in dwi_files)
+        ):
+            ents.pop("dir", None)
         # Remove session/run specific if they differ? 
         # Usually we keep first file's naming conv mostly
         
@@ -375,7 +378,21 @@ class MergeStep(BaseProcessingStep):
         index: Path,
         merge_source_info: List[Dict[str, Any]],
     ) -> None:
+        source_paths = {str(item["img"]) for item in merge_source_info}
+        for group in context.get("topup_groups", []):
+            if isinstance(group, dict) and any(str(item.img) not in source_paths for item in group["inputs"]):
+                # Keep dedicated or borrowed fieldmap inputs. The execution engine
+                # otherwise remaps the first source onto the merged DWI.
+                context["topup_groups"] = [{
+                    **group,
+                    "inputs": list(group["inputs"]),
+                    "targets": [merged_dwi],
+                    "preserve_inputs_on_merge": True,
+                }]
+                return
         if not self._has_reverse_phase_sources(merge_source_info):
+            return
+        if context.get("native_fieldmap_plan") and not context.get("topup_groups"):
             return
 
         # After merge, Topup must consume the merged image plus merged acqp/index

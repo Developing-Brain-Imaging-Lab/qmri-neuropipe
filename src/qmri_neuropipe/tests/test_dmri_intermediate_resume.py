@@ -51,3 +51,17 @@ def test_recovery_does_not_overwrite_an_existing_work_cache(tmp_path: Path):
     workflow.recover_intermediates(work_dir, output_dir)
 
     assert (work_dir / "eddy" / "marker.txt").read_text() == "work"
+
+
+def test_group_recovery_only_restores_the_requested_run(tmp_path: Path):
+    config = PipelineConfig(bids_dir=tmp_path / "bids", output_dir=tmp_path / "out")
+    workflow = PreprocessingWorkflow(config, logging.getLogger(__name__), None)
+    intermediate = config.output_dir / "intermediate"
+    for group in ("run-01", "run-02"):
+        step = intermediate / f"group-{group}" / "eddy"
+        step.mkdir(parents=True)
+        (step / "marker.txt").write_text(group)
+
+    work_dir = tmp_path / "work"
+    workflow.recover_intermediates(work_dir, config.output_dir, group="run-02")
+    assert (work_dir / "eddy" / "marker.txt").read_text() == "run-02"

@@ -189,10 +189,11 @@ class ExecutionEngine:
         for group_item in topup_groups:
             if isinstance(group_item, dict):
                 updated_group = dict(group_item)
-                updated_group["inputs"] = self._remap_group_images(
-                    group_item.get("inputs", []),
-                    image_mapping,
-                )
+                if not group_item.get("preserve_inputs_on_merge"):
+                    updated_group["inputs"] = self._remap_group_images(
+                        group_item.get("inputs", []),
+                        image_mapping,
+                    )
                 updated_group["targets"] = self._remap_group_images(
                     group_item.get("targets", []),
                     image_mapping,
@@ -251,7 +252,6 @@ class ExecutionEngine:
         # Update context with current state
         context['dwi_files'] = current_dwis
         old_dwis = list(current_dwis)
-        old_topup_groups = context.get("topup_groups", [])
         
         # Run step
         force_run = self.config.get("dmri", {}).get("force_run", False) or force_from_step
@@ -269,9 +269,6 @@ class ExecutionEngine:
             self._remap_topup_groups(context, image_mapping)
             self._remap_topup_map(context, image_mapping)
 
-            if not context.get("topup_groups") and old_topup_groups:
-                from qmri_neuropipe.io.dmri.bids import find_reversed_phase_groups
-                context["topup_groups"] = find_reversed_phase_groups(current_dwis)
             native_ref_map = context.setdefault("gnl_native_reference_map", {})
             transform_map = context.setdefault("gnl_transform_map", {})
             for old_dwi, new_dwi in zip(old_dwis, current_dwis):
@@ -496,8 +493,8 @@ class ExecutionEngine:
                     self._save_image_intermediate(output_dir, context, result)
                 
             except Exception as e:
-                if self.config.get("stop_on_error", False):
-                    raise e
+                if step_name in {"EddyCorrectionStep", "InfQCStep"} or self.config.get("stop_on_error", False):
+                    raise
                 self.logger.error(f"Step {step_name} failed on {dwi.img.name}: {e}")
                 new_dwis.append(dwi)
                 new_masks.append(mask)
@@ -507,6 +504,16 @@ class ExecutionEngine:
 
         if new_dwis != current_dwis:
             image_mapping = self._build_image_mapping(current_dwis, new_dwis)
+            if step_name == "ResampleStep":
+                for group in context.get("topup_groups", []):
+                    if not isinstance(group, dict):
+                        continue
+                    group.pop("preserve_inputs_on_merge", None)
+                    for source in group.get("inputs", []):
+                        if source.img not in image_mapping:
+                            image_mapping[source.img] = step(
+                                source, output_dir=output_dir, force=force_from_step
+                            )
             self._remap_topup_groups(context, image_mapping)
             self._remap_topup_map(context, image_mapping)
         
@@ -835,6 +842,8 @@ class ExecutionEngine:
         final_dwi_dir /= "dwi"
         
         dest_inter = final_dwi_dir / "intermediate"
+        if context.get("dwi_group"):
+            dest_inter /= f"group-{context['dwi_group']}"
         dest_inter.mkdir(parents=True, exist_ok=True)
 
         # Use the step's canonical directory mapping (for example,
@@ -859,6 +868,8 @@ class ExecutionEngine:
         final_dwi_dir /= "dwi"
         
         inter_dir = final_dwi_dir / "intermediate"
+        if context.get("dwi_group"):
+            inter_dir /= f"group-{context['dwi_group']}"
         inter_dir.mkdir(parents=True, exist_ok=True)
         
         curr_img = current_arg.get("current_image") if isinstance(current_arg, dict) else None

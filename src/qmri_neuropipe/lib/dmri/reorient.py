@@ -89,6 +89,23 @@ class DMRIReorientStep(BaseProcessingStep):
                 res = self._process_single(dwi, step_output_dir, **kwargs)
                 processed_files.append(res)
 
+            native_paths = {dwi.img for dwi in dwi_files}
+            reoriented_references = {}
+            for group in context.get("topup_groups", []):
+                if not isinstance(group, dict):
+                    continue
+                inputs = []
+                for source in group.get("inputs", []):
+                    if source.img not in native_paths:
+                        if source.img not in reoriented_references:
+                            reoriented_references[source.img] = self._process_single(
+                                source, step_output_dir, **kwargs
+                            )
+                        source = reoriented_references[source.img]
+                    inputs.append(source)
+                group["inputs"] = inputs
+                group.pop("preserve_inputs_on_merge", None)
+
             self._update_context_phase_encoding(
                 context,
                 processed_files,

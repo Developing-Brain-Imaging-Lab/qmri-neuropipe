@@ -246,3 +246,24 @@ def test_reorient_step_infers_unique_slice_axis_from_slice_timing(tmp_path: Path
     step._update_output_phase_encoding(source, target)
 
     assert json.loads(target_json.read_text())["SliceEncodingDirection"] == "i"
+
+
+def test_acqparams_resolve_phase_encoding_axis_with_matching_dir_label(tmp_path):
+    dwi = tmp_path / "sub-01_dir-PA_dwi.nii.gz"
+    sidecar = tmp_path / "sub-01_dir-PA_dwi.json"
+    nib.save(nib.Nifti1Image(np.zeros((2, 3, 4, 2)), np.eye(4)), dwi)
+    sidecar.write_text(json.dumps({"PhaseEncodingAxis": "j", "TotalReadoutTime": 0.072}))
+
+    assert build_acqp_index(sidecar, dwi, support_dir=tmp_path) == (None, None)
+    assert infer_fsl_phase_encoding_direction(json_path=sidecar, entities={"dir": "LR"}) is None
+    acqp, index = build_acqp_index(sidecar, dwi, entities={"dir": "PA"}, support_dir=tmp_path)
+    assert acqp.read_text() == "0 -1 0 0.072000\n"
+    assert index.read_text() == "1\n1\n"
+
+
+def test_signed_phase_encoding_axis_and_explicit_direction_precedence(tmp_path):
+    sidecar = tmp_path / "dwi.json"
+    sidecar.write_text(json.dumps({"PhaseEncodingAxis": "j-"}))
+    assert infer_fsl_phase_encoding_direction(json_path=sidecar) == "j-"
+    sidecar.write_text(json.dumps({"PhaseEncodingAxis": "j-", "PhaseEncodingDirection": "i"}))
+    assert infer_fsl_phase_encoding_direction(json_path=sidecar) == "i"

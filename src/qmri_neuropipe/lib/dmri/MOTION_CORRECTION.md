@@ -284,3 +284,43 @@ This mode performs a second interpolation during `applytopup`. It requires
 image for Synb0. Native reverse-PE input is not yet supported in this mode; it
 requires separately processing and retaining aligned up/down TORTOISE streams
 before Topup estimation and application.
+
+## infQC volume scoring
+
+The published [infQC checkpoint](https://github.com/jmweaver-uw/infQC_pub)
+scores each acquired DWI volume before merging, reorientation, or motion
+correction. Install TensorFlow in the pipeline environment and make a local
+copy of the checkpoint directory (the upstream example uses `models/fold1`).
+For container runs, mount that directory and use its in-container path.
+
+```yaml
+dmri:
+  preprocessing:
+    outliers:
+      enabled: true
+      method: infqc
+      model_path: /models/infQC_pub/models/fold1
+      threshold: 0.5
+      batch_size: 1
+      remove: false
+```
+
+The CPU inference step normalizes intensities per volume and uses centered
+cropping or zero padding on the native voxel axes to produce the model's
+128 × 128 × 70 input. Scores and zero-based indices are written to
+`sub-*/[ses-*/]dwi/qc/*_infqc.tsv`. A score strictly above the threshold is
+flagged. Set `remove: true` to exclude flagged volumes and their corresponding
+gradient and timing entries before further processing. A series that would
+lose all its b=0 volumes requires review. For existing derivatives or changes
+to the checkpoint, threshold, or removal setting, use
+`--rerun-from-step infqc` with the updated configuration.
+
+For a new cohort, start with score-only QC and compare against a manually
+rated subset to calibrate the threshold. If calibration is insufficient,
+fine-tune or retrain separately from preprocessing. Use per-volume labels
+with participant-level splits, and reserve a held-out test set covering the
+protocols, sites, and age groups where the model will be used. Use the same
+input preprocessing for training and inference. Export the candidate as a
+TensorFlow SavedModel with a `serving_default` signature accepting a float32
+tensor shaped `[None, 128, 128, 70, 1]` and returning one artifact probability
+per volume. Point `model_path` to the versioned export after validation.

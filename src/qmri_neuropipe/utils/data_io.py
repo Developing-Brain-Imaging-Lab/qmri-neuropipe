@@ -86,6 +86,8 @@ class DataIOManager:
             prepared.append(ents)
 
         for entity in self._configured_derivative_drop_entities():
+            if context.get("dwi_group") and entity in {"run", "dir", "acq", "rec", "task"}:
+                continue
             if not any(entity in ents for ents in prepared):
                 continue
             proposed = []

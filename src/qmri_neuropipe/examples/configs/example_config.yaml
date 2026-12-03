@@ -118,7 +118,8 @@ dmri:
   # inputs:
   #   select:
   #     acq: prisma          # Process only this acquisition (a list is also accepted)
-  #   separate_by: acq
+  #   separate_by: run        # Process each BIDS run independently
+  #   # separate_by: [acq, run]  # Keep protocols separate if they repeat run labels
   # For legacy raw desc-prisma/desc-trio names, use separate_by: desc and
   # preserve_group_as: acq because desc is replaced by derivative descriptions.
 

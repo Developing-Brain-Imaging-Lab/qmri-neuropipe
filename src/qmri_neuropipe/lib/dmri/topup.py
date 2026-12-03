@@ -4,6 +4,7 @@ Topup field estimation module for dMRI data.
 Encapsulates FSL topup functionality as a processing step.
 """
 
+from hashlib import sha256
 from pathlib import Path
 from typing import Optional, Dict, Any
 import logging
@@ -78,12 +79,21 @@ class TopupStep(BaseProcessingStep):
             self.logger.info("No reversed phase encoding groups found for Topup.")
             return context
 
+        if distcorr_cfg.get("method") == "synb0":
+            topup_groups = [
+                group for group in topup_groups
+                if isinstance(group, dict) and group.get("synthetic_reference")
+            ]
+            if not topup_groups:
+                raise ProcessingError("TOPUP requested Synb0, but no synthetic reference is available.")
+
         topup_dir = self.get_step_output_dir(output_dir)
         
         topup_map: Dict[Path, str] = context.get("topup_map", {})
         
         self.logger.info(f"Running Topup on {len(topup_groups)} groups...")
         
+        single_base = None
         for idx, group_item in enumerate(topup_groups):
             if isinstance(group_item, dict):
                  group = group_item.get('inputs', [])
@@ -103,7 +113,17 @@ class TopupStep(BaseProcessingStep):
             try:
                 # We use a base name for the topup output files
                 base_name = f"topup_group{idx}"
+                if context.get("native_fieldmap_plan"):
+                    files = [path for item in group for path in (item.img, item.json, item.bval) if path]
+                    files.extend(Path(path) for path in (group_acqp, group_index) if path)
+                    fingerprint = [
+                        (str(path), path.stat().st_mtime_ns, path.stat().st_size)
+                        for path in files if path.exists()
+                    ]
+                    digest = sha256(repr((fingerprint, distcorr_cfg)).encode()).hexdigest()[:12]
+                    base_name += f"_{digest}"
                 base = topup_dir / base_name
+                single_base = base
                 
                 # Define output paths
                 fieldcoef = base.with_name(f"{base_name}_fieldcoef.nii.gz")
@@ -128,7 +148,8 @@ class TopupStep(BaseProcessingStep):
                 
                 if not should_skip:
                     # Optional Coregistration to first b0
-                    if distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index):
+                    has_epi = any(item.entities.get("suffix") == "epi" for item in group)
+                    if distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index or has_epi):
                         self.logger.info(f"Coregistering Topup inputs using MCFLIRT...")
                         from ...core.utils import extract_image_path
                         from ...core.types import DWIFile
@@ -272,7 +293,7 @@ class TopupStep(BaseProcessingStep):
                         group = new_group
                     elif distcorr_cfg.get('coregister_inputs', False):
                         self.logger.info(
-                            "Skipping Topup input coregistration because this group uses merged acqp/index metadata."
+                            "Skipping Topup input coregistration for merged acquisition rows or dedicated EPI fieldmaps."
                         )
 
                     nthreads = kwargs.get('nthreads', self.config.n_cpus)
@@ -288,8 +309,9 @@ class TopupStep(BaseProcessingStep):
                     )
                 
                 # Map each input image in the group to this topup result
-                for d in group:
-                    topup_map[d.img] = str(base)
+                if not targets:
+                    for d in group:
+                        topup_map[d.img] = str(base)
                 
                 # Map targets
                 for t in targets:
@@ -307,13 +329,7 @@ class TopupStep(BaseProcessingStep):
         # Update context
         context["topup_map"] = topup_map
         
-        # If only one group, set it as default topup_base
-        if len(topup_groups) == 1:
-            # Re-construct base path of the single group
-            # (Loop logic above uses idx, but we know it's 0)
-            base_name = f"topup_group0"
-            base = topup_dir / base_name
-            context["topup_base"] = str(base)
-            self.logger.info(f"Setting default topup_base: {base}")
-        
+        if len(topup_groups) == 1 and single_base is not None:
+            context["topup_base"] = str(single_base)
+
         return context

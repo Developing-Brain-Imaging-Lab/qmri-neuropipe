@@ -217,19 +217,29 @@ def build_dwi_path(root, sub_id, session=None, entities=None):
 
     return Path(*parts) / fname
 
-def infer_phase_encoding_direction(dwi: DWIFile | None = None, json_path: Path | None = None, entities: Optional[dict] = None):
-    """
-    Resolve PhaseEncodingDirection from BIDS JSON first, then common dir-* entity labels.
-    """
-    ped = _load_json_field(json_path or getattr(dwi, "json", None), "PhaseEncodingDirection")
-    if ped:
-        return ped
+def infer_phase_encoding_direction(
+    dwi: DWIFile | None = None,
+    json_path: Path | None = None,
+    entities: Optional[dict] = None,
+) -> str | None:
+    """Resolve a signed voxel direction without guessing polarity for an axis."""
+    sidecar = json_path or getattr(dwi, "json", None)
+    direction = _load_json_field(sidecar, "PhaseEncodingDirection")
+    if isinstance(direction, str) and direction in _PED_TO_VECTOR:
+        return direction
 
     source_entities = entities or getattr(dwi, "entities", {}) or {}
-    dir_label = source_entities.get("dir")
-    if dir_label:
-        return _DIR_ENTITY_TO_PED.get(str(dir_label).strip().upper())
+    label = str(source_entities.get("dir") or "").strip().upper()
+    labeled_direction = _DIR_ENTITY_TO_PED.get(label)
+    axis = _load_json_field(sidecar, "PhaseEncodingAxis")
+    if not isinstance(axis, str) or not axis.strip():
+        return labeled_direction
 
+    axis = axis.strip().lower()
+    if axis in {"i-", "j-", "k-", "i+", "j+", "k+"}:
+        return axis.removesuffix("+")
+    if axis in {"i", "j", "k"} and labeled_direction and labeled_direction[0] == axis:
+        return labeled_direction
     return None
 
 
@@ -263,7 +273,7 @@ def infer_fsl_phase_encoding_direction(
         return json_ped
     if json_ped in {"k", "k-"} and dir_ped in _FSL_TOPUP_SUPPORTED_PED:
         return dir_ped
-    return json_ped or dir_ped
+    return infer_phase_encoding_direction(dwi, json_path, entities)
 
 
 def fsl_phase_encoding_direction_to_vector(direction: str) -> np.ndarray:
@@ -389,7 +399,15 @@ def build_acqp_index(
     if ped is None:
         return None, None
 
-    trt = meta.get("TotalReadoutTime", 0.05)  # seconds
+    trt = meta.get("TotalReadoutTime")
+    if trt is None and meta.get("EffectiveEchoSpacing") is not None:
+        axis = "ijk".index(ped[0])
+        trt = float(meta["EffectiveEchoSpacing"]) * (nib.load(dwi_path).shape[axis] - 1)
+    if trt is None:
+        trt = 0.05  # Legacy default when neither BIDS readout field exists.
+    trt = float(trt)
+    if not np.isfinite(trt) or trt < 0:
+        raise ValueError(f"Invalid TotalReadoutTime for {dwi_path}: {trt}")
 
     acqp_dir = Path(support_dir) if support_dir else Path(tempfile.gettempdir()) / "qmri-neuropipe" / "eddy_support"
     acqp_dir.mkdir(parents=True, exist_ok=True)
@@ -409,19 +427,11 @@ def build_acqp_index(
 
     acqp.write_text(f"{line} {trt:.6f}\n", encoding="utf-8")
 
-    # Determine number of volumes either from bval or by loading the image
-    nvols: Optional[int] = None
-    bval_candidates = list(Path(dwi_path.parent).glob("*_dwi.bval"))
-    if bval_candidates:
-        try:
-            nvols = len(bval_candidates[0].read_text().split())
-        except Exception:
-            nvols = None
-    if nvols is None:
-        try:
-            nvols = nib.load(str(dwi_path)).shape[-1]
-        except Exception:
-            nvols = None
+    try:
+        shape = nib.load(dwi_path).shape
+        nvols = shape[3] if len(shape) == 4 else 1 if len(shape) == 3 else None
+    except (OSError, nib.filebasedimages.ImageFileError):
+        nvols = None
 
     if nvols:
         index.write_text(("1\n" * nvols), encoding="utf-8")
@@ -432,49 +442,85 @@ def build_acqp_index(
 
     return acqp, index
 
-def find_reversed_phase_groups(dwi_files: list[DWIFile], group_by: tuple[str, ...] = ("sub", "ses"),):
-    """
-    Given a list of DWIFile objects, find groups that can be treated as
-    reversed phase-encoding sets for distortion correction.
+def _fieldmap_values(image: DWIFile, key: str) -> set[str]:
+    value = _load_json_field(image.json, key)
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, list):
+        return {item for item in value if isinstance(item, str)}
+    return set()
 
-    Returns
-    -------
-    list[list[DWIFile]]
-        Each inner list is a group of DWIFile objects that share:
-        - same subject/session (and other group_by entities)
-        - same phase-encoding axis (i/j/k)
-        - contain at least one '+' and one '-' direction
-    """
-    # key -> {+1: [files], -1: [files]}
-    groups = defaultdict(lambda: {+1: [], -1: []})
 
-    for dwi in dwi_files:
-        ents = dwi.entities
-        ped_raw = infer_phase_encoding_direction(dwi)
-        if not ped_raw:
-            # Could not determine PE direction; ignore for grouping
+def _intended_for(fieldmap: DWIFile, target: DWIFile) -> bool:
+    subject = f"sub-{target.entities.get('sub')}"
+    parts = target.img.parts
+    if subject not in parts:
+        return False
+    relative = Path(*parts[parts.index(subject):])
+    return any(
+        link.removeprefix("bids::").lstrip("/") in {
+            relative.as_posix(), Path(*relative.parts[1:]).as_posix(),
+        }
+        for link in _fieldmap_values(fieldmap, "IntendedFor")
+    )
+
+
+def find_reversed_phase_groups(
+    dwi_files: list[DWIFile],
+    group_by: tuple[str, ...] = ("sub", "ses", "acq", "rec"),
+    epi_files: Iterable[DWIFile] = (),
+    reference_dwis: Iterable[DWIFile] = (),
+) -> list:
+    """Match opposite-PE images on the same grid, honoring explicit BIDS links."""
+    candidates = [*dwi_files, *epi_files, *reference_dwis]
+    directions = {item.img: infer_phase_encoding_direction(item) for item in candidates}
+    geometries = {}
+    for item in candidates:
+        if directions[item.img] and item.img.is_file():
+            image = nib.load(item.img)
+            geometries[item.img] = (image.shape[:3], image.affine)
+
+    groups = {}
+    for target in dwi_files:
+        target_pe = directions[target.img]
+        if target.img not in geometries:
             continue
+        source_ids = _fieldmap_values(target, "B0FieldSource")
+        linked = [
+            item for item in candidates
+            if source_ids & _fieldmap_values(item, "B0FieldIdentifier")
+            or _intended_for(item, target)
+        ]
+        explicit = bool(source_ids or linked)
+        sources = linked if explicit else [
+            item for item in dwi_files
+            if all(item.entities.get(key) == target.entities.get(key) for key in group_by)
+            and not any(_fieldmap_values(item, key) for key in (
+                "B0FieldSource", "B0FieldIdentifier", "IntendedFor"
+            ))
+        ]
+        shape, affine = geometries[target.img]
+        compatible = [
+            item for item in candidates
+            if (item is target or item in sources)
+            and directions[item.img] and directions[item.img][0] == target_pe[0]
+            and item.img in geometries and geometries[item.img][0] == shape
+            and np.allclose(geometries[item.img][1], affine, rtol=1e-5, atol=1e-5)
+        ]
+        if not any(directions[item.img] != target_pe for item in compatible):
+            continue
+        key = tuple(item.img for item in compatible)
+        group = groups.setdefault(key, {"inputs": compatible, "targets": []})
+        group["targets"].append(target)
+    for group in groups.values():
+        target_paths = {item.img for item in group["targets"]}
+        group["inputs"].sort(key=lambda item: item.img not in target_paths)
+    return list(groups.values())
 
-        # Normalize PhaseEncodingDirection: 'j-' -> axis='j', sign=-1
-        axis = ped_raw[0]      # i / j / k
-        sign = -1 if ped_raw.endswith("-") else +1
 
-        # Build grouping key (sub, ses, axis, optionally acq/dir)
-        key_parts = [ents.get(k, "") for k in group_by]
-        key_parts.append(axis)
-        key = tuple(key_parts)  # e.g., ('01', '01', 'j')
-
-        groups[key][sign].append(dwi)
-
-    combined_groups: list[list[DWIFile]] = []
-
-    for key, sign_dict in groups.items():
-        pos = sign_dict[+1]
-        neg = sign_dict[-1]
-        if pos and neg:
-            # Simple strategy: treat all files in this key as a single group
-            # (you can refine to pair by run, acq, etc.)
-            combined = pos + neg
-            combined_groups.append(combined)
-
-    return combined_groups
+def bids_find_epi_fieldmaps(directory: Path) -> list[DWIFile]:
+    """Discover dedicated BIDS EPI fieldmaps for TOPUP."""
+    return [
+        DWIFile(entities=item, img=item["path"], json=_sidecar(item["path"], ".json"))
+        for item in bids_find(directory, suffix="epi", extension=[".nii.gz", ".nii"])
+    ]

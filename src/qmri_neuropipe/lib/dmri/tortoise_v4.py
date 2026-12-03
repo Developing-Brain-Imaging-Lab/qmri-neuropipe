@@ -827,9 +827,18 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         up_pe = infer_phase_encoding_direction(up)
         if not up_pe:
             raise ValidationError("Cannot identify PhaseEncodingDirection for TORTOISEV4 up_data")
+        candidates = files
+        if "topup_groups" in context:
+            candidates = [
+                dwi for group in context["topup_groups"]
+                for dwi in (group.get("inputs", []) if isinstance(group, dict) else group)
+                if dwi in files and (
+                    not isinstance(group, dict) or up in group.get("targets", [])
+                )
+            ]
         down = next(
             (
-                dwi for dwi in files
+                dwi for dwi in candidates
                 if dwi is not up
                 and infer_phase_encoding_direction(dwi)
                 and infer_phase_encoding_direction(dwi)[0] == up_pe[0]

@@ -168,9 +168,13 @@ class EddyCorrectionStep(BaseProcessingStep):
         out_base = output_img.with_suffix("").with_suffix("")
         out_bvec = out_base.with_suffix(".bvec")
         
-        outputs_exist = self.check_output_validity(output_img)
-        if input_img.bvec and not self.check_output_validity(out_bvec, min_size=5):
-            outputs_exist = False
+        outputs_exist = (
+            self.method == "eddy"
+            and not (context and context.get("topup_map"))
+            and self.check_output_validity(output_img)
+            and input_img.img.stat().st_mtime <= output_img.stat().st_mtime
+            and fsl.eddy_gradients_verified(out_bvec, input_img.bval)
+        )
             
         if outputs_exist and not kwargs.get('force', False):
              self.logger.info(f"Skipping Eddy correction (Output exists: {output_img.name})")
@@ -180,7 +184,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 img=output_img,
                 json=input_img.json,
                 bval=input_img.bval,
-                bvec=out_bvec if out_bvec.exists() else input_img.bvec, # Fallback to input bvec if rotated missing?
+                bvec=out_bvec,
                 Delta=getattr(input_img, "Delta", None),
                 delta=getattr(input_img, "delta", None),
              )
@@ -272,8 +276,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 topup_base = topup_map[input_img.img]
             elif str(input_img.img) in topup_map:
                 topup_base = topup_map[str(input_img.img)]
-            else:
-                # Fallback
+            elif not topup_map and not context.get("topup_groups"):
                 topup_base = context.get("topup_base", topup_base)
 
             acqp = context.get("acqp", acqp)
@@ -395,7 +398,8 @@ class EddyCorrectionStep(BaseProcessingStep):
         try:
             if self.method == 'eddy-correct':
                 ecc = fsl.eddy_correct(in_file=input_img,
-                                       out_file=output_img
+                                       out_file=output_img,
+                                       force=bool(kwargs.get("force", False)),
                                        )
             elif self.method == 'eddy':
                 ecc = fsl.eddy(
@@ -436,6 +440,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 ecc = fsl.eddy_correct(
                     in_file=pass1_result,
                     out_file=output_img,
+                    force=True,
                 )
 
             else:

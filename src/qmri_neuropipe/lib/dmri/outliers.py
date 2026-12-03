@@ -254,8 +254,6 @@ class OutlierRemovalStep(BaseProcessingStep):
                  except Exception as e:
                      self.logger.warning(f"Failed to parse eddy outlier map: {e}")
              
-        elif self.method == "deep_learning":
-             self.logger.warning("Deep learning outlier detection not implemented.")
         
         if not bad_indices:
              self.logger.info("No outliers identified to remove.")

@@ -112,3 +112,38 @@ def test_dwi_gradient_validation_rejects_mismatched_counts(tmp_path):
 
     with pytest.raises(ValueError, match="image has 13 volume\\(s\\).*52 b-value"):
         _validate_dwi_gradient_tables([dwi])
+
+
+def test_separate_runs_keep_reverse_pe_pairs_within_each_run():
+    ap1 = _dwi("ap1.nii.gz", run="01", dir="AP")
+    pa1 = _dwi("pa1.nii.gz", run="01", dir="PA")
+    ap2 = _dwi("ap2.nii.gz", run="02", dir="AP")
+    assert _partition_dwi_inputs(
+        [ap2, ap1, pa1], {"inputs": {"separate_by": "run"}}
+    ) == [("run-01", [ap1, pa1]), ("run-02", [ap2])]
+
+
+def test_run_cache_never_falls_back_to_another_run(tmp_path):
+    import logging
+
+    from qmri_neuropipe.core.config import PipelineConfig
+    from qmri_neuropipe.workflows.pipelines.dmri import DMRIPipeline
+    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import PreprocessingWorkflow
+
+    pipeline = DMRIPipeline.__new__(DMRIPipeline)
+    pipeline.config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path)
+    pipeline.logger = logging.getLogger(__name__)
+    pipeline.preprocessing = PreprocessingWorkflow(pipeline.config, pipeline.logger, None)
+    run = _dwi("run-01.nii.gz", run="01", dir="AP")
+    context = {"subject": "101", "dwi_group": "run-01", "dwi_files": [run]}
+    (tmp_path / "sub-101_run-02_dir-AP_desc-preproc_dwi.nii.gz").write_bytes(b"other run")
+    (tmp_path / "sub-101_desc-preproc_dwi.nii.gz").write_bytes(b"previous combined run")
+
+    assert pipeline._load_preprocessed_from_output(context, tmp_path) is None
+
+    from qmri_neuropipe.io.bids import build_bids_name
+
+    own_image = tmp_path / build_bids_name({**run.entities, "desc": "preproc"})
+    own_image.write_bytes(b"independent run")
+    cached = pipeline._load_preprocessed_from_output(context, tmp_path)
+    assert cached["preprocessed_dwis"][0].img == own_image

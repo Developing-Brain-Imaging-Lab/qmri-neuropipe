@@ -49,6 +49,39 @@ def _ensure_acqp_index(in_dwi: DWIFile, support_dir: Optional[Path] = None) -> t
     )
 
 
+def _synb0_eddy_acqp_index(
+    dwi: DWIFile, topup_base: str | Path, support_dir: Path
+) -> tuple[Path | None, Path | None]:
+    """Reuse the acquired row of an unambiguous zero-readout Synb0 pair."""
+    datain = Path(f"{topup_base}_topup_datain.txt")
+    try:
+        rows = np.loadtxt(datain, ndmin=2)
+    except (OSError, ValueError):
+        return None, None
+    if rows.shape[1] != 4 or not np.isfinite(rows).all():
+        return None, None
+    unique = np.unique(rows, axis=0)
+    if (
+        len(unique) != 2
+        or not np.array_equal(unique[0, :3], unique[1, :3])
+        or np.count_nonzero(unique[0, :3]) != 1
+        or np.max(np.abs(unique[0, :3])) != 1
+        or unique[0, 3] != 0
+        or unique[1, 3] <= 0
+    ):
+        return None, None
+    shape = nib.load(dwi.img).shape
+    if len(shape) != 4 or not shape[3]:
+        return None, None
+    support_dir.mkdir(parents=True, exist_ok=True)
+    stem = dwi.img.name.split(".nii", 1)[0]
+    acqp = support_dir / f"{stem}_synb0_acqp.txt"
+    index = support_dir / f"{stem}_synb0_index.txt"
+    acqp.write_text(" ".join(map(str, unique[1])) + "\n")
+    index.write_text("1\n" * shape[3])
+    return acqp, index
+
+
 def _read_numeric_rows(path: Path) -> list[list[str]]:
     try:
         return [line.split() for line in path.read_text().splitlines() if line.split()]
@@ -65,47 +98,26 @@ def _count_bval_dirs(path: Optional[Path]) -> Optional[int]:
     return sum(len(row) for row in rows)
 
 
-def _write_bvec_rows(path: Path, rows: list[list[str]]) -> None:
-    path.write_text("\n".join(" ".join(row) for row in rows) + "\n")
+def valid_fsl_bvec(path: Path, bval: Optional[Path]) -> bool:
+    """Check the FSL 3-by-N layout and reject non-finite gradients."""
+    count = _count_bval_dirs(bval)
+    if not count:
+        return False
+    try:
+        values = np.loadtxt(path, ndmin=2)
+        return values.shape == (3, count) and bool(np.isfinite(values).all())
+    except (OSError, ValueError):
+        return False
 
 
-def _normalise_fsl_bvec(path: Path, expected_dirs: Optional[int] = None) -> Optional[int]:
-    rows = _read_numeric_rows(path)
-    if not rows:
-        return None
-
-    if len(rows) == 3:
-        widths = {len(row) for row in rows}
-        if len(widths) == 1:
-            return widths.pop()
-
-    if expected_dirs and len(rows) == expected_dirs and all(len(row) == 3 for row in rows):
-        _write_bvec_rows(path, [list(col) for col in zip(*rows)])
-        return expected_dirs
-
-    flat = [value for row in rows for value in row]
-    if expected_dirs and len(flat) == expected_dirs * 3:
-        vectors = [flat[i:i + 3] for i in range(0, len(flat), 3)]
-        _write_bvec_rows(path, [list(col) for col in zip(*vectors)])
-        return expected_dirs
-
-    return len(rows[0]) if len(rows) == 3 and rows[0] else None
-
-
-def _validate_or_reuse_bvec(out_bvec: Path, fallback_bvec: Optional[Path], bval: Optional[Path], label: str) -> Path:
-    expected_dirs = _count_bval_dirs(bval)
-    actual_dirs = _normalise_fsl_bvec(out_bvec, expected_dirs) if out_bvec.exists() else None
-    if expected_dirs and actual_dirs != expected_dirs and fallback_bvec and Path(fallback_bvec).exists():
-        logger.warning(
-            "%s produced an invalid bvec table (%s directions; expected %s). "
-            "Reusing the incoming bvec table.",
-            label,
-            actual_dirs,
-            expected_dirs,
-        )
-        shutil.copy2(fallback_bvec, out_bvec)
-        _normalise_fsl_bvec(out_bvec, expected_dirs)
-    return out_bvec
+def eddy_gradients_verified(out_bvec: Path, bval: Optional[Path]) -> bool:
+    """Require the original Eddy output to distinguish old fallback tables."""
+    rotated = out_bvec.with_suffix(".eddy_rotated_bvecs")
+    return (
+        valid_fsl_bvec(out_bvec, bval)
+        and valid_fsl_bvec(rotated, bval)
+        and out_bvec.read_bytes() == rotated.read_bytes()
+    )
 
 
 def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool = True, robust: bool = True) -> tuple[Path, Optional[Path]]:
@@ -358,12 +370,14 @@ def topup(
         # Keep this threshold consistent with the pipeline's b0 extraction.
         # Scanner-derived b-values are not always exactly zero.
         bvals = np.atleast_1d(bvals) if bvals is not None else None
-        if bvals is None or not np.any(bvals < 50):
-            continue
-
         try:
             data = nib.load(str(dwi.img))
         except Exception:
+            continue
+
+        if bvals is None and dwi.entities.get("suffix") == "epi":
+            bvals = np.zeros(data.shape[3] if data.ndim == 4 else 1)
+        if bvals is None or not np.any(bvals < 50):
             continue
 
         idx = np.where(bvals < 50)[0]
@@ -421,8 +435,11 @@ def topup(
     
 
 
-    if len(b0_vols) < 1 or not acqp_lines:
-        raise RuntimeError("No B0 volumes found for topup input.")
+    if len(set(acqp_lines)) < 2:
+        raise RuntimeError(
+            "TOPUP requires b=0 volumes with distinct acquisition rows. "
+            "Check the reverse-PE inputs or the zero-readout Synb0 reference."
+        )
 
     # Check if outputs exist
     movpar = out_base.with_name(out_base.name + "_movpar.txt")
@@ -587,7 +604,7 @@ def forward_distort_with_fugue(
     return out_path
 
 
-def eddy_correct(in_file: DWIFile, out_file: Path) -> DWIFile:
+def eddy_correct(in_file: DWIFile, out_file: Path, force: bool = False) -> DWIFile:
     """
     Legacy eddy_correct wrapper.
     """
@@ -599,13 +616,18 @@ def eddy_correct(in_file: DWIFile, out_file: Path) -> DWIFile:
     ecc_cmd = f"eddy_correct {in_file.img} {out_p} 0"
     fdt_cmd = f"fdt_rotate_bvecs {in_file.bvec} {out_bvec} {ecclog}"
 
-    if not out_p.exists():
+    if not in_file.bvec or not in_file.bval:
+        raise RuntimeError("bvec and bval files are required for eddy_correct.")
+
+    if force or not out_p.exists() or not ecclog.exists():
+        out_bvec.unlink(missing_ok=True)
         run_cmd(ecc_cmd, label="eddy_correct")
 
-    if in_file.bvec and not out_bvec.exists():
-        run_cmd(fdt_cmd, label="fdt_rotate_bvecs")
-    if in_file.bvec:
-        _validate_or_reuse_bvec(out_bvec, in_file.bvec, in_file.bval, "fdt_rotate_bvecs")
+    # Recompute from the log because older runs could store the input table here.
+    out_bvec.unlink(missing_ok=True)
+    run_cmd(fdt_cmd, label="fdt_rotate_bvecs")
+    if not valid_fsl_bvec(out_bvec, in_file.bval):
+        raise RuntimeError(f"eddy_correct did not produce valid rotated gradients: {out_bvec}")
 
     return DWIFile(
         entities=in_file.entities,
@@ -720,7 +742,17 @@ def eddy(
     out_base = out_p.with_suffix("").with_suffix("")  # remove .nii.gz or .nii
     out_bvec = out_base.with_suffix(".bvec")
     
-    if out_p.exists() and out_bvec.exists() and not force:
+    dependencies = [in_file.img, in_file.bval, in_file.bvec, in_file.json, acqp, index, external_field]
+    if topup_base:
+        dependencies.append(Path(f"{topup_base}_fieldcoef.nii.gz"))
+    if (
+        not force and out_p.exists()
+        and eddy_gradients_verified(out_bvec, in_file.bval)
+        and all(
+            not path or (Path(path).is_file() and Path(path).stat().st_mtime_ns <= out_p.stat().st_mtime_ns)
+            for path in dependencies
+        )
+    ):
         return DWIFile(
             entities=in_file.entities,
             img=out_p,
@@ -730,6 +762,10 @@ def eddy(
             Delta=getattr(in_file, "Delta", None),
             delta=getattr(in_file, "delta", None),
         )
+
+    rotated_bvec = out_base.with_suffix(".eddy_rotated_bvecs")
+    rotated_bvec.unlink(missing_ok=True)
+    out_bvec.unlink(missing_ok=True)
 
     # We must ensure we have a valid input path
     # in_dwi.img is a Path object or similar
@@ -746,7 +782,19 @@ def eddy(
         support_dir=out_p.parent / "eddy_support",
     )
     if not acqp_path or not index_path:
-        raise RuntimeError("acqparams/index files are required for eddy.")
+        if topup_base:
+            acqp_path, index_path = _synb0_eddy_acqp_index(
+                in_file, topup_base, out_p.parent / "eddy_support"
+            )
+        if not acqp_path or not index_path:
+            raise RuntimeError(
+                f"Could not generate Eddy acqparams/index for {in_file.img}. "
+                f"Check PhaseEncodingDirection and readout metadata in {in_file.json}. "
+                "PhaseEncodingAxis alone does not specify polarity. Add the signed direction, "
+                "use a matching dir-* label, "
+                "or supply matching acquisition and index files."
+            )
+        logger.info("Generated Eddy acquisition parameters from the acquired Synb0 TOPUP row.")
 
     if not in_file.bvec or not in_file.bval:
         raise RuntimeError("bvec and bval files are required for eddy.")
@@ -852,11 +900,11 @@ def eddy(
         )
         run_cmd(" ".join(retry_parts), label="eddy")
 
-    rotated_bvec = out_base.with_suffix(".eddy_rotated_bvecs")
-    if rotated_bvec.exists():
-        shutil.move(rotated_bvec, out_bvec)
-    if in_file.bvec:
-        _validate_or_reuse_bvec(out_bvec, in_file.bvec, in_file.bval, "eddy")
+    if not out_p.is_file():
+        raise RuntimeError(f"Eddy did not produce a corrected image: {out_p}")
+    if not valid_fsl_bvec(rotated_bvec, in_file.bval):
+        raise RuntimeError(f"Eddy did not produce a valid rotated gradient table: {rotated_bvec}")
+    shutil.copyfile(rotated_bvec, out_bvec)
 
     return DWIFile(
         entities=in_file.entities,

@@ -17,6 +17,8 @@ import gzip
 from ...core import BaseProcessingStep, ValidationError, ProcessingError
 from ...core.types import ImageFile, DWIFile
 from ...interfaces import freesurfer, fsl, c3d, ants
+from ...io.bids import _load_json_field
+from ...io.dmri.bids import infer_fsl_phase_encoding_direction
 from ..common.mask import mask_brain    
 import multiprocessing
 import sys
@@ -973,6 +975,12 @@ class Synb0EstimationStep(BaseProcessingStep):
             raise ProcessingError("No valid DWI files found for Synb0 estimation.")
 
         real_json = input_dwi.json
+        real_pe = infer_fsl_phase_encoding_direction(input_dwi)
+        if real_pe is None and _load_json_field(real_json, "PhaseEncodingAxis"):
+            raise ValidationError(
+                f"Synb0 cannot resolve phase-encoding polarity for {input_dwi.img}. "
+                "Set PhaseEncodingDirection in the DWI JSON or use a matching dir-* label."
+            )
         
         should_skip = False
         # 1. Check if outputs exist
@@ -1215,15 +1223,10 @@ class Synb0EstimationStep(BaseProcessingStep):
 
         # Always refresh the cheap sidecars, including for cached Synb0 images
         # created before synthetic gradients and reverse-PE metadata were fixed.
-        real_meta = {}
-        if real_json and real_json.exists():
-            with open(real_json, "r") as f:
-                real_meta = json.load(f)
-        real_pe = real_meta.get("PhaseEncodingDirection", "j-")
         syn_meta = {
             # Synb0-DISCO's Topup convention preserves the acquired PE
             # direction and assigns zero readout (infinite bandwidth).
-            "PhaseEncodingDirection": self._synb0_phase_encoding(real_pe),
+            "PhaseEncodingDirection": self._synb0_phase_encoding(real_pe or "j-"),
             "TotalReadoutTime": 0.0,
             "Synthesized": True,
             "Undistorted": True,
@@ -1255,7 +1258,8 @@ class Synb0EstimationStep(BaseProcessingStep):
         
         new_group = {
             "inputs": [real_b0_obj, syn_dwi_file],
-            "targets": dwi_files
+            "targets": dwi_files,
+            "synthetic_reference": True,
         }
         
         # Add to context

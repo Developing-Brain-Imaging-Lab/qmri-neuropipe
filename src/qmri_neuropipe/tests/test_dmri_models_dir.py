@@ -203,3 +203,14 @@ def test_modeling_auto_runs_preprocessing_when_derivatives_are_absent(tmp_path, 
     pipeline._run_normalization.assert_not_called()
     pipeline._run_segmentation.assert_not_called()
     pipeline._update_study_tracker.assert_not_called()
+
+
+def test_modeling_isolates_run_outputs_and_cache(tmp_path):
+    config = PipelineConfig(bids_dir=tmp_path / "bids", output_dir=tmp_path / "out")
+    pipeline = _pipeline(config)
+    subject_output = config.output_dir / "sub-01" / "dwi"
+
+    for run in ("run-01", "run-02"):
+        context = {"subject": "01", "dwi_group": run}
+        pipeline._run_modeling(context, tmp_path / run, subject_output, None)
+        assert pipeline.modeling.run_args[-1] == subject_output / "models" / f"group-{run}"

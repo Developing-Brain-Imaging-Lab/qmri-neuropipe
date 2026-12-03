@@ -34,6 +34,7 @@ from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
 from qmri_neuropipe.lib.common.mask import BrainMaskingStep
 from qmri_neuropipe.lib.common.resample import ResampleStep
 from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
+from qmri_neuropipe.lib.dmri.infqc import InfQCStep
 from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
 from qmri_neuropipe.lib.dmri.motion import NiiFreezeStep
 from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
@@ -134,7 +135,7 @@ def _post_tortoise_distcorr_requested(dmri_cfg: dict) -> bool:
 
 
 class PreprocessingWorkflow(BaseWorkflow):
-    def recover_intermediates(self, work_dir: Path, output_dir: Path):
+    def recover_intermediates(self, work_dir: Path, output_dir: Path, *, group: str | None = None):
         """
         Recover intermediate data from the final output directory back to the working directory.
         This allows the pipeline to skip steps that were previously computed and saved.
@@ -142,6 +143,8 @@ class PreprocessingWorkflow(BaseWorkflow):
         self.logger.info("Attempting to recover intermediate data...")
 
         intermediate_store = output_dir / "intermediate"
+        if group:
+            intermediate_store /= f"group-{group}"
         if not intermediate_store.exists():
             self.logger.debug(f"No intermediate storage found at {intermediate_store}")
             return
@@ -177,7 +180,16 @@ class PreprocessingWorkflow(BaseWorkflow):
         dmri_cfg = (self.config.get('dmri') or {}).get('preprocessing', {})
         self._log_effective_distortion_plan(dmri_cfg, context)
         
-        # Add steps based on configuration
+        # Score acquired volumes before merging or interpolating the images.
+        outliers = dmri_cfg.get("outliers", {}) or {}
+        if outliers.get("enabled") and outliers.get("method") in {"infqc", "deep_learning"}:
+            self.add_step(InfQCStep(
+                self.config, self.logger, self.provenance,
+                model_path=outliers.get("model_path"),
+                threshold=outliers.get("threshold", 0.5),
+                batch_size=outliers.get("batch_size", 1),
+                remove=outliers.get("remove", False),
+            ))
         self._add_merge_step(dmri_cfg, context)
         self._add_reorientation_step(dmri_cfg)
         self._add_resample_step(dmri_cfg)
@@ -487,26 +499,18 @@ class PreprocessingWorkflow(BaseWorkflow):
 
     def _add_merge_step(self, dmri_cfg: dict, context: dict):
         """Add merge step if multiple DWI files need to be combined."""
-        dwi_files = context.get("dwi_files", [])
-        merge_cfg = dmri_cfg.get('merging', {})
-        tortoise_enabled, tortoise_cfg = _resolve_tortoise_v4_config(dmri_cfg, context)
-        if (
-            tortoise_enabled
-            and (tortoise_cfg.get('use_reverse_pe', False) or tortoise_cfg.get('use_synb0', False))
-        ):
-            self.logger.info("Keeping PE series separate for TORTOISEV4 up/down processing")
-            return
-        
-        do_merge = False
-        if len(dwi_files) > 1:
-            if merge_cfg.get('enabled', True) or self._should_merge_for_distcorr(dmri_cfg, context):
-                do_merge = True
-            
-        if do_merge:
+        if self.should_merge(dmri_cfg, context):
             self.logger.info("Adding MergeStep")
-            self.add_step(MergeStep(
-                self.config, self.logger, self.provenance
-            ))
+            self.add_step(MergeStep(self.config, self.logger, self.provenance))
+
+    def should_merge(self, dmri_cfg: dict, context: dict) -> bool:
+        if len(context.get("dwi_files", [])) < 2:
+            return False
+        tortoise_enabled, tortoise_cfg = _resolve_tortoise_v4_config(dmri_cfg, context)
+        if tortoise_enabled and (tortoise_cfg.get("use_reverse_pe") or tortoise_cfg.get("use_synb0")):
+            return False
+        merge_cfg = dmri_cfg.get("merging", {}) or {}
+        return merge_cfg.get("enabled", True) or self._should_merge_for_distcorr(dmri_cfg, context)
 
     def _should_merge_for_distcorr(self, dmri_cfg: dict, context: dict) -> bool:
         """Infer whether distortion correction requires a merged series downstream."""
@@ -514,7 +518,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         dist_method = distcorr_cfg.get('method', 'none')
         fallback = distcorr_cfg.get('fallback', False)
         has_topup_groups = bool(context.get("topup_groups"))
-        has_t1w = bool(context.get("t1w_files"))
+        has_t1w = bool(context.get("t1w_files") or context.get("anatomical_files"))
 
         if dist_method in {'topup', 'topup+drbuddi'}:
             if has_topup_groups:
@@ -702,7 +706,7 @@ class PreprocessingWorkflow(BaseWorkflow):
     def _add_automated_outlier_removal_step(self, dmri_cfg: dict):
         """Add automated outlier removal step if enabled."""
         outlier_cfg = dmri_cfg.get('outliers', {})
-        if outlier_cfg.get('enabled', False) and outlier_cfg.get('method') != 'manual':
+        if outlier_cfg.get('enabled', False) and outlier_cfg.get('method') not in {'manual', 'infqc', 'deep_learning'}:
             method = outlier_cfg.get('method', 'threshold')
             self.logger.info(f"Adding OutlierRemovalStep ({method})")
             self.add_step(OutlierRemovalStep(
@@ -914,7 +918,12 @@ class PreprocessingWorkflow(BaseWorkflow):
             
             all_qc = context.get("all_qc_metrics", [])
             if all_qc:
-                qc_csv = self.config.output_dir / "qc" / "group_qc_metrics.csv"
+                qc_name = "group_qc_metrics.csv"
+                if context.get("dwi_group"):
+                    subject = f"sub-{context['subject']}"
+                    session = f"_ses-{context['session']}" if context.get("session") else ""
+                    qc_name = f"{subject}{session}_group-{context['dwi_group']}_qc_metrics.csv"
+                qc_csv = self.config.output_dir / "qc" / qc_name
                 qc_csv.parent.mkdir(parents=True, exist_ok=True)
                 self.logger.info(f"Exporting QC metrics to {qc_csv}")
                 save_qc_metrics_csv(all_qc, qc_csv)

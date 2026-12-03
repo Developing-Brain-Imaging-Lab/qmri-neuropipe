@@ -31,12 +31,13 @@ from qmri_neuropipe.io.anat.bids import (
     bids_find_t2w,
     select_anatomical_candidates,
 )
-from qmri_neuropipe.io.dmri.bids import bids_find_dwi, find_reversed_phase_groups
+from qmri_neuropipe.io.dmri.bids import bids_find_dwi, bids_find_epi_fieldmaps, find_reversed_phase_groups
 
 # External interfaces
 from qmri_neuropipe.interfaces.mriqc import run_mriqc
 from qmri_neuropipe.lib.reporting.report import ReportGenerator
 from qmri_neuropipe.lib.common.tracking import TrackingStep
+from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
 from qmri_neuropipe.utils.data_io import DataIOManager
 from qmri_neuropipe.core.step_control import get_rerun_from_step, any_step_matches
 
@@ -44,7 +45,7 @@ from qmri_neuropipe.core.step_control import get_rerun_from_step, any_step_match
 from .anat import AnatPreprocessingWorkflow
 
 # === REFACTORED WORKFLOWS ===
-from .integrated_preprocessing_workflow import PreprocessingWorkflow
+from .integrated_preprocessing_workflow import PreprocessingWorkflow, _resolve_tortoise_v4_config
 from .integrated_modeling_workflow import ModelingWorkflow
 from .normalization_workflow import NormalizationWorkflow
 from .segmentation_workflow import SegmentationWorkflow
@@ -126,7 +127,11 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
                     )
                 entities[preserve_as] = label
                 dwi.entities = entities
-        partitioned.append((label, group))
+        work_label = (
+            "_".join(f"{entity}-{value}" for entity, value in zip(separate_by, key))
+            if "run" in separate_by else label
+        )
+        partitioned.append((work_label, group))
     return partitioned
 
 
@@ -355,7 +360,36 @@ class DMRIPipeline(BasePipeline):
         _validate_dwi_gradient_tables(dwi_files)
 
         input_groups = _partition_dwi_inputs(dwi_files, dmri_cfg)
-        for group_label, group_dwis in input_groups:
+        preproc = dmri_cfg.get("preprocessing", {}) or {}
+        dist_method = (preproc.get("distcorr", {}) or {}).get("method")
+        tortoise_enabled, tortoise = _resolve_tortoise_v4_config(preproc)
+        tortoise_owns_epi = tortoise_enabled and str(tortoise.get("epi", "off")).lower() != "off"
+        native_fieldmap_plan = not tortoise_owns_epi and dist_method in {"topup", "topup+drbuddi", "drbuddi"}
+        fieldmaps = []
+        if native_fieldmap_plan and dist_method != "drbuddi":
+            fieldmaps = bids_find_epi_fieldmaps(subj_dir / "fmap")
+        correction_units = []
+        for label, files in input_groups:
+            # Explicitly linked DWI references can supply a TOPUP b=0 without
+            # adding their diffusion volumes to this processing group.
+            references = (
+                [dwi for dwi in dwi_files if dwi not in files]
+                if native_fieldmap_plan and dist_method != "drbuddi" else []
+            )
+            groups = find_reversed_phase_groups(files, epi_files=fieldmaps, reference_dwis=references)
+            if not native_fieldmap_plan or not groups:
+                correction_units.append((label, files, groups))
+                continue
+            targets = {dwi.img for group in groups for dwi in group["targets"]}
+            units = [(group["targets"], [group]) for group in groups]
+            units.extend(([dwi], []) for dwi in files if dwi.img not in targets)
+            for index, (unit_files, unit_groups) in enumerate(units, 1):
+                unit_label = label
+                if len(units) > 1:
+                    unit_label = f"{label}_sdc-{index}" if label else f"sdc-{index}"
+                correction_units.append((unit_label, unit_files, unit_groups))
+
+        for group_label, group_dwis, topup_groups in correction_units:
             group_work_dir = subj_work_dir
             if group_label is not None:
                 group_work_dir = subj_work_dir / f"group-{group_label}"
@@ -372,8 +406,10 @@ class DMRIPipeline(BasePipeline):
                 t1w_files,
                 t2w_files,
                 other_anat_files,
+                topup_groups=topup_groups,
             )
             context["dwi_group"] = group_label
+            context["native_fieldmap_plan"] = native_fieldmap_plan
 
             if fit_preferred:
                 cached = self._load_preprocessed_from_output(context, output_dir)
@@ -614,9 +650,11 @@ class DMRIPipeline(BasePipeline):
 
     def _build_initial_context(self, subject: str, session: Optional[str], 
                                dwi_files: list, t1w_files: list, t2w_files: list,
-                               other_anat_files: Optional[list] = None) -> PipelineContext:
+                               other_anat_files: Optional[list] = None,
+                               topup_groups: Optional[list] = None) -> PipelineContext:
         """Build initial processing context."""
-        topup_groups = find_reversed_phase_groups(dwi_files)
+        if topup_groups is None:
+            topup_groups = find_reversed_phase_groups(dwi_files)
         
         return PipelineContext({
             "subject": subject,
@@ -645,7 +683,9 @@ class DMRIPipeline(BasePipeline):
         rerun_hits_preprocessing = any_step_matches(self.preprocessing.steps, rerun_from_step) if self.preprocessing.steps else False
         if self.config.get("skip_existing", True) and not self.config.get("force", False) and not rerun_hits_preprocessing:
             cached = self._load_preprocessed_from_output(context, output_dir)
-            if cached:
+            if cached and (
+                not context.get("dwi_group") or _cached_preprocessing_is_model_ready(cached)
+            ):
                 self.logger.info(
                     f"⚡ FAST SKIP: Found {len(cached['preprocessed_dwis'])} "
                     f"preprocessed DWI output(s) in {output_dir}"
@@ -658,7 +698,7 @@ class DMRIPipeline(BasePipeline):
         # Each step remains responsible for validating its cached outputs and
         # adopting them into the current context; execution therefore resumes
         # at the first missing, stale, or invalid step.
-        self.preprocessing.recover_intermediates(work_dir, output_dir)
+        self.preprocessing.recover_intermediates(work_dir, output_dir, group=context.get("dwi_group"))
 
         result = self.preprocessing.run(work_dir, context, reporter=reporter)
         if rerun_hits_preprocessing:
@@ -678,6 +718,8 @@ class DMRIPipeline(BasePipeline):
             models_out = self.config.models_dir / relative_output_dir
         else:
             models_out = output_dir / "models"
+        if context.get("dwi_group"):
+            models_out /= f"group-{context['dwi_group']}"
         models_out.mkdir(parents=True, exist_ok=True)
         
         self.modeling.build_pipeline(context)
@@ -690,6 +732,8 @@ class DMRIPipeline(BasePipeline):
         self.logger.info("="*60)
         
         norm_output_dir = output_dir / "normalization"
+        if context.get("dwi_group"):
+            norm_output_dir /= f"group-{context['dwi_group']}"
         norm_output_dir.mkdir(parents=True, exist_ok=True)
         
         self.normalization.build_pipeline(context)
@@ -701,6 +745,8 @@ class DMRIPipeline(BasePipeline):
         self.logger.info("  RUNNING SEGMENTATION         ")
         self.logger.info("="*60)
         
+        if context.get("dwi_group"):
+            output_dir = output_dir / f"group-{context['dwi_group']}"
         self.segmentation.build_pipeline(context)
         return self.segmentation.run(work_dir, context, reporter=reporter, final_output_dir=output_dir)
 
@@ -733,6 +779,22 @@ class DMRIPipeline(BasePipeline):
         stale_gnl = False
         expect_merged = self._should_expect_merged_preprocessed_dwi(context)
         expected_dwis = [dwi_files[0]] if expect_merged else dwi_files
+        drop_dir = expect_merged and not (
+            context.get("dwi_group")
+            and all(item.entities.get("dir") == dwi_files[0].entities.get("dir") for item in dwi_files)
+        )
+        preproc = (self.config.get("dmri") or {}).get("preprocessing", {}) or {}
+        tortoise_enabled, tortoise_options = _resolve_tortoise_v4_config(preproc, context)
+        if tortoise_enabled and not expect_merged:
+            up = dwi_files[0]
+            if tortoise_options.get("use_synthetic_reverse_pe"):
+                drop_dir = True
+            elif tortoise_options.get("use_reverse_pe"):
+                step = TortoiseV4CorrectionStep(self.config, self.logger, **tortoise_options)
+                up, down = step._select_up_down(context, up)
+                drop_dir = down is not None
+            expected_dwis = [up]
+
         expected_entities = io_manager.derivative_entities_for_dwis(
             expected_dwis,
             context,
@@ -742,7 +804,7 @@ class DMRIPipeline(BasePipeline):
 
         for dwi, ents in zip(expected_dwis, expected_entities):
             ents = ents.copy()
-            if expect_merged:
+            if drop_dir:
                 ents.pop("dir", None)
             fname = build_bids_name(ents)
             if not fname.endswith(".nii.gz"):
@@ -793,7 +855,7 @@ class DMRIPipeline(BasePipeline):
             return None
 
         if not preprocessed_dwis:
-            if expect_merged:
+            if expect_merged or context.get("dwi_group"):
                 return None
             candidates = sorted(output_dir.glob("*desc-preproc*_dwi.nii*"))
             for candidate in candidates:
@@ -859,28 +921,8 @@ class DMRIPipeline(BasePipeline):
         return cached
 
     def _should_expect_merged_preprocessed_dwi(self, context: dict) -> bool:
-        dwi_files = context.get("dwi_files", [])
-        if len(dwi_files) <= 1:
-            return False
-
-        dmri_cfg = (self.config.get("dmri") or {}).get("preprocessing", {})
-        merge_cfg = dmri_cfg.get("merging", {}) or {}
-        if merge_cfg.get("enabled", True):
-            return True
-
-        distcorr_cfg = dmri_cfg.get("distcorr", {}) or {}
-        dist_method = distcorr_cfg.get("method", "none")
-        fallback = distcorr_cfg.get("fallback", False)
-        has_topup_groups = bool(context.get("topup_groups"))
-        has_t1w = bool(context.get("t1w_files"))
-
-        if dist_method in {"topup", "topup+drbuddi"}:
-            return has_topup_groups or (fallback and has_t1w)
-        if dist_method == "drbuddi":
-            return has_topup_groups
-        if dist_method == "synb0":
-            return has_t1w
-        return False
+        dmri_cfg = (self.config.get("dmri") or {}).get("preprocessing", {}) or {}
+        return self.preprocessing.should_merge(dmri_cfg, context)
 
     def _find_saved_gnl_tensor(self, dwi_img: Path, entities: Optional[dict] = None) -> Optional[Path]:
         """Find the canonical saved GNL tensor that corresponds to a cached preprocessed DWI."""
