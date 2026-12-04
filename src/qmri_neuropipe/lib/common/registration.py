@@ -127,13 +127,46 @@ def _synthmorph_coregistration_model(options: Dict[str, Any]) -> str:
     return model
 
 
+def parse_coregistration_resolution(value: str | float) -> str | float:
+    """Resolve a grid mode or positive isotropic voxel spacing in millimeters."""
+    mode = str(value).strip().lower()
+    if mode in {"native", "dwi", "anatomical", "dwi-spacing"}:
+        return mode
+    try:
+        spacing = float(mode)
+    except ValueError:
+        spacing = float("nan")
+    if not np.isfinite(spacing) or spacing <= 0:
+        raise ValidationError(
+            "output_resolution must be native, anatomical, dwi-spacing, "
+            "or a positive voxel size in mm."
+        )
+    return spacing
+
+
+def _anatomical_spacing_reference(
+    reference: Path, spacing: tuple[float, ...], destination: Path
+) -> Path:
+    """Build a sampling lattice centered on the anatomical field of view."""
+    image = nib.load(reference)
+    original_spacing = nib.affines.voxel_sizes(image.affine)
+    original_shape = np.asarray(image.shape[:3])
+    shape = np.maximum(1, np.ceil(original_shape * original_spacing / spacing)).astype(int)
+    affine = image.affine.copy()
+    affine[:3, :3] *= np.asarray(spacing) / original_spacing
+    center = nib.affines.apply_affine(image.affine, (original_shape - 1) / 2)
+    affine[:3, 3] = center - affine[:3, :3] @ ((shape - 1) / 2)
+    nib.save(nib.Nifti1Image(np.zeros(tuple(shape), dtype=np.uint8), affine), destination)
+    return destination
+
+
 def _mrtrix_coregistration_grid_options(
     output_grid_ref: Path,
-    output_resolution: str,
+    output_resolution: str | float,
 ) -> Dict[str, Path]:
     """Return MRtrix grid options without reslicing native-space DWI data."""
     grid_options = {"strides": Path(output_grid_ref)}
-    if str(output_resolution).lower() == "anatomical":
+    if str(output_resolution).lower() not in {"native", "dwi"}:
         grid_options["template"] = Path(output_grid_ref)
     return grid_options
 
@@ -361,7 +394,7 @@ def _coregistration_output_reference(
     input_image: Path,
     registration_target: Path,
     application_fixed: Optional[Path],
-    output_resolution: str,
+    output_resolution: str | float,
 ) -> Path:
     """Resolve the grid used when applying a coregistration transform."""
     if str(output_resolution).lower() in {"dwi", "native"}:
@@ -1001,7 +1034,7 @@ class CoregistrationStep(BaseProcessingStep):
         
         # --- GRID CONSOLIDATION: Resample target if native resolution requested ---
         options = options or {}
-        out_res = options.get('output_resolution', 'anatomical').lower()
+        out_res = parse_coregistration_resolution(options.get('output_resolution', 'anatomical'))
         if application_mode == "header":
             transform_type = str(options.get("transform_type", "Rigid"))
             if self.method != "ants":
@@ -1054,6 +1087,21 @@ class CoregistrationStep(BaseProcessingStep):
             application_fixed,
             out_res,
         )
+        if isinstance(out_res, float) or out_res == "dwi-spacing":
+            if out_res == "dwi-spacing":
+                source = nib.load(in_path)
+                target_grid = nib.load(output_grid_ref)
+                axes = nib.orientations.ornt_transform(
+                    nib.orientations.io_orientation(source.affine),
+                    nib.orientations.io_orientation(target_grid.affine),
+                )
+                order = np.argsort(axes[:, 0])
+                spacing = tuple(nib.affines.voxel_sizes(source.affine)[order])
+            else:
+                spacing = (out_res,) * 3
+            output_grid_ref = _anatomical_spacing_reference(
+                output_grid_ref, spacing, output_dir / "coreg_sampling_grid.nii.gz"
+            )
         mrtrix_native_header_alignment = (
             apply_method == "mrtrix"
             and application_mode != "header"
@@ -1245,7 +1293,7 @@ class CoregistrationStep(BaseProcessingStep):
                 # --- Logic Branch: Application Method ---
                 if apply_method == 'mrtrix' and application_mode != "header":
                     # MRTrix-based Coregistration (handles 4D and gradients correctly)
-                    res_val = options.get('output_resolution', 'anatomical').lower()
+                    res_val = out_res
                     self.logger.info(f"Executing Coregistration via MRtrix (Resolution: {res_val})...")
                     
                     # 1. Calculate Registration
@@ -1880,6 +1928,8 @@ class CoregistrationStep(BaseProcessingStep):
                      f"input={nib.load(str(in_path)).shape[:3]}, "
                      f"output={nib.load(str(output_img)).shape[:3]}"
                  )
+        if (isinstance(out_res, float) or out_res == "dwi-spacing") and not _spatial_grids_match(output_img, output_grid_ref):
+             raise ProcessingError(f"Coregistration did not produce the requested output grid: {output_grid_ref}")
         if application_mode == "header":
              header_output = nib.load(str(output_img))
              header_input = nib.load(str(in_path))
@@ -1923,7 +1973,7 @@ class CoregistrationStep(BaseProcessingStep):
 
             # Optimization: If output resolution is anatomical, try to find/use the structural mask 
             # instead of resampling the DWI mask.
-            is_anatomical = options.get('output_resolution', 'anatomical').lower() == 'anatomical'
+            is_anatomical = out_res == 'anatomical'
             struct_mask = context.get('structural_mask')
             
             if is_anatomical and not struct_mask:

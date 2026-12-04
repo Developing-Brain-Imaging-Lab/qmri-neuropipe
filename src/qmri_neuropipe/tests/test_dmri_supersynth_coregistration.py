@@ -507,3 +507,26 @@ def test_bvec_rotation_uses_only_proper_rotation_component(tmp_path: Path):
     np.testing.assert_allclose(rotated[:, 0], [0.0, 1.0, 0.0], atol=1e-7)
     np.testing.assert_allclose(rotated[:, 1], [-1.0, 0.0, 0.0], atol=1e-7)
     np.testing.assert_allclose(rotated[:, 2], [0.0, 0.0, 0.0], atol=1e-7)
+
+
+def test_anatomical_sampling_grid_preserves_center_and_sets_requested_spacing(tmp_path):
+    from qmri_neuropipe.lib.common.registration import (
+        _anatomical_spacing_reference,
+        parse_coregistration_resolution,
+    )
+
+    anatomy = tmp_path / "anat.nii.gz"
+    shape = (5, 10, 15)
+    affine = np.array([[0, -1, 0, 10], [1, 0, 0, 20], [0, 0, 1, 30], [0, 0, 0, 1]])
+    nib.save(nib.Nifti1Image(np.zeros(shape), affine), anatomy)
+    spacing = parse_coregistration_resolution("2")
+    reference = _anatomical_spacing_reference(anatomy, (spacing,) * 3, tmp_path / "grid.nii.gz")
+    grid = nib.load(reference)
+    assert grid.shape == (3, 5, 8)
+    assert grid.header.get_zooms() == (2, 2, 2)
+    np.testing.assert_allclose(
+        nib.affines.apply_affine(grid.affine, (np.array(grid.shape) - 1) / 2),
+        nib.affines.apply_affine(affine, (np.array(shape) - 1) / 2),
+    )
+    assert _mrtrix_coregistration_grid_options(reference, spacing)["template"] == reference
+    assert nib.load(anatomy).shape == shape

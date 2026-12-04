@@ -281,6 +281,9 @@ dmri:
       method: ants             # Options: ants, fsl, freesurfer, synthmorph
       reference_image: supersynth  # Or supersynth_multivariate with ANTs
       options:
+        # anatomical uses the anatomical lattice; native (or dwi) retains
+        # the existing native-grid behavior. dwi-spacing uses anatomical axes
+        # and DWI voxel sizes; a number sets isotropic spacing in mm.
         output_resolution: anatomical
         transform_type: Rigid
         interpolation: linear

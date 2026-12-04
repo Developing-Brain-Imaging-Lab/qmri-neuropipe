@@ -825,6 +825,11 @@ def main(
         "--stop-on-error/--continue-on-error",
         help="Stop pipeline on first error"
     ),
+    output_resolution: Optional[str] = typer.Option(
+        None,
+        "--output-resolution",
+        help="DWI coregistration grid: isotropic voxel size in mm, dwi-spacing, native, or anatomical.",
+    ),
     rerun_from_step: Optional[str] = typer.Option(
         None,
         "--rerun-from-step",
@@ -948,6 +953,15 @@ def main(
                 console.print(f"[bold red]Error:[/bold red] Invalid gpu_ids format: {gpu_ids}. Expected comma-separated integers.")
                 raise typer.Exit(code=1)
 
+        if output_resolution is not None:
+            from .lib.common.registration import parse_coregistration_resolution
+            from .core import ValidationError
+
+            try:
+                output_resolution = parse_coregistration_resolution(output_resolution)
+            except ValidationError as exc:
+                raise typer.BadParameter(str(exc), param_hint="--output-resolution") from exc
+
         # Parse index-list options
         outlier_indices_list = _parse_csv_int_option(outlier_indices, "outlier-indices")
         spgr_exclude_list = _parse_csv_int_option(spgr_exclude, "spgr-exclude")
@@ -973,7 +987,9 @@ def main(
             'omp_nthreads': omp_nthreads,
             'skip_existing': skip_existing,
             'stop_on_error': stop_on_error,
-            'rerun_from_step': rerun_from_step,
+            'rerun_from_step': rerun_from_step or ("coregistration" if output_resolution is not None else None),
+            'dmri.preprocessing.coregistration.output_resolution': output_resolution,
+            'dmri.preprocessing.output_resolution_override': True if output_resolution is not None else None,
             'log_level': log_level,
             'debug': debug,
             'jobs': jobs,
@@ -1025,6 +1041,8 @@ def main(
 
         if analysis_level is None:
             analysis_level = 'participant'
+        if output_resolution is not None and str(pipeline_name).lower() != "dmri":
+            raise typer.BadParameter("requires the dmri pipeline", param_hint="--output-resolution")
         
         # Validate required arguments
         validate_required_arguments(config)

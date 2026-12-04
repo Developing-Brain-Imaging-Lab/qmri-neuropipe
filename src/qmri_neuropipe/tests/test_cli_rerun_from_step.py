@@ -132,3 +132,31 @@ def test_explicit_run_subcommand_remains_available(tmp_path: Path):
 
     assert result.exit_code == 0, result.output
     assert "Dry run complete" in result.output
+
+
+def test_output_resolution_cli_overrides_yaml(tmp_path, monkeypatch):
+    import qmri_neuropipe.cli as cli
+
+    bids_dir = tmp_path / "bids"
+    bids_dir.mkdir()
+    yaml_path = tmp_path / "config.yaml"
+    yaml_path.write_text(
+        f"bids_dir: {bids_dir}\noutput_dir: {tmp_path / 'out'}\n"
+        "dmri:\n  preprocessing:\n    coregistration:\n"
+        "      enabled: true\n      output_resolution: anatomical\n"
+    )
+    configurations = []
+    merge = cli.merge_cli_and_config
+
+    def capture(config_file, cli_args):
+        config = merge(config_file, cli_args)
+        configurations.append(config)
+        return config
+
+    monkeypatch.setattr(cli, "merge_cli_and_config", capture)
+    result = CliRunner().invoke(
+        app, ["--config", str(yaml_path), "--output-resolution", "1.5", "--dry-run"]
+    )
+    assert result.exit_code == 0, result.output
+    assert configurations[0].get("dmri.preprocessing.coregistration.output_resolution") == 1.5
+    assert configurations[0].get("rerun_from_step") == "coregistration"

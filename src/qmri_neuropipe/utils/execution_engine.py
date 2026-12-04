@@ -599,6 +599,8 @@ class ExecutionEngine:
                     actual_modality = "T2w"
             
             if not target_img:
+                if self.config.get("dmri.preprocessing.output_resolution_override", False):
+                    raise ValueError("--output-resolution requires a usable anatomical coregistration reference.")
                 self.logger.warning(
                     "Skipping CoregistrationStep: reference_image=%s was requested, "
                     "but no usable anatomical reference was loaded (T1w=%d, T2w=%d).",
@@ -625,9 +627,9 @@ class ExecutionEngine:
             out_res = coreg_opts.get(
                 "output_resolution",
                 coreg_cfg.get("output_resolution", "anatomical")
-            ).lower()
+            )
             
-            if coreg_enabled and out_res == "anatomical":
+            if coreg_enabled and str(out_res).lower() == "anatomical":
                 step_kwargs["structural_mask"] = self._find_structural_mask(context)
         
         return step_kwargs

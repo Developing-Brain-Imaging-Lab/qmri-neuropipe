@@ -737,13 +737,21 @@ class PreprocessingWorkflow(BaseWorkflow):
     def _add_coregistration_step(self, dmri_cfg: dict, context: dict):
         """Add coregistration step if enabled."""
         tortoise_enabled, tortoise_cfg = _resolve_tortoise_v4_config(dmri_cfg)
+        override = dmri_cfg.get("output_resolution_override")
         if tortoise_enabled and _tortoise_coregistration_enabled(tortoise_cfg):
+            if override:
+                raise ValueError(
+                    "--output-resolution targets pipeline coregistration. When TORTOISE owns anatomical "
+                    "alignment, configure tortoise_v4.output_res in the YAML."
+                )
             self.logger.info("TORTOISEV4 owns anatomical alignment; skipping pipeline CoregistrationStep")
             return
         coreg_cfg = dmri_cfg.get('coregistration', {})
         do_coreg = coreg_cfg.get('enabled')
         if do_coreg is None:
             do_coreg = self.config.get("do_coregistration", False)
+        if override and not do_coreg:
+            raise ValueError("--output-resolution requires dmri.preprocessing.coregistration.enabled: true.")
 
         if do_coreg:
             method = coreg_cfg.get('method') or self.config.get("coreg_method", "ants")
