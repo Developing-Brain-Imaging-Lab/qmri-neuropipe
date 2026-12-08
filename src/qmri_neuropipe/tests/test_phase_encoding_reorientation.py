@@ -267,3 +267,25 @@ def test_signed_phase_encoding_axis_and_explicit_direction_precedence(tmp_path):
     assert infer_fsl_phase_encoding_direction(json_path=sidecar) == "j-"
     sidecar.write_text(json.dumps({"PhaseEncodingAxis": "j-", "PhaseEncodingDirection": "i"}))
     assert infer_fsl_phase_encoding_direction(json_path=sidecar) == "i"
+
+
+def test_reorient_rebuilds_cached_image_with_missing_bvals_after_filtering(tmp_path):
+    img = tmp_path / "sub-01_dwi.nii.gz"
+    bval = tmp_path / "sub-01_dwi.bval"
+    bvec = tmp_path / "sub-01_dwi.bvec"
+    dwi = DWIFile({"sub": "01", "suffix": "dwi"}, img, bval=bval, bvec=bvec)
+    step = DMRIReorientStep({"skip_existing": True})
+    work = tmp_path / "work"
+    nib.save(nib.Nifti1Image(np.zeros((2, 2, 2, 3)), np.eye(4)), img)
+    bval.write_text("0 1000 1000\n")
+    bvec.write_text("0 1 0\n0 0 1\n0 0 0\n")
+    original = step.run(dwi, work)
+    original.bval.unlink()
+
+    nib.save(nib.Nifti1Image(np.zeros((2, 2, 2, 2)), np.eye(4)), img)
+    bval.write_text("0 1000\n")
+    bvec.write_text("0 1\n0 0\n0 0\n")
+    result = step.run(dwi, work)
+    assert nib.load(result.img).shape == (2, 2, 2, 2)
+    np.testing.assert_array_equal(np.loadtxt(result.bval), [0, 1000])
+    assert np.loadtxt(result.bvec).shape == (3, 2)

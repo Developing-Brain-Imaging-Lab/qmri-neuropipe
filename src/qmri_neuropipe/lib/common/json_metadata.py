@@ -70,7 +70,7 @@ def copy_json_with_metadata(src_json: Optional[Path | dict], dst_json: Path) -> 
         if key in src_payload:
             merged[key] = src_payload[key]
 
-    with dst_json.open("w") as f:
-        json.dump(merged, f, indent=2)
-        f.write("\n")
+    content = json.dumps(merged, indent=2) + "\n"
+    if not dst_json.exists() or dst_json.read_text() != content:
+        dst_json.write_text(content)
     return dst_json

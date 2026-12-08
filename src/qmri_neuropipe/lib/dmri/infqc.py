@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import csv
+import json
+from dataclasses import replace
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 
 from ...core import BaseProcessingStep, ValidationError
+from ...core.caching import reuse_enabled
 from ...core.utils import get_nifti_stem
 from .outliers import OutlierRemovalStep
 
@@ -92,17 +96,76 @@ class InfQCStep(BaseProcessingStep):
         self.batch_size = batch_size
         self.remove = remove
 
+    @staticmethod
+    def _file_signature(path: Path) -> list:
+        stat = path.stat()
+        return [str(path.resolve()), stat.st_size, stat.st_mtime_ns]
+
+    def _reuse(self, cache, output, signature, dwi, context) -> bool:
+        try:
+            saved = json.loads(cache.read_text())
+            if saved["inputs"] != signature or saved["report"] != self._file_signature(output):
+                return False
+            files = saved["filtered"]
+            if files:
+                paths = {key: Path(value[0]) for key, value in files.items()}
+                if any(self._file_signature(path) != files[key] for key, path in paths.items()):
+                    return False
+                context["current_image"] = replace(dwi, **paths)
+                context["outlier_stats"] = saved["stats"]
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            return False
+        self.logger.info("Skipping infQC (cached outputs): %s", output)
+        return True
+
+    def _save_cache(self, cache, output, signature, filtered, stats=None):
+        record = {
+            "inputs": signature,
+            "report": self._file_signature(output),
+            "filtered": filtered,
+            "stats": stats,
+        }
+        with NamedTemporaryFile(mode="w", dir=cache.parent, delete=False) as stream:
+            temp = Path(stream.name)
+            try:
+                json.dump(record, stream)
+                stream.close()
+                temp.replace(cache)
+            finally:
+                temp.unlink(missing_ok=True)
+
     def run(self, context: dict, output_dir: Path, **kwargs) -> dict:
         dwi = context["current_image"]
+        output = Path(self.config.output_dir) / f"sub-{context['subject']}"
+        if context.get("session"):
+            output /= f"ses-{context['session']}"
+        output = output / "dwi" / "qc" / f"{get_nifti_stem(dwi.img)}_infqc.tsv"
+        cache = output.with_suffix(".json")
+        fields = ("img", "bval", "bvec", "Delta", "delta")
+        signature = {
+            "version": 1,
+            "inputs": {
+                field: self._file_signature(path)
+                for field in fields if (path := getattr(dwi, field)) is not None
+            },
+            "model": [
+                self._file_signature(path)
+                for path in sorted(self.model_path.rglob("*")) if path.is_file()
+            ],
+            "threshold": self.threshold,
+            "remove": self.remove,
+            "batch_size": self.batch_size,
+            "work_dir": str(Path(output_dir).resolve()) if self.remove else None,
+        }
+        if reuse_enabled(self.config, explicit_force=kwargs.get("force", False), default=True):
+            if self._reuse(cache, output, signature, dwi, context):
+                return context
+
         scores = score_volumes(dwi.img, self.model_path, self.batch_size)
         bvals = np.loadtxt(dwi.bval, ndmin=1).ravel()
         if len(scores) != len(bvals):
             raise ValidationError(f"infQC score count differs from b-value count for {dwi.img}")
         flagged = scores > self.threshold
-        output = Path(self.config.output_dir) / f"sub-{context['subject']}"
-        if context.get("session"):
-            output /= f"ses-{context['session']}"
-        output = output / "dwi" / "qc" / f"{get_nifti_stem(dwi.img)}_infqc.tsv"
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("w", newline="") as stream:
             writer = csv.writer(stream, delimiter="\t")
@@ -111,6 +174,7 @@ class InfQCStep(BaseProcessingStep):
                 writer.writerow([index, bval, float(score), int(flag), self.threshold, self.model_path])
         self.logger.info("infQC flagged %d/%d volumes. Scores: %s", flagged.sum(), len(scores), output)
         if not self.remove or not flagged.any():
+            self._save_cache(cache, output, signature, {})
             return context
         if not np.any((bvals < 50) & ~flagged):
             raise ValidationError(f"infQC exclusion would leave no b=0 volumes in {dwi.img}. Review {output}.")
@@ -128,4 +192,9 @@ class InfQCStep(BaseProcessingStep):
         for name in ("Delta", "delta"):
             if getattr(dwi, name) and not getattr(cleaned, name):
                 raise RuntimeError(f"infQC could not save filtered {name} timings for {dwi.img}")
+        filtered = {
+            field: self._file_signature(path)
+            for field in fields if (path := getattr(cleaned, field)) is not None
+        }
+        self._save_cache(cache, output, signature, filtered, result.get("outlier_stats"))
         return result

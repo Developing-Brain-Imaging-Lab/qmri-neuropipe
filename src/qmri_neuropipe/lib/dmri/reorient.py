@@ -146,14 +146,23 @@ class DMRIReorientStep(BaseProcessingStep):
         out_bvec_path = out_path.with_suffix("").with_suffix(".bvec")
         out_bval_path = out_path.with_suffix("").with_suffix(".bval")
         
-        # If output exists and skip_existing, assume done
+        source_image = nib.load(str(input_image.img))
+        sources = [path for path in (input_image.img, in_bval, in_bvec) if path is not None]
+        outputs = [out_path]
+        outputs.extend(path for source, path in ((in_bval, out_bval_path), (in_bvec, out_bvec_path)) if source is not None)
+
+        # Reuse only a complete cache for the current volume series.
         if reuse_enabled(
             self.config,
             explicit_force=kwargs.get("force", False),
             force_keys=(),
-        ) and all_outputs_exist((out_path, out_bvec_path)):
+        ) and all_outputs_exist(outputs):
              try:
+                 if any(path.stat().st_mtime_ns > out_path.stat().st_mtime_ns for path in sources):
+                     raise ValueError("the source DWI or its gradients changed")
                  cached_image = nib.load(out_path)
+                 if cached_image.shape[3:] != source_image.shape[3:]:
+                     raise ValueError("the source DWI volume count changed")
                  cached_orientation = "".join(nib.aff2axcodes(cached_image.affine))
                  if cached_orientation != self.target_orientation:
                      raise ValueError(
@@ -182,7 +191,6 @@ class DMRIReorientStep(BaseProcessingStep):
                  self._update_output_phase_encoding(input_image, result)
                  return result
         
-        source_image = nib.load(str(input_image.img))
         reoriented_image = reorient_image_to_orientation(
             source_image,
             self.target_orientation,
@@ -299,7 +307,9 @@ class DMRIReorientStep(BaseProcessingStep):
                 f"{slice_direction} -> {transformed_slice_direction}"
             )
 
-        target_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        content = json.dumps(payload, indent=2) + "\n"
+        if not target_json.exists() or target_json.read_text(encoding="utf-8") != content:
+            target_json.write_text(content, encoding="utf-8")
         target.json = target_json
 
     def _update_context_phase_encoding(

@@ -311,9 +311,11 @@ cropping or zero padding on the native voxel axes to produce the model's
 `sub-*/[ses-*/]dwi/qc/*_infqc.tsv`. A score strictly above the threshold is
 flagged. Set `remove: true` to exclude flagged volumes and their corresponding
 gradient and timing entries before further processing. A series that would
-lose all its b=0 volumes requires review. For existing derivatives or changes
-to the checkpoint, threshold, or removal setting, use
-`--rerun-from-step infqc` with the updated configuration.
+lose all its b=0 volumes requires review. With `skip_existing: true`, infQC
+reuses verified reports and any filtered DWI outputs when its inputs, model,
+and settings match. Older reports without cache metadata are regenerated
+the next time the step runs. To bypass the infQC cache or refresh an already
+published preprocessing result, use `--rerun-from-step infqc`.
 
 For a new cohort, start with score-only QC and compare against a manually
 rated subset to calibrate the threshold. If calibration is insufficient,

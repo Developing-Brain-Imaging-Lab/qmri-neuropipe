@@ -719,6 +719,26 @@ def check_gpu_availability() -> bool:
             return False
     return False
 
+def eddy_cache_issue(in_file, out_file, *, topup_base=None, dependencies=()):
+    """Return the reason Eddy cannot reuse an existing result, if any."""
+    if not out_file.is_file():
+        return "corrected image is missing"
+    out_bvec = out_file.with_suffix("").with_suffix(".bvec")
+    if not eddy_gradients_verified(out_bvec, in_file.bval):
+        return "original rotated gradients are missing or do not match the output b-vectors"
+    sources = [in_file.img, in_file.bval, in_file.bvec, in_file.json, *dependencies]
+    if topup_base:
+        sources.extend(Path(f"{topup_base}{suffix}") for suffix in ("_fieldcoef.nii.gz", "_movpar.txt"))
+    output_time = out_file.stat().st_mtime_ns
+    for source in sources:
+        if source is None:
+            continue
+        path = Path(source)
+        if not path.is_file() or path.stat().st_mtime_ns > output_time:
+            return f"dependency is missing or newer: {path}"
+    return None
+
+
 def eddy(
     in_file: DWIFile,
     out_file: Path,
@@ -742,17 +762,10 @@ def eddy(
     out_base = out_p.with_suffix("").with_suffix("")  # remove .nii.gz or .nii
     out_bvec = out_base.with_suffix(".bvec")
     
-    dependencies = [in_file.img, in_file.bval, in_file.bvec, in_file.json, acqp, index, external_field]
-    if topup_base:
-        dependencies.append(Path(f"{topup_base}_fieldcoef.nii.gz"))
-    if (
-        not force and out_p.exists()
-        and eddy_gradients_verified(out_bvec, in_file.bval)
-        and all(
-            not path or (Path(path).is_file() and Path(path).stat().st_mtime_ns <= out_p.stat().st_mtime_ns)
-            for path in dependencies
-        )
-    ):
+    if not force and eddy_cache_issue(
+        in_file, out_p, topup_base=topup_base,
+        dependencies=(acqp, index, external_field, json_file),
+    ) is None:
         return DWIFile(
             entities=in_file.entities,
             img=out_p,

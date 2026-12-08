@@ -1,3 +1,4 @@
+from rich.text import Text
 from typer.testing import CliRunner
 
 from qmri_neuropipe import tools
@@ -65,4 +66,5 @@ def test_fit_commands_expose_supported_solver_selection():
     for command, option in option_by_command.items():
         result = runner.invoke(tools.app, [command, "--help"])
         assert result.exit_code == 0, f"{command}: {result.stdout}"
-        assert option in result.stdout, command
+        # Rich may insert styles between the two hyphens of a flag in CI.
+        assert option in Text.from_ansi(result.stdout).plain, command

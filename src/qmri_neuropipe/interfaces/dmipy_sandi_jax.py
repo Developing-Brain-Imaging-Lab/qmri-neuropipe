@@ -302,15 +302,20 @@ def fit_sandi_jax(
     del grid_signals_host
     grid_sq = jnp.sum(grid_signals * grid_signals, axis=1)
 
-    @jax.jit
-    def initialize(data_batch):
-        data_sq = jnp.sum(data_batch * data_batch, axis=1)
-        cross = data_batch @ grid_signals.T
-        mse = (
-            data_sq[:, None] + grid_sq[None, :] - 2.0 * cross
-        ) / n_measurements
-        return grid_initials[jnp.argmin(mse, axis=1)]
+    def build_initializer(signals, squared_signals, initial_parameters):
+        @jax.jit
+        def initialize(data_batch):
+            data_sq = jnp.sum(data_batch * data_batch, axis=1)
+            cross = data_batch @ signals.T
+            mse = (
+                data_sq[:, None] + squared_signals[None, :] - 2.0 * cross
+            ) / n_measurements
+            return initial_parameters[jnp.argmin(mse, axis=1)]
 
+        return initialize
+
+    # Let the JIT closure own its captured arrays until initialization finishes.
+    initialize = build_initializer(grid_signals, grid_sq, grid_initials)
     x0_all = initialize_in_batches(initialize, valid_data, batch_size)
     del initialize, grid_signals, grid_sq, grid_initials
 

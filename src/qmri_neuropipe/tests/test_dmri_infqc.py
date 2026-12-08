@@ -44,16 +44,30 @@ def test_infqc_runs_before_merge_and_keeps_gradients_aligned(tmp_path, monkeypat
         rows = list(csv.DictReader(stream, delimiter="\t"))
     assert [row["flagged"] for row in rows] == ["0", "1", "0"]
     cleaned = result["current_image"]
+
+    def unexpected_inference(*args):
+        pytest.fail("infQC reran despite complete cached outputs")
+
+    monkeypatch.setattr(infqc, "score_volumes", unexpected_inference)
+    context["current_image"] = dwi
+    assert step.run(context, tmp_path / "work")["current_image"].img == cleaned.img
+
     if remove:
         np.testing.assert_array_equal(nib.load(cleaned.img).get_fdata(), data[..., [0, 2]])
         np.testing.assert_array_equal(np.loadtxt(cleaned.bval), [0, 2000])
         np.testing.assert_array_equal(np.loadtxt(cleaned.bvec), [[0, 0], [0, 1], [0, 0]])
         context["current_image"] = dwi
+        cleaned.bvec.unlink()
         monkeypatch.setattr(infqc, "score_volumes", lambda *_: np.array([0.9, 0.1, 0.1]))
         with pytest.raises(ValidationError, match="no b=0"):
             step.run(context, tmp_path / "work")
     else:
         assert cleaned is dwi
+        step.threshold = 0.95
+        monkeypatch.setattr(infqc, "score_volumes", lambda *_: np.array([0.5, 0.9, 0.1]))
+        step.run(context, tmp_path / "work")
+        with report.open() as stream:
+            assert all(row["flagged"] == "0" for row in csv.DictReader(stream, delimiter="\t"))
 
 
 def test_infqc_prepares_native_axes_with_centered_padding():

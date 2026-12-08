@@ -1,6 +1,5 @@
 from __future__ import annotations
 from pathlib import Path
-from collections import defaultdict
 from typing import Optional, Tuple, Iterable, Any
 import json
 import tempfile

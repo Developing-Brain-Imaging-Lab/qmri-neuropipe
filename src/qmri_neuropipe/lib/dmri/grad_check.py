@@ -40,6 +40,21 @@ class GradientCheckStep(BaseProcessingStep):
     def validate_outputs(self, result) -> None:
         pass
 
+    @staticmethod
+    def _reuse_gradients(input_img, out_bvec, out_bval, force):
+        sources = (input_img.img, input_img.bvec, input_img.bval)
+        if any(path is None or not path.is_file() for path in sources):
+            raise ProcessingError(
+                f"Gradient check requires a DWI and both gradient sidecars for {input_img.img}; "
+                f"bvec={input_img.bvec}, bval={input_img.bval}."
+            )
+        return (
+            not force
+            and out_bvec.is_file() and out_bval.is_file()
+            and min(out_bvec.stat().st_mtime_ns, out_bval.stat().st_mtime_ns)
+            >= max(path.stat().st_mtime_ns for path in sources)
+        )
+
     def run(self, first_arg, output_dir: Path, **kwargs) -> Any:
         """
         Run gradient check.
@@ -72,7 +87,7 @@ class GradientCheckStep(BaseProcessingStep):
                 out_bval = base_name.with_suffix(".bval")
                 
                 # Check existing
-                if out_bvec.exists() and out_bval.exists() and not kwargs.get('force', False):
+                if self._reuse_gradients(input_img, out_bvec, out_bval, kwargs.get('force', False)):
                     self.logger.info(f"Skipping GradientCheck for {input_img.img.name} (Outputs exist)")
                     result_img = DWIFile(
                         entities=input_img.entities, img=input_img.img, json=input_img.json, bval=out_bval, bvec=out_bvec,
@@ -88,7 +103,7 @@ class GradientCheckStep(BaseProcessingStep):
                             in_bval=input_img.bval,
                             export_grad_fsl=(out_bvec, out_bval),
                             nthreads=nthreads,
-                            force=bool(kwargs.get('force', False))
+                            force=True
                         )
                     except Exception as e:
                         raise ProcessingError(f"Gradient check failed for {input_img.img.name}: {e}") from e
@@ -120,7 +135,7 @@ class GradientCheckStep(BaseProcessingStep):
             out_bvec = base_name.with_suffix(".bvec")
             out_bval = base_name.with_suffix(".bval")
 
-            if out_bvec.exists() and out_bval.exists() and not kwargs.get('force', False):
+            if self._reuse_gradients(input_img, out_bvec, out_bval, kwargs.get('force', False)):
                 self.logger.info(f"Skipping GradientCheckStep (Outputs exist)")
                 return DWIFile(
                     entities=input_img.entities, img=input_img.img, json=input_img.json, bval=out_bval, bvec=out_bvec,
@@ -136,7 +151,7 @@ class GradientCheckStep(BaseProcessingStep):
                     in_bval=input_img.bval,
                     export_grad_fsl=(out_bvec, out_bval),
                     nthreads=nthreads,
-                    force=bool(kwargs.get('force', False))
+                    force=True
                 )
             except Exception as e:
                 raise ProcessingError(f"Gradient check failed: {e}") from e

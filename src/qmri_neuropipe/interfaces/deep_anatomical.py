@@ -2,7 +2,6 @@
 
 No model packages are imported into qmri-neuropipe's Python environment.
 """
-from pathlib import Path
 import os
 import shlex
 import shutil

@@ -58,6 +58,19 @@ def test_apptainer_runtime_test_is_lightweight_and_host_independent():
     assert "import jax" not in runtime_test
     assert "load_checkpoint" not in runtime_test
 
+    assert "from fireants." not in runtime_test
+    assert "import torch" not in runtime_test
+
+
+def test_apptainer_checks_fireants_imports_and_cuda_wheel_during_build():
+    definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
+    post = definition.split("%post\n", maxsplit=1)[1].split("\n%", maxsplit=1)[0]
+
+    assert "from fireants.io import BatchedImages, Image" in post
+    assert "from fireants.registration.affine import AffineRegistration" in post
+    assert "from fireants.registration.greedy import GreedyRegistration" in post
+    assert "assert torch.version.cuda is not None, 'FireANTs" in post
+
 
 def test_tractseg_extra_supplies_undeclared_pytorch_dependency():
     project = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")

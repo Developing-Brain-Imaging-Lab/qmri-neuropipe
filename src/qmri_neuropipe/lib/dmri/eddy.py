@@ -22,6 +22,7 @@ from ...core import BaseProcessingStep, ValidationError, ProcessingError
 from ...core.types import ImageFile, DWIFile, ImageLike
 from ...interfaces import fsl
 from ...io.bids import build_bids_name
+from ..common.json_metadata import copy_json_with_metadata
 from ..common.spatial_transforms import write_transform_chain_to_sidecar
 from .b0_reference import select_optimal_b0
 
@@ -168,21 +169,42 @@ class EddyCorrectionStep(BaseProcessingStep):
         out_base = output_img.with_suffix("").with_suffix("")
         out_bvec = out_base.with_suffix(".bvec")
         
-        outputs_exist = (
-            self.method == "eddy"
-            and not (context and context.get("topup_map"))
-            and self.check_output_validity(output_img)
-            and input_img.img.stat().st_mtime <= output_img.stat().st_mtime
-            and fsl.eddy_gradients_verified(out_bvec, input_img.bval)
-        )
+        topup_base = kwargs.pop("topup_base", None)
+        acqp = kwargs.pop("acqp", None)
+        index = kwargs.pop("index", None)
+        if context is not None:
+            # Retrieve topup_base from map if available
+            topup_map = context.get("topup_map", {})
+            # Try exact match or string match
+            if input_img.img in topup_map:
+                topup_base = topup_map[input_img.img]
+            elif str(input_img.img) in topup_map:
+                topup_base = topup_map[str(input_img.img)]
+            elif not topup_map and not context.get("topup_groups"):
+                topup_base = context.get("topup_base", topup_base)
+
+            acqp = context.get("acqp", acqp)
+            index = context.get("index", index)
             
-        if outputs_exist and not kwargs.get('force', False):
+        output_json = out_base.with_suffix(".json")
+        if self.method == "eddy" and not kwargs.get("force", False):
+            cache_issue = fsl.eddy_cache_issue(
+                input_img, output_img, topup_base=topup_base,
+                dependencies=(acqp, index, kwargs.get("external_field"), kwargs.get("json_file")),
+            )
+            if cache_issue:
+                self.logger.info("Eddy cache unavailable: %s", cache_issue)
+            outputs_exist = cache_issue is None and self.check_output_validity(output_img)
+        else:
+            outputs_exist = False
+
+        if outputs_exist:
              self.logger.info(f"Skipping Eddy correction (Output exists: {output_img.name})")
 
              result_img = DWIFile(
                 entities=input_img.entities,
                 img=output_img,
-                json=input_img.json,
+                json=output_json if output_json.is_file() else input_img.json,
                 bval=input_img.bval,
                 bvec=out_bvec,
                 Delta=getattr(input_img, "Delta", None),
@@ -219,11 +241,7 @@ class EddyCorrectionStep(BaseProcessingStep):
              else:
                 return result_img
 
-        # Run denoising based on method
         self.logger.info(f"Running {self.method} eddy current correction...")
-        topup_base = kwargs.pop("topup_base", None)
-        acqp = kwargs.pop("acqp", None)
-        index = kwargs.pop("index", None)
         extra_opts = kwargs.pop("extra_opts", {})
         extra_opts = dict(extra_opts or {})
 
@@ -269,19 +287,6 @@ class EddyCorrectionStep(BaseProcessingStep):
                 context['motion_reference'] = b0_selection.pair_average_image
 
         if context is not None:
-            # Retrieve topup_base from map if available
-            topup_map = context.get("topup_map", {})
-            # Try exact match or string match
-            if input_img.img in topup_map:
-                topup_base = topup_map[input_img.img]
-            elif str(input_img.img) in topup_map:
-                topup_base = topup_map[str(input_img.img)]
-            elif not topup_map and not context.get("topup_groups"):
-                topup_base = context.get("topup_base", topup_base)
-
-            acqp = context.get("acqp", acqp)
-            index = context.get("index", index)
-            
             # Ensure mask exists for eddy and subsequent QC
             if not mask:
                 mask = context.get("current_mask")
@@ -458,6 +463,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                
         # ecc is a DWIFile
         result_img = ecc
+        result_img.json = copy_json_with_metadata(input_img.json, output_json)
 
         
         # ---- Return shape depends on input shape ----

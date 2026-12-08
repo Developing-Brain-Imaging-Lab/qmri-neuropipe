@@ -136,3 +136,41 @@ def test_eddy_recovers_acquired_synb0_row_when_dwi_metadata_is_missing(tmp_path,
     datain.write_text("0 -1 0 0.071\n0 1 0 0.071\n")
     with pytest.raises(RuntimeError, match="Check PhaseEncodingDirection"):
         fsl.eddy(dwi, corrected, mask=img, topup_base=str(base), cuda=False, force=True)
+
+
+def test_eddy_reuses_cache_with_current_topup_before_mask_generation(tmp_path, monkeypatch):
+    import logging
+    import os
+
+    from qmri_neuropipe.core.config import PipelineConfig
+    from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
+
+    img, sidecar = _image(tmp_path, "sub-01_dwi", "j")
+    bval = tmp_path / "input.bval"
+    bvec = tmp_path / "input.bvec"
+    bval.write_text("0 1000\n")
+    bvec.write_text("0 1\n0 0\n0 0\n")
+    dwi = DWIFile({"sub": "01", "suffix": "dwi"}, img, sidecar, bval, bvec)
+    base = tmp_path / "topup_group0"
+    field = tmp_path / "topup_group0_fieldcoef.nii.gz"
+    field.touch()
+    (tmp_path / "topup_group0_movpar.txt").touch()
+    config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path)
+    step = EddyCorrectionStep(config, logging.getLogger(__name__), None, method="eddy")
+    folder = step.get_step_output_dir(tmp_path)
+    corrected, _ = _image(folder, "sub-01_desc-eddycorrected_dwi", "j")
+    (folder / "sub-01_desc-eddycorrected_dwi.bvec").write_text(bvec.read_text())
+    (folder / "sub-01_desc-eddycorrected_dwi.eddy_rotated_bvecs").write_text(bvec.read_text())
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Eddy or mask generation ran despite a complete cache")
+
+    monkeypatch.setattr(step, "check_output_validity", lambda _: True)
+    monkeypatch.setattr(fsl, "eddy", unexpected)
+    monkeypatch.setattr(fsl, "bet", unexpected)
+    context = {"current_image": dwi, "topup_map": {img: str(base)}, "current_mask": img}
+    assert step.run(context, tmp_path)["current_image"].img == corrected
+
+    newer = corrected.stat().st_mtime_ns + 1_000_000_000
+    os.utime(field, ns=(newer, newer))
+    assert "fieldcoef" in fsl.eddy_cache_issue(dwi, corrected, topup_base=base)
