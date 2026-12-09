@@ -8,8 +8,8 @@ with progress tracking, error handling, and state management.
 from pathlib import Path
 from typing import Optional, Dict, List, Any, Callable
 import logging
-import time
 from ..core.step_control import get_rerun_from_step, step_force_active
+from ..core.types import DWIFile, ImageFile
 from ..lib.common.spatial_transforms import normalize_transform_chain, append_transform
 
 
@@ -73,7 +73,7 @@ class ExecutionEngine:
         current_dwis = context.get("dwi_files", [])
         current_masks = context.get("masks", [None] * len(current_dwis))
         native_ref_map = context.setdefault("gnl_native_reference_map", {})
-        transform_map = context.setdefault("gnl_transform_map", {})
+        context.setdefault("gnl_transform_map", {})
         for dwi in current_dwis:
             if getattr(dwi, "img", None):
                 native_ref_map.setdefault(dwi.img, dwi)
@@ -85,8 +85,7 @@ class ExecutionEngine:
         # Execute each step
         rerun_from_step = get_rerun_from_step(self.config, "dmri.preprocessing", "preprocessing")
         force_from_step_active = False
-        for step_idx, step in enumerate(steps):
-            step_name = step.__class__.__name__
+        for step in steps:
             force_from_step_active = step_force_active(force_from_step_active, step, rerun_from_step)
             
             if isinstance(step, GLOBAL_STEPS):
@@ -342,10 +341,12 @@ class ExecutionEngine:
             img_ctx['gnl_spatial_transform'] = normalize_transform_chain(
                 transform_map.get(image_key) or transform_map.get(image_key_str)
             )
-            img_ctx['gnl_map'] = (
+            prior_gnl_map = (
                 gnl_map_by_image.get(image_key)
                 or gnl_map_by_image.get(image_key_str)
+                or (context.get("gnl_map") if len(current_dwis) == 1 else None)
             )
+            img_ctx['gnl_map'] = prior_gnl_map
             img_ctx['_execution_output_dir'] = output_dir
             
             if dwi.img in topup_map:
@@ -362,7 +363,6 @@ class ExecutionEngine:
             
             # Run step
             try:
-                start_time = time.time()
                 self.logger.info(
                     "Input to %s: %s",
                     step_name,
@@ -372,7 +372,6 @@ class ExecutionEngine:
                 if force_from_step:
                     self.logger.info(f"Forcing {step_name} because rerun_from_step has been reached.")
                 result = step(img_ctx, output_dir=output_dir, force=force_run, **step_kwargs)
-                duration = time.time() - start_time
 
                 if isinstance(result, dict):
                     for map_name in ("gnl_source_map", "gnl_native_reference_map", "gnl_transform_map"):
@@ -381,19 +380,19 @@ class ExecutionEngine:
                             context.setdefault(map_name, {}).update(result_map)
                 
                 # Extract outputs
-                out_dwi = result.get("current_image") if isinstance(result, dict) else result
+                out_dwi = result.get("current_image", dwi) if isinstance(result, dict) else result
                 out_mask = result.get("current_mask") if isinstance(result, dict) else None
+                if not isinstance(out_dwi, ImageFile):
+                    raise TypeError(f"{step_name} did not return an image")
                 
                 # Ensure mask is ImageFile if it's a Path
                 if out_mask is not None and isinstance(out_mask, Path):
-                    from qmri_neuropipe.core.types import ImageFile
                     out_mask = ImageFile(
                         img=out_mask,
                         entities=dict(out_dwi.entities, suffix="mask")
                     )
 
                 # Preserve DWIFile metadata even if a step returns ImageFile
-                from qmri_neuropipe.core.types import DWIFile, ImageFile
                 if isinstance(out_dwi, ImageFile) and not isinstance(out_dwi, DWIFile) and isinstance(dwi, DWIFile):
                     result_bval = result.get("bval") if isinstance(result, dict) else None
                     result_bvec = result.get("bvec") if isinstance(result, dict) else None
@@ -413,13 +412,6 @@ class ExecutionEngine:
                     if getattr(out_dwi, "json", None) is None and dwi.json is not None:
                         out_dwi.json = dwi.json
 
-                new_dwis.append(out_dwi)
-                new_masks.append(out_mask if out_mask is not None else mask)
-                prior_gnl_map = (
-                    context.get("gnl_map_by_image", {}).get(image_key)
-                    or context.get("gnl_map_by_image", {}).get(image_key_str)
-                    or context.get("gnl_map")
-                )
                 if getattr(out_dwi, "img", None):
                     out_key = out_dwi.img
                     out_key_str = str(out_key)
@@ -439,23 +431,19 @@ class ExecutionEngine:
                         context["gnl_transform_map"][out_key] = chained_transform
                         context["gnl_transform_map"][out_key_str] = chained_transform
 
-                    if isinstance(result, dict) and "gnl_map" in result:
-                        context.setdefault("gnl_map_by_image", {})[out_key] = result["gnl_map"]
-                        context["gnl_map_by_image"][out_key_str] = result["gnl_map"]
-                    else:
-                        carried_gnl = (
-                            context.get("gnl_map_by_image", {}).get(image_key)
-                            or context.get("gnl_map_by_image", {}).get(image_key_str)
-                            or context.get("gnl_map")
-                        )
-                        context.setdefault("gnl_map_by_image", {})[out_key] = carried_gnl
-                        context["gnl_map_by_image"][out_key_str] = carried_gnl
+                    out_gnl_map = (
+                        result.get("gnl_map", prior_gnl_map)
+                        if isinstance(result, dict)
+                        else prior_gnl_map
+                    )
+                    context.setdefault("gnl_map_by_image", {})[out_key] = out_gnl_map
+                    context["gnl_map_by_image"][out_key_str] = out_gnl_map
                 
                 # Update QC metrics registry
                 self._update_qc_metrics(context, result, out_dwi)
                 
                 # Collect GNL maps
-                if isinstance(result, dict) and "gnl_map" in result:
+                if isinstance(result, dict) and result.get("gnl_map"):
                     if "gnl_maps" not in context:
                         context["gnl_maps"] = []
                     gnl_path = result["gnl_map"]
@@ -490,7 +478,15 @@ class ExecutionEngine:
                 
                 # Save intermediates
                 if self.config.get("save_intermediates", False):
-                    self._save_image_intermediate(output_dir, context, result)
+                    try:
+                        self._save_image_intermediate(output_dir, context, result)
+                    except OSError as e:
+                        if self.config.get("stop_on_error", False):
+                            raise
+                        self.logger.warning(
+                            "Could not save %s intermediate for %s: %s",
+                            step_name, dwi.img.name, e,
+                        )
                 
             except Exception as e:
                 if step_name in {"EddyCorrectionStep", "InfQCStep"} or self.config.get("stop_on_error", False):
@@ -498,6 +494,9 @@ class ExecutionEngine:
                 self.logger.error(f"Step {step_name} failed on {dwi.img.name}: {e}")
                 new_dwis.append(dwi)
                 new_masks.append(mask)
+            else:
+                new_dwis.append(out_dwi)
+                new_masks.append(out_mask if out_mask is not None else mask)
         
         if progress_callback:
             progress_callback(None, advance=True)

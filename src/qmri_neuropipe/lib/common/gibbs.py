@@ -23,6 +23,7 @@ import logging
 
 from ...core import BaseProcessingStep, ValidationError, ProcessingError
 from ...core.types import ImageFile, DWIFile, ImageLike
+from ...core.utils import check_nifti_integrity
 from ...interfaces import dipy, mrtrix
 from ...io.bids import build_bids_name
 from .json_metadata import copy_json_with_metadata
@@ -202,20 +203,15 @@ class GibbsUnringingStep(BaseProcessingStep):
         output_img = output_dir / build_bids_name({**input_img.entities, "desc": new_desc})
         output_json = output_img.with_suffix("").with_suffix(".json")
                
-        # Check if output exists and is valid
-        should_skip = False
-        if output_img.exists() and not kwargs.get('force', False):
-             # Check timestamps
-             in_mtime = input_img.img.stat().st_mtime
-             out_mtime = output_img.stat().st_mtime
-             
-             if in_mtime > out_mtime:
-                 self.logger.info(f"Gibbs input ({input_img.img.name}) is newer than output. Re-running.")
-             else:
-                 self.logger.info(f"Skipping {self.method} gibbs unringing (Output exists and up-to-date: {output_img.name})")
-                 should_skip = True
+        should_skip = (
+            not kwargs.get("force", False)
+            and output_img.is_file()
+            and input_img.img.stat().st_mtime_ns <= output_img.stat().st_mtime_ns
+            and check_nifti_integrity(output_img)
+        )
 
         if should_skip:
+             self.logger.info("Reusing Gibbs-corrected image: %s", output_img.name)
              copy_json_with_metadata(getattr(input_img, "json", None), output_json)
              result_json = output_json if output_json.exists() else getattr(input_img, "json", None)
              if isinstance(input_img, DWIFile):
@@ -256,7 +252,7 @@ class GibbsUnringingStep(BaseProcessingStep):
                 corrected = mrtrix.mrdegibbs(in_file=input_img.img, 
                                              out_file=output_img, 
                                              nthreads=nthreads,
-                                             force=bool(kwargs.get('force', False)))
+                                             force=True)
             else:
                 raise ValueError(f"Unknown denoising method: {self.method}")
         

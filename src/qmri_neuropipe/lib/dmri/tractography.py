@@ -15,8 +15,10 @@ import numpy as np
 import nibabel as nib
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.utils import staged_output
 from ...interfaces import mrtrix, tractseg
 from ...io.bids import build_bids_name
+from .tract_endpoints import orient_profile_bundle
 
 
 def _path(value):
@@ -434,10 +436,13 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
         bundle_dir.mkdir(parents=True, exist_ok=True)
         sample_dir.mkdir(parents=True, exist_ok=True)
         bundles = {}
+        endpoint_specs = {}
         for definition in cfg.pop("bundles", []):
             if isinstance(definition, str):
                 definition = {"name": definition, "source": "tractseg"}
             name = definition["name"]
+            if "profile_endpoints" in definition:
+                endpoint_specs[name] = definition["profile_endpoints"]
             include = [Path(p) for p in definition.get("include", [])]
             if definition.get("source", "roi").lower() == "tractseg":
                 tractseg_mask = self._tractseg_mask(context, name)
@@ -463,18 +468,30 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
         samples = {}
         statistic = cfg.pop("streamline_statistic", "mean")
         profiles = cfg.pop("profiles", {}) or {}
-        profile_rows = []
+        profile_rows = {False: [], True: []}
+        orientation = {}
         for bundle_name, bundle in bundles.items():
             samples[bundle_name] = {}
             profile_bundle = bundle
+            oriented = bundle_name in endpoint_specs and profiles.get("enabled", False)
             if profiles.get("enabled", False):
+                profile_source = bundle
+                if oriented:
+                    profile_source = _bids_path(
+                        sample_dir, context, desc=f"{bundle_name}endpoints",
+                        suffix="tractography", extension=".tck",
+                    )
+                    orientation[bundle_name] = orient_profile_bundle(
+                        bundle, profile_source, endpoint_specs[bundle_name], _path(context.get("current_image")),
+                    )
+                descriptor = "alignedResampled" if oriented else "resampled"
                 profile_bundle = _bids_path(
-                    bundle_dir, context, desc=f"{bundle_name}resampled",
+                    bundle_dir, context, desc=f"{bundle_name}{descriptor}",
                     suffix="tractography", extension=".tck",
                 )
                 mrtrix.tckresample(
-                    bundle, profile_bundle, num_points=int(profiles.get("nodes", 100)),
-                    nthreads=self.nthreads, force=force,
+                    profile_source, profile_bundle, num_points=int(profiles.get("nodes", 100)),
+                    nthreads=self.nthreads, force=force or oriented,
                 )
             if cfg.get("track_density", {}).get("enabled", False):
                 tdi = _bids_path(out_dir, context, desc=bundle_name, suffix="tdi", extension=".nii.gz")
@@ -497,17 +514,18 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
                                  "n_streamlines": int(finite.size), "mean": float(np.mean(finite)),
                                  "median": float(np.median(finite)), "std": float(np.std(finite))})
                 if profiles.get("enabled", False):
+                    descriptor = "alignedProfile" if oriented else "profile"
                     profile_file = _bids_path(
-                        sample_dir, context, desc=f"{bundle_name}{metric_name}profile",
+                        sample_dir, context, desc=f"{bundle_name}{metric_name}{descriptor}",
                         suffix="samples", extension=".tsv",
                     )
                     mrtrix.tcksample(profile_bundle, metric_path, profile_file,
-                                     nthreads=self.nthreads, force=force)
+                                     nthreads=self.nthreads, force=force or oriented)
                     profile_values = np.loadtxt(profile_file, ndmin=2)
                     for node, node_values in enumerate(profile_values.T):
                         node_values = node_values[np.isfinite(node_values)]
                         if node_values.size:
-                            profile_rows.append({
+                            profile_rows[bool(oriented)].append({
                                 "tract": bundle_name, "metric": metric_name, "node": node,
                                 "mean": float(np.mean(node_values)),
                                 "median": float(np.median(node_values)),
@@ -521,15 +539,23 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
                 writer.writeheader()
                 writer.writerows(rows)
             tract_ctx["statistics"] = stats_file
-        if profile_rows:
+        for aligned, records in profile_rows.items():
+            if not records:
+                continue
+            descriptor = "alongtractAligned" if aligned else "alongtract"
             profiles_file = _bids_path(
-                out_dir, context, desc="alongtract", suffix="profiles", extension=".tsv"
+                out_dir, context, desc=descriptor, suffix="profiles", extension=".tsv"
             )
-            with profiles_file.open("w", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=list(profile_rows[0]), delimiter="\t")
-                writer.writeheader()
-                writer.writerows(profile_rows)
-            tract_ctx["profiles"] = profiles_file
+            with staged_output(profiles_file) as staged:
+                with staged.open("w", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(records[0]), delimiter="\t")
+                    writer.writeheader()
+                    writer.writerows(records)
+            if aligned:
+                _write_json_sidecar(profiles_file, {
+                    "NodeCount": int(profiles.get("nodes", 100)), "EndpointOrientation": orientation,
+                })
+            tract_ctx["aligned_profiles" if aligned else "profiles"] = profiles_file
         connectome = cfg.pop("connectome", {}) or {}
         if connectome.get("enabled", False):
             nodes = _path(connectome.get("nodes"))

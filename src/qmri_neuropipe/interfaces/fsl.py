@@ -136,7 +136,6 @@ def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool
         # Standard BET mask naming: <output>_mask.nii.gz 
         # (assuming output has .nii.gz extension)
         # If out_p is "foo.nii.gz", mask is "foo_mask.nii.gz"
-        mask_suffix = "_mask" + "".join(out_p.suffixes)
         # Actually fsl simply inserts _mask before the FIRST extension? 
         # Or before .nii.gz?
         # bet "foo.nii.gz" "bar.nii.gz" -m  -> bar_mask.nii.gz
@@ -155,7 +154,7 @@ def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool
         
     return out_p, None
 
-def flirt(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: Path, omat: Path = None, dof: int = 6, cost: str = "normmi", extra_args: str = "", extra_opts: Optional[Dict[str, Any]] = None):
+def flirt(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: Path, omat: Path = None, dof: int = 6, cost: str = "normmi", extra_args: str = "", extra_opts: Optional[Dict[str, Any]] = None, *, force: bool = False):
     """
     Wrapper for FSL FLIRT.
     """
@@ -169,10 +168,10 @@ def flirt(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: Path,
         omat_p = Path(omat)
         omat_cmd = f"-omat {shlex.quote(str(omat_p))}"
         # Skip only if BOTH exist
-        if out_p.exists() and omat_p.exists():
+        if not force and out_p.exists() and omat_p.exists():
              return out_p, omat_p
              
-    elif out_p.exists():
+    elif not force and out_p.exists():
          # If no omat requested and output exists, skip
          return out_p, None
     
@@ -269,7 +268,7 @@ def split(in_file: ImageLike | Path, out_basename: Path, dimension: str = "t") -
     
     Args:
         in_file: Input 4D file.
-        out_basename: Basename for output files (e.g. /path/to/vol_).
+        out_basename: Basename for output files (e.g. ``/path/to/vol_``).
         dimension: Dimension to split along. Default 't'.
         
     Returns:
@@ -331,11 +330,38 @@ def applywarp(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: P
     return out_p
 
 
+def topup_outputs_current(
+    in_dwis: Iterable[DWIFile],
+    out_base: Path,
+    *,
+    config: Optional[Path | str] = None,
+    field_output: bool = False,
+    acqp: Optional[Path] = None,
+    index: Optional[Path] = None,
+) -> bool:
+    """Check TOPUP artifacts and their original inputs without loading DWI data."""
+    suffixes = ["_movpar.txt", "_fieldcoef.nii.gz"]
+    if field_output:
+        suffixes.append("_field.nii.gz")
+    outputs = [Path(f"{out_base}{suffix}") for suffix in suffixes]
+    datain = Path(f"{out_base}_topup_datain.txt")
+    if not all(path.is_file() and path.stat().st_size for path in [datain, *outputs]):
+        return False
+    oldest = min(path.stat().st_mtime_ns for path in outputs)
+    if oldest < datain.stat().st_mtime_ns:
+        return False
+    inputs = [path for dwi in in_dwis for path in (dwi.img, dwi.json, dwi.bval) if path is not None]
+    inputs.extend(path for path in (acqp, index) if path is not None)
+    if config and Path(config).is_file():
+        inputs.append(Path(config))
+    return all(path.is_file() and path.stat().st_mtime_ns <= oldest for path in inputs)
+
+
 def topup(
     in_dwis: Iterable[DWIFile],
     out_base: Path,
     *,
-    config: Optional[Path] = None,
+    config: Optional[Path | str] = None,
     field_output: bool = False,
     acqp: Optional[Path] = None,
     index: Optional[Path] = None,
@@ -343,9 +369,14 @@ def topup(
     force: bool = False,
 ) -> Path:
     """
-    Run FSL topup using the mean B0 images from a group of reversed PE DWIs.
+    Run FSL TOPUP using b=0 volumes from a group of phase-encoded images.
     """
-    out_base = ensure_dir(out_base)
+    out_base = ensure_dir(out_base, is_file=True)
+    in_dwis = tuple(in_dwis)
+    if not force and topup_outputs_current(
+        in_dwis, out_base, config=config, field_output=field_output, acqp=acqp, index=index,
+    ):
+        return out_base
 
     b0_vols = []
     aff = None
@@ -441,19 +472,6 @@ def topup(
             "Check the reverse-PE inputs or the zero-readout Synb0 reference."
         )
 
-    # Check if outputs exist
-    movpar = out_base.with_name(out_base.name + "_movpar.txt")
-    fieldcoef = out_base.with_name(out_base.name + "_fieldcoef.nii.gz")
-    
-    field_map = out_base.with_name(out_base.name + "_field.nii.gz")
-    if (
-        not force
-        and movpar.exists()
-        and fieldcoef.exists()
-        and (not field_output or field_map.exists())
-    ):
-        return out_base
-
     imain = out_base.with_name(out_base.name + "_topup_imain.nii.gz")
     datain = out_base.with_name(out_base.name + "_topup_datain.txt")
 
@@ -467,7 +485,7 @@ def topup(
 
     # Apply smoothing to input (user requested -s 1.15)
     imain_smoothed = out_base.with_name(out_base.name + "_topup_imain_smoothed.nii.gz")
-    run_cmd(f"fslmaths {imain} -s 1.15 {imain_smoothed}", label="topup_smooth")
+    run_cmd(shlex.join(["fslmaths", str(imain), "-s", "1.15", str(imain_smoothed)]), label="topup_smooth")
 
     cmd_parts = [
         "topup",
@@ -483,7 +501,7 @@ def topup(
     if nthreads > 1:
         cmd_parts.append(f"--nthr={nthreads}")
 
-    run_cmd(" ".join(cmd_parts), label="topup")
+    run_cmd(shlex.join(cmd_parts), label="topup")
     return out_base
 
 
@@ -764,7 +782,7 @@ def eddy(
     
     if not force and eddy_cache_issue(
         in_file, out_p, topup_base=topup_base,
-        dependencies=(acqp, index, external_field, json_file),
+        dependencies=(mask, acqp, index, external_field, json_file),
     ) is None:
         return DWIFile(
             entities=in_file.entities,
@@ -971,7 +989,7 @@ def maths(in_file: ImageLike | Path, out_file: Path, args: str, nthreads: int = 
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
     
-    cmd = f"fslmaths {in_p} {args} {out_p}"
+    cmd = shlex.join(["fslmaths", str(in_p), *shlex.split(args), str(out_p)])
     run_cmd(cmd, label="fslmaths")
     return out_p
 
@@ -1263,7 +1281,7 @@ def fast(
         hyper: Hyper-parameter H (segmentation spatial smoothness) (default 0.1).
         flags: Additional flags string.
     """
-    out_p = ensure_dir(out_base) # Usually out_base is a prefix path, but ensure_dir ensures PARENT exists
+    ensure_dir(out_base)
     
     # Check if outputs exist. FAST outputs many files.
     # We check for the main segmentation file: <out_base>_seg.nii.gz
@@ -1545,7 +1563,7 @@ def extract_first_volumes(
     Extract subcortical structure volumes from FSL FIRST segmentation.
     
     Args:
-        first_seg: Path to FIRST combined segmentation (*_all_fast_firstseg.nii.gz).
+        first_seg: Path to FIRST combined segmentation (``*_all_fast_firstseg.nii.gz``).
         structure_labels: Optional override of structure name -> label mapping.
         
     Returns:
@@ -1732,7 +1750,7 @@ lambda_bias_reg = 1e9 1e9 1e9 1e9 1e9
 """
 
 
-def nonlinear_registration(fixed, moving, warp, *, method="fnirt", options=None, nthreads=1):
+def nonlinear_registration(fixed, moving, warp, *, method="fnirt", options=None, nthreads=1, force=False):
     """Fit an FSL nonlinear transform.
 
     MMORF defaults to a single scalar, same-contrast human brain schedule.
@@ -1753,7 +1771,7 @@ def nonlinear_registration(fixed, moving, warp, *, method="fnirt", options=None,
         opts["config"] = config
     affine = warp.parent / (warp.name + ".affine.mat")
     flirt(moving, fixed, warp.parent / (warp.name + ".affine.nii.gz"),
-          omat=affine, dof=12)
+          omat=affine, dof=12, force=force)
     if method == "fnirt":
         opts.update({"in": moving, "ref": fixed, "aff": affine, "cout": warp})
         args = ["fnirt", *[f"--{key}={value}" for key, value in opts.items()]]

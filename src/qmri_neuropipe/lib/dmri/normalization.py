@@ -7,7 +7,11 @@ import shutil
 import nibabel as nib
 
 from ...core import BaseProcessingStep, ProcessingError
-from ..common.registration import prepare_registration_images, _ALL_SKULL_STRIP_OPTION_KEYS
+from ...core.utils import publish_file
+from ..common.registration import (
+    _ALL_SKULL_STRIP_OPTION_KEYS, _describe_registration, _registration_path,
+    prepare_registration_images,
+)
 
 
 def _is_reference_target(value: Any) -> bool:
@@ -252,6 +256,7 @@ class NormalizationStep(BaseProcessingStep):
     ) -> dict:
         from ...interfaces import ants as ants_iface
         from ...interfaces.freesurfer import lta_to_itk, mri_synthmorph_register, mri_warp_convert_to_itk
+        from ...io.bids import build_bids_name, get_entities_from_path
 
         skip = self.config.get('skip_existing', False) and not force
         predicted_outputs = self._predicted_normalized_outputs(metrics_to_norm, norm_out)
@@ -299,8 +304,6 @@ class NormalizationStep(BaseProcessingStep):
             iteration_record: dict[str, Any] = {"index": iteration}
 
             if synth_enabled:
-                from ...io.bids import build_bids_name, get_entities_from_path
-
                 synth_model = str(synth_cfg.get('model', 'joint'))
                 synth_ext = self._synthmorph_transform_extension(
                     synth_model,
@@ -411,13 +414,14 @@ class NormalizationStep(BaseProcessingStep):
         normalized_results = {}
         normalized_results_by_model = {}
 
-        collapsed_field = work_dir / build_bids_name(
-            {**transform_ents, "desc": "robustiterativeCollapsedWarp"},
-            extension='.nii.gz',
+        source_space = get_entities_from_path(ref_path).get("space") or "orig"
+        collapsed_field = _registration_path(
+            work_dir, transform_ents, source_space, self.space_entity,
+            "robustiterativeCollapsedWarp", ".nii.gz"
         )
-        composite_h5 = work_dir / build_bids_name(
-            {**transform_ents, "desc": "robustiterativeComposite"},
-            extension='.h5',
+        composite_h5 = _registration_path(
+            work_dir, transform_ents, source_space, self.space_entity,
+            "robustiterativeComposite", ".h5"
         )
 
         if cli_forward_chain:
@@ -435,6 +439,8 @@ class NormalizationStep(BaseProcessingStep):
                 collapse='composite',
                 nthreads=nthreads,
             )
+            for transform in (collapsed_field, composite_h5):
+                _describe_registration(transform, source_space, self.space_entity, template, "ANTs", ref_path)
 
         manifest = {
             "tool": "robust_iterative",
@@ -619,40 +625,48 @@ class NormalizationStep(BaseProcessingStep):
             if not out_path.exists():
                 all_exist = False
                     
-        # Also check transforms if saving (ANTs only)
-        if self.save_transforms and self.tool == 'ants':
-             # Driving metric entities
-             d_ents = get_entities_from_path(ref_path)
-             # Affine
-             d_ents.update({'space': self.space_entity, 'suffix': 'xfm', 'desc': 'affine', 'extension': '.mat', 'model': None}) # .mat usually for ANTs affine
-             # Simplified name: sub-X_ses-Y_space-MNI_desc-affine_xfm.mat
-             # Remove other entities?
-             for k in ['acq', 'dir', 'run', 'echo', 'part']: 
-                 if k in d_ents: del d_ents[k]
-                 
-             affine_path = norm_out / build_bids_name(d_ents)
-             
-             d_ents['desc'] = 'warp'
-             d_ents['extension'] = '.nii.gz'
-             warp_path = norm_out / build_bids_name(d_ents)
-             
-             if not affine_path.exists() or not warp_path.exists():
-                 all_exist = False
-        elif self.tool == 'synthmorph':
-             d_ents = get_entities_from_path(ref_path)
-             for k in ['acq', 'dir', 'run', 'echo', 'part']:
-                 if k in d_ents:
-                     del d_ents[k]
-             d_ents['space'] = self.space_entity
-             d_ents['suffix'] = 'xfm'
-             d_ents['desc'] = 'synthmorph'
-             ext = self._synthmorph_transform_extension(
-                 self.kwargs.get('synthmorph_model'),
-                 self.kwargs.get('synthmorph_transform_ext'),
-             )
-             tx_path = norm_out / build_bids_name(d_ents, extension=ext)
-             if not tx_path.exists():
-                 all_exist = False
+        source_space = ref_ents.get("space") or "orig"
+        transform_entities = {**ref_ents, "model": None}
+
+        def transform_path(description, extension):
+            return _registration_path(
+                norm_out, transform_entities, source_space, self.space_entity,
+                description, extension,
+            )
+
+        def legacy_path(description, extension):
+            entities = {**transform_entities, "space": self.space_entity, "desc": description}
+            for key in ("acq", "dir", "run", "echo", "part"):
+                entities.pop(key, None)
+            return norm_out / build_bids_name(entities, suffix="xfm", extension=extension)
+
+        if self.save_transforms and self.tool == "ants":
+            affine_exists = any(path.is_file() for path in (
+                transform_path("affine", ".mat"), legacy_path("affine", ".mat"),
+            ))
+            warp_exists = any(path.is_file() for path in (
+                transform_path("warp", ".nii.gz"), legacy_path("warp", ".nii.gz"),
+            ))
+            linear = str(self.kwargs.get("transform_type", "SyN")).lower() in {
+                "translation", "rigid", "quickrigid", "denserigid", "boldrigid",
+                "similarity", "affine", "affinefast", "boldaffine",
+            }
+            all_exist = all_exist and affine_exists and (linear or warp_exists)
+        elif self.tool == "synthmorph":
+            ext = self._synthmorph_transform_extension(
+                self.kwargs.get("synthmorph_model"), self.kwargs.get("synthmorph_transform_ext")
+            )
+            legacy_synthmorph = legacy_path("synthmorph", ext)
+            # Older SynthMorph outputs preserved the driving metric's model entity.
+            if ref_ents.get("model"):
+                legacy_synthmorph = legacy_synthmorph.with_name(
+                    legacy_synthmorph.name.replace(
+                        "_desc-synthmorph", f"_model-{ref_ents['model']}_desc-synthmorph"
+                    )
+                )
+            all_exist = all_exist and (
+                transform_path("synthmorph", ext).is_file() or legacy_synthmorph.is_file()
+            )
         elif self.tool == 'robust_iterative':
              if not self._robust_manifest_path(ref_path, norm_out).exists():
                  all_exist = False
@@ -689,7 +703,6 @@ class NormalizationStep(BaseProcessingStep):
         
         # 2. Registration
         tx_forward = []
-        tx_inverse = []
         synthmorph_tx = None
 
         if self.tool in {'ants', 'synthmorph'}:
@@ -740,36 +753,21 @@ class NormalizationStep(BaseProcessingStep):
                 reg = ants.registration(fixed=fix, moving=mov, type_of_transform=tf_type, **registration_kwargs)
                 tx_forward = reg['fwdtransforms']
                 
-                # Save transforms if requested
                 if self.save_transforms:
-                    # Copy transform files to output dir with BIDS names
-                    import shutil
-                    from ...io.bids import build_bids_name, get_entities_from_path
-                    
-                    d_ents = get_entities_from_path(ref_path)
-                    # Clean ents for transform
-                    for k in ['acq', 'dir', 'run', 'echo', 'part', 'model']: 
-                        if k in d_ents: del d_ents[k]
-                    
-                    d_ents['space'] = self.space_entity
-                    d_ents['suffix'] = 'xfm'
-                    
-                    # ANTs returns [Warp, Affine] usually for SyN
-                    # Check what tx_forward contains. usually paths to tmp files.
-                    # 0GenericAffine.mat, 1Warp.nii.gz
-                    
                     for tf_file in tx_forward:
                         tf_path = Path(tf_file)
-                        if tf_path.suffix == '.mat':
-                            d_ents['desc'] = 'affine'
-                            # Explicitly pass extension as the function kwarg overrides it or defaults to .nii.gz
-                            out_name = build_bids_name(d_ents, extension='.mat')
-                            shutil.copy(tf_path, norm_out / out_name)
-                        elif 'Warp' in tf_path.name and tf_path.suffix == '.gz': 
-                            d_ents['desc'] = 'warp'
-                            out_name = build_bids_name(d_ents, extension='.nii.gz')
-                            shutil.copy(tf_path, norm_out / out_name)
-                
+                        if tf_path.suffix == ".mat":
+                            destination = transform_path("affine", ".mat")
+                        elif tf_path.name.endswith(".nii.gz"):
+                            destination = transform_path("warp", ".nii.gz")
+                        else:
+                            destination = transform_path("composite", tf_path.suffix)
+                        publish_file(tf_path, destination)
+                        _describe_registration(
+                            destination, source_space, self.space_entity,
+                            template_for_reg, "ANTs", ref_for_reg,
+                        )
+
                 # Save warped driving metric
                 # reg['warpedmovout']
                 from ...io.bids import build_bids_name, get_entities_from_path
@@ -796,19 +794,12 @@ class NormalizationStep(BaseProcessingStep):
                 return context
         elif self.tool == 'synthmorph':
             from ...interfaces.freesurfer import mri_synthmorph_apply, mri_synthmorph_register
-            d_ents = get_entities_from_path(ref_path)
-            for k in ['acq', 'dir', 'run', 'echo', 'part']:
-                if k in d_ents:
-                    del d_ents[k]
-            d_ents['space'] = self.space_entity
-            d_ents['suffix'] = 'xfm'
-            d_ents['desc'] = 'synthmorph'
             synthmorph_model = self.kwargs.get('synthmorph_model')
             ext = self._synthmorph_transform_extension(
                 synthmorph_model,
                 self.kwargs.get('synthmorph_transform_ext'),
             )
-            synthmorph_tx = norm_out / build_bids_name(d_ents, extension=ext)
+            synthmorph_tx = transform_path("synthmorph", ext)
 
             # Compute driving metric output path so register can write it directly.
             driving_ents = get_entities_from_path(ref_path)
@@ -833,6 +824,11 @@ class NormalizationStep(BaseProcessingStep):
             except Exception as e:
                 self.logger.warning(f"SynthMorph register failed: {e}")
                 return context
+
+            _describe_registration(
+                synthmorph_tx, source_space, self.space_entity,
+                template_for_reg, "SynthMorph", ref_for_reg,
+            )
 
             # Fallback: if register didn't produce the warped driving image, apply the transform.
             if registration_inputs_stripped or not driving_out.exists():

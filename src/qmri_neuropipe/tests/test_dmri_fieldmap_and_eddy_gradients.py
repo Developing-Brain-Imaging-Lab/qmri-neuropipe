@@ -138,12 +138,19 @@ def test_eddy_recovers_acquired_synb0_row_when_dwi_metadata_is_missing(tmp_path,
         fsl.eddy(dwi, corrected, mask=img, topup_base=str(base), cuda=False, force=True)
 
 
-def test_eddy_reuses_cache_with_current_topup_before_mask_generation(tmp_path, monkeypatch):
+@pytest.mark.parametrize("restore_saved_cache", [False, True])
+def test_eddy_reuses_cache_with_current_topup_before_mask_generation(
+    tmp_path, monkeypatch, restore_saved_cache
+):
     import logging
     import os
 
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
+    from qmri_neuropipe.utils.execution_engine import ExecutionEngine
+    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
+        PreprocessingWorkflow,
+    )
 
     img, sidecar = _image(tmp_path, "sub-01_dwi", "j")
     bval = tmp_path / "input.bval"
@@ -157,7 +164,10 @@ def test_eddy_reuses_cache_with_current_topup_before_mask_generation(tmp_path, m
     (tmp_path / "topup_group0_movpar.txt").touch()
     config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path)
     step = EddyCorrectionStep(config, logging.getLogger(__name__), None, method="eddy")
-    folder = step.get_step_output_dir(tmp_path)
+    work_dir = tmp_path / "work"
+    output_dir = tmp_path / "derivatives"
+    cache_root = output_dir / "intermediate" if restore_saved_cache else work_dir
+    folder = step.get_step_output_dir(cache_root)
     corrected, _ = _image(folder, "sub-01_desc-eddycorrected_dwi", "j")
     (folder / "sub-01_desc-eddycorrected_dwi.bvec").write_text(bvec.read_text())
     (folder / "sub-01_desc-eddycorrected_dwi.eddy_rotated_bvecs").write_text(bvec.read_text())
@@ -168,9 +178,27 @@ def test_eddy_reuses_cache_with_current_topup_before_mask_generation(tmp_path, m
     monkeypatch.setattr(step, "check_output_validity", lambda _: True)
     monkeypatch.setattr(fsl, "eddy", unexpected)
     monkeypatch.setattr(fsl, "bet", unexpected)
-    context = {"current_image": dwi, "topup_map": {img: str(base)}, "current_mask": img}
-    assert step.run(context, tmp_path)["current_image"].img == corrected
+    if restore_saved_cache:
+        workflow = PreprocessingWorkflow(config, logging.getLogger(__name__), None)
+        assert not work_dir.exists()
+        workflow.recover_intermediates(work_dir, output_dir)
 
-    newer = corrected.stat().st_mtime_ns + 1_000_000_000
+    restored = work_dir / corrected.relative_to(cache_root)
+    assert restored.stat().st_mtime_ns == corrected.stat().st_mtime_ns
+
+    downstream_inputs = []
+
+    def next_step(context, **kwargs):
+        downstream_inputs.append(context["current_image"].img)
+        return context
+
+    context = {"dwi_files": [dwi], "topup_map": {img: str(base)}, "masks": [img]}
+    result = ExecutionEngine(config, step.logger).execute_steps(
+        [step, next_step], context, work_dir
+    )
+    assert downstream_inputs == [restored]
+    assert result["preprocessed_dwis"][0].img == restored
+
+    newer = restored.stat().st_mtime_ns + 1_000_000_000
     os.utime(field, ns=(newer, newer))
-    assert "fieldcoef" in fsl.eddy_cache_issue(dwi, corrected, topup_base=base)
+    assert "fieldcoef" in fsl.eddy_cache_issue(dwi, restored, topup_base=base)

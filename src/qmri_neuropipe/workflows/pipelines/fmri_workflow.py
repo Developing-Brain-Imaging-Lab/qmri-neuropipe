@@ -1,16 +1,14 @@
 """
 Top-level fMRI processing workflow pipeline.
-Routes the BOLD data through BIDS App Containers like fmriprep,
-or through native HCP pipelines.
+Routes participant-level BOLD processing through fMRIPrep.
 """
 
 from typing import Any, Optional
 import logging
 from pathlib import Path
 
-from ...core import BaseWorkflow, PipelineContext
+from ...core import BaseWorkflow, ConfigurationError, PipelineContext
 from ...lib.fmri.bids_apps import FmriPrepStep
-from ...lib.fmri.hcp import HCPfMRIStep
 
 class FmriWorkflow(BaseWorkflow):
     """
@@ -23,30 +21,14 @@ class FmriWorkflow(BaseWorkflow):
         super().__init__(config, logger)
         
     def _initialize_steps(self):
-        fmriprep_config = self.config.get("fmriprep", {})
-        hcp_config = self.config.get("hcp", {})
-        
-        # If user has an fmriprep config dict, assume they want it
-        use_fmriprep = fmriprep_config.get("enabled", False)
-        
-        if use_fmriprep:
-            self.logger.info("fMRIWorkflow: Routing to fMRIPrep BIDS app.")
-            self.pipeline_steps.append(
-                FmriPrepStep(
-                    config=self.config,
-                    logger=self.logger,
-                    provenance=self.provenance
-                )
+        fmriprep_config = self.config.get("fmriprep") or {}
+        if not fmriprep_config.get("enabled", False):
+            raise ConfigurationError(
+                "The fMRI workflow requires fmriprep.enabled: true. Native HCP processing is unavailable."
             )
-        else:
-            self.logger.info("fMRIWorkflow: fmriprep disabled. Routing to native HCP skeleton.")
-            self.pipeline_steps.append(
-                 HCPfMRIStep(
-                     config=self.config,
-                     logger=self.logger,
-                     provenance=self.provenance
-                 )
-            )
+        self.pipeline_steps.append(
+            FmriPrepStep(config=self.config, logger=self.logger, provenance=self.provenance)
+        )
             
     def run(self, subjects: Optional[list] = None, sessions: Optional[list] = None, pairs: Optional[list] = None, **kwargs) -> dict:
         stats = {'n_success': 0, 'n_failed': 0, 'n_skipped': 0}
@@ -62,7 +44,7 @@ class FmriWorkflow(BaseWorkflow):
         # fmriprep processes participants
         output_dir = getattr(self.config, 'output_dir', Path("./derivatives"))
             
-        for sub in active_subjects:
+        for sub in dict.fromkeys(active_subjects):
             # Create a mock internal context image for the steps to extract subject label
             mock_img = type('obj', (object,), {'entities': {'sub': sub}})()
             context = PipelineContext(

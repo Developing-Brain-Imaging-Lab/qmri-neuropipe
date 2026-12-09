@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Union, Type, Tuple, Dict
 import logging
 import shutil
+from tempfile import TemporaryDirectory
 from datetime import datetime
 import os
 import re
@@ -543,7 +544,8 @@ class BaseWorkflow(ABC):
     ) -> list[str]:
         """Restore missing saved intermediate directories into a work tree.
 
-        Existing work directories take precedence. Individual processing steps
+        Existing work entries take precedence. Stage each restored entry before
+        publishing it so an interrupted copy can be retried. Processing steps
         remain responsible for validating cached files and deciding whether to
         reuse or recompute them.
         """
@@ -561,15 +563,20 @@ class BaseWorkflow(ABC):
         recovered = []
         for saved_path in sorted(saved_intermediate_dir.iterdir()):
             target = work_dir / saved_path.name
-            if target.exists():
+            if target.exists() or target.is_symlink():
                 self.logger.debug(f"Keeping existing work cache: {target}")
                 continue
-            if saved_path.is_dir():
-                shutil.copytree(saved_path, target)
-            elif saved_path.is_file():
-                shutil.copy2(saved_path, target)
-            else:
+            if not (saved_path.is_dir() or saved_path.is_file()):
                 continue
+            with TemporaryDirectory(prefix=".recover-", dir=work_dir) as temp_dir:
+                staged = Path(temp_dir) / saved_path.name
+                if saved_path.is_dir():
+                    shutil.copytree(saved_path, staged)
+                else:
+                    shutil.copy2(saved_path, staged)
+                if target.exists() or target.is_symlink():
+                    continue
+                staged.rename(target)
             recovered.append(saved_path.name)
             self.logger.info(f"Recovered intermediate cache: {target}")
         return recovered
@@ -971,6 +978,13 @@ class BasePipeline(ABC):
             }
 
         # Check for parallel execution
+        if data:
+            from qmri_neuropipe.io.bids import ensure_derivative_description
+
+            ensure_derivative_description(self.config.output_dir, self.config.bids_dir)
+            if self.config.models_dir:
+                ensure_derivative_description(self.config.models_dir, self.config.bids_dir)
+
         jobs = self.config.get('jobs', 1)
         if jobs > 1:
             return self._run_parallel(data, jobs)

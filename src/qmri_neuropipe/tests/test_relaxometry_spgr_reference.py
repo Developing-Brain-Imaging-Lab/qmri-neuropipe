@@ -59,6 +59,23 @@ def _spgr(tmp_path: Path, values, flip_angles) -> ImageFile:
     )
 
 
+def test_acquisition_params_refresh_after_metadata_changes(tmp_path):
+    workflow = _workflow(tmp_path, skip_existing=True)
+    image = _spgr(tmp_path, [2, 3], [5, 10])
+    path = workflow._generate_params([image], [], [], tmp_path, "sub-01")
+    initial = path.stat().st_mtime_ns
+    workflow._generate_params([image], [], [], tmp_path, "sub-01")
+    assert path.stat().st_mtime_ns == initial
+
+    image.json.write_text('{"FlipAngle": [7, 15]}')
+    workflow._generate_params([image], [], [], tmp_path, "sub-01")
+    assert json.loads(path.read_text())["SPGR"][0]["FlipAngle"] == [7, 15]
+
+    path.write_text("{")
+    workflow._generate_params([image], [], [], tmp_path, "sub-01")
+    assert json.loads(path.read_text())["SPGR"][0]["FlipAngle"] == [7, 15]
+
+
 def test_max_flip_materializes_the_actual_4d_volume(tmp_path):
     source = _spgr(tmp_path, values=[1, 2, 3], flip_angles=[2, 18, 7])
     workflow = _workflow(tmp_path)

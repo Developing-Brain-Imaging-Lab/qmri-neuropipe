@@ -6,13 +6,12 @@ batch validation and ExecutionEngine support.
 """
 
 import os
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
-from qmri_neuropipe.io.bids import build_bids_name, get_entities_from_path
+from qmri_neuropipe.io.bids import build_bids_name, ensure_model_map_description, get_entities_from_path
 from qmri_neuropipe.lib.dmri.fitting import (
     DTIFittingStep,
     DKIFittingStep,
@@ -25,6 +24,7 @@ from qmri_neuropipe.lib.dmri.fitting import (
     MicrogliaFittingStep,
     DmipyModelFittingStep,
     collect_model_derivatives,
+    model_derivative_matches_dwis,
     _normalize_mapmri_metrics,
     _mapmri_metric_suffix,
 )
@@ -38,6 +38,7 @@ from qmri_neuropipe.lib.dmri.tractography import (
 from qmri_neuropipe.lib.dmri.grad_nonlin import create_gnl_map
 from qmri_neuropipe.core.step_control import get_rerun_from_step, any_step_matches, step_force_active
 from qmri_neuropipe.core.tracking import flush_tracker, update_step_status
+from qmri_neuropipe.core.utils import publish_file
 from qmri_neuropipe.utils.reporting import report_modeling_step
 
 
@@ -83,7 +84,9 @@ def _sync_tree_without_metadata(
                 ignored_names=ignored_names,
             )
         else:
-            shutil.copyfile(source_entry, destination_entry)
+            publish_file(source_entry, destination_entry)
+            if destination_entry.name.endswith((".nii", ".nii.gz")):
+                ensure_model_map_description(destination_entry)
 
     return destination
 
@@ -579,15 +582,16 @@ class ModelingWorkflow(BaseWorkflow):
         reporter, progress=None, task_id=None
     ):
         """Execute modeling steps with progress tracking."""
-        for i, (dwi, mask) in enumerate(zip(dwis, masks)):
+        dmri_cfg = self.config.get('dmri', {})
+        modeling_gnl_cfg = (dmri_cfg.get('modeling') or {}).get('grad_nonlin', {})
+        preproc_gnl_cfg = (dmri_cfg.get('preprocessing') or {}).get('grad_nonlin', {})
+        gnl_enabled = modeling_gnl_cfg.get('enabled', False) or preproc_gnl_cfg.get('enabled', False)
+        rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
+        for dwi, mask in zip(dwis, masks):
             img_name = dwi.img.name
             context['current_image'] = dwi
             staging_changed = False
             
-            # Optional GNL map usage (enabled in preprocessing or modeling config).
-            modeling_gnl_cfg = (self.config.get('dmri', {}).get('modeling') or {}).get('grad_nonlin', {})
-            preproc_gnl_cfg = (self.config.get('dmri', {}).get('preprocessing') or {}).get('grad_nonlin', {})
-            gnl_enabled = modeling_gnl_cfg.get('enabled', False) or preproc_gnl_cfg.get('enabled', False)
             if gnl_enabled:
                 gnl_map_path = (
                     modeling_gnl_cfg.get('map_path')
@@ -636,7 +640,7 @@ class ModelingWorkflow(BaseWorkflow):
                 if not gnl_map and output_map.exists() and not force_gnl:
                     gnl_map = output_map
 
-                if not gnl_map:
+                if not gnl_map and len(dwis) == 1:
                     existing_gnl = context.get('gnl_map')
                     if existing_gnl and not force_gnl:
                         existing_gnl = Path(existing_gnl)
@@ -683,7 +687,6 @@ class ModelingWorkflow(BaseWorkflow):
                 else:
                     context.pop('gnl_map', None)
             
-            rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
             force_from_step_active = bool(context.get("preprocessing_rerun_from_step"))
             for step in self.steps:
                 step_name = step.__class__.__name__
@@ -803,7 +806,10 @@ class ModelingWorkflow(BaseWorkflow):
                     return False
                 elif 'CSD' in step_name:
                     model_dir = output_dir / 'CSD'
-                    if not model_dir.exists() or not any(model_dir.glob('*FOD.nii.gz')):
+                    if not any(
+                        path.is_file() and model_derivative_matches_dwis(path, (dwi,))
+                        for path in model_dir.glob('*FOD.nii.gz')
+                    ):
                         return False
                     continue
                 elif step_name == 'MRtrixAnatomicalConstraintsStep':
@@ -834,6 +840,14 @@ class ModelingWorkflow(BaseWorkflow):
                         return False
                     continue
                 elif step_name == 'TractSpecificAnalysisStep':
+                    options = step.kwargs
+                    if (options.get("profiles") or {}).get("enabled") and any(
+                        isinstance(bundle, dict) and "profile_endpoints" in bundle
+                        for bundle in options.get("bundles", [])
+                    ):
+                        # The legacy directory check cannot establish alignment
+                        # or detect edits to the endpoint masks.
+                        return False
                     if not (output_dir / 'MRtrix' / 'tract_specific').exists():
                         return False
                     continue
@@ -844,7 +858,10 @@ class ModelingWorkflow(BaseWorkflow):
                     return False
                 
                 all_found = all(
-                    any(model_dir.glob(f"*_{metric}.nii.gz"))
+                    any(
+                        path.is_file() and model_derivative_matches_dwis(path, (dwi,))
+                        for path in model_dir.glob(f"*_{metric}.nii.gz")
+                    )
                     for metric in required
                 )
                 if not all_found:
@@ -896,7 +913,7 @@ class ModelingWorkflow(BaseWorkflow):
         if not dwis:
             return
         self.discover_cached_metrics(dwis, output_dir, context)
-        modeling_results = context.setdefault("modeling_results", {})
+        context.setdefault("modeling_results", {})
 
         tract_root = output_dir / "MRtrix"
         tract_dir = tract_root / "tractography"

@@ -12,24 +12,11 @@ This module provides:
 from __future__ import annotations
 import os
 import json
-import warnings
+import logging
 from pathlib import Path
 from typing import List, Optional
 import typer
 from rich.table import Table
-
-# Global Warning Silencing
-# 1. Suppress resource_tracker warnings (benign semaphore "leaks" at shutdown in some envs)
-warnings.filterwarnings("ignore", category=UserWarning, module="multiprocessing.resource_tracker")
-warnings.filterwarnings("ignore", message=".*resource_tracker: There appear to be.*", category=UserWarning)
-warnings.filterwarnings("ignore", message=".*resource_tracker: '/loky-.*", category=UserWarning)
-
-# 2. Suppress solution inaccuracy warnings (e.g. from CVXPY used in MAPMRI)
-warnings.filterwarnings("ignore", message=".*Solution may be inaccurate.*", category=UserWarning)
-# 3. Suppress DIPY DKI overflow warnings
-warnings.filterwarnings("ignore", message=".*overflow encountered in exp.*", category=RuntimeWarning)
-warnings.filterwarnings("ignore", message=".*invalid value encountered in log.*", category=RuntimeWarning)
-
 
 from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe import __version__
@@ -41,6 +28,32 @@ from qmri_neuropipe.workflows.pipelines.import_workflow import ImportWorkflow
 
 
 app = typer.Typer(add_completion=False, help="qmri-neuropipe: Robust BIDS MRI processing pipeline")
+
+
+_PIPELINE_NAMES = ("anat", "dmri", "relaxometry", "fmri", "gratio")
+_PIPELINE_ALIASES = {"anatomical": "anat", "diffusion": "dmri"}
+
+
+def _resolve_pipeline_plan(config: PipelineConfig, pipeline: Optional[str]) -> list[str]:
+    selected = config.get("pipelines")
+    single = pipeline or (config.get("pipeline") if selected is None else None)
+    if single:
+        selected = [single]
+    elif selected is None:
+        selected = ["relaxometry" if config.get("relaxometry") and not config.get("dmri") else "dmri"]
+    if not isinstance(selected, list) or not selected:
+        raise ConfigurationError("'pipelines' must be a nonempty list in execution order.")
+    if not all(isinstance(name, str) for name in selected):
+        raise ConfigurationError("Every item in 'pipelines' must be a pipeline name.")
+    names = [name.strip().lower() for name in selected]
+    names = [_PIPELINE_ALIASES.get(name, name) for name in names]
+    for name in names:
+        if name not in _PIPELINE_NAMES:
+            raise ConfigurationError(f"Unsupported pipeline: {name}", details=", ".join(_PIPELINE_NAMES))
+    if len(set(names)) != len(names):
+        raise ConfigurationError("The pipeline plan contains duplicate workflows.")
+    return names
+
 
 
 def _version_callback(value: bool) -> None:
@@ -450,7 +463,7 @@ def merge_cli_and_config(
     # Override with CLI arguments (only if explicitly provided)
     # We only merge non-None values to distinguish between "not provided" and "provided as None"
     for key, value in normalized_cli_args.items():
-        if value is not None:
+        if config_file is None or "." in key:
             config.set(key, value)
     
     return config
@@ -701,6 +714,156 @@ def import_command(
         raise typer.Exit(code=1)
 
 
+
+def _load_tasks(config: PipelineConfig) -> list[tuple[str, Optional[str]]]:
+    console.print(f"\n[blue]Loading BIDS dataset from:[/blue] {config.bids_dir}")
+    loader = DataLoader(config.bids_dir)
+
+    # Determine subjects/sessions to process
+    if config.participant_label:
+        console.print(f"Using participant label(s): {config.participant_label}")
+        data = loader.load_multiple_subjects(subjects=config.participant_label, sessions=config.session_label)
+    elif config.subjects_file:
+        console.print(f"Using subjects from file: {config.subjects_file}")
+        data = loader.load_from_subjects_file(config.subjects_file)
+    else:
+        console.print("Discovering subjects and sessions...")
+        data = loader.load_multiple_subjects(sessions=config.session_label)
+
+    tasks = [t for t in data.keys() if t[0] and str(t[0]).lower() != "none"]
+    if len(tasks) < len(data):
+         console.print(f"[yellow]Skipped {len(data) - len(tasks)} invalid tasks with no valid subject ID.[/yellow]")
+    console.print(f"Total tasks to process: {len(tasks)}")
+
+    return tasks
+
+
+def _prepare_infqc_review(config, path, participant_label, session_label, jobs):
+    from .io.dmri.bids import bids_find_dwi
+    from .lib.dmri.infqc import InfQCStep
+    from .lib.dmri.qc_review import load_review
+    from .workflows.pipelines.dmri import _select_dwi_inputs
+
+    try:
+        review = load_review(path)
+    except (KeyError, IndexError, OSError, TypeError, ValueError) as exc:
+        raise ConfigurationError(f"Cannot load infQC decisions: {exc}") from exc
+
+    subject, session = review["subject"], review["session"]
+    if (
+        (participant_label and participant_label.strip().removeprefix("sub-") != subject)
+        or (session_label and session_label.strip().removeprefix("ses-") != session)
+        or jobs != 1 or config.get("submit")
+    ):
+        raise ConfigurationError("An infQC review requires its recorded participant/session and one local job.")
+    dmri = config.get("dmri") or {}
+    outliers = config.get("dmri.preprocessing.outliers") or {}
+    if not outliers.get("enabled") or outliers.get("method") not in {"infqc", "deep_learning"}:
+        raise ConfigurationError("Enable infQC in the original diffusion YAML to run this review.")
+    if str(dmri.get("modeling_only", False)).strip().lower() not in {"false", "auto"}:
+        raise ConfigurationError("An infQC review requires diffusion preprocessing.")
+
+    directory = config.bids_dir / f"sub-{subject}"
+    if session:
+        directory /= f"ses-{session}"
+    source = Path(review["baseline"]["inputs"]["img"][0])
+    inputs = _select_dwi_inputs(bids_find_dwi(directory / "dwi", derive_timing_sidecars=False), dmri)
+    target = next((dwi for dwi in inputs if dwi.img.resolve() == source), None)
+    if target is None:
+        raise ConfigurationError("The reviewed acquisition is absent from the selected diffusion inputs.")
+    step = InfQCStep(
+        config, logging.getLogger(__name__), None,
+        model_path=outliers.get("model_path"), threshold=outliers.get("threshold", 0.5),
+        remove=outliers.get("remove", False), batch_size=outliers.get("batch_size", 1),
+    )
+    step.validate_review(target, review)
+
+    output = config.output_dir.resolve()
+    reviewed_output = output.with_name(f"{output.name}-qcreview-{review['id']}")
+    for key in ("work_dir", "models_dir"):
+        if root := getattr(config, key):
+            root = root.resolve()
+            if root.is_relative_to(output):
+                reviewed_root = reviewed_output / root.relative_to(output)
+            else:
+                reviewed_root = root.with_name(f"{root.name}-qcreview-{review['id']}")
+            setattr(config, key, reviewed_root)
+    config.output_dir = reviewed_output
+    config.participant_label = [subject]
+    config.session_label = [session] if session else None
+    config.set("import", {**(config.get("import") or {}), "auto_run": False})
+    config.set("stop_on_error", True)
+    config.set("tracker", {**(config.get("tracker") or {}), "enabled": False})
+    config.set("_infqc_review", review)
+    console.print(f"infQC review for {source.name} ({len(review['decisions'])} decisions)")
+    indices = ", ".join(map(str, review["excluded"])) or "none"
+    console.print(f"Exclude original indices: {indices}")
+    console.print(f"Reviewed derivatives: {reviewed_output}")
+    return [(subject, session)]
+
+
+def _execute_pipeline(pipeline_name, config, tasks, jobs, submit):
+    console.print(f"\n[blue]Initializing {pipeline_name} pipeline...[/blue]")
+    if pipeline_name == "dmri":
+        from .workflows.pipelines.dmri import DMRIPipeline
+
+        pipeline_obj = DMRIPipeline(config)
+    elif pipeline_name == "anat":
+        from .workflows.pipelines.anat import AnatPipeline
+
+        pipeline_obj = AnatPipeline(config)
+    elif pipeline_name == "relaxometry":
+        from .workflows.pipelines.relaxometry import RelaxometryPipeline
+
+        pipeline_obj = RelaxometryPipeline(config)
+    elif pipeline_name == "gratio":
+        from .workflows.pipelines.gratio import AggregateGRatioPipeline
+
+        pipeline_obj = AggregateGRatioPipeline(config)
+    elif pipeline_name == "fmri":
+        from .workflows.pipelines.fmri_workflow import FmriWorkflow
+
+        pipeline_obj = FmriWorkflow(config)
+        tasks = list(dict.fromkeys((subject, None) for subject, _ in tasks))
+    else:
+        raise ConfigurationError(
+            f"Unsupported pipeline: {pipeline_name}",
+            details="Available pipelines: dmri, anat, relaxometry, gratio, fmri",
+        )
+
+    console.print("\n[bold green]Starting pipeline execution...[/bold green]\n")
+    if jobs > 1 and not submit and not isinstance(pipeline_obj, BasePipeline):
+        stats = run_parallel_tasks(
+            pipeline_obj.__class__,
+            config,
+            tasks,
+            jobs,
+            logger=pipeline_obj.logger,
+        )
+    else:
+        stats = pipeline_obj.run(pairs=tasks)
+    failures = stats.get("failures", [])
+
+    if stats:
+        if stats.get('n_failed', 0) > 0:
+             console.print(f"\n[bold red]Pipeline completed with errors![/bold red]")
+
+             # Print detailed summary of failed subjects
+             if failures:
+                  console.print("\n[bold red]Failed Subjects Summary:[/bold red]")
+                  for f in failures:
+                       sub_info = f"sub-{f.get('subject')}"
+                       if f.get('session'): sub_info += f" ses-{f.get('session')}"
+                       err = f.get('error', 'Unknown error')
+                       console.print(f"  ❌ [bold]{sub_info}[/bold]: {err}")
+
+             console.print(f"\n[bold yellow]Totals:[/bold yellow] Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}")
+             raise typer.Exit(code=1)
+
+        console.print("\n[bold green]Pipeline completed successfully![/bold green]")
+        console.print(f"Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}\n")
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
@@ -874,6 +1037,9 @@ def main(
         "--outlier-indices",
         help="Comma-separated list of volume indices to remove (e.g., '0,1,2')"
     ),
+    infqc_review: Optional[Path] = typer.Option(
+        None, "--infqc-review", help="Apply saved Workbench QC decisions to one diffusion session."
+    ),
     spgr_exclude: Optional[str] = typer.Option(
         None,
         "--spgr-exclude",
@@ -1019,46 +1185,15 @@ def main(
         # Merge config file and CLI arguments
         config = merge_cli_and_config(config_file, cli_args)
         
-        # Handle pipeline and level (can come from config file or CLI).
-        # Priority: CLI > Config File > Defaults.
-        pipeline_name = pipeline
-        analysis_level = level
-
-        if pipeline_name is None:
-            pipeline_name = config.get("pipeline")
-        
-        if analysis_level is None:
-            analysis_level = config.get("level")
-        
-
-        # Set defaults if still not specified
-        if pipeline_name is None:
-            # Smart default: If relaxometry explicitly configured and dmri not, use relaxometry
-            if config.get("relaxometry") and not config.get("dmri"):
-                pipeline_name = 'relaxometry'
-            else:
-                pipeline_name = 'dmri'
-
-        if analysis_level is None:
-            analysis_level = 'participant'
-        if output_resolution is not None and str(pipeline_name).lower() != "dmri":
+        pipeline_plan = _resolve_pipeline_plan(config, pipeline)
+        analysis_level = level or config.get("level") or "participant"
+        if len(pipeline_plan) > 1 and config.get("submit"):
+            raise ConfigurationError("HTCondor submit file generation requires a single pipeline.")
+        if output_resolution is not None and "dmri" not in pipeline_plan:
             raise typer.BadParameter("requires the dmri pipeline", param_hint="--output-resolution")
         
         # Validate required arguments
         validate_required_arguments(config)
-        
-        # Create output directories
-        config.output_dir.mkdir(parents=True, exist_ok=True)
-        # derivatives/qmri-neuropipe no longer created automatically
-        # Outputs go directly to config.output_dir
-        
-        # Set work_dir if not specified
-        if config.work_dir is None:
-            config.work_dir = config.output_dir / "work"
-        config.work_dir.mkdir(parents=True, exist_ok=True)
-
-        maybe_run_auto_import(config, verbose=verbose)
-        
         
         # --- Configure Environment for Threading (ANTs, OpenMP, etc.) ---
         # This MUST be done before importing pipeline modules that might initialize libraries (like ANTs)
@@ -1091,10 +1226,24 @@ def main(
         if config.verbose or verbose:
              console.print(f"[blue]Setting threading environment variables:[/blue] ITK={str_cpus}, OMP={os.environ['OMP_NUM_THREADS']}")
 
+        review_tasks = None
+        config.set("_infqc_review", None)
+        if infqc_review is not None:
+            if pipeline_plan != ["dmri"] or analysis_level != "participant":
+                raise ConfigurationError("An infQC review requires the participant-level diffusion pipeline.")
+            review_tasks = _prepare_infqc_review(config, infqc_review, participant_label, session_label, jobs)
+
+        if config.work_dir is None:
+            config.work_dir = config.output_dir / "work"
+        if not dry_run:
+            config.output_dir.mkdir(parents=True, exist_ok=True)
+            config.work_dir.mkdir(parents=True, exist_ok=True)
+            maybe_run_auto_import(config, verbose=verbose)
+
         # Print configuration if verbose
         if config.verbose or verbose or dry_run:
             extra_args = {
-                "pipeline": pipeline_name,
+                "pipeline": " → ".join(pipeline_plan),
                 "level": analysis_level,
                 "dry_run": dry_run,
                 "skip_bids_validation": skip_bids_validation,
@@ -1114,30 +1263,17 @@ def main(
             console.print("\n[bold green]Configuration validated successfully![/bold green]\n")
             _print_args(config, **extra_args)
         
-        # Dry run - just validate and print config
         if dry_run:
+            if extra_args.get("auto_import"):
+                console.print("Participants and sessions will be discovered after import.")
+            else:
+                tasks = review_tasks or _load_tasks(config)
+                for subject, session in tasks:
+                    console.print(f"  sub-{subject}" + (f"/ses-{session}" if session else ""))
             console.print("\n[bold yellow]Dry run complete. No processing performed.[/bold yellow]")
             return
         
-        # Load data
-        console.print(f"\n[blue]Loading BIDS dataset from:[/blue] {config.bids_dir}")
-        loader = DataLoader(config.bids_dir)
-        
-        # Determine subjects/sessions to process
-        if config.participant_label:
-            console.print(f"Using participant label(s): {config.participant_label}")
-            data = loader.load_multiple_subjects(subjects=config.participant_label, sessions=config.session_label)
-        elif config.subjects_file:
-            console.print(f"Using subjects from file: {config.subjects_file}")
-            data = loader.load_from_subjects_file(config.subjects_file)
-        else:
-            console.print("No subject selection provided. Discovering all subjects...")
-            data = loader.load_multiple_subjects()
-        
-        tasks = [t for t in data.keys() if t[0] and str(t[0]).lower() != "none"]
-        if len(tasks) < len(data):
-             console.print(f"[yellow]Skipped {len(data) - len(tasks)} invalid tasks with no valid subject ID.[/yellow]")
-        console.print(f"Total tasks to process: {len(tasks)}")
+        tasks = review_tasks or _load_tasks(config)
 
         if not tasks and (config.participant_label or config.session_label):
             requested_parts = []
@@ -1167,65 +1303,9 @@ def main(
                 f"\n[bold blue]Running locally in PARALLEL mode with {jobs} workers.[/bold blue]"
             )
 
-        console.print(f"\n[blue]Initializing {pipeline_name} pipeline...[/blue]")
-        if pipeline_name == "dmri":
-            from .workflows.pipelines.dmri import DMRIPipeline
+        for pipeline_name in pipeline_plan:
+            _execute_pipeline(pipeline_name, config, tasks, jobs, submit)
 
-            pipeline_obj = DMRIPipeline(config)
-        elif pipeline_name == "anat":
-            from .workflows.pipelines.anat import AnatPipeline
-
-            pipeline_obj = AnatPipeline(config)
-        elif pipeline_name == "relaxometry":
-            from .workflows.pipelines.relaxometry import RelaxometryPipeline
-
-            pipeline_obj = RelaxometryPipeline(config)
-        elif pipeline_name == "gratio":
-            from .workflows.pipelines.gratio import AggregateGRatioPipeline
-
-            pipeline_obj = AggregateGRatioPipeline(config)
-        elif pipeline_name == "fmri":
-            from .workflows.pipelines.fmri_workflow import FmriWorkflow
-
-            pipeline_obj = FmriWorkflow(config)
-        else:
-            raise ConfigurationError(
-                f"Unsupported pipeline: {pipeline_name}",
-                details="Available pipelines: dmri, anat, relaxometry, gratio, fmri",
-            )
-
-        console.print("\n[bold green]Starting pipeline execution...[/bold green]\n")
-        if jobs > 1 and not submit and not isinstance(pipeline_obj, BasePipeline):
-            stats = run_parallel_tasks(
-                pipeline_obj.__class__,
-                config,
-                tasks,
-                jobs,
-                logger=pipeline_obj.logger,
-            )
-        else:
-            stats = pipeline_obj.run(pairs=tasks)
-        failures = stats.get("failures", [])
-
-        if stats:
-            if stats.get('n_failed', 0) > 0:
-                 console.print(f"\n[bold red]Pipeline completed with errors![/bold red]")
-                 
-                 # Print detailed summary of failed subjects
-                 if failures:
-                      console.print("\n[bold red]Failed Subjects Summary:[/bold red]")
-                      for f in failures:
-                           sub_info = f"sub-{f.get('subject')}"
-                           if f.get('session'): sub_info += f" ses-{f.get('session')}"
-                           err = f.get('error', 'Unknown error')
-                           console.print(f"  ❌ [bold]{sub_info}[/bold]: {err}")
-                 
-                 console.print(f"\n[bold yellow]Totals:[/bold yellow] Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}")
-                 raise typer.Exit(code=1)
-            
-            console.print("\n[bold green]Pipeline completed successfully![/bold green]")
-            console.print(f"Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}\n")
-        
     except ConfigurationError as e:
         console.print(f"\n[bold red]Configuration Error:[/bold red] {e.message}")
         if e.details:

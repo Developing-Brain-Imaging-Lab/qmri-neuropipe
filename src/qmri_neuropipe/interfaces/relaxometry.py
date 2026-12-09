@@ -1,6 +1,7 @@
 
 from pathlib import Path
 from typing import Optional, List, Dict, Any
+import platform
 import shlex
 import shutil
 import subprocess
@@ -11,16 +12,38 @@ from ..core.types import ImageLike
 
 _UNIFIED_FITTERS = ("qmri-fit", "qmri_fit")
 _V4_CUDA_FITTERS = ("qmri_cuda", "qmr_cuda")
+_V4_METAL_FITTER = "qmri_metal"
 
 
 def _get_qmri_fit_command(
-    subcommand: str, legacy_binary: Optional[str] = None, *, cuda: bool = False
+    subcommand: str, legacy_binary: Optional[str] = None, *,
+    cuda: bool = False, device: Optional[str] = None,
 ) -> list[str]:
-    """Resolve a fitter and its model entry point from PATH."""
-    if cuda:
+    """Resolve the qMRI v4 backend, with legacy fallbacks where supported."""
+    requested = str(device or ("cuda" if cuda else "cpu")).lower()
+    if requested not in {"cpu", "auto", "gpu", "cuda", "metal"}:
+        raise ValueError("Relaxometry device must be cpu, auto, cuda, or metal.")
+    if cuda and requested not in {"cuda", "gpu"}:
+        raise ValueError("The legacy CUDA flag cannot be combined with a different device.")
+    on_mac = platform.system() == "Darwin"
+    if requested == "gpu":
+        requested = "metal" if on_mac and not cuda else "cuda"
+
+    if requested == "metal" or (requested == "auto" and on_mac and subcommand == "mcdespot"):
+        if subcommand != "mcdespot":
+            raise ValueError("qMRI v4 Metal acceleration is currently available only for mcDESPOT.")
+        if binary := shutil.which(_V4_METAL_FITTER):
+            return [binary, subcommand, "--device=gpu" if requested == "metal" else "--device=auto"]
+        if requested == "metal":
+            raise RuntimeError("Metal mcDESPOT requires qmri_metal on PATH.")
+
+    if requested == "cuda" or (requested == "auto" and not on_mac):
         for name in _V4_CUDA_FITTERS:
             if binary := shutil.which(name):
-                return [binary, subcommand, "--device=gpu"]
+                return [binary, subcommand, "--device=gpu" if requested == "cuda" else "--device=auto"]
+        if requested == "cuda" and subcommand != "mcdespot":
+            raise RuntimeError(f"CUDA {subcommand} requires qMRI v4 qmri_cuda on PATH.")
+    if requested == "cuda":
         for name in ("qmri_fit_cuda", *_UNIFIED_FITTERS):
             if binary := shutil.which(name):
                 help_result = subprocess.run(
@@ -35,7 +58,12 @@ def _get_qmri_fit_command(
             "qmri_fit with the mcdespot_cuda subcommand, or qmri_fit_mcdespot_cuda on PATH."
         )
 
-    for name in ("qmri", *_UNIFIED_FITTERS):
+    if binary := shutil.which("qmri"):
+        return [binary, subcommand]
+    for name in ((_V4_METAL_FITTER,) if on_mac else _V4_CUDA_FITTERS):
+        if binary := shutil.which(name):
+            return [binary, subcommand, "--device=cpu"]
+    for name in _UNIFIED_FITTERS:
         if binary := shutil.which(name):
             return [binary, subcommand]
     if legacy_binary:
@@ -46,7 +74,7 @@ def _get_qmri_fit_command(
 
 
 def _is_v4(command: list[str]) -> bool:
-    return Path(command[0]).name in ("qmri", *_V4_CUDA_FITTERS)
+    return Path(command[0]).name in ("qmri", _V4_METAL_FITTER, *_V4_CUDA_FITTERS)
 
 
 def _append_cli_options(cmd_parts: list[str], options: Optional[Dict[str, Any]] = None) -> None:
@@ -82,12 +110,17 @@ def _run_fit(
 ) -> None:
     binary = Path(cmd_parts[0]).name
     # The workflow's historical LSQ spelling means nonlinear least squares.
-    if algo.lower() == "lsq" and binary in ("qmri", *_UNIFIED_FITTERS):
+    if algo.lower() == "lsq" and (_is_v4(cmd_parts) or binary in _UNIFIED_FITTERS):
         algo = "CERES"
     cmd_parts.append(f"--algo={algo}")
     if verbose and not _is_v4(cmd_parts):
         cmd_parts.append("--verbose")
-    _append_cli_options(cmd_parts, extra_options)
+    options = {key: value for key, value in (extra_options or {}).items() if key != "device"}
+    if any(options.get(key) is not None for key in ("ngpu", "gpu-ids")) and (
+        binary == _V4_METAL_FITTER or binary == "qmri" or "--device=cpu" in cmd_parts
+    ):
+        raise ValueError("GPU count and GPU IDs require a CUDA fit.")
+    _append_cli_options(cmd_parts, options)
     if binary in _UNIFIED_FITTERS and cmd_parts[1] in {"despot1", "despot1_hifi"}:
         # These docopt entry points read omitted paths as strings.
         if not any(arg.startswith("--mask=") for arg in cmd_parts):
@@ -128,7 +161,7 @@ def fit_despot1(
     out_d = ensure_dir(out_dir)
     spgr_p = extract_image_path(spgr_file)
     
-    command = _get_qmri_fit_command("despot1", legacy_binary="qmri_fit_despot1")
+    command = _get_qmri_fit_command("despot1", legacy_binary="qmri_fit_despot1", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--spgr={spgr_p}",
         f"--params={params_file}",
@@ -200,7 +233,7 @@ def fit_despot1_hifi(
             if fit_dir.resolve() == out_d.resolve():
                 raise ValueError("HiFi work_dir must differ from the final output directory")
     
-        command = _get_qmri_fit_command("despot1_hifi", legacy_binary="qmri_fit_despot1_hifi")
+        command = _get_qmri_fit_command("despot1_hifi", legacy_binary="qmri_fit_despot1_hifi", device=(extra_options or {}).get("device"))
         cmd_parts = command + [
             f"--spgr={extract_image_path(spgr_file)}",
             f"--irspgr={extract_image_path(irspgr_file)}",
@@ -288,7 +321,7 @@ def fit_despot2(
     """
     out_d = ensure_dir(out_dir)
     
-    command = _get_qmri_fit_command("despot2", legacy_binary="qmri_fit_despot2")
+    command = _get_qmri_fit_command("despot2", legacy_binary="qmri_fit_despot2", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--ssfp={extract_image_path(ssfp_file)}",
         f"--t1={extract_image_path(t1_file)}",
@@ -340,7 +373,7 @@ def fit_despot2_fm(
     """
     out_d = ensure_dir(out_dir)
     
-    command = _get_qmri_fit_command("despot2fm", legacy_binary="qmri_fit_despot2fm")
+    command = _get_qmri_fit_command("despot2fm", legacy_binary="qmri_fit_despot2fm", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--ssfp={extract_image_path(ssfp_file)}",
         f"--t1={extract_image_path(t1_file)}",
@@ -377,10 +410,53 @@ def fit_despot2_fm(
     return outputs
 
 
+def fit_jsr(
+    spgr_file: ImageLike | Path,
+    ssfp_file: ImageLike | Path,
+    params_file: Path,
+    out_dir: Path,
+    b1_file: Optional[ImageLike | Path] = None,
+    f0_file: Optional[ImageLike | Path] = None,
+    mask_file: Optional[ImageLike | Path] = None,
+    out_base: str = "jsr",
+    algo: str = "CERES",
+    nthreads: int = 1,
+    extra_options: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Path]:
+    """Fit single-pool joint system relaxometry using the installed qMRI fitter."""
+    command = _get_qmri_fit_command("jsr", device=(extra_options or {}).get("device"))
+    if not _is_v4(command):
+        if b1_file is None:
+            raise ValueError("JSR with qmri_fit requires --b1. qmri v4 also supports a unit B1 scale.")
+        if f0_file is not None:
+            raise ValueError("JSR with an external F0 map requires qmri v4.")
+
+    out_d = ensure_dir(out_dir)
+    out_base = out_base.rstrip("_")
+    cmd_parts = command + [
+        f"--spgr={extract_image_path(spgr_file)}",
+        f"--ssfp={extract_image_path(ssfp_file)}",
+        f"--params={params_file}",
+        f"--out_dir={out_d}",
+        f"--out_base={out_base}_",
+        f"--nthreads={nthreads}",
+    ]
+    for name, image in (("b1", b1_file), ("f0", f0_file), ("mask", mask_file)):
+        if image is not None:
+            cmd_parts.append(f"--{name}={extract_image_path(image)}")
+
+    _run_fit(cmd_parts, "jsr_fit", algo, False, extra_options)
+    metrics = ["T1", "T2", "F0", "M0"]
+    if (extra_options or {}).get("save-rates"):
+        metrics.extend(["R1", "R2"])
+    outputs = {metric.lower(): _resolve_output_path(out_d, out_base, metric) for metric in metrics}
+    return {metric: path for metric, path in outputs.items() if path.is_file()}
+
+
 def fit_mcdespot(
     spgr_file: ImageLike | Path,
     ssfp_file: ImageLike | Path,
-    t1_file: ImageLike | Path,
+    t1_file: Optional[ImageLike | Path],
     b1_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
@@ -411,7 +487,8 @@ def fit_mcdespot(
     cli_out_base = f"{canonical_out_base}_"
 
     command = _get_qmri_fit_command(
-        "mcdespot", legacy_binary="qmri_fit_mcdespot", cuda=cuda
+        "mcdespot", legacy_binary="qmri_fit_mcdespot", cuda=cuda,
+        device=(extra_options or {}).get("device"),
     )
     cmd_parts = command + [
         f"--spgr={extract_image_path(spgr_file)}",
@@ -426,7 +503,9 @@ def fit_mcdespot(
     # Pre-unified standalone CPU builds required an external DESPOT1 map. The
     # unified and CUDA interfaces no longer expose --t1, so only preserve it
     # for the one-element legacy command returned by the resolver.
-    if not cuda and len(command) == 1:
+    if not cuda and len(command) == 1 and Path(command[0]).name != "qmri_fit_mcdespot_cuda":
+        if t1_file is None:
+            raise ValueError("The legacy standalone mcDESPOT fitter requires --t1.")
         cmd_parts.append(f"--t1={extract_image_path(t1_file)}")
 
     if f0_file:

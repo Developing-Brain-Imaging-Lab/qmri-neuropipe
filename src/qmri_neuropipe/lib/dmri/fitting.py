@@ -66,11 +66,12 @@ def _resolve_context_gnl_map(context: dict | object, dwi: object | None = None) 
 
     candidates: list[object] = []
     gnl_map_by_image = context.get("gnl_map_by_image", {}) or {}
+    dwis = context.get("preprocessed_dwis") or context.get("dwi_files") or []
+    single_image = len(dwis) <= 1
 
-    for image_obj in (dwi, context.get("current_image")):
-        image_path = getattr(image_obj, "img", None)
-        if image_path is None:
-            continue
+    image_obj = dwi if dwi is not None else context.get("current_image")
+    image_path = getattr(image_obj, "img", None)
+    if image_path is not None:
         candidates.append(gnl_map_by_image.get(image_path))
         candidates.append(gnl_map_by_image.get(str(image_path)))
 
@@ -81,11 +82,16 @@ def _resolve_context_gnl_map(context: dict | object, dwi: object | None = None) 
             image_entities["suffix"] = "dwi"
             candidates.append(image_path.parent / build_bids_name(image_entities))
 
-        sibling_candidates = sorted(image_path.parent.glob("*desc-gnl_tensor*_dwi.nii.gz"))
-        if len(sibling_candidates) == 1:
-            candidates.append(sibling_candidates[0])
+        if single_image and image_entities:
+            sibling_candidates = [
+                path for path in image_path.parent.glob("*desc-gnl_tensor*_dwi.nii.gz")
+                if model_derivative_matches_dwis(path, (image_obj,))
+            ]
+            if len(sibling_candidates) == 1:
+                candidates.append(sibling_candidates[0])
 
-    candidates.append(context.get("gnl_map"))
+    if single_image:
+        candidates.append(context.get("gnl_map"))
 
     for candidate in candidates:
         if not candidate:
@@ -1567,8 +1573,10 @@ class FWDTIFittingStep(BaseProcessingStep):
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
         
-        fa_path = model_out / build_bids_name(ents, suffix='FA')
-        return self.check_output_validity(fa_path)
+        return all(
+            self.check_output_validity(model_out / build_bids_name(ents, suffix=metric))
+            for metric in ("FA", "F")
+        )
 
     def run(self, context: dict | object, output_dir: Path, mask=None, **kwargs) -> dict | object:
         # Resolve inputs

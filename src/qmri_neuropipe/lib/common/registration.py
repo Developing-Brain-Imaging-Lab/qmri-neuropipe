@@ -7,6 +7,7 @@ SynthMorph.
 
 from pathlib import Path
 from typing import Optional, Literal, Dict, Any
+import json
 import logging
 import shutil
 import nibabel as nib
@@ -16,7 +17,7 @@ from ...core import BaseProcessingStep, ValidationError, ProcessingError
 from ...core.run import run_cmd
 from ...core.types import DWIFile, ImageFile
 from ...interfaces import ants, fireants, fsl, freesurfer, c3d, mrtrix
-from ...core.utils import resolve_freesurfer_subjects_dir
+from ...core.utils import publish_file, resolve_freesurfer_subjects_dir, staged_output
 from ...io.bids import build_bids_name
 from ...core.utils import check_nifti_integrity
 from .json_metadata import copy_json_with_metadata
@@ -647,6 +648,32 @@ def _ensure_freesurfer_orig_mgz(subject_dir: Path, logger: logging.Logger) -> Op
     return orig
 
 
+def _registration_path(directory, entities, source, target, description, extension):
+    transform_entities = {key: value for key, value in entities.items() if key != "space"}
+    transform_entities.update({"from": source, "to": target, "mode": "image", "desc": description})
+    return directory / build_bids_name(transform_entities, suffix="xfm", extension=extension)
+
+
+def _describe_registration(path, source, target, reference, method, moving=None):
+    """Record the image mapping while preserving backend-specific storage conventions."""
+    from ...core.utils import get_nifti_stem
+
+    sidecar = path.with_name(get_nifti_stem(path) + ".json")
+    if not path.is_file() or sidecar.exists():
+        return
+    metadata = {
+        "Description": f"{method} image-registration transform.",
+        "From": source,
+        "To": target,
+        "ReferenceImage": Path(reference).name,
+        "SoftwareName": method,
+    }
+    if moving is not None:
+        metadata["MovingImage"] = Path(moving).name
+    with staged_output(sidecar) as staged:
+        staged.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+
+
 class NonlinearRegistrationStep(BaseProcessingStep):
     """
     Nonlinear registration (SyN) to a template.
@@ -697,7 +724,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
         # "anat_proc" usually produces '..._space-MNI..._desc-preproc_T1w.nii.gz'
         
         # We'll rely on config to enforce naming if strict, else generic:
-        new_desc = "std" # standardized space
+        source_space = entities.get("space") or "orig"
         entities['space'] = kwargs.get("space_entity", self.space_entity)
         
         output_img = output_dir / build_bids_name({**entities, "desc": "norm"})
@@ -709,20 +736,43 @@ class NonlinearRegistrationStep(BaseProcessingStep):
 
         transform_ref: Optional[Path] = None
         transform_kind = method
-        expected_transform = output_transform
+        legacy_transform = output_transform
+        extension = ".nii.gz"
         if method == "fsl":
-            expected_transform = output_dir / build_bids_name(
-                {**entities, "desc": "norm", "suffix": "transform"},
-                extension=".mat",
-            )
+            legacy_transform = output_transform.with_suffix("").with_suffix(".mat")
+            extension = ".mat"
+        elif method == "ants":
+            extension = ".h5"
+        elif method == "fireants" and options.get("transform_type") in {"rigid", "affine"}:
+            extension = ".mat"
         if method in {"fnirt", "mmorf", "mmorph"}:
-            expected_transform = output_dir / (output_transform.name + "_warp.nii.gz")
+            legacy_transform = output_dir / (output_transform.name + "_warp.nii.gz")
+        expected_transform = _registration_path(
+            output_dir, entities, source_space, entities["space"], "norm", extension
+        )
+        in_p = self._extract_path(input_image)
+        latest_input = max(in_p.stat().st_mtime_ns, target.stat().st_mtime_ns)
+        can_reuse_image = (
+            not kwargs.get("force", False)
+            and output_img.is_file()
+            and output_img.stat().st_mtime_ns >= latest_input
+        )
+        if method == "ants" and can_reuse_image and not expected_transform.is_file():
+            affine = Path(f"{output_transform}0GenericAffine.mat")
+            warp = Path(f"{output_transform}1Warp.nii.gz")
+            if all(part.is_file() and part.stat().st_mtime_ns >= latest_input for part in (affine, warp)):
+                with staged_output(expected_transform) as staged:
+                    ants.collapse_transforms(
+                        target, [warp, affine], staged, collapse="composite", nthreads=nthreads
+                    )
+        if (method != "ants" and can_reuse_image and not expected_transform.is_file()
+                and legacy_transform.is_file() and legacy_transform.stat().st_mtime_ns >= latest_input):
+            expected_transform = legacy_transform
         transform_ref = expected_transform
         
-        if output_img.exists() and expected_transform.exists() and not kwargs.get('force', False):
+        if can_reuse_image and expected_transform.is_file() and expected_transform.stat().st_mtime_ns >= latest_input:
              self.logger.info(f"Skipping nonlinear registration (exists): {output_img}")
         else:
-             in_p = self._extract_path(input_image)
              moving_for_reg = in_p
              fixed_for_reg = target
              moving_for_reg, fixed_for_reg, registration_inputs_stripped = prepare_registration_images(
@@ -761,22 +811,16 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                          nthreads=nthreads,
                      )
                  else:
-                     # ANTs outputs:
-                     # prefixWarped.nii.gz -> output_img
-                     # prefix1Warp.nii.gz -> forward warp
-                     # prefix0GenericAffine.mat -> affine
-                     import shutil
-                     warped = output_transform.with_suffix("").parent / (output_transform.name + "Warped.nii.gz")
-                     if warped.exists():
-                         shutil.copy(warped, output_img)
-                     elif warped and Path(warped).exists():
-                         shutil.copy(warped, output_img)
-                     else:
-                         self.logger.warning("ANTs SyN completed but warped image not found?")
+                     publish_file(Path(warped), output_img)
+                 with staged_output(expected_transform) as staged:
+                     ants.collapse_transforms(
+                         fixed_for_reg, [Path(path) for path in transforms], staged,
+                         collapse="composite", nthreads=nthreads,
+                     )
              elif method in {"fnirt", "mmorf", "mmorph"}:
                  fsl.nonlinear_registration(
                      fixed_for_reg, moving_for_reg, expected_transform,
-                     method=method, nthreads=nthreads,
+                     method=method, nthreads=nthreads, force=True,
                      options={k: v for k, v in options.items()
                               if k not in {"interpolation"} | _ALL_SKULL_STRIP_OPTION_KEYS},
                  )
@@ -821,6 +865,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                      dof=int(options.get("dof", 6)),
                      cost=str(options.get("cost", "normmi")),
                      extra_opts=flirt_opts or None,
+                     force=True,
                  )
                  if registration_inputs_stripped:
                      fsl.flirt(
@@ -828,9 +873,16 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                          ref_file=fixed_for_reg,
                          out_file=output_img,
                          extra_args=f"-applyxfm -init {output_mat} -interp {options.get('interpolation', 'trilinear')}",
+                         force=True,
                      )
              else:
                  raise ValidationError(f"Unsupported normalization method: {method}")
+
+        if "_xfm." in expected_transform.name:
+            _describe_registration(
+                expected_transform, source_space, entities["space"], target, method,
+                self._extract_path(input_image),
+            )
 
         result = ImageFile(img=output_img, entities=entities)
         
@@ -986,16 +1038,32 @@ class CoregistrationStep(BaseProcessingStep):
         output_bvec = output_img.with_suffix("").with_suffix(".bvec")
         output_bval = output_img.with_suffix("").with_suffix(".bval")
         
-        # For transform filename:
-        transform_name_full = build_bids_name({**entities, "desc": "coreg", "suffix": "transform"})
-        
-        # No extensions for base transform path
-        output_transform = output_dir / get_nifti_stem(transform_name_full)
-        
-        # Define standard transform paths for both calculation and application
+        from ...io.bids import get_entities_from_path
+
+        target_entities = get_entities_from_path(target_path)
+        source_space = entities.get("space") or entities.get("suffix") or "orig"
+        target_space = target_entities.get("space") or target_entities.get("suffix") or target_modality
+
+        def transform_path(description, extension):
+            return _registration_path(
+                output_dir, entities, source_space, target_space, description, extension
+            )
+
+        output_transform = transform_path("coreg", "")
         output_mat = output_transform.with_suffix(".mat")
-        mrtrix_transform = output_dir / "transform_mrtrix.txt"
-        reg_lta = output_dir / "bbregister.lta" # for FreeSurfer
+        mrtrix_transform = transform_path("coregMRtrix", ".txt")
+        reg_lta = transform_path("coregFreeSurfer", ".lta")
+        legacy_prefix = output_dir / get_nifti_stem(
+            build_bids_name({**entities, "desc": "coreg", "suffix": "transform"})
+        )
+        if output_img.is_file() and not kwargs.get("force", False):
+            if not output_mat.is_file() and legacy_prefix.with_suffix(".mat").is_file():
+                output_transform = legacy_prefix
+                output_mat = legacy_prefix.with_suffix(".mat")
+            if not mrtrix_transform.is_file() and (output_dir / "transform_mrtrix.txt").is_file():
+                mrtrix_transform = output_dir / "transform_mrtrix.txt"
+            if not reg_lta.is_file() and (output_dir / "bbregister.lta").is_file():
+                reg_lta = output_dir / "bbregister.lta"
 
         # Determine nthreads
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
@@ -1354,8 +1422,8 @@ class CoregistrationStep(BaseProcessingStep):
                                   )
                          
                     elif self.method == 'ants':
-                         transform_file = output_dir / "coreg_dwi_to_anat_0GenericAffine.mat"
-                         out_prefix = output_dir / "coreg_dwi_to_anat_"
+                         out_prefix = transform_path("coregAnts", "")
+                         transform_file = Path(str(out_prefix) + "0GenericAffine.mat")
                          
                          ants.registration(
                              fixed_file=registration_target,
@@ -1370,9 +1438,10 @@ class CoregistrationStep(BaseProcessingStep):
                          
                          if not transform_file.exists():
                               raise ProcessingError(f"ANTs registration failed to produce transform: {transform_file}")
+                         ants_native_affine = transform_file
                            
                          # Convert ANTs -> FSL for consistency
-                         fsl_mat = output_dir / "coreg_dwi_to_anat_fsl.mat"
+                         fsl_mat = transform_path("coregFSL", ".mat")
                          c3d.ants2fsl(registration_target, moving_for_reg, transform_file, fsl_mat)
                          transform_file = fsl_mat
 
@@ -1404,7 +1473,7 @@ class CoregistrationStep(BaseProcessingStep):
                          transform_input_image = in_path
                          
                     else:
-                         transform_file = output_dir / "coreg_dwi_to_anat.mat"
+                         transform_file = output_mat
                          temp_reg_out = output_dir / "temp_flirt_calc.nii.gz"
                          fsl.flirt(
                              in_file=moving_for_reg,
@@ -1524,7 +1593,7 @@ class CoregistrationStep(BaseProcessingStep):
                                  # composition to MRtrix. With -linear and no
                                  # -template, mrtransform changes the image header
                                  # transform without reslicing voxel data.
-                                 header_mrtrix_transform = output_dir / "header_transform_mrtrix.txt"
+                                 header_mrtrix_transform = transform_path("coregHeaderMRtrix", ".txt")
                                  header_world_transform = _apply_mrtrix_header_transform(
                                      in_path,
                                      output_img,
@@ -1552,7 +1621,7 @@ class CoregistrationStep(BaseProcessingStep):
                         estimate_mat = output_mat
                         flirt_out = output_img
                         if registration_moving:
-                            estimate_mat = output_dir / f"{output_transform.name}_synthetic.mat"
+                            estimate_mat = transform_path("coregSyntheticFSL", ".mat")
                             flirt_out = output_dir / f"{output_transform.name}_synthetic.nii.gz"
                         if registration_inputs_stripped and not is_dwi:
                             flirt_out = output_dir / "temp_flirt_calc.nii.gz"
@@ -1577,7 +1646,7 @@ class CoregistrationStep(BaseProcessingStep):
                         if is_dwi:
                             apply_ref = output_grid_ref
                             if estimate_mat != output_mat:
-                                itk_transform = output_dir / f"{output_transform.name}_synthetic_itk.txt"
+                                itk_transform = transform_path("coregSyntheticITK", ".txt")
                                 c3d.fsl2ants(
                                     registration_target,
                                     moving_for_reg,
@@ -1801,7 +1870,7 @@ class CoregistrationStep(BaseProcessingStep):
                                     ants_affine = potential_mat
                          
                          if ants_affine and ants_affine.exists():
-                             fsl_mat = output_dir / build_bids_name({**entities, "desc": new_desc}, suffix="fsl_affine", extension=".mat")
+                             fsl_mat = transform_path("coregFSL", ".mat")
                              try:
                                  ref_moving = locals().get('moving_for_reg')
                                  if not ref_moving: ref_moving = output_dir / "temp_b0_ref.nii.gz" if is_dwi else in_path
@@ -2083,6 +2152,31 @@ class CoregistrationStep(BaseProcessingStep):
             
             if mask_out_path.exists():
                 context["current_mask"] = ImageFile(img=mask_out_path, entities=mask_entities)
+
+        for name, method in (
+            ("output_mat", "FSL format"), ("transform_file", "FSL format"),
+            ("mrtrix_transform", "MRtrix"), ("header_mrtrix_transform", "MRtrix"),
+            ("reg_lta", "FreeSurfer LTA"), ("output_dat", "FreeSurfer"),
+            ("synthmorph_lta", "SynthMorph"), ("estimate_mat", "FSL format"),
+            ("itk_transform", "ITK"),
+        ):
+            path = locals().get(name)
+            if isinstance(path, Path) and "_xfm." in path.name:
+                _describe_registration(path, source_space, target_space, target_path, method, moving_for_reg)
+
+        ants_components = locals().get("prefix", [])
+        ants_affine = locals().get("ants_native_affine")
+        if ants_affine:
+            ants_components = [ants_affine]
+        for index, component in enumerate(ants_components, start=1):
+            component = Path(component)
+            if not component.is_file():
+                continue
+            extension = ".nii.gz" if component.name.endswith(".nii.gz") else component.suffix
+            named = transform_path(f"coregANTs{index:02d}", extension)
+            if should_run or not named.is_file():
+                publish_file(component, named)
+            _describe_registration(named, source_space, target_space, target_path, "ANTs", moving_for_reg)
 
         if context is not None:
              spatial_transform = None

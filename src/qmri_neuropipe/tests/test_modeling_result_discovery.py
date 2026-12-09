@@ -2,6 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from qmri_neuropipe.lib.dmri.fitting import (
+    FWDTIFittingStep,
     MAPMRIFittingStep,
     NODDIFittingStep,
     collect_model_derivatives,
@@ -76,6 +77,33 @@ def test_pipeline_cache_requires_all_outputs_for_each_enabled_model(tmp_path):
 
     _touch(tmp_path / "mapmri" / "sub-01_model-MAPMRI_NG_PAR.nii.gz")
     assert workflow._check_all_outputs_exist([dwi], tmp_path)
+
+
+def test_pipeline_cache_requires_outputs_for_each_run(tmp_path):
+    workflow = object.__new__(ModelingWorkflow)
+    workflow.steps = [object.__new__(NODDIFittingStep)]
+    runs = [
+        SimpleNamespace(entities={"sub": "01", "run": run})
+        for run in ("01", "02")
+    ]
+    for metric in ("ODI", "ICVF", "FISO"):
+        _touch(tmp_path / "NODDI" / f"sub-01_run-01_model-NODDI_{metric}.nii.gz")
+
+    assert workflow._check_all_outputs_exist(runs[:1], tmp_path)
+    assert not workflow._check_all_outputs_exist(runs, tmp_path)
+
+
+def test_fwe_dti_partial_cache_does_not_skip_refit(tmp_path):
+    step = object.__new__(FWDTIFittingStep)
+    step.config = {}
+    dwi = SimpleNamespace(entities={"sub": "01", "run": "02"})
+    fa = _touch(tmp_path / "FWE_DTI" / "sub-01_run-02_model-FWDTI_FA.nii.gz")
+    fa.write_bytes(b"0" * 200)
+
+    assert not step.should_skip({"current_image": dwi}, tmp_path)
+
+    (fa.parent / "sub-01_run-02_model-FWDTI_F.nii.gz").write_bytes(b"0" * 200)
+    assert step.should_skip({"current_image": dwi}, tmp_path)
 
 
 def test_analysis_discovers_existing_sandi_for_current_run(tmp_path):

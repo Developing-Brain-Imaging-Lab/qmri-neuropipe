@@ -125,28 +125,14 @@ class TopupStep(BaseProcessingStep):
                 base = topup_dir / base_name
                 single_base = base
                 
-                # Define output paths
-                fieldcoef = base.with_name(f"{base_name}_fieldcoef.nii.gz")
-                movpar = base.with_name(f"{base_name}_movpar.txt")
-                # interfaces.fsl.topup writes --fout as <base>_field.nii.gz.
-                field_map = base.with_name(f"{base_name}_field.nii.gz")
-                
-                should_skip = False
-                if fieldcoef.exists() and movpar.exists() and field_map.exists() and not kwargs.get('force', False):
-                     # Re-run when either the acquired or synthetic b0 changed.
-                     from ...core.utils import extract_image_path
-                     input_paths = [extract_image_path(item) for item in group]
-                     in_p = max(input_paths, key=lambda path: path.stat().st_mtime)
-                     in_mtime = in_p.stat().st_mtime
-                     out_mtime = fieldcoef.stat().st_mtime
-                     
-                     if in_mtime > out_mtime:
-                          self.logger.info(f"Topup input ({in_p.name}) is newer than output. Re-running group {idx}.")
-                     else:
-                          self.logger.info(f"Skipping Topup group {idx} (outputs exist and are up-to-date): {base}")
-                          should_skip = True
-                
-                if not should_skip:
+                acqp = Path(group_acqp) if group_acqp else None
+                index = Path(group_index) if group_index else None
+                should_skip = not kwargs.get("force", False) and fsl.topup_outputs_current(
+                    group, base, config=topup_config, field_output=True, acqp=acqp, index=index,
+                )
+                if should_skip:
+                    self.logger.info("Reusing TOPUP group %d: %s", idx, base)
+                else:
                     # Optional Coregistration to first b0
                     has_epi = any(item.entities.get("suffix") == "epi" for item in group)
                     if distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index or has_epi):
@@ -303,8 +289,8 @@ class TopupStep(BaseProcessingStep):
                         field_output=True,
                         nthreads=nthreads,
                         config=topup_config,
-                        acqp=Path(group_acqp) if group_acqp else None,
-                        index=Path(group_index) if group_index else None,
+                        acqp=acqp,
+                        index=index,
                         force=True,
                     )
                 

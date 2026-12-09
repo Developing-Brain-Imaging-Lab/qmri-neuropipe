@@ -5,6 +5,7 @@ import pandas as pd
 
 from ...core import BaseProcessingStep
 from ...core.utils import ensure_dir
+from ...io.derivative_tables import roi_stats_path, write_roi_stats
 
 class SegmentationStep(BaseProcessingStep):
     """
@@ -300,12 +301,8 @@ class SegmentationStep(BaseProcessingStep):
         # 4. Save Results
         if stats_rows:
             df = pd.DataFrame(stats_rows)
-            out_name = f"sub-{subject}"
-            if session: out_name += f"_ses-{session}"
-            out_name += "_desc-roi_stats.tsv"
-            
-            out_path = output_dir / out_name
-            df.to_csv(out_path, sep='\t', index=False, float_format='%.6f')
+            out_path = roi_stats_path(output_dir, {"sub": subject, "ses": session}, "roi")
+            write_roi_stats(df, out_path, "Statistics within atlas labels.", float_format="%.6f")
             self.logger.info(f"Saved ROI statistics to {out_path}")
             
             if 'segmentation_stats' not in context: context['segmentation_stats'] = []

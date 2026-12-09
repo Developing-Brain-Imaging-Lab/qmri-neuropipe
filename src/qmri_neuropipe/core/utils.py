@@ -1,6 +1,31 @@
+from contextlib import contextmanager
 from pathlib import Path
+import gzip
+import shutil
+from tempfile import TemporaryDirectory
 from typing import Optional, Union
 from .types import ImageLike
+
+
+@contextmanager
+def staged_output(destination: Path):
+    """Publish a complete file with a rename on the destination filesystem."""
+    with TemporaryDirectory(prefix=".publish-", dir=destination.parent) as directory:
+        staged = Path(directory) / destination.name
+        yield staged
+        staged.replace(destination)
+
+
+def publish_file(source: Path, destination: Path) -> None:
+    """Copy a derivative atomically and gzip uncompressed NIfTI when requested."""
+    if source.resolve() == destination.resolve():
+        return
+    with staged_output(destination) as staged:
+        if source.suffix == ".nii" and destination.name.endswith(".nii.gz"):
+            with source.open("rb") as infile, gzip.open(staged, "wb") as outfile:
+                shutil.copyfileobj(infile, outfile)
+        else:
+            shutil.copyfile(source, staged)
 
 
 def resolve_freesurfer_subjects_dir(config, explicit=None) -> Path:

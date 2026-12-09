@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Any
 import nibabel as nib
 from ..core.types import ImageFile
+from ..core.utils import staged_output
 
 
 NUMERIC_METADATA_KEYS = {
@@ -197,7 +198,7 @@ def generate_acq_params(
         params["IRSPGR"] = [ir_entry]
         
     if output_path:
-        with open(output_path, 'w') as f:
-            json.dump(params, f, indent=2)
+        with staged_output(Path(output_path)) as staged:
+            staged.write_text(json.dumps(params, indent=2), encoding="utf-8")
             
     return params

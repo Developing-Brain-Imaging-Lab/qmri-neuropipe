@@ -13,6 +13,7 @@ Classes:
 """
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional, Literal, Tuple
 import numpy as np
 import nibabel as nib
@@ -151,6 +152,18 @@ class EddyCorrectionStep(BaseProcessingStep):
             image = result
 
         self._validate_result_image(image)
+
+    def _make_mask(self, image: Path, destination: Path, dilation: int) -> Path:
+        """Generate a binary mask from BET's mask output."""
+        with TemporaryDirectory(prefix=".eddy-mask-", dir=destination.parent) as work:
+            work_dir = Path(work)
+            bet_input = image
+            if nib.load(image).shape[3] > 1:
+                bet_input = fsl.maths(image, work_dir / "mean.nii.gz", args="-Tmean")
+            _, bet_mask = fsl.bet(in_file=bet_input, out_file=work_dir / "brain.nii.gz", frac=0.1)
+            if bet_mask is None or not bet_mask.is_file():
+                raise ProcessingError("BET did not produce an eddy mask.")
+            return fsl.maths(bet_mask, destination, args=" -dilM" * max(dilation, 0) + " -fillh -bin -fillh")
     
 
     def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Tuple[Path, Optional[Path]]:
@@ -186,11 +199,15 @@ class EddyCorrectionStep(BaseProcessingStep):
             acqp = context.get("acqp", acqp)
             index = context.get("index", index)
             
+        if mask is None and context is not None:
+            context_mask = context.get("current_mask")
+            mask = getattr(context_mask, "img", context_mask) or None
+
         output_json = out_base.with_suffix(".json")
         if self.method == "eddy" and not kwargs.get("force", False):
             cache_issue = fsl.eddy_cache_issue(
                 input_img, output_img, topup_base=topup_base,
-                dependencies=(acqp, index, kwargs.get("external_field"), kwargs.get("json_file")),
+                dependencies=(mask, acqp, index, kwargs.get("external_field"), kwargs.get("json_file")),
             )
             if cache_issue:
                 self.logger.info("Eddy cache unavailable: %s", cache_issue)
@@ -217,16 +234,12 @@ class EddyCorrectionStep(BaseProcessingStep):
                 # Ensure mask is available for downstream steps (e.g., QC)
                 if "current_mask" not in context or not context["current_mask"]:
                      # Look for expected mask
-                     possible_mask = output_dir / "eddy_mask.nii.gz"
+                     possible_mask = Path(mask) if mask is not None else output_dir / "eddy_mask.nii.gz"
                      
                      if not possible_mask.exists():
                          # If mask doesn't exist (legacy run), generate it!
                          self.logger.info("Output exists but mask missing. Generating temporary BET mask for QC...")
-                         # We use the corrected output for the mask
-                         fsl.bet(in_file=output_img, out_file=possible_mask, frac=0.1)
-                         
-                         # Dilate/Binarize for consistency
-                         fsl.maths(possible_mask, possible_mask, args="-dilM -dilM -dilM -fillh -bin -fillh")
+                         self._make_mask(output_img, possible_mask, self.mask_dilation)
                       
                      if possible_mask.exists():
                          context["current_mask"] = ImageFile(img=possible_mask, entities=dict(result_img.entities, suffix="mask"))
@@ -286,53 +299,14 @@ class EddyCorrectionStep(BaseProcessingStep):
                 context['b0_reference_selection'] = b0_selection
                 context['motion_reference'] = b0_selection.pair_average_image
 
-        if context is not None:
-            # Ensure mask exists for eddy and subsequent QC
-            if not mask:
-                mask = context.get("current_mask")
-                if mask and hasattr(mask, 'img'):
-                     mask = mask.img
-                
-                if not mask:
-                     self.logger.info("No mask provided for eddy. Generating temporary robust BET mask...")
-                     mask_path = output_dir / "eddy_mask.nii.gz"
-                     temp_ref = output_dir / f"temp_eddy_ref_{input_img.img.name}"
-                     
-                     bet_input = input_img.img
-                     # Check if 4D
-                     try:
-                         hdr = nib.load(str(input_img.img)).header
-                         if len(hdr.get_data_shape()) > 3 and hdr.get_data_shape()[3] > 1:
-                             # Calculate mean image over series for robust mask reference
-                             from ...core.run import run_cmd
-                             run_cmd(f"fslmaths {input_img.img} -Tmean {temp_ref}", label="calculate_mean_ref_for_eddy_mask")
-                             bet_input = temp_ref
-                     except Exception as e:
-                         self.logger.warning(f"Failed to check image dimensions or calculate mean: {e}")
+        if context is not None and mask is None:
+            self.logger.info("No mask provided for eddy. Generating temporary robust BET mask...")
+            mask = self._make_mask(
+                input_img.img, output_dir / "eddy_mask.nii.gz",
+                kwargs.get("mask_dilation", self.mask_dilation),
+            )
+            context["current_mask"] = ImageFile(img=mask, entities=dict(input_img.entities, suffix="mask"))
 
-                     # Use fsl.bet
-                     fsl.bet(in_file=bet_input, out_file=mask_path, frac=0.1)
-                     
-                     # Cleanup temp ref
-                     if bet_input == temp_ref and temp_ref.exists():
-                         try: temp_ref.unlink()
-                         except: pass
-                     
-                     # Dilate and Binarize (Improve coverage)
-                     # Use configured mask_dilation (default 3)
-                     dilation = kwargs.get('mask_dilation', self.mask_dilation)
-                     fsl_args = ""
-                     if dilation > 0:
-                         fsl_args += (" -dilM" * dilation)
-                     
-                     fsl_args += " -fillh -bin -fillh"
-                     fsl.maths(mask_path, mask_path, args=fsl_args)
-                     
-                     mask = mask_path
-                     
-                     # Persist for QC
-                     context["current_mask"] = ImageFile(img=mask, entities=dict(input_img.entities, suffix="mask"))
-        
         # Fetch nthreads
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
         

@@ -14,11 +14,7 @@ from qmri_neuropipe.core.ui import console
 
 configure_runtime_warnings()
 
-# Import interfaces (lazy import inside commands to avoid heavy loading if not needed?)
-# Actually, top level imports are fine for CLI usually, but robust imports are better.
-
 app = typer.Typer(help="Standalone tools for modeling and processing.")
-# console = Console()
 
 def _setup_threading(nthreads: int):
     """Result threading environment variables."""
@@ -1430,22 +1426,49 @@ def tracker_dashboard_cli(
     except KeyboardInterrupt:
         console.print("\n[yellow]Dashboard stopped.[/yellow]")
 
+@app.command("workbench")
+def workbench_cli(
+    port: int = typer.Option(8051, min=1, max=65535, help="Local browser port."),
+    meshes: Optional[List[Path]] = typer.Option(
+        None, "--mesh", exists=True, dir_okay=False, help="Open an STL or OBJ in 3D Print. Repeat to add more meshes.",
+    ),
+):
+    """Run qMRI-NeuroPipe and review study images in a local browser."""
+    from qmri_neuropipe.lib.workbench import create_workbench
+
+    try:
+        workbench = create_workbench(print_meshes=meshes or ())
+    except ImportError as exc:
+        console.print("[red]Install the viewer extra with pip install 'qmri-neuropipe[viewer]'.[/red]")
+        raise typer.Exit(code=1) from exc
+    console.print(f"Open http://127.0.0.1:{port} in your browser.")
+    workbench.run(host="127.0.0.1", port=port, debug=False)
+
+
 @app.command("viewer")
 def viewer_cli(
     images: List[Path] = typer.Argument(None, help="Generic NIfTI images to load into the viewer"),
     t1: Optional[Path] = typer.Option(None, "--t1", help="T1 map for synthetic generation"),
     t2: Optional[Path] = typer.Option(None, "--t2", help="T2 map for synthetic generation"),
     m0: Optional[Path] = typer.Option(None, "--m0", help="M0 (PD) map for synthetic generation"),
-    adc: Optional[Path] = typer.Option(None, "--adc", help="ADC or MD map for synthetic diffusion")
+    adc: Optional[Path] = typer.Option(None, "--adc", help="ADC or MD map for synthetic diffusion"),
+    port: int = typer.Option(8050, min=1, max=65535, help="Local port for the image viewer."),
 ):
-    """
-    Launch the interactive Plotly Dash NIfTI Image Viewer & Synthetic MRI Generator.
-    Requires Dash and PyWebView: pip install -e '.[viewer]'
-    """
-    from qmri_neuropipe.lib.plotly_viewer import launch_viewer
-    
+    """Review NIfTI images and export slice figures, or generate synthetic MRI from maps."""
     try:
-        launch_viewer(images=images, t1_path=t1, t2_path=t2, m0_path=m0, adc_path=adc)
+        if images and not any((t1, t2, m0, adc)):
+            from qmri_neuropipe.lib.workbench import create_workbench
+
+            for image in images:
+                if not image.is_file():
+                    raise typer.BadParameter(f"Image file not found: {image}", param_hint="images")
+            viewer = create_workbench(images=images)
+            console.print(f"Open http://127.0.0.1:{port} in your browser.")
+            viewer.run(host="127.0.0.1", port=port, debug=False)
+        else:
+            from qmri_neuropipe.lib.plotly_viewer import launch_viewer
+
+            launch_viewer(images=images, t1_path=t1, t2_path=t2, m0_path=m0, adc_path=adc)
     except ImportError as e:
         console.print(f"[bold red]Import Error:[/bold red] {e}")
         raise typer.Exit(code=1)

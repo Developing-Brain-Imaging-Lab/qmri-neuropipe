@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from qmri_neuropipe.core.types import DWIFile
+from qmri_neuropipe.lib.dmri.fitting import _resolve_context_gnl_map
 from qmri_neuropipe.utils.execution_engine import ExecutionEngine
 
 
@@ -48,3 +49,35 @@ def test_gnl_map_survives_string_keyed_per_image_handoff(tmp_path: Path):
     assert result["gnl_native_reference_map"][str(registered.img)] == input_dwi
     assert result["gnl_transform_map"][registered.img] == [transform]
     assert result["gnl_transform_map"][str(registered.img)] == [transform]
+
+
+def test_gnl_tensor_is_not_carried_to_a_different_run(tmp_path: Path):
+    first, second = [
+        DWIFile(
+            img=tmp_path / f"sub-01_run-{run}_dwi.nii.gz",
+            entities={"sub": "01", "run": run, "suffix": "dwi"},
+        )
+        for run in ("1", "2")
+    ]
+    gnl_map = tmp_path / "sub-01_run-1_desc-gnl_tensor_dwi.nii.gz"
+    gnl_map.touch()
+    seen = []
+
+    def passthrough(context, **kwargs):
+        seen.append(context["gnl_map"])
+        return context["current_image"]
+
+    context = {
+        "dwi_files": [first, second],
+        "gnl_map": gnl_map,
+        "gnl_map_by_image": {str(first.img): gnl_map},
+    }
+    result = ExecutionEngine(config={}, logger=None).execute_steps(
+        [passthrough], context, tmp_path
+    )
+
+    assert seen == [gnl_map, None]
+    assert result["gnl_map_by_image"][second.img] is None
+    assert _resolve_context_gnl_map(result, second) is None
+    assert _resolve_context_gnl_map(result, first) == gnl_map
+    assert _resolve_context_gnl_map({"dwi_files": [second]}, second) is None

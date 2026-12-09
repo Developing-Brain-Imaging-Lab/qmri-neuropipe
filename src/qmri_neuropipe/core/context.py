@@ -57,6 +57,7 @@ _KNOWN_CONTEXT_KEYS = frozenset(
         "super_synth_outputs",
         "super_synth_volumes",
         "super_synth_volumes_csv",
+        "super_synth_volumes_tsv",
         "freesurfer_dir",
         "analysis_cfg",
         "analysis_modality",
@@ -68,6 +69,7 @@ _KNOWN_CONTEXT_KEYS = frozenset(
         "roi_stats",
         "roi_stats_files",
         "roi_stats_combined_csv",
+        "roi_stats_combined_tsv",
         "qc_metrics",
         "qc_registry",
         "qc_report",
@@ -174,6 +176,7 @@ class PipelineContext(dict[str, Any]):
     roi_stats: Optional[dict[str, Any]]
     roi_stats_files: Optional[dict[str, Path]]
     roi_stats_combined_csv: Optional[Path]
+    roi_stats_combined_tsv: Optional[Path]
     qc_metrics: Optional[dict[str, Any]]
     qc_registry: Optional[dict[str, Any]]
     qc_report: Optional[Path]

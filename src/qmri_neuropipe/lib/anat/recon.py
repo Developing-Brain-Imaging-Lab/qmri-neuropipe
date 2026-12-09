@@ -10,6 +10,7 @@ from ...core.types import ImageFile
 from ...core.utils import resolve_freesurfer_subjects_dir
 from ...interfaces import freesurfer
 from ...io.bids import build_bids_name
+from ...io.derivative_tables import roi_stats_path, write_roi_stats
 from ...io.anat.bids import bids_find_t1w
 import pandas as pd
 
@@ -624,14 +625,16 @@ class FreeSurferStatsStep(BaseProcessingStep):
         study = context.get("study_name")
         
         # Check if we should skip (outputs already exist)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        entities = {"sub": subject, "ses": session}
         expected_outputs = [
-            output_dir / f"sub-{subject}_ses-{session}_desc-aseg_stats.tsv",
-            output_dir / f"sub-{subject}_ses-{session}_desc-lh_aparc_stats.tsv",
-            output_dir / f"sub-{subject}_ses-{session}_desc-rh_aparc_stats.tsv"
+            roi_stats_path(output_dir, entities, label)
+            for label in ("aseg", "lhAparc", "rhAparc")
         ]
         
         if self.config.skip_existing:
-            if all(f.exists() and f.stat().st_size > 0 for f in expected_outputs):
+            if all(f.is_file() and f.stat().st_size > 0 and f.with_suffix(".json").is_file()
+                   for f in expected_outputs):
                 self.logger.info("Skipping FS stats - outputs already exist")
                 # Populate context with existing files
                 context.setdefault('roi_stats_files', {})
@@ -669,7 +672,7 @@ class FreeSurferStatsStep(BaseProcessingStep):
                     
                     if stats_list:
                         out_tsv = expected_outputs[0]
-                        pd.DataFrame(stats_list).to_csv(out_tsv, sep='\t', index=False)
+                        write_roi_stats(pd.DataFrame(stats_list), out_tsv, "FreeSurfer aseg regional volumes.")
                         context['roi_stats_files']['aseg'] = out_tsv
 
         # 2. Parse Aparc (Cortical) - Process both hemispheres efficiently
@@ -709,7 +712,10 @@ class FreeSurferStatsStep(BaseProcessingStep):
                     
                     if stats_list:
                         out_tsv = expected_outputs[hemi_idx]
-                        pd.DataFrame(stats_list).to_csv(out_tsv, sep='\t', index=False)
+                        write_roi_stats(
+                            pd.DataFrame(stats_list), out_tsv,
+                            f"FreeSurfer {hemi} cortical parcellation measurements.",
+                        )
                         context['roi_stats_files'][f"{hemi}_aparc"] = out_tsv
 
         return context

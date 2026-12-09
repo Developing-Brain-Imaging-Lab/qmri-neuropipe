@@ -52,6 +52,32 @@ def test_get_qmri_fit_command_prefers_v4_when_both_are_installed(tmp_path, monke
     assert _get_qmri_fit_command("despot1_hifi") == [str(tmp_path / "qmri"), "despot1_hifi"]
 
 
+def test_macos_selects_metal_only_for_supported_acceleration(tmp_path, monkeypatch):
+    for name in ("qmri", "qmri_metal"):
+        _make_executable(tmp_path / name)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("qmri_neuropipe.interfaces.relaxometry.platform.system", lambda: "Darwin")
+
+    for device, flag in (("metal", "gpu"), ("auto", "auto")):
+        assert _get_qmri_fit_command("mcdespot", device=device) == [
+            str(tmp_path / "qmri_metal"), "mcdespot", f"--device={flag}",
+        ]
+    assert _get_qmri_fit_command("jsr", device="auto") == [str(tmp_path / "qmri"), "jsr"]
+    with pytest.raises(ValueError, match="only for mcDESPOT"):
+        _get_qmri_fit_command("jsr", device="metal")
+
+
+def test_cuda_routes_non_mcdespot_models_to_v4(tmp_path, monkeypatch):
+    _make_executable(tmp_path / "qmri_cuda")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr("qmri_neuropipe.interfaces.relaxometry.platform.system", lambda: "Linux")
+
+    for device, flag in (("cuda", "gpu"), ("auto", "auto"), ("cpu", "cpu")):
+        assert _get_qmri_fit_command("jsr", device=device) == [
+            str(tmp_path / "qmri_cuda"), "jsr", f"--device={flag}",
+        ]
+
+
 @pytest.mark.parametrize(
     "name,help_text,expected",
     [

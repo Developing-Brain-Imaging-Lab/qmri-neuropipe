@@ -231,8 +231,6 @@ def _render_dashboard(data: dict):
     st.title("🧠 qMRI Neuroimaging Tracker")
     st.caption("Powered by LabDB PostgreSQL")
 
-    selected_study = "All"  # study filter in sidebar handled above
-
     # ── Global metrics ────────────────────────────────────────────────────────
     df_ps = data.get("Processing_Status", pd.DataFrame())
     df_anat = data.get("Anatomical_Status", pd.DataFrame())
@@ -338,7 +336,6 @@ def _render_dashboard(data: dict):
             df = data[sel_sheet].copy()
 
             is_vol = sel_sheet == "Volume_Statistics"
-            is_tidy = "Metric" in df.columns and "Statistic" in df.columns
 
             models = ["All"] + sorted(df["Model"].unique().tolist()) if "Model" in df.columns else ["All"]
             metrics = sorted(df["Structure"].unique()) if is_vol and "Structure" in df.columns \

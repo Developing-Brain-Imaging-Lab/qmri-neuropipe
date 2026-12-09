@@ -7,6 +7,10 @@ import logging
 import os
 import time
 import shutil
+from ...io.derivative_tables import derivative_label, write_derivative_table
+
+
+_TRACKER_ID_TYPES = {"Subject_ID": str, "Session": str, "Study": str}
 
 class NeuroimagingTracker:
     """
@@ -18,13 +22,14 @@ class NeuroimagingTracker:
     (upserted) into the relevant sheets using a file-based lock so that
     parallel pipeline runs on a shared filesystem do not corrupt each other.
 
-    Automatic CSV export
-    --------------------
+    Automatic table export
+    ----------------------
     After each forced (end-of-subject) ``save(force=True)`` call, key sheets
     are automatically exported as CSVs to a ``tracker_reports/`` directory
     placed next to the Excel file via ``export_cohort_csvs()``.  This makes
     the accumulated cohort data immediately available for inspection without
-    opening Excel.
+    opening Excel. Operational sheets are also exported as TSVs with JSON
+    column metadata alongside the legacy CSVs.
 
     ROI statistics ingestion
     ------------------------
@@ -109,18 +114,20 @@ class NeuroimagingTracker:
 
         # Acquire lock for reading too, just in case someone is writing
         lock_path = self.excel_path.with_suffix(self.excel_path.suffix + ".lock")
+        owns_lock = False
         try:
-            self._acquire_lock(lock_path)
+            owns_lock = self._acquire_lock(lock_path)
             # Use openpyxl engine explicitly for better multi-sheet support
             with pd.ExcelFile(self.excel_path, engine='openpyxl') as xls:
                 for sheet_name in xls.sheet_names:
-                    self._data[sheet_name] = pd.read_excel(xls, sheet_name=sheet_name)
+                    self._data[sheet_name] = pd.read_excel(xls, sheet_name=sheet_name, dtype=_TRACKER_ID_TYPES)
             self.logger.info(f"Loaded tracker from {self.excel_path}")
         except Exception as e:
             self.logger.error(f"Failed to load tracker: {e}")
             raise
         finally:
-            self._release_lock(lock_path)
+            if owns_lock:
+                self._release_lock(lock_path)
 
     def _acquire_lock(self, lock_path: Path, timeout: int = 60):
         """
@@ -193,12 +200,14 @@ class NeuroimagingTracker:
         lock_path = self.excel_path.with_suffix(self.excel_path.suffix + ".lock")
         temp_path = self.excel_path.with_suffix(self.excel_path.suffix + ".tmp")
         bak_path = self.excel_path.with_suffix(self.excel_path.suffix + ".bak")
+        owns_lock = False
 
         try:
             # Create directory if it doesn't exist
             self.excel_path.parent.mkdir(parents=True, exist_ok=True)
             
-            if self._acquire_lock(lock_path):
+            owns_lock = self._acquire_lock(lock_path)
+            if owns_lock:
                 # Before saving, re-load to catch changes from other processes!
                 if self.excel_path.exists() and self.excel_path.stat().st_size > 0:
                     try:
@@ -212,7 +221,7 @@ class NeuroimagingTracker:
                         with pd.ExcelFile(self.excel_path, engine='openpyxl') as xls:
                             for sheet_name in xls.sheet_names:
                                 try:
-                                    existing_df = pd.read_excel(xls, sheet_name=sheet_name)
+                                    existing_df = pd.read_excel(xls, sheet_name=sheet_name, dtype=_TRACKER_ID_TYPES)
                                     if sheet_name in ['Summary', 'README']:
                                         continue
 
@@ -234,15 +243,8 @@ class NeuroimagingTracker:
                                                 for pk_col in subset:
                                                     if pk_col in merged.columns:
                                                         merged[pk_col] = merged[pk_col].astype(str).str.strip()
-                                                        # Normalize session values: strip ses- prefix and leading zeros
                                                         if pk_col == 'Session':
-                                                            def _norm_session(x):
-                                                                if pd.isna(x) or x is None or x == 'nan': return 'N/A'
-                                                                s = str(x).strip().replace('ses-', '')
-                                                                # Strip leading zeros for numeric comparison
-                                                                if s.isdigit(): s = str(int(s))
-                                                                return s if s else 'N/A'
-                                                            merged[pk_col] = merged[pk_col].apply(_norm_session)
+                                                            merged[pk_col] = merged[pk_col].apply(self._norm_ses)
                                                 self._data[sheet_name] = merged.drop_duplicates(subset=subset, keep='last')
                                             else:
                                                 # If no PKs found but we have memory data, we must decide:
@@ -294,6 +296,15 @@ class NeuroimagingTracker:
                     # Final atomic swap
                     os.replace(temp_path, self.excel_path)
                     self.logger.debug(f"Atomically saved tracker to {self.excel_path}")
+                    if force:
+                        try:
+                            self.export_cohort_tsvs()
+                        except Exception as exc:
+                            self.logger.warning(f"Failed to export tracker TSVs: {exc}")
+                        try:
+                            self.export_cohort_csvs()
+                        except Exception as exc:
+                            self.logger.warning(f"Failed to export cohort CSVs: {exc}")
                 except Exception as e_save:
                     self.logger.error(f"Failed to write temporary tracker file: {e_save}")
                     if temp_path.exists(): os.remove(temp_path)
@@ -304,17 +315,13 @@ class NeuroimagingTracker:
             self.logger.error(f"Failed to save tracker: {e}")
             raise
         finally:
-            self._release_lock(lock_path)
-            if temp_path.exists():
-                try: os.remove(temp_path)
-                except: pass
-
-        # Export cohort CSVs after each forced (end-of-subject) save.
-        if force:
-            try:
-                self.export_cohort_csvs()
-            except Exception as e:
-                self.logger.warning(f"Failed to export cohort CSVs: {e}")
+            if owns_lock:
+                try:
+                    temp_path.unlink(missing_ok=True)
+                except OSError as exc:
+                    self.logger.warning("Could not clean up tracker temporary file: %s", exc)
+                finally:
+                    self._release_lock(lock_path)
 
     def _ensure_row(self, sheet_name: str, subject_id: str, session: str, study: Optional[str] = None, extra_keys: Optional[Dict[str, Any]] = None) -> int:
         """
@@ -332,26 +339,15 @@ class NeuroimagingTracker:
             
         df = self._data[sheet_name]
         
-        # Normalize session for consistent matching
-        def _normalize_session(s):
-            if pd.isna(s) or s is None: return "N/A"
-            s_str = str(s).strip()
-            if s_str == "" or s_str.lower() == "none" or s_str == "nan": return "N/A"
-            # Strip 'ses-' prefix for consistent storage
-            if s_str.startswith("ses-"): s_str = s_str[4:]
-            # Strip leading zeros for numeric comparison
-            if s_str.isdigit(): s_str = str(int(s_str))
-            return s_str if s_str else "N/A"
-        
-        session_norm = _normalize_session(session)
-        
+        session_norm = self._norm_ses(session)
+
         # Build mask for matching (handling NaN safely)
         subj_mask = (df['Subject_ID'].astype(str) == str(subject_id))
         
         if session_norm == "N/A":
-            ses_mask = df['Session'].isna() | (df['Session'].astype(str).apply(_normalize_session) == "N/A")
+            ses_mask = df['Session'].isna() | (df['Session'].astype(str).apply(self._norm_ses) == "N/A")
         else:
-            ses_mask = df['Session'].astype(str).apply(_normalize_session) == session_norm
+            ses_mask = df['Session'].astype(str).apply(self._norm_ses) == session_norm
         
         mask = subj_mask & ses_mask
         
@@ -584,14 +580,7 @@ class NeuroimagingTracker:
         
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         
-        # Normalize session
-        def _norm_ses(s):
-            if pd.isna(s) or s is None: return "N/A"
-            s_str = str(s).strip().replace('ses-', '')
-            if s_str.isdigit(): s_str = str(int(s_str))
-            return s_str if s_str else "N/A"
-        
-        session_norm = _norm_ses(session)
+        session_norm = self._norm_ses(session)
         
         new_rows = []
         for param, value in details.items():
@@ -659,14 +648,7 @@ class NeuroimagingTracker:
                 'Subject_ID', 'Session', 'Study', 'Method', 'Structure', 'Volume_mm3', 'ICV_Normalized'
             ])
         
-        # Normalize session
-        def _norm_ses(s):
-            if pd.isna(s) or s is None: return "N/A"
-            s_str = str(s).strip().replace('ses-', '')
-            if s_str.isdigit(): s_str = str(int(s_str))
-            return s_str if s_str else "N/A"
-        
-        session_norm = _norm_ses(session)
+        session_norm = self._norm_ses(session)
         
         new_rows = []
         for struct_name, vol_mm3 in volumes.items():
@@ -800,11 +782,53 @@ class NeuroimagingTracker:
             self.logger.info(f"Exported {len(exported)} cohort CSV(s) to {csv_dir}")
         return exported
 
-    def _norm_ses(self, s):
-        if pd.isna(s) or s is None: return "N/A"
-        s_str = str(s).strip().replace('ses-', '')
-        if s_str.isdigit(): s_str = str(int(s_str))
-        return s_str if s_str else "N/A"
+    def export_cohort_tsvs(self, output_dir: Optional[Path] = None) -> List[Path]:
+        """Export operational tracker sheets without changing the workbook or CSV API."""
+        output_dir = Path(output_dir or self.excel_path.parent / "tracker_reports")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        descriptions = {
+            "participant_id": "BIDS participant identifier.",
+            "session_id": "BIDS session identifier, or n/a for a sessionless participant.",
+            "study": "Study identifier assigned in the tracker.",
+            "Volume_mm3": "Regional volume in cubic millimeters.",
+        }
+        sheets = {
+            "Processing_Status": "processingStatus",
+            "Relaxometry_Status": "relaxometryStatus",
+            "Diffusion_Status": "diffusionStatus",
+            "Anatomical_Status": "anatomicalStatus",
+            "Quality_Metrics": "qualityMetrics",
+            "Volume_Statistics": "volumeStatistics",
+            "ROI_Metrics": "roiMetrics",
+        }
+        sheets.update({
+            name: "atlas" + derivative_label(name.removesuffix("_Metrics"))
+            for name in self._data if name.endswith("_Metrics") and name not in sheets
+        })
+        exported = []
+        for sheet, label in sheets.items():
+            frame = self._data.get(sheet)
+            if frame is None or frame.empty or "Subject_ID" not in frame:
+                continue
+            frame = frame.rename(columns={"Subject_ID": "participant_id", "Session": "session_id", "Study": "study"})
+            for column, prefix in (("participant_id", "sub-"), ("session_id", "ses-")):
+                if column not in frame:
+                    continue
+                values = frame[column].astype("string").str.strip()
+                values = values.mask(values.str.lower().isin(["", "n/a", "na", "none"]))
+                frame[column] = values.where(values.str.startswith(prefix, na=True), prefix + values)
+            path = output_dir / f"desc-{label}_tracker.tsv"
+            columns = {col: descriptions.get(col, col.replace("_", " ")) for col in frame}
+            write_derivative_table(frame, path, f"Study tracker export for {sheet.replace('_', ' ')}.", columns)
+            exported.append(path)
+        return exported
+
+    @staticmethod
+    def _norm_ses(session):
+        if pd.isna(session):
+            return "N/A"
+        label = str(session).strip().removeprefix("ses-")
+        return "N/A" if label.lower() in {"", "n/a", "na", "none", "nan"} else label
 
     def _recalculate_summary(self):
         """Recalculate high-level metrics for the Summary sheet."""

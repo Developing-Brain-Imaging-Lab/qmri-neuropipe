@@ -15,7 +15,7 @@ import numpy as np
 from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.io.bids import build_bids_name, parse_bids_filename
 from qmri_neuropipe.io.dmri.bids import ensure_dwi_timing_sidecars
-from qmri_neuropipe.core.utils import get_nifti_stem
+from qmri_neuropipe.core.utils import get_nifti_stem, publish_file, staged_output
 
 
 class DataIOManager:
@@ -226,6 +226,7 @@ class DataIOManager:
 
         try:
             img_ents = parse_bids_filename(img)
+            identity = ("sub", "ses", "task", "acq", "rec", "dir", "run")
             dirs = search_dirs or [img.parent]
             for directory in dirs:
                 if not directory or not directory.exists():
@@ -233,6 +234,8 @@ class DataIOManager:
                 for path in directory.glob(f"*{extension}"):
                     sidecar_ents = parse_bids_filename(path)
                     if sidecar_ents.get("suffix") != "dwi":
+                        continue
+                    if any(sidecar_ents.get(key) != img_ents.get(key) for key in identity):
                         continue
 
                     matches = True
@@ -450,9 +453,9 @@ class DataIOManager:
                     self.logger.warning(
                         f"Failed to apply final brain mask for {dwi.img.name}: {exc}. Saving unmasked DWI."
                     )
-                    shutil.copy(dwi.img, target_img)
+                    publish_file(dwi.img, target_img)
             else:
-                shutil.copy(dwi.img, target_img)
+                publish_file(dwi.img, target_img)
 
             # Copy sidecars (fall back to BIDS-matched files in search dirs)
             bval_src = getattr(dwi, "bval", None) or self._find_sidecar_for_image(dwi.img, ".bval", search_dirs)
@@ -494,7 +497,7 @@ class DataIOManager:
                 )
                 if not (skip_existing and target_mask.exists() and not mask_is_newer):
                     self.logger.info(f"Saving mask: {target_mask}")
-                    shutil.copy(mask_src, target_mask)
+                    publish_file(mask_src, target_mask)
         
         # Save GNL maps if present
         self._save_gnl_maps(context, base_out, skip_existing)
@@ -528,7 +531,8 @@ class DataIOManager:
 
         header = dwi_img.header.copy()
         masked_img = nib.Nifti1Image(masked_data.astype(data.dtype, copy=False), dwi_img.affine, header)
-        nib.save(masked_img, str(target_img))
+        with staged_output(target_img) as staged:
+            nib.save(masked_img, str(staged))
 
     def _mark_json_mask_applied(self, json_path: Path, mask_path: Path) -> None:
         """Record final-output mask application in the saved JSON sidecar."""
@@ -543,8 +547,8 @@ class DataIOManager:
         payload["BrainMaskAppliedToFinalPreprocessedDWI"] = True
         payload["BrainMaskAppliedToFinalPreprocessedDWIPath"] = str(mask_path)
 
-        with open(json_path, "w") as f:
-            json.dump(payload, f, indent=4)
+        with staged_output(json_path) as staged:
+            staged.write_text(json.dumps(payload, indent=4), encoding="utf-8")
     
     def _copy_sidecar_with_new_name(
         self,
@@ -560,7 +564,7 @@ class DataIOManager:
         target_path = target_img.with_suffix("").with_suffix("")
         target_path = Path(str(target_path) + extension)
         
-        shutil.copy(src, target_path)
+        publish_file(src, target_path)
         return target_path
 
     def _update_json_history(
@@ -592,8 +596,8 @@ class DataIOManager:
         if step_details:
             data["ProcessingStepsDetail"] = step_details
 
-        with open(json_path, "w") as f:
-            json.dump(data, f, indent=4, default=str)
+        with staged_output(json_path) as staged:
+            staged.write_text(json.dumps(data, indent=4, default=str), encoding="utf-8")
     
     def _save_gnl_maps(
         self,
@@ -692,7 +696,7 @@ class DataIOManager:
 
             action = "Updating" if target_gnl.exists() else "Saving"
             self.logger.info(f"{action} GNL Tensor Map: {target_gnl}")
-            shutil.copy(gnl_map, target_gnl)
+            publish_file(gnl_map, target_gnl)
     
     def recover_intermediates(
         self,

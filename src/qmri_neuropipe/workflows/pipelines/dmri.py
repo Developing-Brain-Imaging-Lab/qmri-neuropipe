@@ -135,6 +135,13 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
     return partitioned
 
 
+def _find_dwi_fieldmap_groups(files, all_dwis, fieldmaps, *, use_external_references):
+    # Other acquisitions can supply explicitly linked references without
+    # contributing diffusion volumes to this processing group.
+    references = [dwi for dwi in all_dwis if dwi not in files] if use_external_references else []
+    return find_reversed_phase_groups(files, epi_files=fieldmaps, reference_dwis=references)
+
+
 def _count_bval_entries(path: Path) -> int:
     values = np.loadtxt(path)
     return int(np.atleast_1d(values).size)
@@ -370,13 +377,10 @@ class DMRIPipeline(BasePipeline):
             fieldmaps = bids_find_epi_fieldmaps(subj_dir / "fmap")
         correction_units = []
         for label, files in input_groups:
-            # Explicitly linked DWI references can supply a TOPUP b=0 without
-            # adding their diffusion volumes to this processing group.
-            references = (
-                [dwi for dwi in dwi_files if dwi not in files]
-                if native_fieldmap_plan and dist_method != "drbuddi" else []
+            groups = _find_dwi_fieldmap_groups(
+                files, dwi_files, fieldmaps,
+                use_external_references=native_fieldmap_plan and dist_method != "drbuddi",
             )
-            groups = find_reversed_phase_groups(files, epi_files=fieldmaps, reference_dwis=references)
             if not native_fieldmap_plan or not groups:
                 correction_units.append((label, files, groups))
                 continue
@@ -694,9 +698,7 @@ class DMRIPipeline(BasePipeline):
         rerun_hits_preprocessing = any_step_matches(self.preprocessing.steps, rerun_from_step) if self.preprocessing.steps else False
         if self.config.get("skip_existing", True) and not self.config.get("force", False) and not rerun_hits_preprocessing:
             cached = self._load_preprocessed_from_output(context, output_dir)
-            if cached and (
-                not context.get("dwi_group") or _cached_preprocessing_is_model_ready(cached)
-            ):
+            if _cached_preprocessing_is_model_ready(cached):
                 self.logger.info(
                     f"⚡ FAST SKIP: Found {len(cached['preprocessed_dwis'])} "
                     f"preprocessed DWI output(s) in {output_dir}"
@@ -704,6 +706,10 @@ class DMRIPipeline(BasePipeline):
                 context.update(cached)
                 context["preprocessing_skipped"] = True
                 return context
+            if cached:
+                self.logger.info(
+                    "Published DWI is missing gradient sidecars. Checking preprocessing intermediates."
+                )
 
         # Restore saved step directories before executing the ordered workflow.
         # Each step remains responsible for validating its cached outputs and
@@ -814,7 +820,7 @@ class DMRIPipeline(BasePipeline):
             suffix="dwi",
         )
 
-        for dwi, ents in zip(expected_dwis, expected_entities):
+        for ents in expected_entities:
             ents = ents.copy()
             if drop_dir:
                 ents.pop("dir", None)
@@ -946,7 +952,12 @@ class DMRIPipeline(BasePipeline):
             if cached_gnl is not None:
                 return cached_gnl.img
 
-        siblings = sorted(dwi_img.parent.glob("*desc-gnl_tensor*_dwi.nii.gz"))
+        identity = ("sub", "ses", "acq", "rec", "run", "dir", "task")
+        siblings = []
+        for path in dwi_img.parent.glob("*desc-gnl_tensor*_dwi.nii.gz"):
+            candidate = parse_bids_filename(path)
+            if all(candidate.get(key) == image_entities.get(key) for key in identity):
+                siblings.append(path)
         if len(siblings) == 1:
             return siblings[0]
         return None

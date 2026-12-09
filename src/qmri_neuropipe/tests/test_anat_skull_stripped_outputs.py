@@ -1,4 +1,5 @@
 import logging
+import os
 import shutil
 from pathlib import Path
 from unittest.mock import patch
@@ -85,13 +86,14 @@ def test_cached_normalized_brain_does_not_require_native_brain_output(tmp_path: 
 
     preproc_entities = dict(source.entities)
     preproc_entities["desc"] = "preproc"
-    (tmp_path / build_bids_name(preproc_entities)).touch()
+    data = nib.Nifti1Image(np.ones((2, 2, 2), dtype=np.float32), np.eye(4))
+    nib.save(data, tmp_path / build_bids_name(preproc_entities))
 
     normalized_brain_entities = dict(preproc_entities)
     normalized_brain_entities["space"] = "InfantTemplate"
     normalized_brain_entities["desc"] = "brain"
     normalized_brain_path = tmp_path / build_bids_name(normalized_brain_entities)
-    normalized_brain_path.touch()
+    nib.save(data, normalized_brain_path)
 
     cached = workflow._load_preprocessed_from_output(
         {"t1w_files": [source], "t2w_files": []},
@@ -101,6 +103,13 @@ def test_cached_normalized_brain_does_not_require_native_brain_output(tmp_path: 
     assert cached is not None
     assert cached["preprocessed_t1w_brain"] is None
     assert cached["normalized_t1w_brain"].img == normalized_brain_path
+
+    nib.save(data, source.img)
+    later = normalized_brain_path.stat().st_mtime_ns + 1
+    os.utime(source.img, ns=(later, later))
+    assert workflow._load_preprocessed_from_output(
+        {"t1w_files": [source], "t2w_files": []}, tmp_path
+    ) is None
 
 
 def test_fsl_normalization_writes_skull_stripped_derivative(tmp_path: Path):

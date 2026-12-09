@@ -38,7 +38,7 @@ from ...core.caching import reuse_if_exists, reuse_path_if_exists
 from ...core.step_control import get_rerun_from_step, step_force_active, step_matches, any_step_matches
 from ...core.tracking import flush_tracker, mark_tracker_dirty, update_step_status
 from ...core.types import ImageFile
-from ...core.utils import resolve_freesurfer_subjects_dir
+from ...core.utils import publish_file, resolve_freesurfer_subjects_dir, staged_output
 from ...io.anat.bids import bids_find_t1w, bids_find_t2w, select_anatomical_candidates
 from ...io.bids import build_bids_name
 
@@ -708,9 +708,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                         parents=True,
                         exist_ok=True,
                     )
-                    shutil.copy(processed.img, destination)
+                    publish_file(processed.img, destination)
                     if processed.json and processed.json.exists():
-                        shutil.copy(
+                        publish_file(
                             processed.json,
                             destination.with_suffix("")
                             .with_suffix(".json"),
@@ -1225,9 +1225,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                     dest = final_output_dir / fname
                     if not dest.exists():
                         dest.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy(img_to_save.img, dest)
+                        publish_file(img_to_save.img, dest)
                         if img_to_save.json and img_to_save.json.exists():
-                            shutil.copy(img_to_save.json, dest.with_suffix("").with_suffix(".json"))
+                            publish_file(img_to_save.json, dest.with_suffix("").with_suffix(".json"))
             except Exception as e:
                 err_msg = f"Failed to save coregistration intermediate: {e}"
                 self.logger.warning(err_msg)
@@ -1405,7 +1405,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 dest = final_output_dir / fname
                 if not dest.exists():
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(mask_to_save.img, dest)
+                    publish_file(mask_to_save.img, dest)
             except Exception as e:
                 err_msg = f"Failed to save intermediate brain mask: {e}"
                 self.logger.warning(err_msg)
@@ -1522,18 +1522,19 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
     ) -> Path:
         """Apply an FSL affine, FireANTs warp, or ANTs transform pair."""
         transform = Path(transform)
-        if transform_type == "fsl" or transform.suffix == ".mat":
+        if transform_type in {"fsl", "fnirt", "mmorf", "mmorph"}:
+            transform_args = {"premat": transform} if transform_type == "fsl" else {"warp": transform}
             fsl.applywarp(
                 in_file=in_img,
                 ref_file=Path(template),
                 out_file=out_path,
-                premat=transform,
+                **transform_args,
                 interp=interp,
                 force=True,
             )
             return out_path
 
-        if transform_type == "fireants":
+        if transform_type == "fireants" or transform.suffix == ".h5":
             if not transform.exists():
                 raise FileNotFoundError(transform)
             transforms = [transform]
@@ -1696,7 +1697,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             transform_type = str(
                 context.get("template_transform_type", "ants") or "ants"
             ).lower()
-            is_fsl = transform_type == "fsl" or Path(transform).suffix == ".mat"
+            is_fsl = transform_type in {"fsl", "fnirt", "mmorf", "mmorph"}
             interp = (
                 self.anat_config.preprocessing.normalization
                 .get("options", {})
@@ -1807,10 +1808,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         try:
             transform_type = str(context.get("template_transform_type", "ants") or "ants").lower()
-            is_fsl = (
-                transform_type == "fsl"
-                or Path(transform).suffix == ".mat"
-            )
+            is_fsl = transform_type in {"fsl", "fnirt", "mmorf", "mmorph"}
             if is_fsl:
                 if not Path(transform).exists():
                     warn_msg = f"Normalization transform does not exist: {transform}"
@@ -1936,7 +1934,12 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             try:
                 if source.resolve() != destination.resolve():
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(source, destination)
+                    publish_file(source, destination)
+                    from ...core.utils import get_nifti_stem
+
+                    sidecar = source.with_name(get_nifti_stem(source) + ".json")
+                    if sidecar.is_file():
+                        publish_file(sidecar, final_output_dir / sidecar.name)
             except Exception as exc:
                 err_msg = (
                     "Failed to publish normalization transform "
@@ -1996,10 +1999,6 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             return context, step_metrics
         norm_space = getattr(norm_step, "space_entity", None) or "Standard"
 
-        save_inter = self.config.get(
-            "save_intermediates",
-            self.config.get("save_intermediate", False),
-        )
         skip_existing = self.config.get("skip_existing", False)
         errors = context.setdefault('errors', [])
         rerun_from_step = getattr(self, "_anat_rerun_from_step", None) or get_rerun_from_step(self.config, "anat.preprocessing", "anat")
@@ -2221,9 +2220,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
             if reporter:
                 details = {"Status": "Complete", "Regions": len(context.get("super_synth_volumes", {}))}
-                csv = context.get("super_synth_volumes_csv")
-                if csv:
-                    details["Volumes_CSV"] = str(csv)
+                volumes_table = context.get("super_synth_volumes_tsv") or context.get("super_synth_volumes_csv")
+                if volumes_table:
+                    details["Volumes_Table"] = str(volumes_table)
                 self._add_anat_step("SuperSynth", details)
 
         except Exception as e:
@@ -2283,9 +2282,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                         dest = final_output_dir / fname
                         if not dest.exists():
                             dest.parent.mkdir(parents=True, exist_ok=True)
-                            shutil.copy(seg.img, dest)
+                            publish_file(seg.img, dest)
                             if seg.json and seg.json.exists():
-                                shutil.copy(seg.json, dest.with_suffix("").with_suffix(".json"))
+                                publish_file(seg.json, dest.with_suffix("").with_suffix(".json"))
                 if "5tt" in context:
                     f5tt = context["5tt"]
                     if hasattr(f5tt, 'img') and f5tt.img.exists():
@@ -2294,7 +2293,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                         dest = final_output_dir / fname
                         if not dest.exists():
                             dest.parent.mkdir(parents=True, exist_ok=True)
-                            shutil.copy(f5tt.img, dest)
+                            publish_file(f5tt.img, dest)
             except Exception as e:
                 err_msg = f"Failed to save intermediate segmentation outputs: {e}"
                 self.logger.warning(err_msg)
@@ -2427,6 +2426,19 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         if not t1w_files and not t2w_files:
             return None
 
+        latest_source = max(
+            (path.stat().st_mtime_ns
+             for image in (*t1w_files, *t2w_files)
+             for path in (image.img, image.json) if isinstance(path, Path) and path.is_file()),
+            default=0,
+        )
+
+        def cached_image(entities):
+            image = reuse_if_exists(entities, final_output_dir, readable=True)
+            if image is not None and image.img.stat().st_mtime_ns >= latest_source:
+                return image
+            return None
+
         preprocessed_t1w = None
         preprocessed_t2w = None
         preprocessed_t1w_brain = None
@@ -2440,10 +2452,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             t1_entities = dict(getattr(t1w, "entities", {}) or {})
             t1_entities.setdefault("suffix", "T1w")
             t1_entities["desc"] = "preproc"
-            preprocessed_t1w = reuse_if_exists(
-                t1_entities,
-                final_output_dir,
-            )
+            preprocessed_t1w = cached_image(t1_entities)
             if preprocessed_t1w is None:
                 return None
 
@@ -2452,10 +2461,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             t2_entities = dict(getattr(t2w, "entities", {}) or {})
             t2_entities.setdefault("suffix", "T2w")
             t2_entities["desc"] = "preproc"
-            preprocessed_t2w = reuse_if_exists(
-                t2_entities,
-                final_output_dir,
-            )
+            preprocessed_t2w = cached_image(t2_entities)
             if preprocessed_t2w is None:
                 return None
 
@@ -2466,26 +2472,23 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         mask_entities = dict(getattr(mask_ref, "entities", {}) or {})
         mask_entities.pop("space", None)
         mask_entities["suffix"] = "mask"
-        brain_mask = reuse_if_exists(mask_entities, final_output_dir)
+        brain_mask = cached_image(mask_entities)
+
+        if brain_mask is None and any(isinstance(step, BrainMaskingStep) for step in self.steps):
+            return None
 
         if brain_mask and self.anat_config.preprocessing.skull_stripped_outputs:
             if preprocessed_t1w:
                 t1_brain_entities = dict(preprocessed_t1w.entities)
                 t1_brain_entities["desc"] = "preproc-brain"
-                preprocessed_t1w_brain = reuse_if_exists(
-                    t1_brain_entities,
-                    final_output_dir,
-                )
+                preprocessed_t1w_brain = cached_image(t1_brain_entities)
                 if preprocessed_t1w_brain is None:
                     return None
 
             if preprocessed_t2w:
                 t2_brain_entities = dict(preprocessed_t2w.entities)
                 t2_brain_entities["desc"] = "preproc-brain"
-                preprocessed_t2w_brain = reuse_if_exists(
-                    t2_brain_entities,
-                    final_output_dir,
-                )
+                preprocessed_t2w_brain = cached_image(t2_brain_entities)
                 if preprocessed_t2w_brain is None:
                     return None
 
@@ -2497,10 +2500,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 norm_t1_entities = dict(preprocessed_t1w.entities)
                 norm_t1_entities["space"] = norm_space
                 norm_t1_entities["desc"] = "brain"
-                normalized_t1w_brain = reuse_if_exists(
-                    norm_t1_entities,
-                    final_output_dir,
-                )
+                normalized_t1w_brain = cached_image(norm_t1_entities)
                 if normalized_t1w_brain is None:
                     return None
 
@@ -2508,10 +2508,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 norm_t2_entities = dict(preprocessed_t2w.entities)
                 norm_t2_entities["space"] = norm_space
                 norm_t2_entities["desc"] = "brain"
-                normalized_t2w_brain = reuse_if_exists(
-                    norm_t2_entities,
-                    final_output_dir,
-                )
+                normalized_t2w_brain = cached_image(norm_t2_entities)
                 if normalized_t2w_brain is None:
                     return None
 
@@ -2745,11 +2742,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             if not dest.exists():
                 try:
                     self.logger.info(f"Saving Final Anat T1w: {dest}")
-                    shutil.copy(pre_t1.img, dest)
+                    publish_file(pre_t1.img, dest)
 
                     dest_json = dest.with_suffix("").with_suffix(".json")
                     if pre_t1.json and pre_t1.json.exists():
-                        shutil.copy(pre_t1.json, dest_json)
+                        publish_file(pre_t1.json, dest_json)
 
                     self._update_json_history(dest_json, self.steps)
                 except Exception as e:
@@ -2778,7 +2775,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             if not dest.exists():
                 try:
                     self.logger.info(f"Saving Final Brain Mask: {dest}")
-                    shutil.copy(mask.img, dest)
+                    publish_file(mask.img, dest)
                 except Exception as e:
                     err_msg = f"Failed to save final brain mask: {e}"
                     self.logger.warning(err_msg)
@@ -2806,11 +2803,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             if not dest.exists():
                 try:
                     self.logger.info(f"Saving Final Anat T2w: {dest}")
-                    shutil.copy(pre_t2.img, dest)
+                    publish_file(pre_t2.img, dest)
 
                     dest_json = dest.with_suffix("").with_suffix(".json")
                     if pre_t2.json and pre_t2.json.exists():
-                        shutil.copy(pre_t2.json, dest_json)
+                        publish_file(pre_t2.json, dest_json)
 
                     self._update_json_history(dest_json, self.steps)
                 except Exception as e:
@@ -2890,6 +2887,10 @@ class AnatPipeline(BasePipeline):
         if session:
             return out_root / f'sub-{subject}' / f'ses-{session}'
         return out_root / f'sub-{subject}'
+
+    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+        # Let the workflow check anatomical outputs and resume incomplete stages.
+        return False
 
     def process_subject(self, subject: str, session: Optional[str] = None):
         """Process a single subject/session."""
@@ -2973,7 +2974,7 @@ class AnatPipeline(BasePipeline):
         })
 
         try:
-            results = self.preprocessing.run(subj_work_dir, context, final_output_dir=final_anat_dir, reporter=reporter)
+            self.preprocessing.run(subj_work_dir, context, final_output_dir=final_anat_dir, reporter=reporter)
 
             reporter.generate()
             try:

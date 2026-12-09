@@ -1,4 +1,5 @@
 from pathlib import Path
+import shlex
 from typing import Any, Iterable, Optional, Tuple, Dict, Union
 from ..core.run import run_cmd, _writable_tmpdir
 from ..core.types import ImageLike, DWIFile
@@ -43,7 +44,7 @@ def _mrtrix_cmd(parts: list[str]) -> str:
         *_mrtrix_config_args(),
         *map(str, parts[index:]),
     ]
-    return " ".join(configured)
+    return shlex.join(configured)
 
 
 def _mrtrix_script_parts(parts: list[str]) -> list[str]:
@@ -86,9 +87,6 @@ def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask:
         return str(out_p), (str(nm_p) if nm_p else None)
     
     mask_p = extract_image_path(mask) if mask else None
-    mask_arg  = f"-mask {mask_p}" if mask_p else ""
-    noise_arg = f"-noise {noise_map}" if noise_map else ""
-    force_arg = f"-force" if force else ""
     cmd = ["dwidenoise", str(in_p), str(out_p)]
     if mask_p:
         cmd.extend(["-mask", str(mask_p)])
@@ -119,10 +117,6 @@ def dwibiascorrect(in_file: ImageLike | Path, out_file: Path, in_bvec: Path = No
     mask_p = extract_image_path(mask) if mask else None
     bf_p = extract_image_path(bias_field) if bias_field else None
 
-    diff_arg  = f"-fslgrad {in_bvec} {in_bval}" if (in_bvec and in_bval) else ""
-    mask_arg  = f"-mask {mask_p}" if mask_p else ""
-    bias_arg  = f"-bias {bf_p}" if bf_p else ""
-    force_arg = f"-force" if force else ""
     cmd = ["dwibiascorrect", method, str(in_p)]
     if in_bvec and in_bval:
         cmd.extend(["-fslgrad", str(in_bvec), str(in_bval)])
@@ -152,7 +146,6 @@ def mrdegibbs(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, forc
     if not force and out_p.exists():
         return out_p
 
-    force_arg = f"-force" if force else ""
     cmd = ["mrdegibbs", str(in_p), str(out_p), "-nthreads", str(nthreads)]
     if force:
         cmd.append("-force")
@@ -921,9 +914,12 @@ def mrcalc(
 ):
     """
     Wrapper for mrcalc.
-    usage: mrcalc input1 input2 -add output
-           mrcalc input1 0.5 -add output
-           mrcalc input1 -max output
+
+    Examples::
+
+        mrcalc input1 input2 -add output
+        mrcalc input1 0.5 -add output
+        mrcalc input1 -max output
     """
     in_p = extract_image_path(in_file1)
     out_p = ensure_dir(out_file)

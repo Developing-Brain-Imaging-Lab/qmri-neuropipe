@@ -12,8 +12,8 @@ from ...core import BaseWorkflow, PipelineConfig, PipelineContext
 from ...core.caching import reuse_if_exists, reuse_path_if_exists
 from ...core.step_control import get_rerun_from_step, step_force_active, step_matches
 from ...core.types import ImageFile
-from ...io.bids import build_bids_name, get_entities_from_path
-from ...core.utils import get_nifti_stem
+from ...io.bids import build_bids_name, ensure_model_map_description, get_entities_from_path
+from ...core.utils import get_nifti_stem, publish_file
 
 
 # Import Steps
@@ -1544,17 +1544,14 @@ class RelaxometryWorkflow(BaseWorkflow):
                     f"Final {modality_label} preprocessed image is missing: {source}"
                 )
 
-            # Cached series may already point at the published derivative.
-            if source.resolve() != destination.resolve():
-                shutil.copy2(source, destination)
+            publish_file(source, destination)
 
             source_json = getattr(image, "json", None)
             destination_json = destination.with_suffix("").with_suffix(".json")
             published_json = None
             if source_json and Path(source_json).exists():
                 source_json = Path(source_json)
-                if source_json.resolve() != destination_json.resolve():
-                    shutil.copy2(source_json, destination_json)
+                publish_file(source_json, destination_json)
                 published_json = destination_json
             elif destination_json.exists():
                 published_json = destination_json
@@ -1716,7 +1713,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             context["brain_mask"] = mask_file
         else:
             self.logger.info(f"Running Brain Masking on Reference: {ref_img.img.name}")
-            masked_ref, mask_obj = mask_step(ref_img, output_dir=intermediate_dir, return_mask=True, force=force_masking)
+            _, mask_obj = mask_step(ref_img, output_dir=intermediate_dir, return_mask=True, force=force_masking)
             if mask_obj.img != target_mask_name:
                 shutil.move(mask_obj.img, target_mask_name)
                 mask_file = target_mask_name
@@ -1740,9 +1737,26 @@ class RelaxometryWorkflow(BaseWorkflow):
         params_json = anat_out_dir / params_name
         if self.config.get("skip_existing", False):
             self.advance_force_state("acqparams")
-            if not self.is_forced() and params_json.exists():
-                self.logger.info("Skipping relaxometry acquisition parameter generation (exists): %s", params_json.name)
-                return params_json
+            if not self.is_forced() and params_json.is_file():
+                timestamp = params_json.stat().st_mtime_ns
+                inputs = (*spgr_moco, *ssfp_moco, *ir_final)
+                if all(
+                    path.stat().st_mtime_ns <= timestamp
+                    for image in inputs
+                    for path in (image.img, image.json)
+                    if isinstance(path, Path) and path.is_file()
+                ):
+                    try:
+                        existing = json.loads(params_json.read_text())
+                    except (OSError, ValueError):
+                        existing = None
+                    if isinstance(existing, dict) and all(
+                        key in existing
+                        for key, images in (("SPGR", spgr_moco), ("SSFP", ssfp_moco), ("IRSPGR", ir_final))
+                        if images
+                    ):
+                        self.logger.info("Reusing relaxometry acquisition parameters: %s", params_json.name)
+                        return params_json
         generate_acq_params(spgr_moco, ssfp_moco, ir_final, output_path=params_json)
         return params_json
 
@@ -2045,13 +2059,22 @@ class RelaxometryWorkflow(BaseWorkflow):
         model_name: str,
         required_metrics: List[str],
         modeling_results: Dict[str, Dict[str, Path]],
+        dependencies: tuple[Optional[Path], ...] = (),
     ) -> bool:
         existing = modeling_results.get(model_name, {})
-        return all(
-            existing.get(metric_name)
-            and Path(existing[metric_name]).exists()
-            for metric_name in required_metrics
-        )
+        sources = [Path(path) for path in dependencies if path is not None]
+        if not all(path.is_file() for path in sources):
+            return False
+        latest_input = max((path.stat().st_mtime_ns for path in sources), default=0)
+        for metric in required_metrics:
+            path = existing.get(metric)
+            if not path or not Path(path).is_file() or Path(path).stat().st_mtime_ns < latest_input:
+                return False
+            try:
+                nib.load(path)
+            except (OSError, nib.filebasedimages.ImageFileError):
+                return False
+        return True
 
     def _fit_despot1_model(
         self,
@@ -2084,6 +2107,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             model_name,
             required_metrics,
             modeling_results,
+            dependencies=(params_json, None if use_hifi else b1_path, mask_file),
         ):
             self.logger.info(
                 "Skipping %s fitting (found complete existing output set: %s).",
@@ -2222,6 +2246,7 @@ class RelaxometryWorkflow(BaseWorkflow):
                 spec.name,
                 required_metrics,
                 modeling_results,
+                dependencies=(params_json, t1_path, despot_b1_path, mask_file),
             ):
                 self.logger.info(
                     "Skipping %s fitting (found complete existing output set: %s).",
@@ -2414,6 +2439,9 @@ class RelaxometryWorkflow(BaseWorkflow):
 
         for existing_model_dir in self._candidate_model_dirs(fit_out_dir, context):
             self._backfill_model_results(existing_model_dir, fitted_maps, modeling_results)
+        for metrics in modeling_results.values():
+            for map_path in metrics.values():
+                ensure_model_map_description(Path(map_path))
         context["fitted_maps"] = fitted_maps
         context["modeling_results"] = modeling_results
         context["models_skipped"] = {
@@ -2505,6 +2533,8 @@ class RelaxometryWorkflow(BaseWorkflow):
                 context["roi_stats"] = stats_results
                 if analysis_context.get("roi_stats_combined_csv"):
                     context["roi_stats_combined_csv"] = analysis_context["roi_stats_combined_csv"]
+                if analysis_context.get("roi_stats_combined_tsv"):
+                    context["roi_stats_combined_tsv"] = analysis_context["roi_stats_combined_tsv"]
             else:
                 self.logger.warning("Relaxometry analysis is enabled, but atlas/statistics steps are not available. Skipping post-fit analysis.")
         else:
@@ -2777,6 +2807,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             "roi_stats": stats_results,
             "roi_stats_files": context.get("roi_stats_files", {}),
             "roi_stats_combined_csv": context.get("roi_stats_combined_csv", None),
+            "roi_stats_combined_tsv": context.get("roi_stats_combined_tsv"),
             "brain_mask": context.get("brain_mask", None),
             "b1_map": b1_map,
             "qc_report": context.get("qc_report", None),

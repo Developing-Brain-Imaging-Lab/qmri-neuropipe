@@ -14,6 +14,8 @@ import pandas as pd
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import DWIFile, ImageFile, ImageLike
 from ...interfaces import freesurfer
+from ...io.bids import build_bids_name
+from ...io.derivative_tables import write_derivative_table
 
 
 # SuperSynth output filenames vary across FreeSurfer builds. Prefer the current
@@ -156,6 +158,7 @@ class SuperSynthStep(BaseProcessingStep):
     Run FreeSurfer mri_super_synth (SuperSynth) on an anatomical image.
 
     SuperSynth is a U-Net trained on synthetic data that produces:
+
     - Brain region segmentation
     - MNI atlas registration
     - Synthetic 1 mm isotropic T1w, T2w, and FLAIR images
@@ -167,13 +170,14 @@ class SuperSynthStep(BaseProcessingStep):
     Requires a FreeSurfer development build newer than October 2025.
 
     Configuration (``anat.super_synth``):
-        enabled (bool): Whether to run this step. Default False.
-        mode (str): Input type — ``invivo``, ``exvivo``, ``cerebrum``,
-            ``left-hemi``, or ``right-hemi``. Default ``"invivo"``.
-        sharpen_synths (bool): Sharpen synthetic predictions. Default False.
-        device (str|None): ``"cpu"`` or ``"cuda"``. Omit to use tool default.
-        compute_volumes (bool): Extract and save per-region anatomical volumes
-            from the segmentation output. Default False.
+
+    - ``enabled`` (bool): Whether to run this step. Default False.
+    - ``mode`` (str): ``invivo``, ``exvivo``, ``cerebrum``, ``left-hemi``,
+      or ``right-hemi``. Default ``invivo``.
+    - ``sharpen_synths`` (bool): Sharpen synthetic predictions. Default False.
+    - ``device`` (str or None): ``cpu`` or ``cuda``. Omit to use the tool default.
+    - ``compute_volumes`` (bool): Extract regional volumes from the segmentation.
+      Default False.
     """
 
     def __init__(self, config, logger=None, provenance=None):
@@ -268,17 +272,17 @@ class SuperSynthStep(BaseProcessingStep):
         # Optional: compute and save anatomical volumes from segmentation
         # ----------------------------------------------------------------
         compute_vols = kwargs.get("compute_volumes", self.compute_volumes)
-        volumes_csv: Optional[Path] = None
+        volumes_tsv: Optional[Path] = None
         volumes_dict: Dict[str, float] = {}
 
         if compute_vols and "seg" in outputs:
             try:
                 vol_data = _compute_volumes(outputs["seg"])
 
-                prefix = f"sub-{sub}" if sub else "subject"
-                if ses:
-                    prefix += f"_ses-{ses}"
-                volumes_csv = step_dir / f"{prefix}_desc-supersynth_volumes.csv"
+                volumes_tsv = step_dir / build_bids_name(
+                    {"sub": sub, "ses": ses, "desc": "supersynth"},
+                    suffix="volumes", extension=".tsv",
+                )
 
                 rows = [
                     {
@@ -289,11 +293,19 @@ class SuperSynthStep(BaseProcessingStep):
                     }
                     for lid, (name, vol_mm3, n_vox) in sorted(vol_data.items())
                 ]
-                pd.DataFrame(rows).to_csv(volumes_csv, index=False)
+                write_derivative_table(
+                    pd.DataFrame(rows, columns=["label_id", "label_name", "n_voxels", "volume_mm3"]),
+                    volumes_tsv, "Volumes estimated from the SuperSynth segmentation.", {
+                        "label_id": "Integer segmentation label.",
+                        "label_name": "Anatomical region name.",
+                        "n_voxels": "Number of voxels assigned to the region.",
+                        "volume_mm3": "Regional volume in cubic millimeters.",
+                    },
+                )
 
                 volumes_dict = {name: vol_mm3 for _, (name, vol_mm3, _) in vol_data.items()}
                 self.logger.info(
-                    f"Saved SuperSynth volumes ({len(rows)} regions) → {volumes_csv.name}"
+                    f"Saved SuperSynth volumes ({len(rows)} regions) → {volumes_tsv.name}"
                 )
             except Exception as e:
                 self.logger.warning(f"SuperSynth volume computation failed: {e}")
@@ -307,8 +319,8 @@ class SuperSynthStep(BaseProcessingStep):
 
             if volumes_dict:
                 context["super_synth_volumes"] = volumes_dict
-            if volumes_csv and volumes_csv.exists():
-                context["super_synth_volumes_csv"] = volumes_csv
+            if volumes_tsv and volumes_tsv.exists():
+                context["super_synth_volumes_tsv"] = volumes_tsv
 
             # If a synthetic T1w was produced and no preprocessed T1w is set
             # yet, inject it so downstream steps can use it.

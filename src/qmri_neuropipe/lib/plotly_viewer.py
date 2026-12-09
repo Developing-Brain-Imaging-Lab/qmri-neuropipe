@@ -102,8 +102,6 @@ def launch_viewer(
             c = ["Generic"]
         return c
     
-    seq_choices = get_seq_choices()
-    
     # UI Layout
     # Create reusable upload component
     def make_upload(id_name, label):

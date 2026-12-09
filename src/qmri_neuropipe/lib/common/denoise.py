@@ -25,7 +25,7 @@ from ...core.types import ImageFile, DWIFile, ImageLike
 from ...interfaces import dipy, ants, mrtrix, fsl
 from ...io.bids import build_bids_name
 from ...core.run import run_cmd
-from ...core.utils import get_nifti_stem
+from ...core.utils import check_nifti_integrity, get_nifti_stem
 from .json_metadata import copy_json_with_metadata
 
 
@@ -211,20 +211,21 @@ class DenoisingStep(BaseProcessingStep):
         noise_map_desc = f"{new_desc}NoiseMap"
         noise_map_path  = output_dir / build_bids_name({**input_img.entities, "desc": noise_map_desc})
         
-        # Check if output exists and is valid
-        should_skip = False
-        if output_img_path.exists() and not kwargs.get('force', False):
-             # Check timestamps
-             in_mtime = input_img.img.stat().st_mtime
-             out_mtime = output_img_path.stat().st_mtime
-             
-             if in_mtime > out_mtime:
-                 self.logger.info(f"Denoising input ({input_img.img.name}) is newer than output. Re-running.")
-             else:
-                 self.logger.info(f"Skipping {self.method} denoising (Output exists and up-to-date: {output_img_path.name})")
-                 should_skip = True
-        
+        dependencies = [input_img.img, mask]
+        if self.method == "patch2self":
+            dependencies.append(getattr(input_img, "bval", None))
+        if output_img_path.is_file() and not kwargs.get("force", False):
+            output_time = output_img_path.stat().st_mtime_ns
+            current = all(
+                path.is_file() and path.stat().st_mtime_ns <= output_time
+                for path in map(Path, filter(None, dependencies))
+            )
+            should_skip = current and check_nifti_integrity(output_img_path)
+        else:
+            should_skip = False
+
         if should_skip:
+             self.logger.info("Reusing denoised image: %s", output_img_path.name)
              copy_json_with_metadata(getattr(input_img, "json", None), output_json_path)
              result_json = output_json_path if output_json_path.exists() else getattr(input_img, "json", None)
              # Reconstruct result object
