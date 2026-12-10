@@ -357,22 +357,10 @@ def _review(base_path, overlay_paths, volume, positions, mode, plane, count, set
     return sheet, " · ".join([*info, *notes, *warnings]), warnings
 
 
-def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=False):
-    from dash import Dash, Input, Output, State, ctx, dcc, html, no_update
-    from flask import abort, request
-    from plotly import graph_objects as go
 
-    app = Dash(__name__, title="qMRI Workbench")
-    monitor = _RunMonitor()
-
-    @app.server.before_request
-    def require_local_browser():
-        if urlsplit(f"//{request.host}").hostname not in {"127.0.0.1", "localhost", "::1"}:
-            abort(403)
-        if request.method == "POST" and request.headers.get("Origin") not in (None, request.host_url.rstrip("/")):
-            abort(403)
-
-    app.index_string = """<!doctype html>
+# Page shell: global styles for every Workbench page. The viewer's
+# interaction script and icon styles are added by ``_index_string``.
+_INDEX_TEMPLATE = """<!doctype html>
 <html lang="en"><head>{%metas%}<title>{%title%}</title>{%favicon%}{%css%}
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif}
@@ -590,21 +578,35 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
 @media(max-width:620px){.viewer-picker-grid{grid-template-columns:1fr}}
 </style></head><body>{%app_entry%}<footer>{%config%}{%scripts%}{%renderer%}</footer></body></html>"""
 
-    app.index_string = app.index_string.replace("</head>", f"{VIEWER_INTERACTION}</head>")
-    app.index_string = app.index_string.replace("</style>", icon_css() + "</style>", 1)
 
-    def field(label, key, placeholder):
-        return [html.Label(label, htmlFor=key), dcc.Input(id=key, placeholder=placeholder, debounce=True)]
+def _index_string():
+    index = _INDEX_TEMPLATE.replace("</head>", f"{VIEWER_INTERACTION}</head>")
+    return index.replace("</style>", icon_css() + "</style>", 1)
 
-    registry = VolumeRegistry()
-    register_canvas_routes(app, registry)
 
-    standalone = images is not None
-    print_paths = tuple(dict.fromkeys(str(Path(path).expanduser().resolve()) for path in print_meshes))
-    paths = images if standalone else open_images
-    options = [{"label": Path(path).name, "value": str(Path(path).resolve())} for path in paths or ()]
-    plane_choices = [{"label": name[0], "value": index, "title": name} for index, name in enumerate(PLANES)]
-    app.layout = html.Main([
+def _field(label, key, placeholder):
+    from dash import dcc, html
+
+    return [html.Label(label, htmlFor=key), dcc.Input(id=key, placeholder=placeholder, debounce=True)]
+
+
+def _restrict_to_local_browser(app):
+    """Refuse requests that do not come from a browser on this machine."""
+    from flask import abort, request
+
+    @app.server.before_request
+    def require_local_browser():
+        if urlsplit(f"//{request.host}").hostname not in {"127.0.0.1", "localhost", "::1"}:
+            abort(403)
+        if request.method == "POST" and request.headers.get("Origin") not in (None, request.host_url.rstrip("/")):
+            abort(403)
+
+
+def _workbench_layout(standalone, options, print_paths):
+    from dash import dcc, html
+
+    field = _field
+    return html.Main([
         html.Header([
             html.H1([html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
             html.Div(dcc.RadioItems(
@@ -659,8 +661,10 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
         viewer_layout(options, standalone=standalone, field=field, visible=bool(standalone or options)),
     ])
 
-    if desktop:
-        add_native_pickers(app)
+
+def _register_viewer_shell(app):
+    """Viewer tabs, live display preview, image picker, layers and region key."""
+    from dash import Input, Output, State, html
 
     @app.callback(*(Output(f"viewer-tab-{tab}", "hidden") for tab in ("layers", "display", "view", "inspect", "export")),
                   Input("viewer-tabs", "value"))
@@ -708,14 +712,11 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
             for region in regions
         ])
 
-    register_builder(app, _selection)
-    register_qc(app, _selection, _load_volume)
-    register_tractometry(app, _selection)
-    register_print_view(app, _selection, print_paths)
-    if not standalone:
-        register_analysis(app)
-        register_study(app)
-        register_group(app)
+
+
+def _register_navigation(app, standalone, plane_choices):
+    """Page switching, opening saved workspaces and view-mode controls."""
+    from dash import Input, Output, State, ctx, no_update
 
     @app.callback(Output("run-view", "style"), Output("viewer-view", "style"), Output("builder-view", "style"),
                   Output("qc-view", "style"), Output("tract-view", "style"), Output("print-view", "style"), Output("analysis-view", "style"),
@@ -776,6 +777,11 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
     @app.callback(Output("viewer-swipe-controls", "hidden"), Input("viewer-comparison", "value"))
     def show_swipe(mode):
         return mode != "swipe"
+
+
+def _register_run_controls(app, monitor):
+    """Session lookup, command preview, launching runs and the job log."""
+    from dash import Input, Output, State, ctx, no_update
 
     @app.callback(Output("selection", "options"), Output("selection", "value"),
                   Input("find", "n_clicks"), Input("bids", "value"), State("selection", "value"),
@@ -843,6 +849,11 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
     def update_run_controls(status):
         running = status in {"Dry run running", "Run running"}
         return (running,) * 4
+
+
+def _register_image_browser(app):
+    """Opening images, choosing base/overlay, frames and image details."""
+    from dash import Input, Output, State, ctx, html, no_update
 
     @app.callback(Output("viewer-files", "data"), Output("viewer-open-status", "children"),
                   Input("viewer-open", "n_clicks"), Input("viewer-picked", "data"), Input("viewer-native-picked", "data"),
@@ -1011,6 +1022,15 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
                 retained_index = index - sum(volume < index for volume in removed)
                 label += f" · Volume {retained_index} immediately after infQC exclusion"
         return html.Div(label, className="note")
+
+
+def _register_slice_viewer(app, registry):
+    """Slice rendering, navigation, ruler, histogram and the GPU canvas.
+
+    Returns ``read_review`` and ``review_properties``, which figure export uses.
+    """
+    from dash import Input, Output, State, ctx, no_update
+    from plotly import graph_objects as go
 
     base_display_fields = ("base-range", "base-min", "base-max", "base-palette", "base-brightness", "base-window",
                            "base-interpolation")
@@ -1265,6 +1285,14 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
         Input("slice-x", "value"), Input("slice-y", "value"), Input("slice-z", "value"),
     )
 
+    return read_review, review_properties
+
+
+def _register_roi_and_export(app, read_review, review_properties):
+    """ROI charts and figure download."""
+    from dash import Input, Output, State, dcc, no_update
+    from plotly import graph_objects as go
+
     @app.callback(
         Output("roi-tables", "data"), Output("roi-series", "options"),
         Output("roi-series", "value"), Output("roi-load-info", "children"),
@@ -1334,4 +1362,44 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
             return no_update, str(exc)
         return dcc.send_bytes(data, f"qneuro-figure.{format}"), ""
 
+
+
+def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=False):
+    from dash import Dash
+
+    app = Dash(__name__, title="qMRI Workbench")
+    monitor = _RunMonitor()
+    _restrict_to_local_browser(app)
+    app.index_string = _index_string()
+
+    registry = VolumeRegistry()
+    register_canvas_routes(app, registry)
+
+    standalone = images is not None
+    print_paths = tuple(dict.fromkeys(str(Path(path).expanduser().resolve()) for path in print_meshes))
+    paths = images if standalone else open_images
+    options = [{"label": Path(path).name, "value": str(Path(path).resolve())} for path in paths or ()]
+    plane_choices = [{"label": name[0], "value": index, "title": name} for index, name in enumerate(PLANES)]
+    app.layout = _workbench_layout(standalone, options, print_paths)
+
+    if desktop:
+        add_native_pickers(app)
+
+    _register_viewer_shell(app)
+
+    register_builder(app, _selection)
+    register_qc(app, _selection, _load_volume)
+    register_tractometry(app, _selection)
+    register_print_view(app, _selection, print_paths)
+    if not standalone:
+        register_analysis(app)
+        register_study(app)
+        register_group(app)
+
+
+    _register_navigation(app, standalone, plane_choices)
+    _register_run_controls(app, monitor)
+    _register_image_browser(app)
+    read_review, review_properties = _register_slice_viewer(app, registry)
+    _register_roi_and_export(app, read_review, review_properties)
     return app

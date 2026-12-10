@@ -1,0 +1,5256 @@
+{
+ "_versions": {
+  "dash": "4.5.2",
+  "plotly": "7.1.0"
+ },
+ "default": {
+  "callbacks": {
+   "..analysis-editor.value...analysis-language.value...analysis-path.value...analysis-output.value...analysis-message.children...analysis-source.data...analysis-context.children...analysis-opened.data..": {
+    "body_sha256": "9d1f375c2b55edd1bf5b340e6f16148bd68962bd79f3195f1846e5a075eca089",
+    "function": "edit",
+    "inputs": [
+     {
+      "id": "analysis-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-update",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-stop",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tract-analysis",
+      "property": "data"
+     },
+     {
+      "id": "study-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-analysis",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-editor",
+      "property": "value"
+     },
+     {
+      "id": "analysis-language",
+      "property": "value"
+     },
+     {
+      "id": "analysis-path",
+      "property": "value"
+     },
+     {
+      "id": "analysis-output",
+      "property": "value"
+     },
+     {
+      "id": "analysis-work",
+      "property": "value"
+     },
+     {
+      "id": "analysis-interpreter",
+      "property": "value"
+     },
+     {
+      "id": "analysis-source",
+      "property": "data"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "analysis-opened",
+      "property": "data"
+     }
+    ]
+   },
+   "..analysis-status.children...analysis-location.children...analysis-console.children...analysis-directory.data...analysis-result.options...analysis-run.disabled...analysis-stop.disabled..": {
+    "body_sha256": "b7aadb5d8ea214ee879099f3a7a937377514d2e1e19aa7c1c12e4b14b5b03310",
+    "function": "monitor",
+    "inputs": [
+     {
+      "id": "analysis-poll",
+      "property": "n_intervals"
+     },
+     {
+      "id": "analysis-message",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     },
+     {
+      "id": "analysis-result",
+      "property": "options"
+     }
+    ]
+   },
+   "..atlas-catalog.data...atlas-status.children..": {
+    "body_sha256": "8b1bea5592ab983606accb12a1faf5b303d15fae6681cbdda9864c5a5b1b34dc",
+    "function": "load_atlases",
+    "inputs": [
+     {
+      "id": "atlas-add",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-path",
+      "property": "value"
+     },
+     {
+      "id": "atlas-lut",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ]
+   },
+   "..atlas-region.options...atlas-region.value..": {
+    "body_sha256": "b4b318e0de103dc316155c23bf99c589e00891689d14062d12af4ecce8ff1873",
+    "function": "atlas_regions",
+    "inputs": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ]
+   },
+   "..atlas-select.options...atlas-select.value...atlas-enabled.options...atlas-enabled.value..": {
+    "body_sha256": "79404d82eee6aa1714155dca83f7ad2effe7189244d5bb6d973657f619c93247",
+    "function": "atlas_choices",
+    "inputs": [
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     }
+    ]
+   },
+   "..atlas-status.children@7fc68b6ab8701da7729d4f83c202afe6dd8818c4481a915da92d0f7dd9689ffe...viewer-files.data@7fc68b6ab8701da7729d4f83c202afe6dd8818c4481a915da92d0f7dd9689ffe..": {
+    "body_sha256": "25db5e2c9c3e9d561d2ad4f5864f6e86da4c420df4931209ddda5ea6696e2b4e",
+    "function": "show_atlas",
+    "inputs": [
+     {
+      "id": "atlas-show",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     }
+    ]
+   },
+   "..base-display-settings.data...base-range.value...base-min.value...base-max.value...base-palette.value...base-brightness.value...base-window.value...base-interpolation.value..": {
+    "body_sha256": "c01f3bc334ee4b830e4e3f997815346a033414636690ecd9a0599d01a4fcaf6a",
+    "function": "remember_base_display",
+    "inputs": [
+     {
+      "id": "base-reset",
+      "property": "n_clicks"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base-display-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..base.options...overlay.options...base.value...overlay.value..": {
+    "body_sha256": "b1d40cc25de5788571765b03825f45b5b55ced0f2c5f9a9f86384a005ac5aa73",
+    "function": "browse",
+    "inputs": [
+     {
+      "id": "refresh",
+      "property": "n_clicks"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "group-viewer",
+      "property": "data"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "overlay-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "overlay-down",
+      "property": "n_clicks"
+     },
+     {
+      "id": "overlay-remove",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ]
+   },
+   "..bottom-location.hidden...bottom-timeseries.hidden...bottom-atlas.hidden...bottom-goto.hidden..": {
+    "body_sha256": "8881542e2787eec0ae5ea3a053e4aef9a67d100f920f13890b8144b1774d38e4",
+    "function": "show_bottom_tab",
+    "inputs": [
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..config.value...bids.value...output.value...work.value...models.value...pipeline.value...workspace-view.value..": {
+    "body_sha256": "bced65a49a8ae70326167af8cf886d1558dbb36c7a9ccdab71cc658801b01f0d",
+    "function": "open_workspace",
+    "inputs": [
+     {
+      "id": "yaml-saved-run",
+      "property": "data"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "qc-review-job",
+      "property": "data"
+     },
+     {
+      "id": "tract-analysis",
+      "property": "data"
+     },
+     {
+      "id": "study-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-viewer",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..figure-file.data...export-message.children..": {
+    "body_sha256": "1ade4fceeb2ed688f642918e7dbf72c6222ce41d6aebbccae86e48ae6290d3e1",
+    "function": "download",
+    "inputs": [
+     {
+      "id": "save-figure",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "roi-tables",
+      "property": "data"
+     },
+     {
+      "id": "roi-series",
+      "property": "value"
+     },
+     {
+      "id": "roi-statistic",
+      "property": "value"
+     },
+     {
+      "id": "roi-mode",
+      "property": "value"
+     },
+     {
+      "id": "roi-visit-table",
+      "property": "value"
+     },
+     {
+      "id": "roi-age-unit",
+      "property": "value"
+     },
+     {
+      "id": "roi-units",
+      "property": "value"
+     },
+     {
+      "id": "figure-title",
+      "property": "value"
+     },
+     {
+      "id": "figure-format",
+      "property": "value"
+     },
+     {
+      "id": "figure-dpi",
+      "property": "value"
+     },
+     {
+      "id": "figure-content",
+      "property": "value"
+     }
+    ]
+   },
+   "..frame-clock.disabled...frame-play.value..": {
+    "body_sha256": "543436e802e4cfbba3575c2e259332b9d3b53e003b4bbb751c670a8df0034bd7",
+    "function": "control_playback",
+    "inputs": [
+     {
+      "id": "frame-play",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "workspace-view",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "max"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..frame-controls.hidden...frame-position.children...frame-prev.disabled...frame-next.disabled..": {
+    "body_sha256": "a68e5d9896e2fd7f9c9a4783c127265c657d72763b101784921fc357674a048e",
+    "function": "show_frame_controls",
+    "inputs": [
+     {
+      "id": "volume",
+      "property": "max"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..group-analysis.data...group-save-status.children..": {
+    "body_sha256": "58dcd6f19bc6b5358dbcdb81b0532ce0f358adec4253104f5a109a8f339e4ee6",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "group-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tbss-open",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tbss-plan",
+      "property": "data"
+     },
+     {
+      "id": "group-plan",
+      "property": "data"
+     },
+     {
+      "id": "group-destination",
+      "property": "value"
+     }
+    ]
+   },
+   "..group-guide.children...group-gbss-options.style..": {
+    "body_sha256": "04a49d563fbd438ae91666fb38048bc8929693091f429bb4df0e1c3015741a15",
+    "function": "method_guide",
+    "inputs": [
+     {
+      "id": "group-method",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..group-plan.data...group-preview.children...group-review-status.children..": {
+    "body_sha256": "51f0fa520c971eb9493753ce88b01eff9b267fa6186bea86ef3f30708042dc5d",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "group-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-method",
+      "property": "value"
+     },
+     {
+      "id": "group-images",
+      "property": "value"
+     },
+     {
+      "id": "group-mask",
+      "property": "value"
+     },
+     {
+      "id": "group-cohort",
+      "property": "value"
+     },
+     {
+      "id": "group-visits",
+      "property": "value"
+     },
+     {
+      "id": "group-field",
+      "property": "value"
+     },
+     {
+      "id": "group-reference",
+      "property": "value"
+     },
+     {
+      "id": "group-comparison",
+      "property": "value"
+     },
+     {
+      "id": "group-covariates",
+      "property": "value"
+     },
+     {
+      "id": "group-effect",
+      "property": "value"
+     },
+     {
+      "id": "group-permutations",
+      "property": "value"
+     },
+     {
+      "id": "group-tfce",
+      "property": "value"
+     }
+    ]
+   },
+   "..group-qc-image.options...group-qc-image.value..": {
+    "body_sha256": "f22f24b20a1e9a19a162ae5e3b558024234def7ae74bbe55c43703fe7b8e8672",
+    "function": "find_qc",
+    "inputs": [
+     {
+      "id": "group-find-qc",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-result-folder",
+      "property": "value"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ]
+   },
+   "..group-viewer.data...group-images.value...group-mask.value...group-method.value...group-qc-status.children..": {
+    "body_sha256": "a325501767dcf32cddfcd024b360c016f523d28760cfc874722911866a309f21",
+    "function": "launch_qc",
+    "inputs": [
+     {
+      "id": "group-view-result",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tbss-use",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-qc-image",
+      "property": "value"
+     },
+     {
+      "id": "group-result-folder",
+      "property": "value"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ]
+   },
+   "..layer-continuous-options.hidden...layer-label-options.hidden...layer-mask-options.hidden...layer-interpolation-options.hidden...layer-outline.style...layer-invert.style...layer-vector-options.hidden..": {
+    "body_sha256": "0e146f952484fa6c0c4c5ba29f9a737c6cbad3972db4ad0c773d73d0c5e59a32",
+    "function": "show_display_options",
+    "inputs": [
+     {
+      "id": "layer-display",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-controls.hidden...overlay-down.disabled...overlay-up.disabled...overlay-remove.disabled...layer-toggle.disabled...layer-volume.max...layer-file-info.children...layer-empty.hidden..": {
+    "body_sha256": "40d421103384d92f64625248578d8e711c30a017624bd4c00cdba7480f3b5f28",
+    "function": "layer_form",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-list.children...layer-base-row.children...layer-base-row.disabled...layer-base-row.className..": {
+    "body_sha256": "a0715353195ec21cc1eb6672004a9234867cbf15ae71dc8204d22093ccbfbf44",
+    "function": "render_layer_list",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "layer-kind",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-quick.hidden...base-quick.hidden...layerbar-name.children..": {
+    "body_sha256": "14f64337ae322fe5eefde107041293020c8b4004f259411db185578f3590131b",
+    "function": "show_layer_toolbar",
+    "inputs": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..lightbox-range.style...ortho-options.hidden...plane-options.hidden...lightbox-navigation.hidden..": {
+    "body_sha256": "d58f676177ecf84e4c66c0ba244ed78319622ffda871278de4a540d5a9298c9f",
+    "function": "show_view_options",
+    "inputs": [
+     {
+      "id": "view-mode",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..mesh-layers.data...mesh-open-status.children..": {
+    "body_sha256": "7cf43f88f68df4619fa022a9130352e44e46b0097c54e061e5488c6e6a0abc8a",
+    "function": "change_meshes",
+    "inputs": [
+     {
+      "id": "mesh-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "mesh-remove",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-paths",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ]
+   },
+   "..mesh-settings.data...mesh-status.children...mesh-color.value...mesh-opacity.value...mesh-shader.value...mesh-fiber-color.value...mesh-fiber-radius.value...mesh-fiber-length.value...mesh-decimation.value...mesh-layer.value...mesh-layer-palette.value...mesh-layer-opacity.value..": {
+    "body_sha256": "6a26de1b78bae7ae52653f4fa7a14b698de7eb53b30e09e7f60de7e155843851",
+    "function": "edit_mesh",
+    "inputs": [
+     {
+      "id": "mesh-eye-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-color",
+      "property": "value"
+     },
+     {
+      "id": "mesh-opacity",
+      "property": "value"
+     },
+     {
+      "id": "mesh-shader",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-color",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-radius",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-length",
+      "property": "value"
+     },
+     {
+      "id": "mesh-decimation",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer-palette",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer-opacity",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..overlay-focus.options...overlay-focus.value..": {
+    "body_sha256": "c3d6dbc5ff9de754c2b2868e3b3b8c418a0704206c6622e04e149d00b344d168",
+    "function": "layer_selection",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "layer-row-click",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ]
+   },
+   "..overlay-settings.data...layer-status.children...layer-flags.value...layer-palette.value...layer-opacity.value...layer-min.value...layer-max.value...layer-threshold.value...layer-clip-above.value...layer-label.value...layer-volume.value...layer-grid.value...layer-interpolation.value...layer-display.value...layer-lut.value...layer-label-ids.value...layer-mask-color.value...layer-outline.value...layer-invert.value...layer-negative.value...layer-vector-flags.value...layer-modulate.value..": {
+    "body_sha256": "93fb3ae81717be0175e717da3fda57a01546a0db5d49b65aa9a1d85ede929733",
+    "function": "edit_layer",
+    "inputs": [
+     {
+      "id": "layer-toggle",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-reset",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-eye-click",
+      "property": "data"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "layer-flags",
+      "property": "value"
+     },
+     {
+      "id": "layer-palette",
+      "property": "value"
+     },
+     {
+      "id": "layer-opacity",
+      "property": "value"
+     },
+     {
+      "id": "layer-min",
+      "property": "value"
+     },
+     {
+      "id": "layer-max",
+      "property": "value"
+     },
+     {
+      "id": "layer-threshold",
+      "property": "value"
+     },
+     {
+      "id": "layer-clip-above",
+      "property": "value"
+     },
+     {
+      "id": "layer-label",
+      "property": "value"
+     },
+     {
+      "id": "layer-volume",
+      "property": "value"
+     },
+     {
+      "id": "layer-grid",
+      "property": "value"
+     },
+     {
+      "id": "layer-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "layer-display",
+      "property": "value"
+     },
+     {
+      "id": "layer-lut",
+      "property": "value"
+     },
+     {
+      "id": "layer-label-ids",
+      "property": "value"
+     },
+     {
+      "id": "layer-mask-color",
+      "property": "value"
+     },
+     {
+      "id": "layer-outline",
+      "property": "value"
+     },
+     {
+      "id": "layer-invert",
+      "property": "value"
+     },
+     {
+      "id": "layer-negative",
+      "property": "value"
+     },
+     {
+      "id": "layer-vector-flags",
+      "property": "value"
+     },
+     {
+      "id": "layer-modulate",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "layer-volume",
+      "property": "max"
+     }
+    ]
+   },
+   "..print-figure.figure...print-info.children..": {
+    "body_sha256": "7048908d035e90877bf15046e4507a3dd20744f83233bae6e232490fac3edca3",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "print-opened",
+      "property": "data"
+     },
+     {
+      "id": "print-detail",
+      "property": "value"
+     },
+     {
+      "id": "print-camera",
+      "property": "value"
+     },
+     {
+      "id": "print-grid",
+      "property": "value"
+     },
+     {
+      "id": "print-reset",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..print-opened.data...print-load-status.children..": {
+    "body_sha256": "00e16bcd616ab22d7a859ebd9dfbb1391496127cc223d98913f32420cbdf26d3",
+    "function": "open_mesh",
+    "inputs": [
+     {
+      "id": "print-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "print-path",
+      "property": "value"
+     },
+     {
+      "id": "print-mesh",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-decisions.data...qc-decision-list.children...qc-decision-message.children..": {
+    "body_sha256": "9cc110e97979958a6ed4dc486d4d40bdfc7fc36a4509cb23489301af71b87028",
+    "function": "update_decisions",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-record",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-clear",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-open-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-review-index",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-action",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-reason",
+      "property": "value"
+     },
+     {
+      "id": "qc-decisions",
+      "property": "data"
+     },
+     {
+      "id": "qc-saved-review",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-plot.figure...qc-summary.children...qc-indices.children..": {
+    "body_sha256": "d878af2ed60f7969f19034e292b4de031b3fb22eed987f8cda4face02c191daa",
+    "function": "plot_scores",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-threshold",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..qc-review-index.options...qc-review-index.value..": {
+    "body_sha256": "a599eba0e99fda49d9488c1ac94b4db6ca7902479723a4fdc6a237ff6ecd9c6a",
+    "function": "decision_options",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..qc-review-message.children...qc-review-job.data..": {
+    "body_sha256": "b381692e57a36f45d8b5a3f121a062b3fb22cb4fa5f87f0959597974c5bdbd77",
+    "function": "launch_review",
+    "inputs": [
+     {
+      "id": "qc-dry-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-save-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-decisions",
+      "property": "data"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-saved-review.options...qc-saved-review.value..": {
+    "body_sha256": "331c04db62b8db4bc16cb81de7eef3201ea6990199f76133522193cb03712b8a",
+    "function": "saved_reviews",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-review-message",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-saved-review",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-scores.data...qc-threshold.value...qc-load-info.children..": {
+    "body_sha256": "c95db76f41ff88ca0577427df70a13e53592032a0f4f3213ab9f96873dc04b84",
+    "function": "load_scores",
+    "inputs": [
+     {
+      "id": "qc-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-path",
+      "property": "value"
+     },
+     {
+      "id": "qc-report",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-volume-target.data...qc-jump-info.children..": {
+    "body_sha256": "55643fcd1d1dbbb65a22e5d7fd934f4e0cfe5007dd0319493c2ad5281b5296f4",
+    "function": "open_volume",
+    "inputs": [
+     {
+      "id": "qc-plot",
+      "property": "clickData"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-source-image",
+      "property": "value"
+     }
+    ]
+   },
+   "..roi-plot.figure...roi-info.children...roi-plot.style..": {
+    "body_sha256": "6f13b8d079da6e7069192db28850e099118d0e9375ae8e14752ef0f9d01fbca3",
+    "function": "render_roi",
+    "inputs": [
+     {
+      "id": "roi-tables",
+      "property": "data"
+     },
+     {
+      "id": "roi-series",
+      "property": "value"
+     },
+     {
+      "id": "roi-statistic",
+      "property": "value"
+     },
+     {
+      "id": "roi-mode",
+      "property": "value"
+     },
+     {
+      "id": "roi-visit-table",
+      "property": "value"
+     },
+     {
+      "id": "roi-age-unit",
+      "property": "value"
+     },
+     {
+      "id": "roi-units",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..roi-tables.data...roi-series.options...roi-series.value...roi-load-info.children..": {
+    "body_sha256": "b25135f6275325e4cfc606d97aa13a3b55403957f99a524b2bc2fde4395da28e",
+    "function": "load_roi",
+    "inputs": [
+     {
+      "id": "load-roi",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "roi-location",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     }
+    ]
+   },
+   "..ruler-points.data...ruler-status.children..": {
+    "body_sha256": "a4dccce45a20f6810e6dc51622e336859f44a792de708bd8e1da1ea8f4ac5a59",
+    "function": "measure_distance",
+    "inputs": [
+     {
+      "id": "ruler-click",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "ruler-points",
+      "property": "data"
+     }
+    ]
+   },
+   "..run-view.style...viewer-view.style...builder-view.style...qc-view.style...tract-view.style...print-view.style...analysis-view.style...study-view.style...group-view.style..": {
+    "body_sha256": "e2d8af5d4143049ff6047ea53e462df5506be8af6b946c8284ebb2180a0bb7d5",
+    "function": "switch_page",
+    "inputs": [
+     {
+      "id": "workspace-view",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..run.disabled...dry-run.disabled...qc-run.disabled...qc-dry-run.disabled..": {
+    "body_sha256": "4db62c9106681fe0ae50f4e0a0ee1da2d61d033786c197ed1044b4281b740970",
+    "function": "update_run_controls",
+    "inputs": [
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..selection.options...selection.value..": {
+    "body_sha256": "ca2ea305080749b28fb4b892350dddff3c949d5a012622774c19434b8e2dc9f7",
+    "function": "sessions",
+    "inputs": [
+     {
+      "id": "find",
+      "property": "n_clicks"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "value"
+     }
+    ]
+   },
+   "..slice-x.value...slice-y.value...slice-z.value...jump-cursor-status.children..": {
+    "body_sha256": "e8f813a3623a76377440e0dcf8b5ac0b4915f5e2054373b3cc01d05ebde8a0db",
+    "function": "navigate_slices",
+    "inputs": [
+     {
+      "id": "slices",
+      "property": "clickData"
+     },
+     {
+      "id": "viewer-nav",
+      "property": "data"
+     },
+     {
+      "id": "center-cursor",
+      "property": "n_clicks"
+     },
+     {
+      "id": "jump-cursor",
+      "property": "n_clicks"
+     },
+     {
+      "id": "jump-x",
+      "property": "n_submit"
+     },
+     {
+      "id": "jump-y",
+      "property": "n_submit"
+     },
+     {
+      "id": "jump-z",
+      "property": "n_submit"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "jump-units",
+      "property": "value"
+     },
+     {
+      "id": "jump-x",
+      "property": "value"
+     },
+     {
+      "id": "jump-y",
+      "property": "value"
+     },
+     {
+      "id": "jump-z",
+      "property": "value"
+     },
+     {
+      "id": "slices",
+      "property": "figure"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ]
+   },
+   "..slices.figure...image-info.children..": {
+    "body_sha256": "651cae2ae2e826ac44bbbc241c56a3dc3b7526b46be13ec97b7b45ab9be83402",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     },
+     {
+      "id": "viewer-engine",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..status.children...log.children..": {
+    "body_sha256": "471407a9cf1adcf06e5b79be52602726bb5106ced81475c6cce2608f729acbe8",
+    "function": "update_log",
+    "inputs": [
+     {
+      "id": "poll",
+      "property": "n_intervals"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "status",
+      "property": "children"
+     },
+     {
+      "id": "log",
+      "property": "children"
+     }
+    ]
+   },
+   "..study-age-column.options...study-age-column.value...study-age-status.children..": {
+    "body_sha256": "966a69b3680d1682003d21dbccfa182d0a3f6aa1a64cb432801441fb8b8aa81e",
+    "function": "age_fields",
+    "inputs": [
+     {
+      "id": "study-load-ages",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-ages",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-measure.options...study-measure.value...study-load-status.children..": {
+    "body_sha256": "a539c60b19d2ca40ad881f6c55058f9f0b6b9d932ab5a0840ee1a64b116176e7",
+    "function": "load",
+    "inputs": [
+     {
+      "id": "study-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-root",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "study-kind",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-snapshot.data...study-preview.children...study-status.children..": {
+    "body_sha256": "27df8adae1963b1b28cb1030fdcd77215f608e2ffccf0d2b6392260113ec382c",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "study-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-bids",
+      "property": "value"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "study-membership",
+      "property": "value"
+     },
+     {
+      "id": "study-participants",
+      "property": "value"
+     },
+     {
+      "id": "study-sessions",
+      "property": "value"
+     },
+     {
+      "id": "study-root",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "study-kind",
+      "property": "value"
+     },
+     {
+      "id": "study-measure",
+      "property": "value"
+     },
+     {
+      "id": "study-statistic",
+      "property": "value"
+     },
+     {
+      "id": "study-ages",
+      "property": "value"
+     },
+     {
+      "id": "study-age-column",
+      "property": "value"
+     },
+     {
+      "id": "study-age-unit",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-tsv.data...study-analysis.data...study-save-status.children..": {
+    "body_sha256": "831cffb046a865d00b5fd0ce6bee48631a115a288195e640c8445c3e73651c27",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "study-download",
+      "property": "n_clicks"
+     },
+     {
+      "id": "study-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "study-open",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "study-save-to",
+      "property": "value"
+     },
+     {
+      "id": "study-bin",
+      "property": "value"
+     }
+    ]
+   },
+   "..tbss-plan.data...tbss-prep-preview.children...tbss-prep-status.children..": {
+    "body_sha256": "473f1aa0ec3dbe7752a6525bfda62ec2bba49c2827fdb7144762858c32f97517",
+    "function": "review_tbss",
+    "inputs": [
+     {
+      "id": "tbss-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-images",
+      "property": "value"
+     },
+     {
+      "id": "group-cohort",
+      "property": "value"
+     },
+     {
+      "id": "tbss-derivatives",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "tbss-pattern",
+      "property": "value"
+     },
+     {
+      "id": "tbss-template",
+      "property": "value"
+     },
+     {
+      "id": "tbss-search",
+      "property": "value"
+     },
+     {
+      "id": "tbss-config",
+      "property": "value"
+     },
+     {
+      "id": "tbss-threshold",
+      "property": "value"
+     },
+     {
+      "id": "tbss-destination",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-analysis.data...tract-analysis-info.children..": {
+    "body_sha256": "7603c9908faf5092dedcaa3d6ce8ca5116fbc10a8663664477807c845e693283",
+    "function": "analyze",
+    "inputs": [
+     {
+      "id": "tract-analyze-r",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-file.data...tract-export-info.children..": {
+    "body_sha256": "13974a559a52f32befd937913df072a61306d9e351a1f597159ea6b23e3fe785",
+    "function": "download",
+    "inputs": [
+     {
+      "id": "tract-export",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     },
+     {
+      "id": "tract-overlays",
+      "property": "value"
+     },
+     {
+      "id": "tract-format",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-loaded.data...tract-series.options...tract-series.value...tract-load-info.children..": {
+    "body_sha256": "09a011a049ee2c4cb09737d6ddf057f4dcc42b8a5396bee6588c9b26a27105eb",
+    "function": "load",
+    "inputs": [
+     {
+      "id": "tract-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-path",
+      "property": "value"
+     },
+     {
+      "id": "tract-report",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-plot.figure...tract-plot.style...tract-info.children..": {
+    "body_sha256": "65ab535e2870f08375011d226e349420b1249e73f16692f0c7430fcaf9153dcc",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     },
+     {
+      "id": "tract-overlays",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-files.data...viewer-open-status.children..": {
+    "body_sha256": "da4a52e1825f4754f3415f7b6be0c0941b595fe7dd3a7bcf9ca42aee7b10c532",
+    "function": "open_local_images",
+    "inputs": [
+     {
+      "id": "viewer-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-picked",
+      "property": "data"
+     },
+     {
+      "id": "viewer-native-picked",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-paths",
+      "property": "value"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ]
+   },
+   "..viewer-folder.value...viewer-subfolder.options...viewer-subfolder.value...viewer-browser-files.options...viewer-browser-files.value...viewer-folder-status.children...viewer-folder-current.data..": {
+    "body_sha256": "7a7ad86d9f4674ae38459547d57da5faa76fe17051b24b88b0643e01a149cfca",
+    "function": "browse_folder",
+    "inputs": [
+     {
+      "id": "viewer-folder-go",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-folder-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-folder",
+      "property": "n_submit"
+     },
+     {
+      "id": "viewer-subfolder",
+      "property": "value"
+     },
+     {
+      "id": "viewer-folder-home",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-folder",
+      "property": "value"
+     },
+     {
+      "id": "viewer-folder-current",
+      "property": "data"
+     }
+    ]
+   },
+   "..viewer-location.children...jump-x.value...jump-y.value...jump-z.value..": {
+    "body_sha256": "1d53128cd811351d494a4864d500e9a53840d969f7e1d8e6a8af65a658f4e9f2",
+    "function": "describe_location",
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "jump-units",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-nav.data...atlas-status.children@7cf7be886695402ccc2dccf3af8d3fe511b47d289680459da135b63eccafd5b3..": {
+    "body_sha256": "7aa2ac62021f4d1e87f07e9da3eca1e6c149d05f11102762b31bbef06e6c5aed",
+    "function": "go_to_region",
+    "inputs": [
+     {
+      "id": "atlas-region",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     }
+    ]
+   },
+   "..viewer-pick-base.disabled...viewer-pick-overlays.disabled..": {
+    "body_sha256": "90f6f45e7d116f670dae7d522a8eb52917c88956ac8d1c36b4cbb16906043b4a",
+    "function": "selection_buttons",
+    "inputs": [
+     {
+      "id": "viewer-browser-files",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden...viewer-tab-export.hidden..": {
+    "body_sha256": "786d4467042a0de71ec5a42c64b3b0108ba8ca21c79bf34a3bb9c68d594de716",
+    "function": "show_viewer_tab",
+    "inputs": [
+     {
+      "id": "viewer-tabs",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-tabs.value...layer-kind.data...viewer-panels.value..": {
+    "body_sha256": "5f106f8d3f3c94ae0e7e1de29e43afae0401382756c3f24ac69fd2a4a7b47475",
+    "function": "select_layer_kind",
+    "inputs": [
+     {
+      "id": "layer-base-row",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-row-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-row-click",
+      "property": "data"
+     },
+     {
+      "id": "layerbar-settings",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "viewer-panels",
+      "property": "value"
+     }
+    ]
+   },
+   "..volume-histogram.figure...volume-histogram.style...histogram-status.children..": {
+    "body_sha256": "9fe912b844a1883a34a8a7fa63465f73ea0c1651a599bf179fa9dee1833ddb6f",
+    "function": "plot_histogram",
+    "inputs": [
+     {
+      "id": "plot-histogram",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "histogram-source",
+      "property": "value"
+     },
+     {
+      "id": "histogram-bins",
+      "property": "value"
+     },
+     {
+      "id": "histogram-scale",
+      "property": "value"
+     },
+     {
+      "id": "histogram-flags",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..volume-layer-form.hidden...mesh-form.hidden...mesh-tract-options.hidden...mesh-surface-options.hidden...mesh-form-title.children..": {
+    "body_sha256": "970f56449e0df8af0d958c378d63129c530db1b76136bbabb9d92fcd268360be",
+    "function": "show_mesh_form",
+    "inputs": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..volume.max...volume.value..": {
+    "body_sha256": "0c0013f2cb284de96a2c78a9bd871aae7e32014529133d6551d0f9757a22b771",
+    "function": "volume_range",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "voxel-profile",
+      "property": "clickData"
+     },
+     {
+      "id": "frame-prev",
+      "property": "n_clicks"
+     },
+     {
+      "id": "frame-next",
+      "property": "n_clicks"
+     },
+     {
+      "id": "frame-clock",
+      "property": "n_intervals"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "frame-play",
+      "property": "value"
+     },
+     {
+      "id": "workspace-view",
+      "property": "value"
+     }
+    ]
+   },
+   "..voxel-profile.figure...voxel-profile.style...voxel-profile-status.children..": {
+    "body_sha256": "1ef1340e14bca339f91c71d509295ff6cb3f13bbd475fdfec6888e229ff22937",
+    "function": "plot_timeseries",
+    "inputs": [
+     {
+      "id": "plot-voxel",
+      "property": "n_clicks"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "timeseries-scale",
+      "property": "value"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-diff-status.children...yaml-diff.children...yaml-diff.hidden..": {
+    "body_sha256": "1da961e14461c9b46caefb50165bb1bb07ada5e8504b2f18b9f5d864dfcca89e",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "yaml-original",
+      "property": "data"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "yaml-pipelines",
+      "property": "value"
+     },
+     {
+      "id": "yaml-bids_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-output_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-work_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-n_cpus",
+      "property": "value"
+     },
+     {
+      "id": "yaml-skip_existing",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-mask_input",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-apply_mask",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-skull_stripped_outputs",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_check-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_nonlin-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-patch_radius",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-pca_method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-motion_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-eddy-mask_dilation",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-tortoise_v4-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-fallback",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-fwe_dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dki-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-noddi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-sandi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-qc-mriqc-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-model_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-remove",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-threshold",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-batch_size",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-volumes_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tractseg-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-algorithm",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-select",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-five_tt",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-bundles",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-metrics",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-nodes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-track_density-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-sharpen-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-template",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_labels",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-recon_all-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-mode",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-compute_volumes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-reference_volume",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-use_hifi",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2fm-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-mcdespot-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-container_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-docker_image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-fs_license_file",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-editor.value...yaml-snapshot.data...yaml-info.children...yaml-file.data...yaml-saved-run.data...yaml-pipelines.value...yaml-bids_dir.value...yaml-output_dir.value...yaml-work_dir.value...yaml-n_cpus.value...yaml-skip_existing.value...yaml-dmri-preprocessing-brain_masking-enabled.value...yaml-dmri-preprocessing-brain_masking-method.value...yaml-dmri-preprocessing-brain_masking-mask_input.value...yaml-dmri-preprocessing-brain_masking-apply_mask.value...yaml-dmri-preprocessing-brain_masking-use_gpu.value...yaml-anat-preprocessing-brain_masking-enabled.value...yaml-anat-preprocessing-brain_masking-method.value...yaml-anat-preprocessing-brain_masking-use_gpu.value...yaml-anat-preprocessing-skull_stripped_outputs.value...yaml-relaxometry-preprocessing-brain_masking-method.value...yaml-dmri-preprocessing-reorient-enabled.value...yaml-dmri-preprocessing-resample-enabled.value...yaml-dmri-preprocessing-grad_check-enabled.value...yaml-dmri-preprocessing-grad_nonlin-enabled.value...yaml-dmri-preprocessing-denoising-enabled.value...yaml-dmri-preprocessing-denoising-method.value...yaml-dmri-preprocessing-denoising-parameters-patch_radius.value...yaml-dmri-preprocessing-denoising-parameters-pca_method.value...yaml-dmri-preprocessing-degibbs-enabled.value...yaml-dmri-preprocessing-degibbs-method.value...yaml-dmri-preprocessing-motion_correction-method.value...yaml-dmri-preprocessing-eddy-mask_dilation.value...yaml-dmri-preprocessing-tortoise_v4-enabled.value...yaml-dmri-preprocessing-distcorr-method.value...yaml-dmri-preprocessing-distcorr-fallback.value...yaml-dmri-preprocessing-bias_correction-enabled.value...yaml-dmri-preprocessing-bias_correction-method.value...yaml-dmri-preprocessing-coregistration-enabled.value...yaml-dmri-preprocessing-coregistration-method.value...yaml-dmri-modeling-dti-enabled.value...yaml-dmri-modeling-dti-method.value...yaml-dmri-modeling-fwe_dti-enabled.value...yaml-dmri-modeling-dki-enabled.value...yaml-dmri-modeling-noddi-enabled.value...yaml-dmri-modeling-sandi-enabled.value...yaml-qc-mriqc-enabled.value...yaml-dmri-preprocessing-outliers-enabled.value...yaml-dmri-preprocessing-outliers-method.value...yaml-dmri-preprocessing-outliers-model_path.value...yaml-dmri-preprocessing-outliers-remove.value...yaml-dmri-preprocessing-outliers-threshold.value...yaml-dmri-preprocessing-outliers-batch_size.value...yaml-dmri-preprocessing-outliers-volumes_file.value...yaml-dmri-modeling-tractography-tractseg-enabled.value...yaml-dmri-modeling-tractography-mrtrix-enabled.value...yaml-dmri-modeling-tractography-mrtrix-algorithm.value...yaml-dmri-modeling-tractography-mrtrix-select.value...yaml-dmri-modeling-tractography-mrtrix-act-enabled.value...yaml-dmri-modeling-tractography-mrtrix-act-five_tt.value...yaml-dmri-modeling-tractography-tract_specific-enabled.value...yaml-dmri-modeling-tractography-tract_specific-bundles.value...yaml-dmri-modeling-tractography-tract_specific-metrics.value...yaml-dmri-modeling-tractography-tract_specific-profiles-enabled.value...yaml-dmri-modeling-tractography-tract_specific-profiles-nodes.value...yaml-dmri-modeling-tractography-tract_specific-track_density-enabled.value...yaml-anat-preprocessing-reorient-enabled.value...yaml-anat-preprocessing-resample-enabled.value...yaml-anat-preprocessing-denoising-enabled.value...yaml-anat-preprocessing-denoising-method.value...yaml-anat-preprocessing-degibbs-enabled.value...yaml-anat-preprocessing-degibbs-method.value...yaml-anat-preprocessing-bias_correction-enabled.value...yaml-anat-preprocessing-sharpen-enabled.value...yaml-anat-preprocessing-normalization-enabled.value...yaml-anat-preprocessing-normalization-template.value...yaml-anat-segmentation-enabled.value...yaml-anat-segmentation-atlas_file.value...yaml-anat-segmentation-atlas_labels.value...yaml-anat-preprocessing-recon_all-enabled.value...yaml-anat-fastsurfer-enabled.value...yaml-anat-fastsurfer-mode.value...yaml-anat-fastsurfer-runtime.value...yaml-anat-fastsurfer-image.value...yaml-anat-deepprep-enabled.value...yaml-anat-deepprep-runtime.value...yaml-anat-deepprep-image.value...yaml-anat-super_synth-enabled.value...yaml-anat-super_synth-compute_volumes.value...yaml-relaxometry-preprocessing-reorient-enabled.value...yaml-relaxometry-preprocessing-denoising-enabled.value...yaml-relaxometry-preprocessing-denoising-method.value...yaml-relaxometry-preprocessing-degibbs-enabled.value...yaml-relaxometry-preprocessing-degibbs-method.value...yaml-relaxometry-preprocessing-motion_correction-enabled.value...yaml-relaxometry-preprocessing-motion_correction-reference_volume.value...yaml-relaxometry-normalization-enabled.value...yaml-relaxometry-modeling-despot1-enabled.value...yaml-relaxometry-modeling-despot1-use_hifi.value...yaml-relaxometry-modeling-despot2-enabled.value...yaml-relaxometry-modeling-despot2fm-enabled.value...yaml-relaxometry-modeling-mcdespot-enabled.value...yaml-fmriprep-enabled.value...yaml-fmriprep-container_path.value...yaml-fmriprep-docker_image.value...yaml-fmriprep-fs_license_file.value...yaml-original.data..": {
+    "body_sha256": "74cdcce2e13f9f390d7a16d80a460a530ee61558c4629afd92ad82a5657358d7",
+    "function": "edit",
+    "inputs": [
+     {
+      "id": "yaml-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-read",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-apply",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-validate",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-download",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-move-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-move-down",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-step-apply",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "yaml-source",
+      "property": "value"
+     },
+     {
+      "id": "yaml-destination",
+      "property": "value"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "yaml-pipelines",
+      "property": "value"
+     },
+     {
+      "id": "yaml-bids_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-output_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-work_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-n_cpus",
+      "property": "value"
+     },
+     {
+      "id": "yaml-skip_existing",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-mask_input",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-apply_mask",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-skull_stripped_outputs",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_check-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_nonlin-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-patch_radius",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-pca_method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-motion_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-eddy-mask_dilation",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-tortoise_v4-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-fallback",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-fwe_dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dki-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-noddi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-sandi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-qc-mriqc-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-model_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-remove",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-threshold",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-batch_size",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-volumes_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tractseg-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-algorithm",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-select",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-five_tt",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-bundles",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-metrics",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-nodes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-track_density-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-sharpen-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-template",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_labels",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-recon_all-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-mode",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-compute_volumes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-reference_volume",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-use_hifi",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2fm-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-mcdespot-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-container_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-docker_image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-fs_license_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-order-item",
+      "property": "value"
+     },
+     {
+      "id": "yaml-step",
+      "property": "value"
+     },
+     {
+      "id": "yaml-step-editor",
+      "property": "value"
+     }
+    ]
+   },
+   "..yaml-order-item.options...yaml-move-up.disabled...yaml-move-down.disabled..": {
+    "body_sha256": "523ae7a59f25f74f9b1909139b42e736d9546d0b1ee114edc7bb8c8999a3199b",
+    "function": "order_controls",
+    "inputs": [
+     {
+      "id": "yaml-pipelines",
+      "property": "value"
+     },
+     {
+      "id": "yaml-order-item",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-step-editor.value...yaml-step-editor.placeholder...yaml-step-info.children..": {
+    "body_sha256": "f9d99389fcbaaa419358444d8d90ac2107949c3fa03a1931b9b5b658a39441b0",
+    "function": "load_step",
+    "inputs": [
+     {
+      "id": "yaml-step-load",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-step",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "yaml-pipelines",
+      "property": "value"
+     },
+     {
+      "id": "yaml-bids_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-output_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-work_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-n_cpus",
+      "property": "value"
+     },
+     {
+      "id": "yaml-skip_existing",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-mask_input",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-apply_mask",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-skull_stripped_outputs",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_check-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_nonlin-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-patch_radius",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-pca_method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-motion_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-eddy-mask_dilation",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-tortoise_v4-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-fallback",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-fwe_dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dki-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-noddi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-sandi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-qc-mriqc-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-model_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-remove",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-threshold",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-batch_size",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-volumes_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tractseg-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-algorithm",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-select",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-five_tt",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-bundles",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-metrics",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-nodes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-track_density-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-sharpen-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-template",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_labels",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-recon_all-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-mode",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-compute_volumes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-reference_volume",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-use_hifi",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2fm-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-mcdespot-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-container_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-docker_image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-fs_license_file",
+      "property": "value"
+     }
+    ]
+   },
+   "analysis-highlighted.children": {
+    "body_sha256": "7936ea36e6fe8eb97b897f30000d49e9052f0102410688131d65aad1a3299fdf",
+    "function": "highlight",
+    "inputs": [
+     {
+      "id": "analysis-highlight",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-editor",
+      "property": "value"
+     },
+     {
+      "id": "analysis-language",
+      "property": "value"
+     }
+    ]
+   },
+   "analysis-preview.children": {
+    "body_sha256": "af9f5b308bcf67a143eb38cecc8d460b0da435472d47332a7afe61b8f45bd08d",
+    "function": "preview",
+    "inputs": [
+     {
+      "id": "analysis-result",
+      "property": "value"
+     },
+     {
+      "id": "analysis-result",
+      "property": "options"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "atlas-readout.children": {
+    "body_sha256": "2592503114d14cdd41536c6e62dc6b8cbda22db094be7d589071b9ab2ca59e38",
+    "function": "atlas_information",
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "command.children": {
+    "body_sha256": "037257ae6cd964a597a79bf4ce7a76567f0c5ee3e6a8eaf5e25802e6d9455d50",
+    "function": "preview",
+    "inputs": [
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "draw-options.hidden": {
+    "body_sha256": "820ab53bc03283b135a0426f4466aa3fce30508c3c631b3af454fff3526038d5",
+    "function": "show_draw_tools",
+    "inputs": [
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "draw-save-path.value": {
+    "body_sha256": "ecf288edeb81931e93d29dc4eb285da9684c106fc0903ea9809c4b7351d0c9ab",
+    "function": "suggest_roi_path",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "draw-save-path",
+      "property": "value"
+     }
+    ]
+   },
+   "draw-settings.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "draw-mode",
+      "property": "value"
+     },
+     {
+      "id": "draw-value",
+      "property": "value"
+     },
+     {
+      "id": "draw-size",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "image-details.children": {
+    "body_sha256": "6d36476e5867cad983b872d11eff6dc4cf22be29894307fd99144a3513cd29d8",
+    "function": "inspect_image",
+    "inputs": [
+     {
+      "id": "image-details-source",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "layer-eye-click.data": {
+    "body_sha256": "27681c1bd466383f227169b888b901f9295830efeda1a0b3ded443ddcb5e6837",
+    "function": "relay_eye",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"layer-eye\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ]
+   },
+   "layer-modulate.options": {
+    "body_sha256": "58e00ae91d07c3579491ddcfe9903c4f1d5194806118961f0faa4382a4510ba3",
+    "function": "modulation_sources",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "layer-region-key.children": {
+    "body_sha256": "f3d2b43bc58f88b4a4680bf127616df149acbb318a5d529bcb35517271d36735",
+    "function": "show_region_key",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "layer-row-click.data": {
+    "body_sha256": "38ebd04974e6059eda80d0add2b5ccccbef5479122f28474fa215a521a99d46c",
+    "function": "relay_row",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"layer-row\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ]
+   },
+   "layer-toggle.children": {
+    "body_sha256": "9c35c0397d09b93d11271f3954476a5bb5d51775199983ee65806bc2a40711aa",
+    "function": "visibility_label",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "mesh-eye-click.data": {
+    "body_sha256": "19f30ef8776575f710c2953d2f5f6afdce8c3a06feaddb73f9c2e79d4ce2881d",
+    "function": "relay_mesh_eye",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"mesh-eye\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ]
+   },
+   "mesh-focus.data": {
+    "body_sha256": "ee07426ba3016bc7a05133fa4853d5fb0e5e0851780d48f90c39f6eba2caaa6d",
+    "function": "focus_mesh",
+    "inputs": [
+     {
+      "id": "mesh-row-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ]
+   },
+   "mesh-list.children": {
+    "body_sha256": "9a36c04eebcb8aa8ada7812f1c8adc1a65da5cc57cf71519fb587cfaeddd6d37",
+    "function": "render_mesh_list",
+    "inputs": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     },
+     {
+      "id": "layer-kind",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "mesh-row-click.data": {
+    "body_sha256": "631aef7689671e233d158064605dc804f6927ae93a2106e52bc50d2306d0606a",
+    "function": "relay_mesh_row",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"mesh-row\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ]
+   },
+   "ortho-hero-options.hidden": {
+    "body_sha256": "80b342beec72734ba9a38bcb8d51984513dd1db16260bf25141f7c8edf17e53f",
+    "function": "show_hero_view",
+    "inputs": [
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "ortho-planes.options": {
+    "body_sha256": "f8ca4609b8d046ac4d495bdad8d448d49e34f7e7695f1047eeb0f30d3484e2e0",
+    "function": "keep_one_plane",
+    "inputs": [
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "print-mesh.options": {
+    "body_sha256": "224efb44cce2c7a48377bde12c05776c062618b9567c0ce7287a71cb87e5ca26",
+    "function": "discover",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "qc-comparison.children": {
+    "body_sha256": "ae8b334556999531b5c813205ecdbc24eaae0fa6fa5af707bcb06e3e883b4877",
+    "function": "show_comparison",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-source-image",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-index",
+      "property": "value"
+     },
+     {
+      "id": "qc-compare-plane",
+      "property": "value"
+     },
+     {
+      "id": "qc-compare-slice",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "qc-report.options": {
+    "body_sha256": "17a859b079c52ed7afee337ab016e35e7da0072509ac28de6553ed1a01ca02c3",
+    "function": "reports",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "roi-age-settings.style": {
+    "body_sha256": "69a404ba3b2cccb8aeefd94c5b94c82813d64475dd815ed0de0d5c1c6c66486e",
+    "function": "show_visit_fields",
+    "inputs": [
+     {
+      "id": "roi-mode",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "run-message.children": {
+    "body_sha256": "119d37ab64d26712f7a97ddd2eb9e9ed7390129f24190602cd2c924447ae4e63",
+    "function": "launch",
+    "inputs": [
+     {
+      "id": "run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "dry-run",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ]
+   },
+   "tract-report.options": {
+    "body_sha256": "754ab9268bed86820430db4b46e79c1a84d46a2ea7919c4412095a81899156d0",
+    "function": "reports",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "view-coverage.value": {
+    "body_sha256": "d2c440bf84a8aaa932364867d92db4a20199c53751768295cc17074d3848e58a",
+    "function": "page_lightbox",
+    "inputs": [
+     {
+      "id": "lightbox-prev",
+      "property": "n_clicks"
+     },
+     {
+      "id": "lightbox-next",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-canvas-applied.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "viewer-canvas-spec",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-canvas-position.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-canvas-spec.data": {
+    "body_sha256": "c30d36060ced1c3a299af4b3ce0b6fb870104ec9c6131523f1b524ffd7ec5639",
+    "function": "describe_canvas",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "viewer-engine",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     },
+     {
+      "id": "view-radiological",
+      "property": "value"
+     },
+     {
+      "id": "ortho-render",
+      "property": "value"
+     },
+     {
+      "id": "canvas-background",
+      "property": "value"
+     },
+     {
+      "id": "crosshair-color",
+      "property": "value"
+     },
+     {
+      "id": "render-clip",
+      "property": "value"
+     },
+     {
+      "id": "render-clip-depth",
+      "property": "value"
+     },
+     {
+      "id": "render-shading",
+      "property": "value"
+     },
+     {
+      "id": "base-gamma",
+      "property": "value"
+     },
+     {
+      "id": "ortho-hero",
+      "property": "value"
+     },
+     {
+      "id": "mesh-slab",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-compare.hidden": {
+    "body_sha256": "a74bf80c99495aaede972750d6109c85785cc7f4d2c1000645088076ad0d8613",
+    "function": "show_comparison",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-display-preview.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "layer-opacity",
+      "property": "drag_value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "drag_value"
+     },
+     {
+      "id": "base-window",
+      "property": "drag_value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-picked.data": {
+    "body_sha256": "0f194af2ba89b896fc6bb686b2291480040136d5449d9e81d3bb4c4a8efa096e",
+    "function": "select_files",
+    "inputs": [
+     {
+      "id": "viewer-pick-base",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-pick-overlays",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-browser-files",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-swipe-controls.hidden": {
+    "body_sha256": "86a08788fe34d0087c8f0b67e3a30a6e3516b20d77dd6f8e5f1e2a0234d9eb14",
+    "function": "show_swipe",
+    "inputs": [
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "volume-origin.children": {
+    "body_sha256": "f34d97a927cd4be7c3e1daa19eab0d0009dcfd1744b74348174b7a5ee2f2b422",
+    "function": "identify_qc_volume",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "yaml-session-info.children": {
+    "body_sha256": "d7358c82ec21e01144c558c29cff9616239e87c93a9bd59b4245ef545d2aafc0",
+    "function": "check_session",
+    "inputs": [
+     {
+      "id": "yaml-check-session",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "yaml-pipelines",
+      "property": "value"
+     },
+     {
+      "id": "yaml-bids_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-output_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-work_dir",
+      "property": "value"
+     },
+     {
+      "id": "yaml-n_cpus",
+      "property": "value"
+     },
+     {
+      "id": "yaml-skip_existing",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-mask_input",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-apply_mask",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-brain_masking-use_gpu",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-skull_stripped_outputs",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-brain_masking-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_check-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-grad_nonlin-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-patch_radius",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-denoising-parameters-pca_method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-motion_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-eddy-mask_dilation",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-tortoise_v4-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-distcorr-fallback",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-bias_correction-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-coregistration-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dti-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-fwe_dti-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-dki-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-noddi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-sandi-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-qc-mriqc-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-model_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-remove",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-threshold",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-batch_size",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-preprocessing-outliers-volumes_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tractseg-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-algorithm",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-select",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-mrtrix-act-five_tt",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-bundles",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-metrics",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-profiles-nodes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-dmri-modeling-tractography-tract_specific-track_density-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-resample-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-bias_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-sharpen-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-normalization-template",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_file",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-segmentation-atlas_labels",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-preprocessing-recon_all-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-mode",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-fastsurfer-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-runtime",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-deepprep-image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-anat-super_synth-compute_volumes",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-reorient-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-denoising-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-degibbs-method",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-preprocessing-motion_correction-reference_volume",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-normalization-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot1-use_hifi",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-despot2fm-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-relaxometry-modeling-mcdespot-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-enabled",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-container_path",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-docker_image",
+      "property": "value"
+     },
+     {
+      "id": "yaml-fmriprep-fs_license_file",
+      "property": "value"
+     }
+    ]
+   }
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "cc44f2df253b56e60db93266a5a3548e372c71944036db56d96fa158244d3135",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 197152,
+  "layout_sha256": "9619c257900dc537a0e9f4463e2f7da4fbcf93758600a03f3a116e1334407ff7",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qMRI Workbench"
+ },
+ "desktop": {
+  "callbacks": {
+   "sha256": "53e90e53b8eafcbd5c54104a02e4c5ba80b09e2927adae368468f5b76ce2a367"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "ad825206ae7226603515687eccaa92218eba669f098e1c3025c3f5f285548023",
+   "bba1651f73f2edbbdc3581a914013e2b26d0aa04c5f6a6698f31421a80f05e12",
+   "4af2f7c19d60f0023dd3d5baac68f1c99ed088c8cb6a79f9979f62ef61def9a8",
+   "27b287b655a4fa1533b3f8fff3aa9ede4225e2506bee19a7d64e866036861d66",
+   "697188de5ebeed00d5e933ba888ec8935ab901c6082917575c60c7e2ca4309c1",
+   "e45af261e05e523171ea287236ca224f7ce9a83f4282eb0308030724b43eeeec",
+   "4b89bfffbe45482ea92b4f4b0ac05f5a6be78b2ac60a5f2e0ef58fa775dd1c16",
+   "b13d3f8bf9fb737c4ec3d05825f03fb5f59ead2b523e00b2aaa398af0c33e79e",
+   "77b907e0766b7fa3527639ad32ca835a39ddf24e968d545351b8427bc1943ff1",
+   "a90ed892c95efba58c9a7cc319506a6db5250523dc54be71af48615ce5fe35ad",
+   "1a1c31b95648d99d176494aa92e6dec6cb290040d14d223755f420ed37d2fd74",
+   "482b553466204230a003a80a075ab01584230de244ca85b135890c344b5af49a",
+   "92036697e82566636fd89ea4c818bb906ee7e16d00f770953bdbfa7cea220e85",
+   "1192ccf83554e9dff7fd3757c6d51c8ff98b2c700fe44d23c4a6356b210822ab",
+   "b41ba9083447721c83fb93f7c5a42dda8f264be25cb2f750130425c8f3a5fcb5",
+   "61d2b88efd1bd814a4961b97d46e7ff302ee34e427dbab9b5cdd73b8aa29b2a1",
+   "808a504a9eb70e4bfbff94853ffb853206fb60f3f2aa7a1b7a1ee791d0840d0d",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "fb7c79510b0379af48186a7d0055b542bf65d2b3d75c88d2a6eca7b6d3e4cd83",
+   "dde0d1ea605d5ae944e7b6c86f7d5c3dcea3cf7064c2b4a64f0eb1a08bee1a33",
+   "6c84fabe82db02c2093fb2b7bd6d158540d25e825e1ea00f9022faa55b01a96f",
+   "a4893d926969df036012f58691da7cb0bf17efbf06764e3a895aed3ca93e735f",
+   "c73358d026c9285fb2ed4f4b07cd1beabd853792604507d6dfe638c115b7da42",
+   "ca1885dcc1c0460083d78af9b858410bb055c541c6228f711c40496ea1982cf6",
+   "fb29aea4257f224701a0f498ba5743712afc967798b6242f835d5d76081f3820",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "2ead3de8f6d240fbb8e650a869f56d7e6df0add472b5f0239a279a4ee5eb51ae",
+   "0fb9dce2ef01221f931989c0043afb6eb02fb744d38173e348c24109dc2b0d60",
+   "f26df39537b0342b3fb5376f9c86dcfed8a923505a899a0f3b0f600fbc611241",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77",
+   "2ed46bd686e422d730775e8fa95775a4fddb2ac4a144b247510de449cea71f27",
+   "a43b762fbeb9c19bd55f21facd7a0d922cb7eaf54cdca4394d6648910374a982",
+   "748f35e4dde88d7549ce432c444eeedc763a7c92fcb2946d0bf39f323be4209a",
+   "326e5995ea04f06d728f0737fffc6c3f4ad62a1cb09a30eda10425bec1a15ce6",
+   "26bcc3530423dc3afdf3dc7308af4dbacd3fedd3390f6098e486eb26c50af71c",
+   "72ad566af283ca6b640b34baa3277f4feaa9a4eaa1e81391c69ae116c0cf2341",
+   "a1e569f9b6026e1ef668870e39ee71e90261fef92605b716f3f976d17df241fc",
+   "ec1dfb72c52cf864e672d9d0e94ab9c6ba9951c8a13c3f72714d85b58e20ecb2"
+  ],
+  "index_string_sha256": "cc44f2df253b56e60db93266a5a3548e372c71944036db56d96fa158244d3135",
+  "inline_scripts_sha256": [
+   "94e7b18a81793a670eec58150b774377dd47df37ad0c0cace949d013c8ec9797",
+   "5016e639056401a4f37fdf544a54bdad75c6f8a473ac3f7ddd82966e0f207935",
+   "f90f59749400cfc6c553a68c06abd5ab922bda6e7033fd323b4eeae0ba2c4e70",
+   "0adf5e0c53aef131113ab18dae074009f5153dd2d24a0c57e90c311f36b5b43c",
+   "02fe4e44dcba7f86a40044b90a62ec2bc807e3ca54b9fd4632550a77fef5bc6c",
+   "c24590195f23942019ea323cc9920eae024de4c82354beee42f20b9c76552a0c",
+   "36bc4b4ce827549994f83921c914fd1d8bf77804c881ec67161e61c6db12b20b",
+   "220d8eb8283f21a9955f6f466e388fac3aac0213e64402c172a61f16fa467473",
+   "28d72cce74572164f351bfd75db3fd6c6cfbc77df7e294a77fe1802a7307af60",
+   "0c7e85ae01556ca3636dd52349a56fc35fe24a4a1faa2834a725334c6b945bfa",
+   "a73b1f17ff3256bc18263bc5fed8dc8d2989f400b0312f2a76fd674417e7584b",
+   "f1e783c721977eab83e08566d81bc041ba56858c6a2668a1dc9db1c05208032a",
+   "896b2bbda7b0b4cb5889764dbfbbfbafd1353135c6061c37f9081bcef31e361e",
+   "a053e018d3f9d10f28164064a11cfd9851df0abb1d890522070a17bb6f0309c7",
+   "2580acd842bb349a53f9eee28b5a1a9ca2bc75aaf7abdbde44a005fc2c2f1f77",
+   "ecfaff32fdaa4d5f1f589e0eaaaf5ca79a67c712fe1aab20376050d55093dc6e",
+   "e47db6e807ca1ab83d481f909de0cf9b536996e8b4524955217cf10d6575d5c9",
+   "4904e72d9aa2f29e9d12a156c8d11af3f061fde869694f1d52fdb7d8159ce936",
+   "9c061de86ed5efa5bc9b8717a915e48fa17c55b09bec4607b0ef9213ed829ad7",
+   "eddd426bf6fe08e3352c6d2e60a3ac15213af092041e69cbf58897e97f62d37f",
+   "943b37b524b3454fdbc3db0ce072de4e20afb083a4fab5778d039cfd91e6b8f0",
+   "61e97fe5b54f65b714445654a964c012fb806e431b9dcc3578efd1660676bde8",
+   "ab73ad080a65ce66e8b731f30c4e784699fd0f7142b04ed5a881501b8201bd4f",
+   "2f093ffb9d2777c41b149b5a7fa3757d90fd43e1c6fb239a31b27933e170fa0e",
+   "4936bc54b96b96969225cddd0a994bc73ebc60dae66744cf1712a8ac18c0e7d1",
+   "7a11f3ad5b386e69f187f8513f33841f53d175a3f51b845e53d15361fa2722c4",
+   "1a28e3d76d133cebe7636dd1ab41de833cb8e2873d12c189f5a26cf3faaccbaf",
+   "dd803fc26a57c61929d1f36cd6b8bab77f82b3030561cbdadef061293fa7149f",
+   "a70b8441bc65bf6728ad557f4ff2409918768a159c8f80f458ba2499ddcfe73f",
+   "cf5f9e3f90ccaf027985407ed7a0608076e865a01bb3390ef620c360b36539b1",
+   "e8522aca5b9631d219639850d21ba5be8e4ddb5b75492b58012012b1e65881d1",
+   "462d9d705dff0338fb214050ea3a0de189d68772c2d37d06793d1279365d9039",
+   "fba369051e5e5bc907ce2e6592f14586dde431b91ec969863decc1bcc54eb85d",
+   "b73350bdeb2ded187d3c6671fd8d7d39ef7320ec747aa26f900ea2bc35e911cb",
+   "21d12d9967dbfa57e67b4d2f808a9635397651fcc4513fc6eb0cac676533dc5d",
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 205187,
+  "layout_sha256": "a4ab3a306b8251f252a2dfe33b50f4526939ed8596fe45eed2e6eb395fdb1e33",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qMRI Workbench"
+ },
+ "open_images": {
+  "callbacks": {
+   "sha256": "50123a684cb35e9b82348fb75af7cd2d8939d0c449c143ed0cdc4a8f8509eb3b"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "cc44f2df253b56e60db93266a5a3548e372c71944036db56d96fa158244d3135",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 197322,
+  "layout_sha256": "0d70740bfaadb0d8ab774029767b88b64469551a5e7036a0b479b35adb0ed889",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qMRI Workbench"
+ },
+ "print_meshes": {
+  "callbacks": {
+   "sha256": "50123a684cb35e9b82348fb75af7cd2d8939d0c449c143ed0cdc4a8f8509eb3b"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "cc44f2df253b56e60db93266a5a3548e372c71944036db56d96fa158244d3135",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 197278,
+  "layout_sha256": "06970bed71971dbb01b0e6648e0b3af06845f8d84eb9d132e06581c8e0e01f03",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qMRI Workbench"
+ },
+ "standalone_viewer": {
+  "callbacks": {
+   "sha256": "2bdf0c12b72e4425359a94a87f1b2e4860c7674d002ea0e7f98c7410fdd8b08a"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "cc44f2df253b56e60db93266a5a3548e372c71944036db56d96fa158244d3135",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 197618,
+  "layout_sha256": "e0700f2a82e9ff566697d02cab64e3d6704a046ee4278a04a6a593cb93dbb3e2",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qMRI Workbench"
+ }
+}

@@ -4,6 +4,17 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Workbench and viewer (roadmap Phase 3)
+
+- `create_workbench` (978 lines, 32 inner callbacks) split into a 39-line
+  assembler plus `_workbench_layout`, `_index_string`,
+  `_restrict_to_local_browser` and six `_register_*` groups (viewer shell,
+  navigation, run controls, image browser, slice viewer, ROI/export).
+  Callback bodies moved unchanged. A golden-record test
+  (`test_workbench_structure.py`) checks five app variants for identical
+  layout, page shell, callbacks (inputs, outputs, state, body source),
+  client-side callbacks and routes.
+
 ### Pipeline hardening (roadmap Phase 2)
 
 - **Removed `Dockerfile`.** It had fallen about four months behind
