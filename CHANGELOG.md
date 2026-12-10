@@ -6,6 +6,23 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **BIDS entities (behavior change):**
+  - Output names use the BIDS 1.11.2 entity order with `desc-` last
+    (`..._run-2_flip-3_desc-preproc_VFA`, was `..._run-2_desc-preproc_flip-3_VFA`).
+    Derivatives whose names include `echo-`, `flip-`, `inv-`, `mt-`, `part-`
+    or `chunk-` get new names, so existing ones are recomputed on rerun.
+  - All BIDS entities are now recognized (`part-`, `proc-`, `hemi-`, `res-`,
+    `label-`, ...), so files that differ only by them no longer share an
+    output name. Non-BIDS keys are still ignored; no optional entity is added.
+  - Inputs (DWI, T1w/UNIT1, T2w, other anat, relaxometry) are found in BIDS
+    entity order with numeric runs (`run-2` before `run-10`). DWI order was
+    previously random per process, so merged volume order could differ
+    between reruns.
+  - The merged DWI keeps only entities shared by all inputs (it was named
+    after the first input's `run-`/`acq-`).
+  - `bids_collect_series` groups on all entities, so `echo-`/`part-`/`inv-`
+    variants no longer overwrite each other.
+- Tests for eddy `acqparams.txt`/`index.txt` with mixed phase-encoding runs.
 - **Behavior change:** anatomical brain masking now defaults to `synthstrip`
   when `anat.preprocessing.brain_masking.method` is not set. The old default,
   `ants`, was never implemented (it produced no mask, and after Phase 1 it

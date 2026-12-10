@@ -24,7 +24,7 @@ from qmri_neuropipe.core.caching import reuse_if_exists, reuse_path_if_exists
 from qmri_neuropipe.core.types import ImageFile, DWIFile
 
 # BIDS I/O
-from qmri_neuropipe.io.bids import build_bids_name, parse_bids_filename
+from qmri_neuropipe.io.bids import bids_sort_key, build_bids_name, parse_bids_filename
 from qmri_neuropipe.io.anat.bids import (
     bids_find_other_anat,
     bids_find_t1w,
@@ -113,7 +113,7 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
         )
 
     partitioned = []
-    for key in sorted(groups):
+    for key in sorted(groups, key=lambda k: bids_sort_key(dict(zip(separate_by, k)))):
         label = "x".join(key)
         group = groups[key]
         if preserve_as and preserve_as not in separate_by:

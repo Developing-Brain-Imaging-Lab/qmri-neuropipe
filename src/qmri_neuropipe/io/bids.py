@@ -11,6 +11,40 @@ logger = logging.getLogger(__name__)
 
 BIDS_ENTITY_REGEX = re.compile(r'([a-zA-Z0-9]+)-([^\_]+)')
 
+# Entity order from the BIDS 1.11.2 schema (rules.entities).
+BIDS_ENTITY_ORDER = (
+    "sub", "tpl", "ses", "cohort", "sample", "task", "tracksys", "acq", "nuc",
+    "voi", "ce", "trc", "stain", "rec", "dir", "run", "mod", "echo", "flip",
+    "inv", "mt", "part", "proc", "hemi", "space", "split", "recording", "chunk",
+    "atlas", "seg", "scale", "res", "den", "label",
+)
+# Pipeline entities outside the BIDS list, written just before ``desc``:
+# ``model`` (diffusion model fits) and ``from``/``to``/``mode`` (transforms).
+PIPELINE_ENTITY_ORDER = ("model", "from", "to", "mode")
+ENTITY_ORDER = BIDS_ENTITY_ORDER + PIPELINE_ENTITY_ORDER + ("desc",)
+_NUMERIC_ENTITIES = {"run", "echo", "flip", "inv", "mt", "chunk", "split"}
+
+
+def _entity_sort_value(key, value):
+    if value is None or value == "":
+        return (0, 0, "")
+    text = str(value)
+    if key in _NUMERIC_ENTITIES and text.isdigit():
+        return (1, int(text), text)
+    return (2, 0, text)
+
+
+def bids_sort_key(entities) -> tuple:
+    """Sort key that orders files by BIDS entities, numeric entities by number.
+
+    ``run-2`` sorts before ``run-10``. Files without an entity sort before files
+    with it. The suffix and the path break ties so the order is always fixed.
+    """
+    return tuple(_entity_sort_value(key, entities.get(key)) for key in ENTITY_ORDER) + (
+        str(entities.get("suffix") or ""),
+        str(entities.get("path") or ""),
+    )
+
 
 CODE_URL = "https://github.com/Developing-Brain-Imaging-Lab/qmri-neuropipe"
 PIPELINE_NAME = "qmri-neuropipe"
@@ -202,15 +236,7 @@ def build_bids_name(entities, suffix=None, extension=".nii.gz"):
         if suffix is None:
             raise ValueError("suffix must be provided or present in entities['suffix'].")
 
-    parts = []
-
-    # Standard BIDS order (you can adjust as needed)
-    # Standard BIDS order (you can adjust as needed)
-    for key in ("sub", "ses", "task", "acq", "ce", "rec", "dir", "run", "space", "model",
-                "from", "to", "mode", "desc", "echo", "flip", "inv", "mt", "chunk"):
-        value = entities.get(key)
-        if value:
-            parts.append(f"{key}-{value}")
+    parts = [f"{key}-{entities[key]}" for key in ENTITY_ORDER if entities.get(key)]
 
     parts.append(suffix)
 
@@ -260,15 +286,12 @@ def parse_bids_filename(path):
     path = Path(path)
     name = path.name
     
-    entities = {k: None for k in [
-        "sub", "ses", "task", "acq", "ce", "rec", "dir", "run",
-        "space", "model", "desc", "echo", "flip", "inv", "mt", "chunk"
-    ]}
-    
+    entities = {k: None for k in ENTITY_ORDER if k not in PIPELINE_ENTITY_ORDER[1:]}
+
     matches = BIDS_ENTITY_REGEX.findall(name)
-    
+
     for key, value in matches:
-        if key in entities or key in {"from", "to", "mode"}:
+        if key in ENTITY_ORDER:
             entities[key] = value
     
     # Add suffix and extension
@@ -308,7 +331,8 @@ def bids_find(root, suffix=None, extension=None):
     Returns
     -------
     list of dict
-        Parsed BIDS entities + 'path' and 'extension' for each file.
+        Parsed BIDS entities + 'path' and 'extension' for each file, in
+        ``bids_sort_key`` order (BIDS entity order, ``run-2`` before ``run-10``).
     """
     root = Path(root)
     results = []
@@ -368,25 +392,14 @@ def bids_find(root, suffix=None, extension=None):
 
         results.append(ent)
 
-    return results
+    return sorted(results, key=bids_sort_key)
 
 def bids_find_sorted(root, suffix=None, extension=None):
     """
     Wrapper around bids_find that returns a sorted list of entities.
-    Sort order: sub, ses, run, suffix, path.
+    Kept for callers; ``bids_find`` already returns files in ``bids_sort_key`` order.
     """
-    files = bids_find(root, suffix=suffix, extension=extension)
-
-    def sort_key(ent):
-        return (
-            ent.get("sub", ""),
-            ent.get("ses", ""),
-            ent.get("run", ""),
-            ent.get("suffix", ""),
-            str(ent.get("path", "")),
-        )
-
-    return sorted(files, key=sort_key)
+    return bids_find(root, suffix=suffix, extension=extension)
 
 def bids_to_dataframe(entries):
     """
@@ -427,17 +440,7 @@ def bids_collect_series(root, suffix=None):
         # Group by canonical key and pre-populate with NIfTI
         groups = {}
         for ent in nii_files:
-            key = (
-                ent.get("sub"),
-                ent.get("ses"),
-                ent.get("task"),
-                ent.get("acq"),
-                ent.get("dir"),
-                ent.get("run"),
-                ent.get("suffix"),
-                ent.get("space"),
-                ent.get("desc"),
-            )
+            key = tuple(ent.get(k) for k in ENTITY_ORDER) + (ent.get("suffix"),)
             
             # Create entities dict (exclude path/extension)
             entities = {
@@ -475,17 +478,7 @@ def bids_collect_series(root, suffix=None):
         groups = {}
         
         for ent in files:
-            key = (
-                ent.get("sub"),
-                ent.get("ses"),
-                ent.get("task"),
-                ent.get("acq"),
-                ent.get("dir"),
-                ent.get("run"),
-                ent.get("suffix"),
-                ent.get("space"),
-                ent.get("desc"),
-            )
+            key = tuple(ent.get(k) for k in ENTITY_ORDER) + (ent.get("suffix"),)
 
             rec = groups.setdefault(
                 key,
@@ -514,14 +507,4 @@ def bids_collect_series(root, suffix=None):
             elif ext == ".bvec":
                 rec["bvec"] = path
 
-    # Turn into a sorted list
-    def sort_key(item):
-        ents = item["entities"]
-        return (
-            ents.get("sub", ""),
-            ents.get("ses", ""),
-            ents.get("run", ""),
-            ents.get("suffix", ""),
-        )
-
-    return sorted(groups.values(), key=sort_key)
+    return sorted(groups.values(), key=lambda item: bids_sort_key(item["entities"]))

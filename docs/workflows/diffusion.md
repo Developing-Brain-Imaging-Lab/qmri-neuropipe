@@ -38,6 +38,30 @@ For streamline workflows, see [MRtrix Tractography](tractography.md),
 [TractSeg](../models/tractseg.md), [Extracting Specific Tracts](tract_extraction.md),
 and [Tractometry and Connectomes](tractometry.md).
 
+## Selecting and Grouping Inputs
+
+All DWI files in `sub-*/[ses-*]/dwi/` are used by default, in BIDS entity
+order (`run-2` before `run-10`; see
+[BIDS Entities and File Names](../data_organization.md#bids-entities-and-file-names)).
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `dmri.inputs.select` | map | none | Keep only files whose entities match. Each entity takes one value or a list; values match exactly. |
+| `dmri.inputs.separate_by` | str or list | none | Process each group of files with the same value(s) of these entities on its own (for example each `run`). Every file must have the entity. |
+| `dmri.inputs.preserve_group_as` | str | `acq` when separating by `desc`, else none | Write the group label into this entity of the outputs. One of `acq`, `rec`, `run`, `task`, `dir`. |
+
+```yaml
+dmri:
+  inputs:
+    select:
+      acq: [multishell]
+      run: [1, 2]
+    separate_by: run   # run-1 and run-2 are preprocessed separately
+```
+
+Without `separate_by`, all selected files are merged before eddy. The merged
+file keeps only entities shared by every input.
+
 ## Anatomical Integration
 If an `anat` directory exists for the subject, the pipeline can optionally run the full **Anatomical Workflow** first (see [Anatomical Workflow](anatomical.md)) and use the resulting T1w/T2w images as references for coregistration.
 

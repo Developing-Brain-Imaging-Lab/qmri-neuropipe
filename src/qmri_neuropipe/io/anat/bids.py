@@ -5,7 +5,7 @@ import json
 import logging
 
 from qmri_neuropipe.core.types import ImageFile
-from ..bids import bids_find, _sidecar  # already in your skeleton
+from ..bids import bids_find, bids_sort_key, _sidecar
 
 
 def _normalized_selector_value(value):
@@ -96,7 +96,7 @@ def bids_find_t1w(root) -> list[ImageFile]:
     unit1_ents = bids_find(root, suffix="UNIT1", extension=".nii.gz")
     results: list[ImageFile] = []
 
-    for ent in sorted(t1w_ents + unit1_ents, key=lambda item: str(item["path"])):
+    for ent in sorted(t1w_ents + unit1_ents, key=bids_sort_key):
         ent = dict(ent)
         img = ent["path"]
         json_path = _sidecar(img, ".json")
@@ -151,5 +151,5 @@ def bids_find_other_anat(root) -> list[ImageFile]:
                 json=json_path if json_path.exists() else None,
             )
         )
-    return sorted(results, key=lambda image: str(image.img))
+    return sorted(results, key=lambda image: bids_sort_key({**image.entities, "path": image.img}))
     

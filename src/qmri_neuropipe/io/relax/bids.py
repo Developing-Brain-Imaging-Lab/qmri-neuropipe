@@ -2,7 +2,7 @@
 from pathlib import Path
 from typing import List
 from ...core.types import ImageFile
-from ..bids import BIDS_ENTITY_REGEX, _load_json_field, _sidecar
+from ..bids import BIDS_ENTITY_REGEX, _load_json_field, _sidecar, bids_sort_key
 import logging
 
 logger = logging.getLogger(__name__)
@@ -80,5 +80,5 @@ def bids_find_relax(search_dir: Path) -> List[ImageFile]:
                        logger.warning(f"Could not read sidecar {json_file}; treating it as empty: {exc}")
              
              files.append(ImageFile(img=f, entities=entities, json=jdata))
-             
-    return files
+
+    return sorted(files, key=lambda image: bids_sort_key({**image.entities, "path": image.img}))

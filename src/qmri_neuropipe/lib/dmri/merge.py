@@ -14,7 +14,7 @@ import nibabel as nib
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile
 from ...interfaces import fsl
-from ...io.bids import build_bids_name, _load_json_field
+from ...io.bids import ENTITY_ORDER, build_bids_name, _load_json_field
 from ...io.dmri.bids import (
     infer_fsl_phase_encoding_direction,
     infer_phase_encoding_direction,
@@ -70,8 +70,13 @@ class MergeStep(BaseProcessingStep):
             and all(dwi.entities.get("dir") == ents.get("dir") for dwi in dwi_files)
         ):
             ents.pop("dir", None)
-        # Remove session/run specific if they differ? 
-        # Usually we keep first file's naming conv mostly
+        # Drop any other entity (run, acq, ...) whose value differs across the
+        # inputs, so the merged name does not claim to be only the first file.
+        for key in ENTITY_ORDER:
+            if key in ("sub", "ses", "desc"):
+                continue
+            if len({dwi.entities.get(key) or None for dwi in dwi_files}) > 1:
+                ents.pop(key, None)
         
         out_name = build_bids_name(ents)
         out_nii = merge_dir / out_name
