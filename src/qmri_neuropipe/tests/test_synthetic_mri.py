@@ -140,3 +140,51 @@ def test_viewer_command_opens_synthetic_tab(monkeypatch, maps):
     created.clear()
     result = CliRunner().invoke(tools.app, ["viewer", "--t1", "/missing/t1.nii.gz"])
     assert result.exit_code != 0 and not created
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("sub-01_T1map.nii.gz", "t1"), ("sub-01_T2map.nii.gz", "t2"), ("sub-01_M0map.nii.gz", "m0"),
+    ("sub-01_PD.nii.gz", "m0"), ("dti_MD.nii.gz", "adc"), ("sub-01_desc-ADC_dwimap.nii.gz", "adc"),
+    ("brain.nii.gz", None),
+])
+def test_map_suggestion_from_file_name(name, expected):
+    from qmri_neuropipe.lib.workbench_synthetic import suggest_map
+
+    assert suggest_map(name) == expected
+
+
+def test_browse_panel_lists_folder_and_loads_file_into_chosen_map(maps, tmp_path):
+    pytest.importorskip("dash")
+    from qmri_neuropipe.lib.workbench import create_workbench
+
+    paths, _ = maps
+    (tmp_path / "derivatives").mkdir()
+    (tmp_path / "notes.txt").write_text("x")
+    app = create_workbench(synthetic_maps={"t1": paths["t1"]})
+    client = app.server.test_client()
+    values = {"synthetic-folder.value": str(tmp_path)}
+
+    listed = _drive(app, client, values, "synthetic-folder.value", "synthetic-folder-go.n_clicks")
+    files = [option["label"] for option in listed["synthetic-browser-files"]["options"]]
+    assert files == ["adc.nii.gz", "m0.nii.gz", "t1.nii.gz", "t2.nii.gz"]
+    assert [option["label"] for option in listed["synthetic-subfolder"]["options"]] == ["derivatives"]
+
+    values["synthetic-browser-files.value"] = paths["t2"]
+    marked = _drive(app, client, values, "synthetic-use-t1.disabled", "synthetic-browser-files.value")
+    assert marked["synthetic-use-t2"] == {"disabled": False, "className": "primary"}
+    assert marked["synthetic-use-t1"] == {"disabled": False, "className": ""}
+
+    loaded = _drive(app, client, values, "synthetic-t1.value", "synthetic-use-t2.n_clicks")
+    assert loaded["synthetic-t2"]["value"] == paths["t2"]
+    assert "synthetic-t1" not in loaded  # only the chosen box changes
+    assert loaded["synthetic-folder-status"]["children"] == "t2.nii.gz → T2 map."
+
+
+def test_desktop_window_adds_browse_buttons_to_map_fields():
+    pytest.importorskip("dash")
+    from qmri_neuropipe.lib.workbench import create_workbench
+
+    app = create_workbench(desktop=True)
+    pickers = {key for key in app.callback_map if key.startswith("synthetic-") and "@" in key}
+    assert {f"synthetic-{name}.value" for name in ("t1", "t2", "m0", "adc", "save-path")} <= {
+        key.split("@")[0] for key in pickers}

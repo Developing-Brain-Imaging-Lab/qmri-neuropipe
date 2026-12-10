@@ -17,6 +17,7 @@ from qmri_neuropipe.io.bids import get_entities_from_path, select_participants_s
 from .roi_figures import (
     build_roi_chart, find_roi_tables, plotly_roi, read_roi_tables, series_options,
 )
+from .viewer_cache import budget_cache
 from .viewer_canvas import VolumeRegistry, canvas_spec, register_canvas_routes
 from .viewer_icons import icon_css
 from .viewer_layout import register_viewer_layout, viewer_layout
@@ -31,6 +32,7 @@ from .viewer_panels import (
 )
 from .workbench_analysis import analysis_layout, register_analysis
 from .workbench_desktop import add_native_pickers
+from .workbench_discovery import session_file_options
 from .workbench_config import builder_layout, register_builder
 from .workbench_group import group_layout, register_group
 from .workbench_study import register_study, study_layout
@@ -103,21 +105,7 @@ def _command(bids, config, output, work, models, selection, pipeline, execution,
 
 def _study_images(selection, *roots):
     subject, session = _selection(selection)
-    images = {}
-    for field, root in roots:
-        if not root:
-            continue
-        directory = Path(root).expanduser().resolve() / f"sub-{subject}"
-        if session:
-            directory /= f"ses-{session}"
-        for path in sorted(directory.rglob("*")):
-            if not is_viewer_image(path) or not path.is_file():
-                continue
-            relative = path.relative_to(directory)
-            if any(part.startswith(".") for part in relative.parts):
-                continue
-            images.setdefault(str(path), f"{field} · {relative}")
-    return [{"label": label, "value": path} for path, label in images.items()]
+    return session_file_options(roots, subject, session, is_viewer_image)
 
 
 def open_viewer_images(paths):
@@ -141,7 +129,7 @@ def open_viewer_images(paths):
     return list(dict.fromkeys(images))
 
 
-@lru_cache(maxsize=8)
+@budget_cache(maxsize=8)
 def _volume(path, volume, version):
     image = open_volume(path)
     if len(image.shape) not in (3, 4):
@@ -157,7 +145,7 @@ def _load_volume(path, volume):
     return _volume(resolved, int(volume or 0), version)
 
 
-@lru_cache(maxsize=4)
+@budget_cache(maxsize=4)
 def _resampled_overlay(path, frame, version, shape, affine_values, order):
     from scipy.ndimage import affine_transform
 

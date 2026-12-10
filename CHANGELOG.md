@@ -39,6 +39,16 @@ All notable changes to qmri-neuropipe are documented here.
   and the unused napari viewer (`lib/viewer.py`). Sequences now require their
   maps (SE/IR/FLAIR/bSSFP need T2; the old viewer silently used zeros).
 
+- Synthetic MRI tab: **Browse for maps** panel (folder, subfolders, file
+  list) with one button per map box; the button matching the file name is
+  highlighted. Desktop window adds **Browse…** to each map box.
+- Viewer image cache is now limited by memory (default 2 GB,
+  `QNEURO_VIEWER_CACHE_MB`) as well as count; before, 8 frames were kept
+  whatever their size.
+- Workbench pages (Viewer study images, 3D Print, Tractometry, QC) find a
+  participant's files with one shared helper (`workbench_discovery`). All
+  now skip hidden folders and list each file once.
+
 ### Pipeline hardening (roadmap Phase 2)
 
 - **Removed `Dockerfile`.** It had fallen about four months behind

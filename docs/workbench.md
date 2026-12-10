@@ -60,8 +60,14 @@ are kept. Version 1 files (no reviewer or time) still open and run.
 
 Compute an image from quantitative maps and look at it in the Viewer.
 
-1. Enter the map files. T1, T2 and ADC maps are needed by the sequences
-   below; M0 (proton density) is optional (1000 everywhere when empty).
+1. Choose the map files. Either type a path in a map box, or use
+   **Browse for maps**: go to a folder, select a file, then press the box it
+   belongs in (**T1 map**, **T2 map**, **M0 map** or **ADC map**). The button
+   that matches the file name (for example `T1map`, `PD`, `MD`) is
+   highlighted as a suggestion; you choose. In the desktop window each map
+   box also has a **Browse…** button that opens the system file dialog.
+   T1, T2 and ADC maps are needed by the sequences below; M0 (proton
+   density) is optional (1000 everywhere when empty).
 2. Pick a sequence and set its timing. Only the settings the sequence uses
    are shown. Times use the unit of your T1/T2 maps (normally ms).
 3. Press **Generate and view**. The image opens in the Viewer as the base
@@ -83,6 +89,14 @@ All maps must be on the same grid. To open the tab with maps filled in:
 ```bash
 qneuro viewer --t1 T1map.nii.gz --t2 T2map.nii.gz --m0 M0map.nii.gz
 ```
+
+## Viewer memory
+
+The viewer keeps recently shown image frames and resampled overlays in
+memory so scrolling stays fast. It keeps at most 2 GB of them; the least
+recently used are dropped first. Set `QNEURO_VIEWER_CACHE_MB` before
+starting the Workbench to change the limit (for example `512` on a small
+laptop).
 
 ## Viewer: ROI masks
 

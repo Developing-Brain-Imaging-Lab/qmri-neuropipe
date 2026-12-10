@@ -8,6 +8,8 @@ from struct import unpack
 
 import numpy as np
 
+from .workbench_discovery import session_file_options
+
 _FORMATS = {".stl", ".obj"}
 _CAMERAS = {
     "isometric": (1.45, 1.45, 1.25),
@@ -181,15 +183,10 @@ def register_print_view(app, parse_selection, paths=()):
         try:
             if selection:
                 subject, session = parse_selection(selection)
-                for label, root in (("Derivatives", output), ("Models", models), ("Work", work)):
-                    if not root:
-                        continue
-                    directory = Path(root).expanduser() / f"sub-{subject}"
-                    if session:
-                        directory /= f"ses-{session}"
-                    for path in sorted(directory.rglob("*")):
-                        if path.suffix.lower() in _FORMATS and path.is_file():
-                            entries.setdefault(str(path.resolve()), f"{label} · {path.relative_to(directory)}")
+                roots = (("Derivatives", output), ("Models", models), ("Work", work))
+                for option in session_file_options(roots, subject, session,
+                                                   lambda path: path.suffix.lower() in _FORMATS):
+                    entries.setdefault(option["value"], option["label"])
         except (OSError, ValueError):
             pass
         return [{"label": name, "value": path} for path, name in entries.items()]

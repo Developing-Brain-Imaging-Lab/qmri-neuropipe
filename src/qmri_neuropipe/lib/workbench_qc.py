@@ -10,6 +10,7 @@ import numpy as np
 
 from .dmri.qc_review import VolumeScore, file_signature, load_review, read_infqc
 from .viewer_panels import PLANES, Sheet, make_sheet, plotly_sheet
+from .workbench_discovery import session_file_options
 
 
 def preview_flags(volumes, threshold):
@@ -161,16 +162,8 @@ def register_qc(app, parse_selection, load_volume):
             if root.parent.is_dir():
                 roots.extend(sorted(path for path in root.parent.iterdir()
                                     if path.is_dir() and path.name.startswith(f"{root.name}-qcreview-")))
-            options = []
-            for derivatives in roots:
-                directory = derivatives / f"sub-{subject}"
-                if session:
-                    directory /= f"ses-{session}"
-                options.extend(
-                    {"label": f"{derivatives.name} · {path.relative_to(directory)}", "value": str(path)}
-                    for path in sorted(directory.rglob("*_infqc.tsv")) if path.is_file()
-                )
-            return options
+            return session_file_options(((derivatives.name, derivatives) for derivatives in roots),
+                                        subject, session, "*_infqc.tsv")
         except (OSError, ValueError):
             return []
 

@@ -80,6 +80,23 @@ def volume_histogram(data, bins, *, ignore_zero=True):
     return centers, widths, np.asarray(counts), (low, median, high)
 
 
+def list_volume_folder(folder):
+    """Resolve ``folder`` and list its subfolders and volume files as dropdown options.
+
+    Hidden entries are skipped; names sort case-insensitively.
+    """
+    folder = Path(folder).expanduser().resolve()
+    folders, images = [], []
+    for path in sorted(folder.iterdir(), key=lambda item: item.name.casefold()):
+        if path.name.startswith("."):
+            continue
+        if path.is_dir():
+            folders.append({"label": path.name, "value": str(path)})
+        elif is_viewer_image(path) and path.is_file():
+            images.append({"label": path.name, "value": str(path)})
+    return folder, folders, images
+
+
 def image_picker_layout(initial_path=None):
     from dash import dcc, html
 
@@ -164,15 +181,7 @@ def register_image_picker(app, open_images):
         elif action == "viewer-folder-home":
             folder = Path.home()
         try:
-            folder = folder.resolve()
-            folders, images = [], []
-            for path in sorted(folder.iterdir(), key=lambda item: item.name.casefold()):
-                if path.name.startswith("."):
-                    continue
-                if path.is_dir():
-                    folders.append({"label": path.name, "value": str(path)})
-                elif is_viewer_image(path) and path.is_file():
-                    images.append({"label": path.name, "value": str(path)})
+            folder, folders, images = list_volume_folder(folder)
         except (OSError, RuntimeError, ValueError) as exc:
             return no_update, no_update, None, no_update, no_update, str(exc), no_update
         status = "" if images else "No NIfTI, FreeSurfer, or MRtrix volumes in this folder."

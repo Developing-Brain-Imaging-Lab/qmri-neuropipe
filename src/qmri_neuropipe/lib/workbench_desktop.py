@@ -23,6 +23,8 @@ _PICKERS = {
     "group-visits": "table", "group-destination": "save", "group-result-folder": "folder",
     "tbss-derivatives": "folder", "tbss-template": "nifti", "tbss-search": "nifti",
     "tbss-config": "file", "tbss-destination": "save",
+    "synthetic-t1": "nifti", "synthetic-t2": "nifti", "synthetic-m0": "nifti", "synthetic-adc": "nifti",
+    "synthetic-save-path": "save",
 }
 _FILTERS = {
     # pywebview filters accept a single suffix per pattern. The viewer

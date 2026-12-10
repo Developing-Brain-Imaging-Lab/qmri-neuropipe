@@ -8,6 +8,8 @@ from time import monotonic_ns
 import numpy as np
 import pandas as pd
 
+from .workbench_discovery import session_file_options
+
 
 def read_tract_table(path):
     table = pd.read_csv(Path(path).expanduser(), sep="\t", dtype={"tract": str, "metric": str})
@@ -119,18 +121,9 @@ def register_tractometry(app, parse_selection):
             return []
         try:
             subject, session = parse_selection(selection)
-            options = {}
-            for label, root in (("Derivatives", output), ("Models", models), ("Work", work)):
-                if not root:
-                    continue
-                directory = Path(root).expanduser() / f"sub-{subject}"
-                if session:
-                    directory /= f"ses-{session}"
-                for pattern in ("*_desc-alongtract*_profiles.tsv", "*_desc-tractometry_stats.tsv"):
-                    for path in sorted(directory.rglob(pattern)):
-                        if path.is_file():
-                            options.setdefault(str(path.resolve()), f"{label} · {path.relative_to(directory)}")
-            return [{"label": label, "value": path} for path, label in options.items()]
+            roots = (("Derivatives", output), ("Models", models), ("Work", work))
+            return session_file_options(roots, subject, session,
+                                        ("*_desc-alongtract*_profiles.tsv", "*_desc-tractometry_stats.tsv"))
         except (OSError, ValueError):
             return []
 
