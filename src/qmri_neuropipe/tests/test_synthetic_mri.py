@@ -112,18 +112,29 @@ def test_workbench_tab_previews_live_opens_in_viewer_and_saves(maps, tmp_path):
     client = app.server.test_client()
     values = {f"synthetic-{name}.value": value for name, value in {**paths, **PARAMS}.items()}
     values.update({"synthetic-sequence.value": "se", "synthetic-units.value": "ms",
-                   "synthetic-plane.value": 2, "synthetic-position.value": 0.5})
+                   "synthetic-view-mode.value": "ortho", "synthetic-layout.value": "row",
+                   "synthetic-display.value": ["crosshairs", "orientation"],
+                   **{f"synthetic-position-{axis}.value": 0.5 for axis in (0, 1, 2)}})
 
     shown = _drive(app, client, values, "synthetic-preview.figure", "synthetic-te.value")
-    heatmap = shown["synthetic-preview"]["figure"]["data"][0]
-    expected = eq.synthetic_se(loaded["t1"], loaded["t2"], loaded["m0"], 2000, 80)[:, :, 1].T
-    np.testing.assert_allclose(_z(heatmap), expected.astype(np.float32), rtol=1e-5)
-    assert (heatmap["dx"], heatmap["dy"]) == (2.0, 2.0)
-    assert "Axial slice 2 of 3" in shown["synthetic-preview"]["figure"]["layout"]["title"]["text"]
+    figure = shown["synthetic-preview"]["figure"]
+    volume = eq.synthetic_se(loaded["t1"], loaded["t2"], loaded["m0"], 2000, 80).astype(np.float32)
+    sagittal, coronal, axial = (trace for trace in figure["data"] if trace["type"] == "heatmap")
+    np.testing.assert_allclose(_z(sagittal), volume[2, :, :].T, rtol=1e-5)
+    np.testing.assert_allclose(_z(coronal), volume[:, 2, :].T, rtol=1e-5)
+    np.testing.assert_allclose(_z(axial), volume[:, :, 1].T, rtol=1e-5)
+    texts = {annotation["text"] for annotation in figure["layout"]["annotations"]}
+    assert {"L", "R", "P", "A", "I", "S"} <= texts
+    assert {"Sagittal · 3/4", "Coronal · 3/5", "Axial · 2/3"} <= texts
+
+    values["synthetic-view-mode.value"] = "2"  # one plane, like the Viewer's single view
+    single = _drive(app, client, values, "synthetic-preview.figure", "synthetic-view-mode.value")
+    assert [t["type"] for t in single["synthetic-preview"]["figure"]["data"]] == ["heatmap"]
+    values["synthetic-view-mode.value"] = "ortho"
 
     values["synthetic-te.value"] = 20  # a change re-renders without leaving the tab
     changed = _drive(app, client, values, "synthetic-preview.figure", "synthetic-te.value")
-    assert not np.allclose(_z(changed["synthetic-preview"]["figure"]["data"][0]), _z(heatmap))
+    assert not np.allclose(_z(changed["synthetic-preview"]["figure"]["data"][2]), _z(axial))
 
     opened = _drive(app, client, values, "synthetic-message.children@", "synthetic-generate.n_clicks")
     path = opened["viewer-files"]["data"]["opened"][0]
@@ -281,3 +292,24 @@ def test_maps_in_seconds_are_detected_and_converted(tmp_path, maps):
     reference = synthesize("spgr", {"t1": paths["t1"], "m0": paths["m0"]}, PARAMS, units="ms")
     np.testing.assert_allclose(image.get_fdata(), reference.get_fdata(), rtol=1e-4)
     assert notes == ["T1/T2 read in s (converted to ms)."]
+
+
+def test_preview_planes_follow_viewer_orientation_for_any_storage_order(tmp_path):
+    from qmri_neuropipe.lib.synthetic_mri import preview_slices
+
+    t1 = np.random.default_rng(2).uniform(500, 2000, (4, 5, 6)).astype(np.float32)
+    ras = tmp_path / "ras.nii.gz"
+    nib.save(nib.Nifti1Image(t1, np.diag([2.0, 3.0, 4.0, 1.0])), ras)
+    # The same head stored left-posterior first (LPS voxel order).
+    lps_affine = np.diag([-2.0, -3.0, 4.0, 1.0])
+    lps_affine[:3, 3] = [6.0, 12.0, 0.0]
+    lps = tmp_path / "lps.nii.gz"
+    nib.save(nib.Nifti1Image(t1[::-1, ::-1, :].copy(), lps_affine), lps)
+
+    settings = {"tr": 20, "fa": 25}
+    a = preview_slices("spgr", {"t1": str(ras)}, settings, units="ms")
+    b = preview_slices("spgr", {"t1": str(lps)}, settings, units="ms")
+    for one, two in zip(a.slices, b.slices, strict=True):
+        np.testing.assert_allclose(one.image, two.image)
+    assert a.spacings == b.spacings == (2.0, 3.0, 4.0) and a.aligned and b.aligned
+    assert [item.axis for item in a.slices] == [0, 1, 2]

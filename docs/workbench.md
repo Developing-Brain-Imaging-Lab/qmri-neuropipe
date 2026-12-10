@@ -76,7 +76,14 @@ updates as you change the sequence, a setting, or the slice.
    the slider or type a value in the box (the box accepts values beyond the
    slider's range). Only the settings the sequence uses are shown. Times are
    in ms.
-4. Choose the plane (sagittal, coronal, axial) and slice under the image.
+4. Choose how to look at it, as in the Viewer: **View** shows all three
+   planes or one (axial, coronal, sagittal); **Layout** places the three in a
+   row, a column or a grid; the **Sagittal / Coronal / Axial slice** sliders
+   move through the volume, with crosshairs marking where the other planes
+   cut. Images use the Viewer's display orientation (closest to RAS,
+   neurological: the subject's left on the left), with L/R, P/A and I/S
+   letters at the edges. Letters are hidden for oblique grids, as in the
+   Viewer.
 5. **Open in Viewer** shows the full volume in the Viewer (on the maps'
    grid, with all viewer tools). **Save image** writes the full volume as
    NIfTI.

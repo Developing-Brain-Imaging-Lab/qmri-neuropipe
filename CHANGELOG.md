@@ -50,6 +50,9 @@ All notable changes to qmri-neuropipe are documented here.
     time to the k-space centre. The old formula (IR magnitude × sin α) gave
     wrong contrast. Verified against a pulse-by-pulse simulation.
   - IR works without a T2 map (T2 decay ignored).
+  - The preview shows the three planes (or one) with the Viewer's
+    orientation, L/R, P/A, I/S letters, crosshairs, row/column/grid layout,
+    and a slice slider per plane.
   - T1/T2 maps in seconds and ADC maps in 10⁻³ mm²/s are detected and
     converted (or set the unit).
 - Synthetic MRI tab: **Browse for maps** panel (folder, subfolders, file

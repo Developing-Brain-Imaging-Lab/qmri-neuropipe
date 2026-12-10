@@ -212,33 +212,51 @@ def synthesize(sequence: str, maps: Mapping[str, Optional[str]], parameters: Map
     return image
 
 
-def preview_slice(sequence: str, maps: Mapping[str, Optional[str]], parameters: Mapping[str, float],
-                  units: str = "auto", plane: int = 2, position: float = 0.5):
-    """One slice of the synthetic image, for a fast live preview.
+@dataclass(frozen=True)
+class PreviewSlice:
+    axis: int            # 0 sagittal, 1 coronal, 2 axial (display RAS axes)
+    index: int
+    image: np.ndarray    # transposed slice: rows = second in-plane axis
+    count: int
 
-    The maps are put in RAS orientation; ``plane`` is 0 sagittal, 1 coronal,
-    2 axial and ``position`` (0–1) picks the slice. Returns
-    ``(image_2d, (dx, dy), index, count, notes)`` where ``image_2d`` has
-    rows going up (superior or anterior) and columns going right.
+
+@dataclass(frozen=True)
+class Preview:
+    slices: tuple        # PreviewSlice per requested plane
+    indices: tuple       # voxel position on each display axis
+    spacings: tuple      # voxel size on each display axis (mm)
+    aligned: bool        # False for oblique grids: orientation letters are not shown
+    notes: tuple
+
+
+def preview_slices(sequence: str, maps: Mapping[str, Optional[str]], parameters: Mapping[str, float],
+                   units: str = "auto", positions=(0.5, 0.5, 0.5), planes=(0, 1, 2)) -> Preview:
+    """The synthetic image on a few slices only, for a fast live preview.
+
+    Maps are put in the Viewer's display orientation (closest to RAS, from
+    :func:`volume_geometry`), so slices, orientation letters and voxel sizes
+    match the Viewer. ``positions`` (0–1 per display axis) picks the slice
+    on each axis; ``planes`` lists the axes to compute.
     """
+    from .viewer_volumes import volume_geometry
+
     _spec, values = _check_request(sequence, maps, parameters, units)
     loaded = load_maps(sequence, maps, units)
-    affine = loaded.reference.affine
-    transform = nib.orientations.ornt_transform(
-        nib.orientations.io_orientation(affine), nib.orientations.axcodes2ornt("RAS"))
-    zooms = np.sqrt((affine[:3, :3] ** 2).sum(axis=0))[transform[:, 0].astype(int).argsort()]
-    count = loaded.shape[int(np.flatnonzero(transform[:, 0] == plane)[0])]
-    index = int(round(min(max(position, 0.0), 1.0) * (count - 1)))
-    sliced = {}
-    for name, array in loaded.data.items():
-        ras = nib.orientations.apply_orientation(array, transform)
+    geometry = volume_geometry(loaded.reference)
+    display = {name: nib.orientations.apply_orientation(array, geometry.orientation)
+               for name, array in loaded.data.items()}
+    shape = next(iter(display.values())).shape
+    indices = tuple(int(round(min(max(float(pos), 0.0), 1.0) * (size - 1)))
+                    for pos, size in zip(positions, shape, strict=True))
+    slices = []
+    for axis in planes:
         selector = [slice(None)] * 3
-        selector[plane] = index
-        sliced[name] = ras[tuple(selector)]  # a view: no copy of the volume
-    in_plane = [axis for axis in range(3) if axis != plane]
-    image = compute_signal(sequence, sliced, values).T  # rows = second in-plane axis
-    spacing = (float(zooms[in_plane[0]]), float(zooms[in_plane[1]]))
-    return image, spacing, index, count, loaded.notes
+        selector[axis] = indices[axis]
+        sliced = {name: array[tuple(selector)] for name, array in display.items()}  # views, no copy
+        slices.append(PreviewSlice(axis, indices[axis], compute_signal(sequence, sliced, values).T, shape[axis]))
+    spacings = tuple(float(size) for size in nib.affines.voxel_sizes(geometry.display_affine))
+    aligned = bool(np.all(nib.affines.obliquity(geometry.display_affine) <= 1e-3))
+    return Preview(tuple(slices), indices, spacings, aligned, loaded.notes)
 
 
 def output_name(sequence: str, parameters: Mapping[str, float]) -> str:

@@ -165,6 +165,29 @@ def position_to_voxel(shape, positions):
                  for size, pos in zip(shape, positions, strict=True))
 
 
+DIRECTIONS = (("L", "R"), ("P", "A"), ("I", "S"))
+
+
+def slice_panel(image, axis, index, indices, spacings, aligned, overlays=()):
+    """Panel for one displayed slice of an RAS-ordered volume.
+
+    ``image`` is the slice transposed (rows = second in-plane axis);
+    ``indices`` the current voxel position on each axis. Orientation letters
+    are shown only when the grid is not oblique.
+    """
+    h, v = [i for i in range(3) if i != axis]
+    if not np.isfinite(image).all():
+        image = np.where(np.isfinite(image), image, np.nan)
+    return Panel(
+        f"{PLANES[axis]} · {index}",
+        image, list(overlays),
+        np.arange(image.shape[1]) * spacings[h],
+        np.arange(image.shape[0]) * spacings[v],
+        (indices[h] * spacings[h], indices[v] * spacings[v]),
+        (*DIRECTIONS[h], *DIRECTIONS[v]) if aligned else ("", "", "", ""), axis, index, index == indices[axis],
+    )
+
+
 def make_sheet(base, affine, overlays, positions, mode, plane, count, coverage=(15, 85), *,
                limits=None, base_palette="Gray", ortho_layout="row", lightbox_columns=None,
                base_interpolation="nearest", base_reference=None, ortho_planes=None,
@@ -191,7 +214,6 @@ def make_sheet(base, affine, overlays, positions, mode, plane, count, coverage=(
         rows, columns = 1, 1
 
     spacings = nib.affines.voxel_sizes(affine)
-    directions = (("L", "R"), ("P", "A"), ("I", "S"))
     aligned = np.all(nib.affines.obliquity(affine) <= 1e-3)
     panels = []
     for axis, index in selections:
@@ -208,16 +230,7 @@ def make_sheet(base, affine, overlays, positions, mode, plane, count, coverage=(
                 show_overlay = column >= base.shape[h] * swipe / 100
             layer_slices = [np.where(show_overlay, values, np.nan) for values in layer_slices]
         image = np.take(base, index, axis=axis).T
-        if not np.isfinite(image).all():
-            image = np.where(np.isfinite(image), image, np.nan)
-        panels.append(Panel(
-            f"{PLANES[axis]} · {index}",
-            image, layer_slices,
-            np.arange(base.shape[h]) * spacings[h],
-            np.arange(base.shape[v]) * spacings[v],
-            (indices[h] * spacings[h], indices[v] * spacings[v]),
-            (*directions[h], *directions[v]) if aligned else ("", "", "", ""), axis, index, index == indices[axis],
-        ))
+        panels.append(slice_panel(image, axis, index, indices, spacings, aligned, layer_slices))
     return Sheet(panels, overlays, rows, columns, limits or intensity_limits(base), base_palette,
                  base_reference, base_interpolation, mode == "lightbox"), indices
 
