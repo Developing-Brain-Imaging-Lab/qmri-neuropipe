@@ -18,6 +18,7 @@ from urllib.parse import quote
 import nibabel as nib
 import numpy as np
 
+from ..core.utils import staged_output
 from .viewer_panels import intensity_limits, palette_colors
 from .viewer_meshes import mesh_spec
 from .viewer_volumes import file_geometry, is_viewer_image, open_volume
@@ -90,7 +91,10 @@ def save_roi(data, target, base, *, overwrite=False):
     image.set_qform(reference.affine, code=1)
     image.set_sform(reference.affine, code=1)
     image.header.set_xyzt_units("mm")
-    nib.save(image, target)
+    # Write beside the target and rename, so a failed save never leaves a
+    # half-written mask in place of an existing ROI.
+    with staged_output(target) as staged:
+        nib.save(image, staged)
     return str(target.resolve()), int(np.count_nonzero(mask))
 
 

@@ -144,3 +144,25 @@ def test_workbench_structure_matches_golden(described):
         for field in ("layout_sha256", "index_string_sha256", "title", "clientside_sha256",
                       "inline_scripts_sha256", "routes"):
             assert got[field] == want[field], (name, field)
+
+
+def test_roi_save_keeps_existing_mask_when_write_fails(tmp_path, monkeypatch):
+    from qmri_neuropipe.lib import viewer_canvas
+
+    base = tmp_path / "base.nii.gz"
+    nib.save(nib.Nifti1Image(np.zeros((3, 3, 3), np.float32), np.eye(4)), base)
+    drawing = nib.Nifti1Image(np.ones((3, 3, 3), np.uint8), np.eye(4)).to_bytes()
+    target = tmp_path / "roi.nii.gz"
+    path, voxels = viewer_canvas.save_roi(drawing, target, base)
+    assert voxels == 27 and nib.load(path).shape == (3, 3, 3)
+    before = target.read_bytes()
+
+    def failing_save(image, filename):
+        Path(filename).write_bytes(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(viewer_canvas.nib, "save", failing_save)
+    with pytest.raises(OSError, match="disk full"):
+        viewer_canvas.save_roi(drawing, target, base, overwrite=True)
+    assert target.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["base.nii.gz", "roi.nii.gz"]

@@ -15,6 +15,10 @@ All notable changes to qmri-neuropipe are documented here.
   layout, page shell, callbacks (inputs, outputs, state, body source),
   client-side callbacks and routes.
 
+- ROI masks drawn in the viewer are written beside the target and renamed
+  into place, so a failed save no longer leaves a half-written file over an
+  existing ROI.
+
 ### Pipeline hardening (roadmap Phase 2)
 
 - **Removed `Dockerfile`.** It had fallen about four months behind
