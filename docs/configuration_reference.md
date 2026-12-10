@@ -113,7 +113,7 @@ anat:
 | Bias correction | `anat.preprocessing.bias_correction` | `ants`, `mrtrix` | `mrtrix` is primarily DWI-oriented and requires gradients for DWI inputs |
 | Sharpening | `anat.preprocessing.sharpen` | `ants` | Optional ANTs sharpening |
 | T1w/T2w coregistration | `anat.preprocessing.coregistration` | `ants`, `fsl`, `freesurfer` | Can use SuperSynth references |
-| Brain masking | `anat.preprocessing.brain_masking` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` | `use_gpu` is available for GPU-capable tools |
+| Brain masking | `anat.preprocessing.brain_masking` | `synthstrip` (default), `fsl`, `mrtrix`, `freesurfer`, `hd-bet` (`ants` not implemented) | `use_gpu` is available for GPU-capable tools |
 | FreeSurfer reconstruction | `anat.preprocessing.recon_all` | `standard`, `clinical` | Defaults to `<output_dir>/freesurfer`; `longitudinal.enabled` adds cross-sectional, unbiased base, and longitudinal runs |
 | Normalization | `anat.preprocessing.normalization` | `ants`, `fsl` | `ants` is the primary nonlinear mode; `fsl` is affine-oriented |
 | Segmentation/statistics | `anat.segmentation` | atlas-driven extraction | Configure `atlas_file`, `atlas_labels`, `metrics`, `atlas_threshold` |

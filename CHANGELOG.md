@@ -6,6 +6,10 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **Behavior change:** anatomical brain masking now defaults to `synthstrip`
+  when `anat.preprocessing.brain_masking.method` is not set. The old default,
+  `ants`, was never implemented (it produced no mask, and after Phase 1 it
+  raised an error). Configs that name a method are unaffected.
 - Derivative `dataset_description.json` now records `CodeURL` and, inside
   an Apptainer image, `GeneratedBy[].Container` (`Type: apptainer`, `URI`,
   and `Tag: sha256:<digest>`). An existing file is refreshed when the

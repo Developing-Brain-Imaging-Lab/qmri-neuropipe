@@ -17,7 +17,7 @@ The pipeline processes T1w and T2w images independently and then coregisters the
 | Bias correction | `anat.preprocessing.bias_correction` | `ants`, `mrtrix` |
 | Sharpening | `anat.preprocessing.sharpen` | `ants` |
 | Coregistration | `anat.preprocessing.coregistration` | `ants`, `fsl`, `freesurfer` |
-| Brain masking | `anat.preprocessing.brain_masking` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` |
+| Brain masking | `anat.preprocessing.brain_masking` | `synthstrip` (default), `fsl`, `mrtrix`, `freesurfer`, `hd-bet` (`ants` not implemented) |
 | Recon-all | `anat.preprocessing.recon_all` | `standard`, `clinical` |
 | Normalization | `anat.preprocessing.normalization` | `ants` |
 | SuperSynth | `anat.super_synth` | `freesurfer` (`mri_super_synth`) |
@@ -315,14 +315,14 @@ anat:
   preprocessing:
     brain_masking:
       enabled: true
-      method: ants
+      method: synthstrip
 ```
 
 **Parameters**
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `anat.preprocessing.brain_masking.enabled` | bool | false | Enable step |
-| `anat.preprocessing.brain_masking.method` | str | `ants` | `mrtrix`, `fsl`, `freesurfer`, `synthstrip`, `hd-bet`. **Set this explicitly:** the `ants` default is not implemented and stops the run with an error. |
+| `anat.preprocessing.brain_masking.method` | str | `synthstrip` | `synthstrip`, `mrtrix`, `fsl`, `freesurfer`, `hd-bet`. `ants` is not implemented and stops the run with an error. |
 
 ### 8. Recon-all (Optional)
 Runs FreeSurfer surface reconstruction on the preprocessed T1w image.

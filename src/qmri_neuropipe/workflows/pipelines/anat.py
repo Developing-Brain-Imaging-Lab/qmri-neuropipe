@@ -211,7 +211,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 self.config,
                 self.logger,
                 self.provenance,
-                method=mask_cfg.get("method", "ants"),
+                method=mask_cfg.get("method", "synthstrip"),
                 use_gpu=mask_cfg.get("use_gpu")
             ))
 
