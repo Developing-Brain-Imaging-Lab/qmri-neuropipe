@@ -1459,19 +1459,21 @@ def viewer_cli(
 ):
     """Review volumes and export slice figures, or generate synthetic MRI from maps."""
     try:
-        if not any((t1, t2, m0, adc)):
-            from qmri_neuropipe.lib.workbench import create_workbench
-            from qmri_neuropipe.lib.workbench_desktop import start_workbench
+        from qmri_neuropipe.lib.workbench import create_workbench
+        from qmri_neuropipe.lib.workbench_desktop import start_workbench
 
-            for image in images or ():
-                if not image.is_file():
-                    raise typer.BadParameter(f"Image file not found: {image}", param_hint="images")
+        for image in [*(images or ()), *(path for path in (t1, t2, m0, adc) if path)]:
+            if not image.is_file():
+                raise typer.BadParameter(f"Image file not found: {image}", param_hint="images")
+        if not any((t1, t2, m0, adc)):
             viewer = create_workbench(images=images or [], desktop=not browser)
             start_workbench(viewer, port, browser=browser, title="qNeuro Viewer")
         else:
-            from qmri_neuropipe.lib.plotly_viewer import launch_viewer
-
-            launch_viewer(images=images, t1_path=t1, t2_path=t2, m0_path=m0, adc_path=adc)
+            # Synthetic MRI is a Workbench tab; it opens with these maps filled in.
+            maps = {"t1": t1, "t2": t2, "m0": m0, "adc": adc}
+            workbench = create_workbench(open_images=images or (), desktop=not browser,
+                                         synthetic_maps={name: str(path.resolve()) for name, path in maps.items() if path})
+            start_workbench(workbench, port, browser=browser, title="qNeuro Workbench")
     except ImportError as e:
         console.print(f"[bold red]Import Error:[/bold red] {e}")
         raise typer.Exit(code=1)

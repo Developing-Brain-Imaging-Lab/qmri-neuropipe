@@ -38,6 +38,7 @@ from .workbench_print import print_layout, register_print_view
 from .workbench_jobs import JobQueue, read_log_tail
 from .workbench_qc import qc_layout, register_qc
 from .dmri.qc_review import save_review
+from .workbench_synthetic import register_synthetic, synthetic_layout
 from .workbench_tractometry import register_tractometry, tractometry_layout
 from .workbench_viewer import (
     jump_to_location, layer_palette, register_image_picker,
@@ -552,7 +553,7 @@ def _restrict_to_local_browser(app):
             abort(403)
 
 
-def _workbench_layout(standalone, options, print_paths):
+def _workbench_layout(standalone, options, print_paths, synthetic_maps=None):
     from dash import dcc, html
 
     field = _field
@@ -561,8 +562,9 @@ def _workbench_layout(standalone, options, print_paths):
             html.H1([html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
             html.Div(dcc.RadioItems(
                 {"run": "Pipeline", "builder": "YAML Builder", "viewer": "Viewer", "qc": "QC",
-                 "tract": "Tractometry", "print": "3D Print", "analysis": "Analysis", "study": "Study", "group": "Group analysis"},
-                "viewer" if standalone or options else "print" if print_paths else "run",
+                 "tract": "Tractometry", "print": "3D Print", "analysis": "Analysis", "study": "Study", "group": "Group analysis",
+                 **({} if standalone else {"synthetic": "Synthetic MRI"})},
+                "synthetic" if synthetic_maps else "viewer" if standalone or options else "print" if print_paths else "run",
                 id="workspace-view", inline=True, className="nav",
             ), style={"display": "none"} if standalone else {}),
         ]),
@@ -616,6 +618,9 @@ def _workbench_layout(standalone, options, print_paths):
         html.Div(id="group-view", className="workspace", style={"display": "none"}, children=group_layout()),
         html.Div(id="study-view", className="workspace", style={"display": "none"}, children=study_layout()),
         html.Div(id="analysis-view", className="workspace", style={"display": "none"}, children=analysis_layout()),
+        *([] if standalone else [html.Div(id="synthetic-view", className="workspace",
+                                          style={} if synthetic_maps else {"display": "none"},
+                                          children=synthetic_layout(synthetic_maps))]),
         viewer_layout(options, standalone=standalone, field=field, visible=bool(standalone or options)),
     ])
 
@@ -1363,7 +1368,13 @@ def _register_roi_and_export(app, read_review, review_properties):
 
 
 
-def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=False):
+def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=False, synthetic_maps=None):
+    """Build the Workbench app.
+
+    ``images`` opens a standalone viewer; ``open_images`` and ``print_meshes``
+    preload the full Workbench; ``synthetic_maps`` ({"t1": path, ...}) opens
+    the Synthetic MRI tab with those maps filled in.
+    """
     from dash import Dash
 
     app = Dash(__name__, title="qMRI Workbench")
@@ -1379,7 +1390,7 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
     paths = images if standalone else open_images
     options = [{"label": Path(path).name, "value": str(Path(path).resolve())} for path in paths or ()]
     plane_choices = [{"label": name[0], "value": index, "title": name} for index, name in enumerate(PLANES)]
-    app.layout = _workbench_layout(standalone, options, print_paths)
+    app.layout = _workbench_layout(standalone, options, print_paths, synthetic_maps)
 
     if desktop:
         add_native_pickers(app)
@@ -1394,6 +1405,7 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
         register_analysis(app)
         register_study(app)
         register_group(app)
+        register_synthetic(app)
 
 
     _register_navigation(app, standalone, plane_choices)

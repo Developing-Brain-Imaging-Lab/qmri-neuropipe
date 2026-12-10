@@ -56,6 +56,34 @@ the browser session. Each saved decision file
 These are format version 2. Every save writes a new file, so earlier reviews
 are kept. Version 1 files (no reviewer or time) still open and run.
 
+## Synthetic MRI tab
+
+Compute an image from quantitative maps and look at it in the Viewer.
+
+1. Enter the map files. T1, T2 and ADC maps are needed by the sequences
+   below; M0 (proton density) is optional (1000 everywhere when empty).
+2. Pick a sequence and set its timing. Only the settings the sequence uses
+   are shown. Times use the unit of your T1/T2 maps (normally ms).
+3. Press **Generate and view**. The image opens in the Viewer as the base
+   image, on the maps' grid, so slicing, colour scales, overlays and figure
+   export all work. **Save image** writes it as NIfTI.
+
+| Sequence | Maps | Settings |
+| --- | --- | --- |
+| Spin echo (SE) | T1, T2 | TR, TE |
+| Spoiled gradient echo (SPGR / FLASH) | T1 | TR, flip angle |
+| Inversion recovery (IR) | T1, T2 | TR, TE, TI |
+| FLAIR | T1, T2 | TR, TE, TI |
+| Balanced SSFP (bSSFP) | T1, T2 | TR, flip angle |
+| MPRAGE | T1 | TR, TI, flip angle |
+| Diffusion-weighted (DWI) | ADC | b-value (s/mm², ADC in mm²/s) |
+
+All maps must be on the same grid. To open the tab with maps filled in:
+
+```bash
+qneuro viewer --t1 T1map.nii.gz --t2 T2map.nii.gz --m0 M0map.nii.gz
+```
+
 ## Viewer: ROI masks
 
 ROIs drawn in the viewer are saved on the base image's grid. The file is

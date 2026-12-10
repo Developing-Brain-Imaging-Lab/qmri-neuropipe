@@ -31,6 +31,14 @@ All notable changes to qmri-neuropipe are documented here.
   session and requires it to save or run. Version 1 records still load.
 - Docs: new *qNeuro Workbench* page.
 
+- **One viewer.** Synthetic MRI moved into a new Workbench *Synthetic MRI*
+  tab: choose T1/T2/M0/ADC maps, a sequence (SE, SPGR, IR, FLAIR, bSSFP,
+  MPRAGE, DWI) and its timing; the image opens in the Viewer on the maps'
+  grid and can be saved as NIfTI. `qneuro viewer --t1/--t2/--m0/--adc` now
+  opens this tab. Removed the separate Plotly viewer (`lib/plotly_viewer.py`)
+  and the unused napari viewer (`lib/viewer.py`). Sequences now require their
+  maps (SE/IR/FLAIR/bSSFP need T2; the old viewer silently used zeros).
+
 ### Pipeline hardening (roadmap Phase 2)
 
 - **Removed `Dockerfile`.** It had fallen about four months behind
