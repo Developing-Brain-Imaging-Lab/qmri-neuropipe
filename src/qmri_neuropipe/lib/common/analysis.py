@@ -191,8 +191,8 @@ class AtlasRegistrationStep(BaseProcessingStep):
                      pass # We can't fix it easily without writing a new file.
                      # But we can warn.
                      self.logger.warning(f"Target image {target_img.name} is 4D. Registration may fail if fixed/moving dimensions mismatch.")
-            except:
-                pass
+            except Exception as exc:
+                self.logger.debug(f"Could not inspect target header {target_img}: {exc}")
             # Ideally we compute FA quickly or use b0? b0 has different contrast from T1 template.
         
         # Ensure fixed image is 3D for registration
@@ -379,7 +379,8 @@ class AtlasRegistrationStep(BaseProcessingStep):
              if artifact_dir.exists() and artifact_dir.is_dir():
                  try:
                      artifact_dir.rmdir()
-                 except: pass
+                 except Exception as exc:
+                     self.logger.debug(f"Could not remove empty folder {artifact_dir}: {exc}")
              
              # Apply to all atlases in this group
              for name, atlas_cfg in atlases:

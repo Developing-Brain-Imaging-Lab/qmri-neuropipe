@@ -15,6 +15,8 @@ try:
 except ImportError:
     plt = None
 
+logger = logging.getLogger(__name__)
+
 def _calculate_smart_slices(img, overlay=None, requested_slices=None):
     """
     Calculate optimal slice indices based on mask or intensity center of mass.
@@ -31,8 +33,8 @@ def _calculate_smart_slices(img, overlay=None, requested_slices=None):
                  if z_indices.size > 0:
                      z_center = int(np.mean(z_indices))
                      sl = [z_center, z_center + 5, z_center - 5]
-             except Exception:
-                 pass
+             except Exception as exc:
+                 logger.debug(f"Mask-centred slice selection failed; using defaults: {exc}")
 
          # Strategy 2: Intensity COM (if no mask or mask failed)
          if not sl:
@@ -44,11 +46,11 @@ def _calculate_smart_slices(img, overlay=None, requested_slices=None):
                      com_idx = img.transform_physical_point_to_index(com_phys)
                      z_center = int(com_idx[2])
                      sl = [z_center, z_center + 5, z_center - 5]
-                 except Exception:
+                 except Exception as exc:
                      # Fallback if transform fails
-                     pass
-             except Exception:
-                 pass
+                     logger.debug(f"Centre-of-mass index transform failed; using defaults: {exc}")
+             except Exception as exc:
+                 logger.debug(f"Centre-of-mass slice selection failed; using defaults: {exc}")
 
     # Strategy 3: Geometric Center (Fallback)
     if not sl:

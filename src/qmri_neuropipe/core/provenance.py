@@ -17,14 +17,79 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 import json
 import hashlib
+import os
 import platform
 import sys
 from datetime import datetime
 import subprocess
 import logging
+import tempfile
 
 
 logger = logging.getLogger(__name__)
+
+CHECKSUM_ALGORITHM = "sha256"
+_CHUNK_BYTES = 1024 * 1024
+
+# Set by container_runner on the host and passed into the container with
+# ``--env``; the SIF itself is usually not readable from inside the container.
+CONTAINER_IMAGE_ENV = "QMRI_CONTAINER_IMAGE"
+CONTAINER_SHA256_ENV = "QMRI_CONTAINER_SHA256"
+
+
+def sha256_file(path: Path) -> str:
+    """Return the SHA-256 hex digest of a file, read in 1 MiB chunks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(_CHUNK_BYTES), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sha256_json(value: Any) -> str:
+    """Return a stable SHA-256 of a JSON-serializable value (keys sorted)."""
+    payload = json.dumps(value, sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _git_state(directory: Path) -> Dict[str, Any]:
+    """Return the commit and dirty flag of the git checkout holding ``directory``."""
+
+    def _git(*args: str) -> Optional[str]:
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(directory), *args],
+                capture_output=True, text=True, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    commit = _git("rev-parse", "HEAD")
+    if not commit:
+        return {"git_commit": None, "git_dirty": None}
+    status = _git("status", "--porcelain", "--untracked-files=no")
+    return {"git_commit": commit, "git_dirty": bool(status) if status is not None else None}
+
+
+def runtime_identity() -> Dict[str, Any]:
+    """Describe the code and container a run executes in."""
+    from qmri_neuropipe import __version__ as package_version
+
+    image = (
+        os.environ.get(CONTAINER_IMAGE_ENV)
+        or os.environ.get("APPTAINER_CONTAINER")
+        or os.environ.get("SINGULARITY_CONTAINER")
+    )
+    container = None
+    if image:
+        container = {
+            "image": image,
+            "sha256": os.environ.get(CONTAINER_SHA256_ENV) or None,
+            "name": os.environ.get("APPTAINER_NAME") or os.environ.get("SINGULARITY_NAME"),
+        }
+    code = {"package_version": package_version, **_git_state(Path(__file__).resolve().parent)}
+    return {"code": code, "container": container}
 
 
 class ProvenanceTracker:
@@ -89,6 +154,7 @@ class ProvenanceTracker:
                 'duration_seconds': None
             },
             'environment': self._get_environment(),
+            'runtime': runtime_identity(),
             'steps': []
         }
         
@@ -236,7 +302,8 @@ class ProvenanceTracker:
                     if filepath.exists() and filepath.is_file():
                         processed[key] = {
                             'path': str(filepath),
-                            'checksum': self._compute_checksum(filepath)
+                            'checksum': self._compute_checksum(filepath),
+                            'checksum_algorithm': CHECKSUM_ALGORITHM,
                         }
                     else:
                         processed[key] = str(filepath)
@@ -250,24 +317,76 @@ class ProvenanceTracker:
     
     def _compute_checksum(self, filepath: Path) -> str:
         """
-        Compute MD5 checksum of file.
-        
+        Compute the SHA-256 checksum of a file.
+
         Args:
             filepath: Path to file
-        
+
         Returns:
-            MD5 checksum string
+            SHA-256 hex digest, or 'checksum_failed' if the file cannot be read
         """
         try:
-            hash_md5 = hashlib.md5()
-            with open(filepath, 'rb') as f:
-                # Read in chunks to handle large files
-                for chunk in iter(lambda: f.read(4096), b''):
-                    hash_md5.update(chunk)
-            return hash_md5.hexdigest()
+            return sha256_file(filepath)
         except Exception as e:
             logger.warning(f"Failed to compute checksum for {filepath}: {e}")
             return 'checksum_failed'
+
+    def set_config(self, config: Dict[str, Any]) -> None:
+        """Record the resolved run configuration and its SHA-256."""
+        self.provenance['config'] = config
+        self.provenance['config_sha256'] = sha256_json(config)
+
+    def step_count(self) -> int:
+        """Number of steps logged so far; pass to ``save_run`` as ``first_step``."""
+        return len(self.provenance['steps'])
+
+    def save_run(
+        self,
+        path: Path,
+        *,
+        subject: str,
+        session: Optional[str],
+        status: str,
+        started: datetime,
+        first_step: int = 0,
+        error: Optional[str] = None,
+    ) -> Path:
+        """
+        Write the provenance of one subject/session run to ``path``.
+
+        Only the steps logged since ``first_step`` are included, so one
+        tracker shared across subjects writes one record per subject. The
+        file is written to a temporary name and renamed into place.
+        """
+        ended = datetime.now()
+        record = {
+            key: value for key, value in self.provenance.items()
+            if key not in {'steps', 'execution'}
+        }
+        record['subject'] = subject
+        record['session'] = session
+        record['execution'] = {
+            'start_time': started.isoformat(),
+            'end_time': ended.isoformat(),
+            'duration_seconds': (ended - started).total_seconds(),
+            'status': status,
+            'error': error,
+        }
+        record['steps'] = self.provenance['steps'][first_step:]
+
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+                json.dump(record, stream, indent=2, default=str)
+                stream.write("\n")
+            os.replace(temp_name, path)
+        except BaseException:
+            Path(temp_name).unlink(missing_ok=True)
+            raise
+        logger.info(f"Saved provenance to {path}")
+        return path
     
     def add_metadata(self, key: str, value: Any) -> None:
         """

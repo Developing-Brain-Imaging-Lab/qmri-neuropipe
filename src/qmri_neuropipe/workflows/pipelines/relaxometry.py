@@ -663,8 +663,8 @@ class RelaxometryWorkflow(BaseWorkflow):
                 cached_generation = json.loads(out_json.read_text()).get(
                     "SPGRReferenceGeneration"
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                self.logger.debug(f"Could not read cached SPGR reference metadata {out_json}: {exc}")
         generation_matches = cached_generation == generation_details
         reuse_requested = (
             self.config.get("skip_existing", False)

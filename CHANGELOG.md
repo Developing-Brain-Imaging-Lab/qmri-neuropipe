@@ -4,6 +4,40 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Traceability and visible failures (roadmap Phase 1)
+
+- Each subject/session run now writes `<log name>_provenance.json` beside its
+  log in `sub-*/[ses-*]/logs/`, on success and on failure. It records the
+  steps run, their parameters and commands, SHA-256 checksums of file inputs
+  and outputs, the resolved configuration and its SHA-256, the package version
+  and git commit, and the container image and digest. Writing it never stops
+  a run.
+- File checksums in provenance use SHA-256 instead of MD5.
+- `container_runner` hashes the SIF once (cached in
+  `~/.cache/qmri-neuropipe/container_sha256.json` until the file changes) and
+  passes `QMRI_CONTAINER_IMAGE` and `QMRI_CONTAINER_SHA256` into the container.
+  Dry runs skip the hash.
+- **Behavior change:** `container_runner` now runs containers with
+  `--cleanenv` and `--containall` by default, so host environment variables,
+  `$HOME` and host `/tmp` no longer reach the run. Use `--no-cleanenv` or
+  `--no-contain-all` (or `cleanenv: false` / `contain_all: false` in a
+  settings file) to opt out. `--cleanenv` and `--contain-all` are still
+  accepted.
+- **Behavior change:** `mask.method: ants` now raises `NotImplementedError`
+  instead of silently returning without a mask. Existing outputs from an
+  earlier run are still reused.
+- **Behavior change:** `dcm2bids(force_dccm=True)` now raises a clear
+  `ValueError`; it used to pass `--forceDccm`, which dcm2bids does not accept.
+- Fixed: comparing a flagged volume in the Workbench QC tab crashed with
+  `NameError: dcc`.
+- Removed an unused import in `workflows/pipelines/anat.py`, so Ruff passes
+  in CI again.
+- 29 `except: pass` sites now log what failed. Paths that change processing
+  (unreadable headers treated as 3D, unreadable sidecars treated as empty,
+  FreeSurfer mask derivation, stale split outputs, PDF reports) log at
+  WARNING; cleanup and fallback paths log at DEBUG. Control flow is unchanged,
+  except that a bare `except:` no longer swallows Ctrl-C.
+
 ### dmipy 2.x backend
 
 - Replaced the legacy `dmipy>=1.0` integration with the supported

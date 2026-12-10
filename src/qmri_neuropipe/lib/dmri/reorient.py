@@ -174,8 +174,8 @@ class DMRIReorientStep(BaseProcessingStep):
                  )
                  try:
                      out_path.unlink(missing_ok=True)
-                 except Exception:
-                     pass
+                 except Exception as exc:
+                     self.logger.debug(f"Could not remove {out_path}: {exc}")
              else:
                  self.logger.info(f"Skipping dMRI Reorientation (exists): {out_path.name}")
                  

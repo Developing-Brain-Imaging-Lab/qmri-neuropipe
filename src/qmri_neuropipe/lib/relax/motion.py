@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import List, Optional
 
@@ -13,6 +14,8 @@ from ...interfaces import ants
 from ...utils.relax_params import _extract_bids_param
 from ..common.json_metadata import copy_json_with_metadata
 from ..common.registration import prepare_registration_images, _ALL_SKULL_STRIP_OPTION_KEYS
+
+logger = logging.getLogger(__name__)
 
 class RelaxometryMotionCorrectionStep(BaseProcessingStep):
     """
@@ -103,8 +106,8 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                     shutil.rmtree(path, ignore_errors=True)
                 elif path.exists():
                     path.unlink()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug(f"Could not remove ANTs output {path}: {exc}")
 
     def _ssfp_two_stage_config(self) -> dict:
         raw = self.options.get("ssfp_two_stage", {})
@@ -694,8 +697,8 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 nii = nib.load(img.img)
                 if len(nii.shape) == 4 and nii.shape[3] > 1:
                     is_4d = True
-            except:
-                pass
+            except Exception as exc:
+                self.logger.warning(f"Could not read {img.img}; treating it as 3D: {exc}")
             
             # acq-SPGR/acq-SSFP already identifies the sequence, so the
             # canonical derivative is simply desc-preproc. Retain the legacy
@@ -751,8 +754,8 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                          result_json = out_json if out_json.exists() else getattr(img, "json", None)
                          processed_outputs.append(ImageFile(img=out_path, entities=ents, json=result_json))
                          continue
-                except:
-                    pass 
+                except Exception as exc:
+                    self.logger.debug(f"Not reusing existing {out_name}: {exc}")
 
             sequence_label = str(
                 modality or img.entities.get("acq") or "Relaxometry"

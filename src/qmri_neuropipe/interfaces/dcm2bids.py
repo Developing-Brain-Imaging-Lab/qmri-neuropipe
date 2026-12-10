@@ -53,7 +53,9 @@ def dcm2bids(
         cmd.append("--force_dcm2bids")
         
     if force_dccm:
-        cmd.append("--forceDccm")
+        # dcm2bids (3.x) has no dccm option; the old "--forceDccm" flag made
+        # dcm2bids exit with an argument error.
+        raise ValueError("force_dccm is not supported: dcm2bids has no dccm option.")
         
     if extra_args:
         cmd.append(extra_args)

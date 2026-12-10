@@ -3,6 +3,9 @@ from pathlib import Path
 from typing import List
 from ...core.types import ImageFile
 from ..bids import BIDS_ENTITY_REGEX, _load_json_field, _sidecar
+import logging
+
+logger = logging.getLogger(__name__)
 
 def bids_find_relax(search_dir: Path) -> List[ImageFile]:
     """
@@ -73,7 +76,8 @@ def bids_find_relax(search_dir: Path) -> List[ImageFile]:
              if json_file.exists():
                   try:
                        with open(json_file) as jf: jdata = json.load(jf)
-                  except: pass
+                  except Exception as exc:
+                       logger.warning(f"Could not read sidecar {json_file}; treating it as empty: {exc}")
              
              files.append(ImageFile(img=f, entities=entities, json=jdata))
              

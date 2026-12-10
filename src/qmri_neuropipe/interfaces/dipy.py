@@ -7,6 +7,9 @@ from ..core.types import ImageLike, DWIFile
 from ..core.utils import extract_image_path, ensure_dir
 import multiprocessing
 import warnings
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Suppress resource_tracker warnings (benign semaphore "leaks" at shutdown in some envs)
 warnings.filterwarnings("ignore", category=UserWarning, module="multiprocessing.resource_tracker")
@@ -511,8 +514,10 @@ def _fit_model_params_with_voxel_fallback(model, data_chunk, chunk_id, model_nam
 
     try:
         return _fit_params(data_chunk)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug(
+            "%s chunk %s failed as a block (%s); fitting voxel by voxel.", model_name, chunk_id, exc
+        )
 
     rows = []
     pending_failed = 0

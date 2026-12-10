@@ -308,7 +308,8 @@ class TrackingStep(BaseProcessingStep):
                              if k.startswith("DWI_"):
                                  if k not in all_quad_metrics: all_quad_metrics[k] = []
                                  try: all_quad_metrics[k].append(float(v))
-                                 except: pass
+                                 except Exception as exc:
+                                     self.logger.debug(f"Skipping non-numeric QC metric {k}={v!r}: {exc}")
                         continue
 
                     # Extract standard metrics
@@ -388,7 +389,8 @@ class TrackingStep(BaseProcessingStep):
                                                 # Strip % if present
                                                 val_f = float(str(val).replace('%', '').strip())
                                                 qc_metrics['DWI_Outliers_Total_Pct'] = val_f
-                                            except: pass
+                                            except Exception as exc:
+                                                self.logger.debug(f"Skipping non-numeric outlier percentage {val!r}: {exc}")
                 except Exception as e:
                     self.logger.warning(f"Failed to recover metrics from report_data.json: {e}")
 
@@ -469,7 +471,8 @@ class TrackingStep(BaseProcessingStep):
                   # Skip header, read as matrix, sum
                   out_data = np.loadtxt(outlier_maps[0], skiprows=1)
                   qc_metrics['DWI_Total_Outlier_Slices'] = int(np.sum(out_data))
-             except: pass
+             except Exception as exc:
+                  self.logger.debug(f"Could not read eddy outlier map {outlier_maps[0]}: {exc}")
 
         if qc_metrics:
             tracker.add_metrics(subject, session, qc_metrics, study)

@@ -143,7 +143,7 @@ def qc_layout():
 
 
 def register_qc(app, parse_selection, load_volume):
-    from dash import Input, Output, State, ctx, html, no_update
+    from dash import Input, Output, State, ctx, dcc, html, no_update
     from plotly import graph_objects as go
 
     @app.callback(Output("qc-report", "options"), Input("selection", "value"),

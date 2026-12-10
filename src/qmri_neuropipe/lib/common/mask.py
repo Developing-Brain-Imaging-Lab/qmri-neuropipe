@@ -317,8 +317,8 @@ class BrainMaskingStep(BaseProcessingStep):
                          bm_data = brain.get_fdata()
                          mask = (np.abs(bm_data) > 1e-6).astype(np.int16)
                          nib.save(nib.Nifti1Image(mask, brain.affine, brain.header), mask_generated_path)
-                     except Exception:
-                         pass
+                     except Exception as exc:
+                         self.logger.warning(f"Could not derive a mask from {tool_brain_out}: {exc}")
                  else:
                      pass
     
@@ -435,12 +435,14 @@ class BrainMaskingStep(BaseProcessingStep):
         if temp_ref and temp_ref.exists(): 
              try:
                  temp_ref.unlink()
-             except Exception: pass
+             except Exception as exc:
+                 self.logger.debug(f"Could not remove temporary file {temp_ref}: {exc}")
         if tool_brain_out.exists(): tool_brain_out.unlink()
         if mask_generated_path.exists() and mask_generated_path != mask_out_path: 
              try:
                  mask_generated_path.unlink()
-             except Exception: pass
+             except Exception as exc:
+                 self.logger.debug(f"Could not remove temporary mask {mask_generated_path}: {exc}")
             
         mask_obj = ImageFile(img=Path(mask_out_path), entities=dict(entities, suffix="mask"))
         

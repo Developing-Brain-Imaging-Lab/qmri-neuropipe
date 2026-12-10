@@ -38,7 +38,7 @@ from ...core.caching import reuse_if_exists, reuse_path_if_exists
 from ...core.step_control import get_rerun_from_step, step_force_active, step_matches, any_step_matches
 from ...core.tracking import flush_tracker, mark_tracker_dirty, update_step_status
 from ...core.types import ImageFile
-from ...core.utils import publish_file, resolve_freesurfer_subjects_dir, staged_output
+from ...core.utils import publish_file, resolve_freesurfer_subjects_dir
 from ...io.anat.bids import bids_find_t1w, bids_find_t2w, select_anatomical_candidates
 from ...io.bids import build_bids_name
 
@@ -2706,8 +2706,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             try:
                 with open(json_path, 'r') as f:
                     data = json.load(f)
-            except Exception:
-                pass
+            except Exception as exc:
+                self.logger.warning(f"Could not read {json_path}; starting a new history: {exc}")
 
         prev_history = data.get("History", "")
         if prev_history:
@@ -2979,8 +2979,8 @@ class AnatPipeline(BasePipeline):
             reporter.generate()
             try:
                 reporter.generate_pdf()
-            except Exception:
-                pass
+            except Exception as exc:
+                self.logger.warning(f"PDF report not generated: {exc}")
 
             if update_step_status(
                 self.config,

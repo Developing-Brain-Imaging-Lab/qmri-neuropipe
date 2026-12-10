@@ -278,8 +278,8 @@ class DenoisingStep(BaseProcessingStep):
                      hdr = nib.load(str(input_img.img)).header
                      if len(hdr.get_data_shape()) > 3 and hdr.get_data_shape()[3] > 1:
                          is_4d = True
-                 except:
-                     pass # Assume 3D or fail later
+                 except Exception as exc:  # Assume 3D or fail later
+                     self.logger.warning(f"Could not read the header of {input_img.img}; treating it as 3D: {exc}")
                  
                  bet_input = input_img.img
                  if is_4d:

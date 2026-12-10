@@ -112,12 +112,14 @@ def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: i
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    # Placeholder logic - no strict check removed as it's a placeholder
+    # Outputs made by an earlier run are still reused.
     if out.exists() and (not mask_out or Path(mask_out).exists()):
         return out, mask_out
-    
-    pass
-    return out, mask_out
+
+    raise NotImplementedError(
+        "ANTs brain extraction (mask.method: ants) is not implemented. "
+        "Choose another mask.method: fsl, mrtrix, freesurfer, synthstrip or hd-bet."
+    )
 
 def _normalize_interpolator(interpolator: str) -> str:
     """Translate pipeline interpolation aliases to ANTsPy names."""

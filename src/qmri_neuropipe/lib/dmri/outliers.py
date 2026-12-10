@@ -113,8 +113,8 @@ class OutlierRemovalStep(BaseProcessingStep):
                  )
                  try:
                      out_path.unlink(missing_ok=True)
-                 except Exception:
-                     pass
+                 except Exception as exc:
+                     self.logger.debug(f"Could not remove {out_path}: {exc}")
         if out_path.exists() and not kwargs.get('force', False):
              # Check timestamps
              in_mtime = current_img.img.stat().st_mtime
@@ -300,8 +300,8 @@ class OutlierRemovalStep(BaseProcessingStep):
             self.logger.error(f"Failed to save outlier-removed DWI to {tmp_path}: {e}")
             try:
                 tmp_path.unlink(missing_ok=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                self.logger.debug(f"Could not remove {tmp_path}: {exc}")
             context["current_image"] = current_img
             return context
         
@@ -316,8 +316,8 @@ class OutlierRemovalStep(BaseProcessingStep):
             )
             try:
                 tmp_path.unlink(missing_ok=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                self.logger.debug(f"Could not remove {tmp_path}: {exc}")
             context["current_image"] = current_img
             return context
         
@@ -362,8 +362,8 @@ class OutlierRemovalStep(BaseProcessingStep):
                  if 'tmp_bval' in locals():
                      try:
                          tmp_bval.unlink(missing_ok=True)
-                     except Exception:
-                         pass
+                     except Exception as exc:
+                         self.logger.debug(f"Could not remove {tmp_bval}: {exc}")
         
         # Bvecs
         if current_img.bvec and current_img.bvec.exists():
@@ -395,8 +395,8 @@ class OutlierRemovalStep(BaseProcessingStep):
                  if 'tmp_bvec' in locals():
                      try:
                          tmp_bvec.unlink(missing_ok=True)
-                     except Exception:
-                         pass
+                     except Exception as exc:
+                         self.logger.debug(f"Could not remove {tmp_bvec}: {exc}")
 
         # Diffusion timings
         for attr, extension in (("Delta", ".bigdelta"), ("delta", ".delta")):
@@ -429,8 +429,8 @@ class OutlierRemovalStep(BaseProcessingStep):
                      if 'tmp_timing' in locals():
                          try:
                              tmp_timing.unlink(missing_ok=True)
-                         except Exception:
-                             pass
+                         except Exception as exc:
+                             self.logger.debug(f"Could not remove {tmp_timing}: {exc}")
 
         # --- Calculate Statistics ---
         total_vols = n_vols

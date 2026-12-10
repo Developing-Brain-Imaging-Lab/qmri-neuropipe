@@ -298,8 +298,8 @@ def split(in_file: ImageLike | Path, out_basename: Path, dimension: str = "t") -
     for sf in stale_files:
          try:
              sf.unlink()
-         except Exception:
-             pass
+         except Exception as exc:
+             logger.warning(f"Could not remove stale split output {sf}: {exc}")
              
     cmd = f"fslsplit {in_p} {out_base} -{dimension}"
     run_cmd(cmd, label="fslsplit")

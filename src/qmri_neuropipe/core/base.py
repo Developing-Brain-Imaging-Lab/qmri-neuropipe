@@ -828,7 +828,11 @@ class BasePipeline(ABC):
             pipeline_name=self.name,
             pipeline_version=self.version
         )
-        
+        try:
+            self.provenance.set_config(config.to_dict())
+        except Exception as exc:  # provenance must never stop a run
+            self.logger.warning(f"Could not record the configuration in provenance: {exc}")
+
         # Initialize tracker if configured
         tracker_enabled = bool(config.get('tracker.enabled', False))
         if tracker_enabled:
@@ -1065,14 +1069,44 @@ class BasePipeline(ABC):
         for logger in loggers:
             logger.addHandler(handler)
 
+        provenance = getattr(self, "provenance", None)
+        first_step = provenance.step_count() if provenance is not None else 0
+        started = datetime.now()
+        error = None
         try:
             self.logger.info(f"Subject/session log: {log_file}")
             self.process_subject(subject, session)
+        except BaseException as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            raise
         finally:
             flush_tracker(self.config, force=True)
+            if provenance is not None:
+                self._save_subject_provenance(
+                    provenance, log_file, subject, session, started, first_step, error,
+                )
             for logger in loggers:
                 logger.removeHandler(handler)
             handler.close()
+
+    def _save_subject_provenance(
+        self, provenance, log_file: Path, subject: str, session: Optional[str],
+        started: datetime, first_step: int, error: Optional[str],
+    ) -> None:
+        """Write ``<log stem>_provenance.json`` beside the subject log; never raises."""
+        path = log_file.with_name(f"{log_file.stem}_provenance.json")
+        try:
+            provenance.save_run(
+                path,
+                subject=subject,
+                session=session,
+                status="failed" if error else "complete",
+                started=started,
+                first_step=first_step,
+                error=error,
+            )
+        except Exception as exc:
+            self.logger.warning(f"Could not save provenance to {path}: {exc}")
 
     def _run_parallel(self, data, jobs):
         """Execute pipeline through the shared parallel runner."""

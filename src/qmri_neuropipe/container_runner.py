@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -193,8 +195,15 @@ def expand_settings_args(argv: list[str]) -> list[str]:
                 inserted.append("--no-nv")
             continue
 
+        if normalized in {"cleanenv", "contain_all"}:
+            # On by default; a settings file can only switch them off.
+            off_flag = "--no-" + normalized.replace("_", "-")
+            if value is False and not has_flag(argv, off_flag):
+                inserted.append(off_flag)
+            continue
+
         flag = "--" + normalized.replace("_", "-")
-        if normalized in {"dry_run", "keep_going", "cleanenv", "contain_all"}:
+        if normalized in {"dry_run", "keep_going"}:
             if bool(value) and not has_flag(argv, flag):
                 inserted.append(flag)
             continue
@@ -274,6 +283,54 @@ def check_container_image(container_image: str) -> None:
     path = Path(container_image).expanduser()
     if not path.is_file():
         raise FileNotFoundError(f"Container image not found: {path}")
+
+
+def _digest_cache_path() -> Path:
+    root = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(root) / "qmri-neuropipe" / "container_sha256.json"
+
+
+def container_image_sha256(container_image: str) -> str:
+    """Return the SIF's SHA-256, cached by resolved path, size and mtime.
+
+    Hashing a multi-gigabyte image takes tens of seconds, so the digest is
+    computed once per image file and reused until the file changes. Remote
+    URIs return an empty string. The cache is best-effort: any failure to
+    read or write it only costs a recomputation.
+    """
+    if "://" in container_image:
+        return ""
+    path = Path(container_image).expanduser().resolve()
+    stat = path.stat()
+    key = str(path)
+    stamp = [stat.st_size, stat.st_mtime_ns]
+    cache_file = _digest_cache_path()
+    try:
+        cache = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    entry = cache.get(key) if isinstance(cache, dict) else None
+    if isinstance(entry, dict) and entry.get("stamp") == stamp and entry.get("sha256"):
+        return str(entry["sha256"])
+
+    # Hashed here rather than via core.provenance so the host-side launcher
+    # does not import the scientific stack.
+    hasher = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    digest = hasher.hexdigest()
+    if not isinstance(cache, dict):
+        cache = {}
+    cache[key] = {"stamp": stamp, "sha256": digest}
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        temp = cache_file.with_name(f".{cache_file.name}.{os.getpid()}")
+        temp.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+        os.replace(temp, cache_file)
+    except OSError as exc:
+        eprint(f"Could not cache the container digest in {cache_file}: {exc}")
+    return digest
 
 
 def copy_support_file(source: str, support_dir: Path, *, label: str, required: bool = False) -> str:
@@ -370,6 +427,12 @@ def build_container_command(
     if fs_license_name:
         cmd.extend(["--env", f"FS_LICENSE=/config/{fs_license_name}"])
 
+    # Provenance: name the image and its digest for the run inside.
+    cmd.extend(["--env", f"QMRI_CONTAINER_IMAGE={args.container_image}"])
+    container_sha256 = getattr(args, "container_sha256", "")
+    if container_sha256:
+        cmd.extend(["--env", f"QMRI_CONTAINER_SHA256={container_sha256}"])
+
     cmd.append(args.container_image)
     cmd.extend([
         "qmri-neuropipe",
@@ -442,6 +505,13 @@ def run(args: argparse.Namespace) -> int:
         args.gpu_ids = ",".join(str(gpu_id) for gpu_id in gpu_ids)
 
     pairs = selected_pairs(args)
+    # Dry runs only print commands, so skip hashing a large image for them.
+    args.container_sha256 = ""
+    if not args.dry_run:
+        try:
+            args.container_sha256 = container_image_sha256(args.container_image)
+        except OSError as exc:
+            eprint(f"Could not hash {args.container_image}; provenance will omit its digest: {exc}")
     batch_in_container = bool(args.jobs and args.jobs > 1 and args.subjects_file)
     failures = 0
 
@@ -531,14 +601,36 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--extra-arg", action="append", default=[], help="Additional argument passed through to qmri-neuropipe.")
     parser.add_argument("--dry-run", action="store_true", help="Print container command(s) without running.")
     parser.add_argument("--keep-going", action="store_true", help="Continue after a failed subject/session.")
-    parser.add_argument("--cleanenv", action="store_true", help="Run container with --cleanenv.")
+    # Isolation is the default so results do not depend on the caller's shell
+    # environment or home directory. The positive flags are kept for older
+    # scripts and settings files; they now restate the default.
+    parser.add_argument(
+        "--cleanenv",
+        dest="cleanenv",
+        action="store_true",
+        help="Run the container with --cleanenv (default).",
+    )
+    parser.add_argument(
+        "--no-cleanenv",
+        dest="cleanenv",
+        action="store_false",
+        help="Let host environment variables into the container.",
+    )
     parser.add_argument(
         "--contain-all",
+        dest="contain_all",
         action="store_true",
-        help="Run the container with Apptainer/Singularity --containall isolation.",
+        help="Run the container with Apptainer/Singularity --containall isolation (default).",
+    )
+    parser.add_argument(
+        "--no-contain-all",
+        "--no-containall",
+        dest="contain_all",
+        action="store_false",
+        help="Mount the host home directory and /tmp as the runtime normally would.",
     )
     parser.add_argument("--no-nv", dest="nv", action="store_false", help="Do not pass --nv to the container runtime.")
-    parser.set_defaults(nv=True)
+    parser.set_defaults(nv=True, cleanenv=True, contain_all=True)
     return parser
 
 
