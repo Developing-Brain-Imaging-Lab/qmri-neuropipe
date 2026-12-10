@@ -75,8 +75,8 @@ class ResampleStep(BaseProcessingStep):
              # I'll use run_cmd here for flexibility or just trust I can pass args to existing wrapper?
              # No, existing wrapper is rigid.
              
-             from ...core.run import run_cmd
-             cmd = f"mri_convert {in_p} {output_img} -vs {res_args}"
+             from ...core.run import quote_arg, run_cmd
+             cmd = f"mri_convert {quote_arg(in_p)} {quote_arg(output_img)} -vs {res_args}"
              run_cmd(cmd, label="mri_convert_resample")
 
         # Preserve input type (DWIFile vs ImageFile)
@@ -119,9 +119,9 @@ class ResampleStep(BaseProcessingStep):
                        mask_out_path = Path(mask_out_path_str)
                        
                   if not self.check_output_validity(mask_out_path) or kwargs.get('force', False):
-                       from ...core.run import run_cmd
+                       from ...core.run import quote_arg, run_cmd
                        self.logger.info(f"Resampling mask to {res}mm: {mask_in_path.name}")
-                       cmd = f"mri_convert {mask_in_path} {mask_out_path} -vs {res_args} -rt nearest"
+                       cmd = f"mri_convert {quote_arg(mask_in_path)} {quote_arg(mask_out_path)} -vs {res_args} -rt nearest"
                        run_cmd(cmd, label="mri_convert_resample_mask")
                   
                   if mask_out_path.exists():

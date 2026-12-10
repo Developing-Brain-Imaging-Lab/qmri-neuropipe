@@ -8,6 +8,7 @@ import numpy as np
 
 from ...core import BaseProcessingStep
 from ...core.types import ImageFile
+from ...core.run import quote_arg
 from ...core.utils import ensure_dir, get_nifti_stem
 from ...io.bids import build_bids_name
 from ...interfaces import ants
@@ -498,7 +499,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 in_file=moving,
                 ref_file=fixed,
                 out_file=output,
-                extra_args=f"-applyxfm -init {transform} -interp {interpolator}",
+                extra_args=f"-applyxfm -init {quote_arg(transform)} -interp {interpolator}",
             )
         elif self.method == "synthmorph":
             from ...interfaces import freesurfer
@@ -948,7 +949,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                      in_file=in_file,
                      ref_file=ref_for_reg,
                      out_file=out_file,
-                     extra_args=f"-applyxfm -init {mat_file} -interp {interpolator}",
+                     extra_args=f"-applyxfm -init {quote_arg(mat_file)} -interp {interpolator}",
                  )
 
         elif self.method == 'synthmorph':

@@ -24,6 +24,16 @@ def _writable_tmpdir() -> str:
     return "."
 
 
+def quote_arg(value) -> str:
+    """Quote one command-line argument for ``run_cmd``.
+
+    ``run_cmd`` splits its command string with ``shlex.split``, so a path
+    containing spaces or quotes must be quoted to stay one argument. Safe
+    values (letters, digits and ``@%+=:,./-_``) come back unchanged.
+    """
+    return shlex.quote(str(value))
+
+
 def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: dict = None, n_threads: int = None, cwd: str | None = None) -> None:
     """Exec a CLI; log command at DEBUG and emit progress lines at INFO."""
     label = label or "cmd"

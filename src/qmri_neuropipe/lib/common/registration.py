@@ -15,7 +15,7 @@ import nibabel as nib
 import numpy as np
 
 from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.run import run_cmd
+from ...core.run import quote_arg, run_cmd
 from ...core.types import DWIFile, ImageFile
 from ...interfaces import ants, fireants, fsl, freesurfer, c3d, mrtrix
 from ...core.utils import publish_file, resolve_freesurfer_subjects_dir, staged_output
@@ -873,7 +873,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                          in_file=in_p,
                          ref_file=fixed_for_reg,
                          out_file=output_img,
-                         extra_args=f"-applyxfm -init {output_mat} -interp {options.get('interpolation', 'trilinear')}",
+                         extra_args=f"-applyxfm -init {quote_arg(output_mat)} -interp {options.get('interpolation', 'trilinear')}",
                          force=True,
                      )
              else:
@@ -1280,7 +1280,7 @@ class CoregistrationStep(BaseProcessingStep):
                     mrtrix.mrmath(avg_b0_path, "mean", avg_b0_path, axis=3, nthreads=nthreads, force=True)
                 except Exception as e:
                     self.logger.warning(f"MRtrix extraction failed: {e}. Falling back to total series mean via fslmaths.")
-                    run_cmd(f"fslmaths {s.in_path} -Tmean {avg_b0_path}", label="calculate_total_mean_ref")
+                    run_cmd(f"fslmaths {quote_arg(s.in_path)} -Tmean {quote_arg(avg_b0_path)}", label="calculate_total_mean_ref")
             s.moving_for_reg = avg_b0_path
 
     # --- Phase: output grid --------------------------------------------------
@@ -1740,7 +1740,7 @@ class CoregistrationStep(BaseProcessingStep):
             in_file=s.in_path,
             ref_file=reference,
             out_file=s.output_img,
-            extra_args=f"-applyxfm -init {s.output_mat} -interp {s.options.get('interpolation', 'trilinear')}",
+            extra_args=f"-applyxfm -init {quote_arg(s.output_mat)} -interp {s.options.get('interpolation', 'trilinear')}",
         )
 
     def _apply_xfm_4d(self, s: "_CoregRun", reference: Path) -> None:

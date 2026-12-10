@@ -1,7 +1,7 @@
 
 from pathlib import Path
 from typing import Optional
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core import ensure_dir
 
 def dcm2bids(
@@ -38,13 +38,13 @@ def dcm2bids(
     
     cmd = ["dcm2bids"]
     
-    cmd.append(f"-d {dicom_dir}")
-    cmd.append(f"-p {participant_id}")
-    cmd.append(f"-c {config_file}")
-    cmd.append(f"-o {output_dir}")
+    cmd.append(f"-d {quote_arg(dicom_dir)}")
+    cmd.append(f"-p {quote_arg(participant_id)}")
+    cmd.append(f"-c {quote_arg(config_file)}")
+    cmd.append(f"-o {quote_arg(output_dir)}")
     
     if session_id:
-        cmd.append(f"-s {session_id}")
+        cmd.append(f"-s {quote_arg(session_id)}")
         
     if clobber:
         cmd.append("--clobber")
@@ -69,5 +69,5 @@ def dcm2bids_scaffold(output_dir: Path):
     Create a new BIDS project scaffold using dcm2bids_scaffold.
     """
     output_dir = ensure_dir(output_dir)
-    run_cmd(f"dcm2bids_scaffold -o {output_dir}", label="dcm2bids_scaffold")
+    run_cmd(f"dcm2bids_scaffold -o {quote_arg(output_dir)}", label="dcm2bids_scaffold")
     return output_dir

@@ -8,7 +8,7 @@ import logging
 import os
 import shutil
 
-from ...core.run import run_cmd
+from ...core.run import quote_arg, run_cmd
 from ...core.types import ImageLike
 from ...core.utils import extract_image_path, ensure_dir, get_nifti_stem
 from ...interfaces import fsl, freesurfer
@@ -64,7 +64,7 @@ def generate_wm_segmentation(
             if not fast_seg.exists():
                 fsl.fast(in_file, fast_base, img_type=1, num_classes=3)
             if fast_seg.exists():
-                run_cmd(f"fslmaths {fast_seg} -thr 3 -uthr 3 -bin {wm_mask}", label="extract_wm_fast")
+                run_cmd(f"fslmaths {quote_arg(fast_seg)} -thr 3 -uthr 3 -bin {quote_arg(wm_mask)}", label="extract_wm_fast")
 
         elif selected_method == 'synthseg':
             synth_seg = out_dir / f"{stem}_synthseg.nii.gz"
@@ -72,7 +72,7 @@ def generate_wm_segmentation(
                 freesurfer.mri_synthseg(in_file, synth_seg, nthreads=nthreads, gpu=gpu)
             if synth_seg.exists():
                 run_cmd(
-                    f"mri_binarize --i {synth_seg} --match 2 41 7 46 --o {wm_mask}",
+                    f"mri_binarize --i {quote_arg(synth_seg)} --match 2 41 7 46 --o {quote_arg(wm_mask)}",
                     label="extract_wm_synthseg",
                 )
 
@@ -95,7 +95,7 @@ def generate_wm_segmentation(
                 # mri_super_synth uses the same FreeSurfer label scheme as SynthSeg:
                 # 2/41 = left/right cerebral WM, 7/46 = left/right cerebellar WM.
                 run_cmd(
-                    f"mri_binarize --i {seg_file} --match 2 41 7 46 --o {wm_mask}",
+                    f"mri_binarize --i {quote_arg(seg_file)} --match 2 41 7 46 --o {quote_arg(wm_mask)}",
                     label="extract_wm_supersynth",
                 )
 
@@ -110,7 +110,7 @@ def generate_wm_segmentation(
         if not fast_seg.exists():
             fsl.fast(in_file, fast_base, img_type=1, num_classes=3)
         if fast_seg.exists():
-            run_cmd(f"fslmaths {fast_seg} -thr 3 -uthr 3 -bin {wm_mask}", label="extract_wm_fast")
+            run_cmd(f"fslmaths {quote_arg(fast_seg)} -thr 3 -uthr 3 -bin {quote_arg(wm_mask)}", label="extract_wm_fast")
 
     elif method == 'synthseg':
         synth_seg = out_dir / f"{stem}_synthseg.nii.gz"
@@ -118,7 +118,7 @@ def generate_wm_segmentation(
             freesurfer.mri_synthseg(in_file, synth_seg, nthreads=nthreads, gpu=gpu)
         if synth_seg.exists():
             run_cmd(
-                f"mri_binarize --i {synth_seg} --match 2 41 7 46 --o {wm_mask}",
+                f"mri_binarize --i {quote_arg(synth_seg)} --match 2 41 7 46 --o {quote_arg(wm_mask)}",
                 label="extract_wm_synthseg",
             )
 

@@ -1,7 +1,7 @@
 
 from pathlib import Path
 from typing import Optional
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core import ensure_dir
 
 def dcm2niix(
@@ -43,21 +43,21 @@ def dcm2niix(
     
     # Filename template
     if filename:
-        cmd.append(f"-f {filename}")
+        cmd.append(f"-f {quote_arg(filename)}")
         
     # Verbosity
     if verbose:
         cmd.append("-v y")
         
     # Output directory
-    cmd.append(f"-o {out_dir}")
+    cmd.append(f"-o {quote_arg(out_dir)}")
     
     # Additional args
     if extra_args:
         cmd.append(extra_args)
         
     # Input directory (last argument)
-    cmd.append(str(in_dir))
+    cmd.append(quote_arg(in_dir))
     
     run_cmd(" ".join(cmd), label="dcm2niix")
     

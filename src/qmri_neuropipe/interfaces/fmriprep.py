@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional, List
 from ..core.run import run_cmd
 import logging
+import shlex
 
 def run_fmriprep(
     bids_dir: Path,
@@ -73,12 +74,12 @@ def run_fmriprep(
     if work_dir:
         cmd.extend(["-w", "/work"])
         
-    # Custom additional arguments
-    if custom_args:
-        # Avoid duplicating participant label or things we've handled
-        cmd.extend(custom_args)
+    cmd_str = shlex.join(str(part) for part in cmd)
 
-    cmd_str = " ".join(cmd)
+    # Custom additional arguments come from the config and may hold several
+    # flags in one item, so they are appended as written.
+    if custom_args:
+        cmd_str = " ".join([cmd_str, *custom_args])
     logger.info(f"Executing fMRIPrep via {engine}: {cmd_str}")
     
     run_cmd(cmd_str, label="fmriprep")

@@ -9,7 +9,7 @@ from typing import Optional, List, Dict, Union, Any
 import logging
 
 from ..core import ensure_dir
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 
 logger = logging.getLogger(__name__)
 
@@ -76,12 +76,12 @@ def run_tractseg(
 
     cmd_parts = ["TractSeg"]
     
-    cmd_parts.append(f"-i {input_file}")
-    cmd_parts.append(f"-o {output_dir}")
+    cmd_parts.append(f"-i {quote_arg(input_file)}")
+    cmd_parts.append(f"-o {quote_arg(output_dir)}")
     cmd_parts.append(f"--output_type {output_type}")
     
     if brain_mask:
-        cmd_parts.append(f"--brain_mask {brain_mask}")
+        cmd_parts.append(f"--brain_mask {quote_arg(brain_mask)}")
         
     if input_type == "dmri":
         # TractSeg handles checking for bvals/bvecs automagically if in same dir, 
@@ -89,9 +89,9 @@ def run_tractseg(
         # Check doc: usually expects --raw_diffusion usage for TOM tracking, 
         # but for segmentation from DWI, it preprocesses.
         # Actually, TractSeg -i <dwi> --raw_diffusion <dwi> --bvals <bvals> --bvecs <bvecs> is standard for DWI input.
-        if bvals: cmd_parts.append(f"--bvals {bvals}")
-        if bvecs: cmd_parts.append(f"--bvecs {bvecs}")
-        if raw_diffusion: cmd_parts.append(f"--raw_diffusion {raw_diffusion}")
+        if bvals: cmd_parts.append(f"--bvals {quote_arg(bvals)}")
+        if bvecs: cmd_parts.append(f"--bvecs {quote_arg(bvecs)}")
+        if raw_diffusion: cmd_parts.append(f"--raw_diffusion {quote_arg(raw_diffusion)}")
         
     if preview:
         cmd_parts.append("--preview")
@@ -150,7 +150,7 @@ def run_tractseg(
             if v is True:
                 cmd_parts.append(f"--{k}")
             elif v is not False and v is not None:
-                cmd_parts.append(f"--{k} {v}")
+                cmd_parts.append(f"--{k} {quote_arg(v)}")
 
     full_cmd = f"{prefix} {' '.join(cmd_parts)}" if prefix else ' '.join(cmd_parts)
     
@@ -180,12 +180,12 @@ def run_tractometry(
     
     cmd_parts = ["Tractometry"]
     
-    cmd_parts.append(f"-i {bundle_mask_file}")
-    cmd_parts.append(f"-m {metric_file}")
-    cmd_parts.append(f"-o {output_file}")
+    cmd_parts.append(f"-i {quote_arg(bundle_mask_file)}")
+    cmd_parts.append(f"-m {quote_arg(metric_file)}")
+    cmd_parts.append(f"-o {quote_arg(output_file)}")
     
     if tom_trackings:
-         cmd_parts.append(f"--tom_trackings {tom_trackings}")
+         cmd_parts.append(f"--tom_trackings {quote_arg(tom_trackings)}")
          
     cmd_parts.append(f"--tracking_format {tracking_format}")
     cmd_parts.append(f"--nr_points {nr_points}")

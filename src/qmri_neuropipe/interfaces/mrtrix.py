@@ -1,7 +1,7 @@
 from pathlib import Path
 import shlex
 from typing import Any, Iterable, Optional, Tuple, Dict, Union
-from ..core.run import run_cmd, _writable_tmpdir
+from ..core.run import quote_arg, run_cmd, _writable_tmpdir
 from ..core.types import ImageLike, DWIFile
 from ..core.utils import ensure_dir, extract_image_path
 
@@ -73,7 +73,8 @@ def _run_mrtrix_str(cmd: str, *, label: str) -> None:
     parts = cmd.split(maxsplit=1)
     if not parts:
         return
-    configured_cmd = " ".join([parts[0], *_mrtrix_config_args(), *(parts[1:] if len(parts) > 1 else [])])
+    config_args = [quote_arg(arg) for arg in _mrtrix_config_args()]
+    configured_cmd = " ".join([parts[0], *config_args, *(parts[1:] if len(parts) > 1 else [])])
     run_cmd(configured_cmd, label=label)
 
 
@@ -309,9 +310,9 @@ def fit_dti(
     _write_sidecar(dt_out, "tensor", extras={"TensorConvention": "MRtrix", "TensorBasis": "world"})
     
     # 2. tensor2metric
-    base_cmd = f"tensor2metric {dt_out} -quiet -force"
+    base_cmd = f"tensor2metric {quote_arg(dt_out)} -quiet -force"
     if mask_file:
-        base_cmd += f" -mask {mask_file}"
+        base_cmd += f" -mask {quote_arg(mask_file)}"
 
     cmd_metric = base_cmd
     run_main_metric_cmd = False
@@ -359,18 +360,18 @@ def fit_dti(
         out_path = out_dir / out_name
 
         if m == 'color_fa':
-            cmd_metric += f" {flag} {out_path} -modulate FA"
+            cmd_metric += f" {flag} {quote_arg(out_path)} -modulate FA"
             run_main_metric_cmd = True
         elif m in {'l1', 'l2', 'l3'}:
-            deferred_metric_cmds.append((f"{base_cmd} {flag} {out_path} -num {int(m[-1])}", m))
+            deferred_metric_cmds.append((f"{base_cmd} {flag} {quote_arg(out_path)} -num {int(m[-1])}", m))
         elif m in {'v1', 'v2', 'v3'}:
-            deferred_metric_cmds.append((f"{base_cmd} {flag} {out_path} -num {int(m[-1])} -modulate none", m))
+            deferred_metric_cmds.append((f"{base_cmd} {flag} {quote_arg(out_path)} -num {int(m[-1])} -modulate none", m))
         elif m == 'evals':
-            deferred_metric_cmds.append((f"{base_cmd} {flag} {out_path} -num 1,2,3", m))
+            deferred_metric_cmds.append((f"{base_cmd} {flag} {quote_arg(out_path)} -num 1,2,3", m))
         elif m == 'evecs':
-            deferred_metric_cmds.append((f"{base_cmd} {flag} {out_path} -num 1,2,3 -modulate none", m))
+            deferred_metric_cmds.append((f"{base_cmd} {flag} {quote_arg(out_path)} -num 1,2,3 -modulate none", m))
         else:
-            cmd_metric += f" {flag} {out_path}"
+            cmd_metric += f" {flag} {quote_arg(out_path)}"
             run_main_metric_cmd = True
         output_files[m] = out_path
         extras = {"VectorConvention": "world"} if m in {'color_fa', 'v1', 'v2', 'v3', 'evecs'} else None

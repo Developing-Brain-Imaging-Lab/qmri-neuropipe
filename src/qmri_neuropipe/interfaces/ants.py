@@ -4,13 +4,16 @@ import numpy as np
 from ..core.types import ImageLike
 from ..core.utils import ensure_dir, extract_image_path
 import os
+import shlex
 import subprocess
 
 
-def run_cmd(cmd: str, label: str = "", n_threads: int = 1) -> None:
+def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
+    """Run an ANTs command without a shell (a string is split with ``shlex``)."""
     env = os.environ.copy()
     env["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(n_threads)
-    result = subprocess.run(cmd, shell=True, env=env, capture_output=True, text=True)
+    args = shlex.split(cmd) if isinstance(cmd, str) else [str(part) for part in cmd]
+    result = subprocess.run(args, env=env, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stderr}")
 
@@ -301,18 +304,13 @@ def collapse_transforms(
         raise ValueError("invert_transforms must match transforms length")
 
     out_arg = f"DisplacementField[{out_p}]" if collapse == "displacement" else f"CompositeTransform[{out_p}]"
-    tx_args = []
+    args = ["antsApplyTransforms", "-d", str(dimensionality), "-r", str(ref_p), "-o", out_arg]
     for idx, transform in enumerate(transforms):
         if invert_transforms and invert_transforms[idx]:
-            tx_args.append(f"-t [{transform},1]")
+            args.extend(["-t", f"[{transform},1]"])
         else:
-            tx_args.append(f"-t {transform}")
-
-    cmd = (
-        f"antsApplyTransforms -d {dimensionality} -r {ref_p} -o {out_arg} "
-        + " ".join(tx_args)
-    )
-    run_cmd(cmd, label="antsCollapseTransforms", n_threads=nthreads)
+            args.extend(["-t", str(transform)])
+    run_cmd(args, label="antsCollapseTransforms", n_threads=nthreads)
     return out_p
 
 def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, out_prefix: Path, transform_type: str = "Rigid", interpolator: str = "linear", nthreads: int = 1, **kwargs):

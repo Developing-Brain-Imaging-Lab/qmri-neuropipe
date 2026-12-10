@@ -6,6 +6,20 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- External commands now keep paths with spaces or quotes as one argument.
+  `run_cmd` splits command strings with `shlex.split`, but most wrappers
+  built them with unquoted f-strings or `" ".join(...)`, so a path such as
+  `My Study/sub 01/...` broke into several arguments. Every interpolated path
+  in the FSL, FreeSurfer, c3d, dcm2niix, dcm2bids, MRtrix (`tensor2metric`),
+  TORTOISE, TractSeg, MRIQC and fMRIPrep wrappers, and in segmentation,
+  denoising, import, resampling, coregistration and relaxometry steps, now
+  goes through `quote_arg` (new in `core.run`) or `shlex.join`. Ordinary
+  paths are unchanged, so command strings for normal data are byte-identical.
+  Free-form `extra_args` and config-supplied `custom_args` are still passed
+  as written.
+- `interfaces.ants` no longer uses `shell=True`; `antsApplyTransforms`
+  collapse commands are built as argument lists.
+
 - `CoregistrationStep.run` (1,287 lines) is split into named phases that
   share one `_CoregRun` state object: input resolution, output planning,
   estimation images, output grid, skip check, registration options,

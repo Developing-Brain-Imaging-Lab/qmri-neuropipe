@@ -8,6 +8,7 @@ from nibabel.processing import resample_from_to
 
 from ...core import BaseProcessingStep
 from ...core.types import ImageFile
+from ...core.run import quote_arg
 from ...core.utils import ensure_dir
 from ...io.bids import build_bids_name
 from ...interfaces import ants, fsl # Assuming existence
@@ -407,7 +408,7 @@ class B1MappingStep(BaseProcessingStep):
                               ref_file=reference_image.img,
                               out_file=out_v,
                               extra_args=(
-                                  f"-applyxfm -init {mat_file} "
+                                  f"-applyxfm -init {quote_arg(mat_file)} "
                                   f"-interp {self._fsl_interpolator()}"
                               ),
                           )
@@ -496,7 +497,7 @@ class B1MappingStep(BaseProcessingStep):
                           ref_file=reference_image.img,
                           out_file=out_path,
                           extra_args=(
-                              f"-applyxfm -init {mat_file} "
+                              f"-applyxfm -init {quote_arg(mat_file)} "
                               f"-interp {self._fsl_interpolator()}"
                           ),
                       )

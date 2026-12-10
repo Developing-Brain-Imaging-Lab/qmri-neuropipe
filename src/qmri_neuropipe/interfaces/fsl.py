@@ -12,7 +12,7 @@ import subprocess
 import nibabel as nib
 import numpy as np
 
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core.types import DWIFile, ImageLike
 from ..io.dmri.bids import build_acqp_index
 from ..core.utils import ensure_path, ensure_dir, extract_image_path
@@ -34,7 +34,7 @@ def _format_extra_opts(extra_opts: Optional[Dict[str, Any]], prefix: str = "--")
             if prefix == "--":
                  opts.append(f"{prefix}{key}={val}")
             else:
-                 opts.append(f"{prefix}{key} {val}")
+                 opts.append(f"{prefix}{key} {quote_arg(val)}")
     return opts
 
 def _ensure_acqp_index(in_dwi: DWIFile, support_dir: Optional[Path] = None) -> tuple[Path | None, Path | None]:
@@ -128,7 +128,7 @@ def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool
     out_p = ensure_dir(out_file)
 
     robust_arg = "-R" if robust else ""
-    bet_cmd = f"bet {img_p} {out_p} -f {frac} {robust_arg} " + ("-m" if mask else "")
+    bet_cmd = f"bet {quote_arg(img_p)} {quote_arg(out_p)} -f {frac} {robust_arg} " + ("-m" if mask else "")
     if not out_p.exists():
         run_cmd(bet_cmd, label="bet")
 
@@ -218,9 +218,9 @@ def merge(in_files: list[ImageLike | Path], out_file: Path, dimension: str = "t"
     
     # Convert all inputs to paths
     in_paths = [str(extract_image_path(f)) for f in in_files]
-    in_str = " ".join(in_paths)
+    in_str = " ".join(quote_arg(path) for path in in_paths)
     
-    cmd = f"fslmerge -{dimension} {out_p} {in_str}"
+    cmd = f"fslmerge -{dimension} {quote_arg(out_p)} {in_str}"
     
     if not out_p.exists():
          run_cmd(cmd, label="fslmerge")
@@ -255,7 +255,7 @@ def mcflirt(
     if out_p.exists():
         return out_p
         
-    cmd = f"mcflirt -in {in_p} -out {out_p} -refvol {ref_vol} -cost {cost} -bins {bins} -dof {dof} -scaling {scaling} -smooth {smooth} -rotation {rotation} -stages {stages} {extra_args}"
+    cmd = f"mcflirt -in {quote_arg(in_p)} -out {quote_arg(out_p)} -refvol {ref_vol} -cost {cost} -bins {bins} -dof {dof} -scaling {scaling} -smooth {smooth} -rotation {rotation} -stages {stages} {extra_args}"
     
     run_cmd(cmd, label="mcflirt")
     return out_p
@@ -301,7 +301,7 @@ def split(in_file: ImageLike | Path, out_basename: Path, dimension: str = "t") -
          except Exception as exc:
              logger.warning(f"Could not remove stale split output {sf}: {exc}")
              
-    cmd = f"fslsplit {in_p} {out_base} -{dimension}"
+    cmd = f"fslsplit {quote_arg(in_p)} {quote_arg(out_base)} -{dimension}"
     run_cmd(cmd, label="fslsplit")
     
     # Identify outputs
@@ -631,8 +631,8 @@ def eddy_correct(in_file: DWIFile, out_file: Path, force: bool = False) -> DWIFi
     out_bvec = out_base.with_suffix(".bvec")
     ecclog = out_base.with_suffix(".ecclog")
 
-    ecc_cmd = f"eddy_correct {in_file.img} {out_p} 0"
-    fdt_cmd = f"fdt_rotate_bvecs {in_file.bvec} {out_bvec} {ecclog}"
+    ecc_cmd = shlex.join(["eddy_correct", str(in_file.img), str(out_p), "0"])
+    fdt_cmd = shlex.join(["fdt_rotate_bvecs", str(in_file.bvec), str(out_bvec), str(ecclog)])
 
     if not in_file.bvec or not in_file.bval:
         raise RuntimeError("bvec and bval files are required for eddy_correct.")
@@ -899,7 +899,7 @@ def eddy(
     cmd_parts.extend(_format_extra_opts(extra_opts))
 
     try:
-        run_cmd(" ".join(cmd_parts), label="eddy")
+        run_cmd(shlex.join(cmd_parts), label="eddy")
     except RuntimeError as exc:
         gpu_thread_limited = "compiled for GPU can only use 1 CPU thread" in str(exc)
         if not gpu_thread_limited or int(nthreads) == 1:
@@ -929,7 +929,7 @@ def eddy(
         logger.warning(
             "Eddy binary is GPU-thread-limited; retrying with OMP_NUM_THREADS=1 and --nthr=1."
         )
-        run_cmd(" ".join(retry_parts), label="eddy")
+        run_cmd(shlex.join(retry_parts), label="eddy")
 
     if not out_p.is_file():
         raise RuntimeError(f"Eddy did not produce a corrected image: {out_p}")
@@ -957,13 +957,13 @@ def convert_xfm(in_file: Path, out_file: Path, inverse: bool = False, concat_mat
     if out_p.exists():
         return out_p
 
-    cmd_parts = ["convert_xfm", f"-omat {out_p}"]
+    cmd_parts = ["convert_xfm", f"-omat {quote_arg(out_p)}"]
     if inverse:
-        cmd_parts.append(f"-inverse {in_file}")
+        cmd_parts.append(f"-inverse {quote_arg(in_file)}")
     elif concat_mat:
-        cmd_parts.append(f"-concat {concat_mat} {in_file}")
+        cmd_parts.append(f"-concat {quote_arg(concat_mat)} {quote_arg(in_file)}")
     else:
-        cmd_parts.append(str(in_file))
+        cmd_parts.append(quote_arg(in_file))
         
     run_cmd(" ".join(cmd_parts), label="convert_xfm")
     return out_p
@@ -978,7 +978,7 @@ def reorient2std(in_file: ImageLike | Path, out_file: Path):
     if out_p.exists():
         return out_p
         
-    cmd = f"fslreorient2std {in_p} {out_p}"
+    cmd = f"fslreorient2std {quote_arg(in_p)} {quote_arg(out_p)}"
     run_cmd(cmd, label="fslreorient2std")
     return out_p
 
@@ -1041,7 +1041,7 @@ def eddy_quad(
     if verbose:
         cmd_parts.append("-v")
         
-    run_cmd(" ".join(cmd_parts), label="eddy_quad")
+    run_cmd(shlex.join(cmd_parts), label="eddy_quad")
     return out_dir
 
 def rotate_bvecs(bvecs: Path, mat: Path, out_bvecs: Path):
@@ -1155,7 +1155,7 @@ def fit_dti(
     if grad_nonlin:
         cmd.append(f'--gradnonlin={grad_nonlin}')
         
-    run_cmd(" ".join(cmd), label="dtifit")
+    run_cmd(shlex.join(cmd), label="dtifit")
     
     metrics_norm = {metric.strip().lower() for metric in (metrics or ['fa', 'md', 'ad', 'rd', 'color_fa', 'tensor'])}
 
@@ -1244,11 +1244,11 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
     # flirt -in <src> -ref <ref> -applyxfm -usesqform -out <out> -interp <interp>
     cmd_parts = [
         "flirt",
-        f"-in {src_p}",
-        f"-ref {ref_p}",
+        f"-in {quote_arg(src_p)}",
+        f"-ref {quote_arg(ref_p)}",
         "-applyxfm",
         "-usesqform",
-        f"-out {out_p}",
+        f"-out {quote_arg(out_p)}",
         f"-interp {interpolator}"
     ]
     
@@ -1303,8 +1303,8 @@ def fast(
     if flags:
         cmd.extend(flags.split())
         
-    cmd.append(f"-o {out_base}")
-    cmd.extend(in_paths)
+    cmd.append(f"-o {quote_arg(out_base)}")
+    cmd.extend(quote_arg(path) for path in in_paths)
     
     run_cmd(" ".join(cmd), label="fast")
 
@@ -1348,8 +1348,8 @@ def first(
         return _parse_first_outputs(out_dir, stem)
     
     cmd_parts = ["run_first_all"]
-    cmd_parts.append(f"-i {in_p}")
-    cmd_parts.append(f"-o {out_base}")
+    cmd_parts.append(f"-i {quote_arg(in_p)}")
+    cmd_parts.append(f"-o {quote_arg(out_base)}")
     
     if structures != "all":
         cmd_parts.append(f"-s {structures}")
@@ -1358,7 +1358,7 @@ def first(
         cmd_parts.append(f"-m {method}")
         
     if affine_mat:
-        cmd_parts.append(f"-a {affine_mat}")
+        cmd_parts.append(f"-a {quote_arg(affine_mat)}")
         
     if verbose:
         cmd_parts.append("-v")
@@ -1452,8 +1452,8 @@ def fsl_anat(
     anat_dir.parent.mkdir(parents=True, exist_ok=True)
     
     cmd_parts = ["fsl_anat"]
-    cmd_parts.append(f"-i {in_p}")
-    cmd_parts.append(f"-o {out_p}")
+    cmd_parts.append(f"-i {quote_arg(in_p)}")
+    cmd_parts.append(f"-o {quote_arg(out_p)}")
     cmd_parts.append(f"-t {img_type}")
     
     if nobias: cmd_parts.append("--nobias")

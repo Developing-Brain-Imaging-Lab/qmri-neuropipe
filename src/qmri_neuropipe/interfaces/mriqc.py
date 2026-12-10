@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Optional, List
 
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core.utils import ensure_dir
 
 def run_mriqc(
@@ -39,8 +39,8 @@ def run_mriqc(
     # mriqc <bids_dir> <output_dir> participant
     cmd = [
         "mriqc",
-        str(bids_p),
-        str(out_p),
+        quote_arg(bids_p),
+        quote_arg(out_p),
         "participant"
     ]
     

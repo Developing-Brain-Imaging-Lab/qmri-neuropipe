@@ -24,7 +24,7 @@ from ...core import BaseProcessingStep, ValidationError, ProcessingError
 from ...core.types import ImageFile, DWIFile, ImageLike
 from ...interfaces import dipy, ants, mrtrix, fsl
 from ...io.bids import build_bids_name
-from ...core.run import run_cmd
+from ...core.run import quote_arg, run_cmd
 from ...core.utils import check_nifti_integrity, get_nifti_stem
 from .json_metadata import copy_json_with_metadata
 
@@ -285,7 +285,7 @@ class DenoisingStep(BaseProcessingStep):
                  if is_4d:
                       # Calculate mean image over series for robust mask reference
                       # Previously used first volume: fslroi {input_img.img} {temp_ref} 0 1
-                      run_cmd(f"fslmaths {input_img.img} -Tmean {temp_ref}", label="calculate_mean_ref_for_mask")
+                      run_cmd(f"fslmaths {quote_arg(input_img.img)} -Tmean {quote_arg(temp_ref)}", label="calculate_mean_ref_for_mask")
                       bet_input = temp_ref
                  
                  # 2. Run FSL BET

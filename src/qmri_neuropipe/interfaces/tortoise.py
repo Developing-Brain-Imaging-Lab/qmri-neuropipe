@@ -8,7 +8,7 @@ import os
 import re
 import nibabel as nib
 import numpy as np
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core.types import DWIFile
 from ..core.utils import ensure_dir
 from ..core import ProcessingError
@@ -602,13 +602,13 @@ def diffprep(
     # v3.1.2: DIFFPREP --dwi image.nii --bvals bvals --bvecs bvecs --structural struct.nii --phase vertical ...
     
     cmd_parts = ["DIFFPREP"]
-    cmd_parts.append(f"--dwi {in_img}")
-    cmd_parts.append(f"--bvals {in_bval}")
-    cmd_parts.append(f"--bvecs {in_bvec}")
-    cmd_parts.append(f"--output_folder {out_dir}")
+    cmd_parts.append(f"--dwi {quote_arg(in_img)}")
+    cmd_parts.append(f"--bvals {quote_arg(in_bval)}")
+    cmd_parts.append(f"--bvecs {quote_arg(in_bvec)}")
+    cmd_parts.append(f"--output_folder {quote_arg(out_dir)}")
     
     if structural_file:
-        cmd_parts.append(f"--structural {structural_file}")
+        cmd_parts.append(f"--structural {quote_arg(structural_file)}")
         
     cmd_parts.append(f"--phase {phase}")
     
@@ -621,7 +621,7 @@ def diffprep(
     cmd_parts.append(f"--do_denoise {1 if do_denoise else 0}")
     
     if settings_file:
-        cmd_parts.append(f"--settings {settings_file}")
+        cmd_parts.append(f"--settings {quote_arg(settings_file)}")
         
     # Check for completion (TORTOISE outputs complicated structure)
     # Usually <dwi_name>_proc directory or similar.
@@ -649,13 +649,13 @@ def drbuddi(
     ensure_dir(out_dir)
     
     cmd_parts = ["DRBUDDI"]
-    cmd_parts.append(f"--up_data {up_data}")
-    cmd_parts.append(f"--down_data {down_data}")
-    cmd_parts.append(f"--output_folder {out_dir}")
-    cmd_parts.append(f"--structural {structural_file}")
+    cmd_parts.append(f"--up_data {quote_arg(up_data)}")
+    cmd_parts.append(f"--down_data {quote_arg(down_data)}")
+    cmd_parts.append(f"--output_folder {quote_arg(out_dir)}")
+    cmd_parts.append(f"--structural {quote_arg(structural_file)}")
     
     if fieldmap:
-        cmd_parts.append(f"--fieldmap {fieldmap}")
+        cmd_parts.append(f"--fieldmap {quote_arg(fieldmap)}")
         
     if tensor_fit:
          cmd_parts.append("--tensor_fit 1")
@@ -709,10 +709,10 @@ def apply_grad_nonlin(
     cmd_parts = [executable]
     
     if initial_image:
-        cmd_parts.append(f"--initial_image {initial_image}")
+        cmd_parts.append(f"--initial_image {quote_arg(initial_image)}")
         
-    cmd_parts.append(f"--final_image {final_image}")
-    cmd_parts.append(f"--nonlinearity {grad_coeffs}")
+    cmd_parts.append(f"--final_image {quote_arg(final_image)}")
+    cmd_parts.append(f"--nonlinearity {quote_arg(grad_coeffs)}")
     
     if is_ge:
         cmd_parts.append("--isGE")

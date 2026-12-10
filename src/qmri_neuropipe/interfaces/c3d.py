@@ -3,6 +3,7 @@ Wrapper for Convert3D (c3d) tools.
 """
 
 from pathlib import Path
+import shlex
 from ..core.run import run_cmd
 
 
@@ -57,7 +58,7 @@ def fsl2ants(ref_file: Path, in_file: Path, transform_file: Path, out_file: Path
     Command:
       c3d_affine_tool -ref <ref> -src <src> <fsl_mat> -fsl2ras -oitk <itk_mat>
     """
-    cmd = f"c3d_affine_tool -ref {ref_file} -src {in_file} {transform_file} -fsl2ras -oitk {out_file}"
+    cmd = shlex.join(["c3d_affine_tool", "-ref", str(ref_file), "-src", str(in_file), str(transform_file), "-fsl2ras", "-oitk", str(out_file)])
     run_cmd(cmd, label="c3d_affine_tool")
 
 def ants2fsl(ref_file: Path, in_file: Path, transform_file: Path, out_file: Path):
@@ -83,7 +84,7 @@ def ants2fsl(ref_file: Path, in_file: Path, transform_file: Path, out_file: Path
     out_file.parent.mkdir(parents=True, exist_ok=True)
     _check_transform_file(transform_file)
 
-    cmd = f"c3d_affine_tool -ref {ref_file} -src {in_file} -itk {transform_file} -ras2fsl -o {out_file}"
+    cmd = shlex.join(["c3d_affine_tool", "-ref", str(ref_file), "-src", str(in_file), "-itk", str(transform_file), "-ras2fsl", "-o", str(out_file)])
     try:
         run_cmd(cmd, label="c3d_affine_tool_ants2fsl")
         _check_fsl_affine_file(out_file)
@@ -91,7 +92,7 @@ def ants2fsl(ref_file: Path, in_file: Path, transform_file: Path, out_file: Path
     except Exception as first_error:
         try:
             rewritten = _rewrite_transform_with_antspy(transform_file)
-            cmd = f"c3d_affine_tool -ref {ref_file} -src {in_file} -itk {rewritten} -ras2fsl -o {out_file}"
+            cmd = shlex.join(["c3d_affine_tool", "-ref", str(ref_file), "-src", str(in_file), "-itk", str(rewritten), "-ras2fsl", "-o", str(out_file)])
             run_cmd(cmd, label="c3d_affine_tool_ants2fsl_retry")
             _check_fsl_affine_file(out_file)
             return
