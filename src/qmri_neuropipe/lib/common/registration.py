@@ -5,6 +5,7 @@ Supports coregistration of any two images using ANTs, FSL, FreeSurfer, or
 SynthMorph.
 """
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Literal, Dict, Any
 import json
@@ -895,6 +896,158 @@ class NonlinearRegistrationStep(BaseProcessingStep):
         return result
 
 
+# Option keys consumed by CoregistrationStep itself. Anything else in the
+# coregistration options is passed through to FLIRT (``extra_opts``) or to
+# ANTs registration as keyword arguments.
+_COREG_KNOWN_OPTION_KEYS = frozenset({
+    'dof', 'cost', 'extra_args', 'output_resolution', 'interpolation',
+    'enabled', 'reference_image', 'method', 'wm_seg_method',
+    'apply_method', 'application_mode', 'transform_type', 'registration_fixed',
+    'registration_moving', 'application_fixed', 'registration_fixed_extras',
+    'registration_moving_extras', 'multivariate_metric',
+    'multivariate_weight', 'multivariate_sampling',
+    'supersynth_registration', 'supersynth_input',
+    'supersynth_mode', 'supersynth_device',
+    'supersynth_sharpen_synths', 'supersynth_b0_threshold', 'force',
+    'synthmorph_model', 'synthmorph_register_args',
+    'synthmorph_apply_args', 'synthmorph_transform_ext',
+}) | _ALL_SKULL_STRIP_OPTION_KEYS
+
+
+@dataclass
+class _CoregRun:
+    """Working state of one ``CoregistrationStep.run`` call.
+
+    Fields below ``# set only on some paths`` stay ``None`` unless the branch
+    that produces them ran; later phases test them for ``None``.
+    """
+
+    context: Optional[dict]
+    input_image: Any
+    in_path: Path
+    is_dwi: bool
+    entities: Dict[str, Any]
+    target: Any
+    target_path: Path
+    target_modality: str
+    options: Dict[str, Any]
+    kwargs: Dict[str, Any]
+    new_desc: str = "coreg"
+
+    fs_subjects_dir: Optional[Path] = None
+    fs_subject_id: Optional[str] = None
+    fs_reference_mgz: Optional[Path] = None
+    fs_registration_target: Optional[Path] = None
+
+    output_dir: Optional[Path] = None
+    apply_method: str = "native"
+    application_mode: str = "resample"
+    output_img: Optional[Path] = None
+    output_bvec: Optional[Path] = None
+    output_bval: Optional[Path] = None
+    source_space: str = ""
+    target_space: str = ""
+    output_transform: Optional[Path] = None
+    output_mat: Optional[Path] = None
+    mrtrix_transform: Optional[Path] = None
+    reg_lta: Optional[Path] = None
+
+    moving_for_reg: Optional[Path] = None
+    out_res: Any = "anatomical"
+    registration_target: Any = None
+    application_fixed: Optional[Path] = None
+    registration_moving: Optional[Path] = None
+    registration_fixed: Optional[Path] = None
+    output_grid_ref: Optional[Path] = None
+    mrtrix_native_header_alignment: bool = False
+
+    should_run: bool = True
+    nthreads: int = 1
+    registration_inputs_stripped: bool = False
+    dof: Any = 6
+    cost: str = "normmi"
+    fsl_opts: Dict[str, Any] = field(default_factory=dict)
+
+    # set only on some paths
+    transform_file: Optional[Path] = None
+    ants_native_affine: Optional[Path] = None
+    prefix: Optional[list] = None
+    header_mrtrix_transform: Optional[Path] = None
+    header_world_transform: Optional[np.ndarray] = None
+    output_dat: Optional[Path] = None
+    synthmorph_lta: Optional[Path] = None
+    estimate_mat: Optional[Path] = None
+    itk_transform: Optional[Path] = None
+    mrtrix_rotated_bvecs: Optional[Path] = None
+    rotated_bvecs: Optional[Path] = None
+    chk_img: Any = None
+
+    @property
+    def force(self) -> bool:
+        return self.kwargs.get("force", False)
+
+    def transform_path(self, description: str, extension: str) -> Path:
+        return _registration_path(
+            self.output_dir, self.entities, self.source_space, self.target_space, description, extension
+        )
+
+
+def _infer_coregistration_target(context: dict, target_modality: str):
+    """First T2w (for a T2w target) or T1w image in the context, else the other."""
+    target = None
+    if target_modality == "T2w":
+        t2w = context.get('t2w_files', [])
+        if t2w:
+            target = t2w[0].img
+        elif context.get('t1w_files'):
+            target = context.get('t1w_files')[0].img
+
+    if not target:
+        t1w = context.get('t1w_files', [])
+        if t1w:
+            target = t1w[0].img
+        elif context.get('t2w_files'):
+            target = context.get('t2w_files')[0].img
+    return target
+
+
+def _dwi_gradient_files(input_image, in_path: Path):
+    """b-vector and b-value files for a DWI, falling back to same-stem sidecars."""
+    bvec_in = getattr(input_image, 'bvec', None)
+    bval_in = getattr(input_image, 'bval', None)
+    if not bvec_in or not bval_in:
+        base_path = str(in_path).split(".nii")[0]
+        candidate_bvec = Path(base_path + ".bvec")
+        candidate_bval = Path(base_path + ".bval")
+        if candidate_bvec.exists() and candidate_bval.exists():
+            bvec_in = candidate_bvec
+            bval_in = candidate_bval
+    return bvec_in, bval_in
+
+
+def _strip_nifti_extension(name: str) -> str:
+    for ext in ['.nii.gz', '.nii']:
+        if name.endswith(ext):
+            return name[:-len(ext)]
+    return name
+
+
+def _find_structural_mask_near(target_img_path: Path) -> Optional[Path]:
+    """A brain mask stored beside the target, e.g. sub-01_T1w_mask.nii.gz."""
+    parent = target_img_path.parent
+    t_stem = target_img_path.name.split(".nii")[0]
+    potential_masks = [
+        parent / (t_stem + "_mask.nii.gz"),
+        parent / (t_stem.replace("_T1w", "_desc-brain_mask")),  # sub-01_desc-brain_mask
+        parent / (t_stem.replace("_T1w", "_desc-brain_mask.nii.gz")),
+        parent / (t_stem + ".mask.nii.gz"),
+    ]
+    for pm in potential_masks:
+        if pm.exists():
+            return pm
+    return None
+
+
 class CoregistrationStep(BaseProcessingStep):
     """
     Coregistration step (Moving <-> Fixed).
@@ -929,10 +1082,51 @@ class CoregistrationStep(BaseProcessingStep):
         pass
 
     def run(self, first_arg, output_dir: Path, target: Optional[Path]=None, options: Optional[Dict[str, Any]]=None, target_modality: str = "T1w", **kwargs) -> Any:
-        
-        # Unpack input
+        """Estimate a moving -> fixed transform and apply it to the input image.
+
+        The work runs in phases that share one ``_CoregRun`` state object:
+        resolve inputs, plan output names, prepare estimation images, decide
+        whether outputs are current, register and apply (MRtrix or native
+        backend), rotate b-vectors, build the result, verify it, carry the
+        brain mask along, describe the transforms, and update the context.
+        """
+        s = self._resolve_inputs(first_arg, target, options, target_modality, kwargs)
+        self._resolve_freesurfer_reference(s)
+        self._plan_outputs(s, output_dir)
+        self._prepare_estimation_images(s)
+        self._plan_output_grid(s)
+        s.should_run = self._outputs_need_update(s)
+
+        # Get nthreads from kwargs or config
+        s.nthreads = kwargs.get('nthreads', self.config.n_cpus)
+
+        if s.should_run:
+            self.logger.info(f"Running {self.method} coregistration with {s.nthreads} threads...")
+            self.logger.info(f"Application method: {s.apply_method}")
+            self._prepare_registration_inputs(s)
+            self._resolve_registration_options(s)
+            try:
+                if s.apply_method == 'mrtrix' and s.application_mode != "header":
+                    self._register_and_apply_with_mrtrix(s)
+                else:
+                    self._register_and_apply_natively(s)
+            except Exception as e:
+                 raise ProcessingError(f"Coregistration failed: {e}", step_name="coregistration") from e
+
+            if s.is_dwi:
+                self._rotate_bvecs(s)
+
+        result = self._build_result(s)
+        self._verify_output(s)
+        self._carry_mask(s)
+        self._describe_transforms(s)
+        return self._update_context(s, result)
+
+    # --- Phase: inputs -------------------------------------------------------
+
+    def _resolve_inputs(self, first_arg, target, options, target_modality, kwargs) -> "_CoregRun":
         context, input_image = self.unpack_input(first_arg)
-        
+
         if input_image is None:
              raise ValidationError("No input image provided for coregistration.")
 
@@ -951,21 +1145,7 @@ class CoregistrationStep(BaseProcessingStep):
 
         # Try to infer target from context if not provided
         if not target and context:
-             # Heuristic: look for files matching modality
-             if target_modality == "T2w":
-                  t2w = context.get('t2w_files', [])
-                  if t2w: 
-                       target = t2w[0].img
-                  elif context.get('t1w_files'):
-                       target = context.get('t1w_files')[0].img
-             
-             if not target:
-                  t1w = context.get('t1w_files', [])
-                  if t1w: 
-                       target = t1w[0].img
-                  elif context.get('t2w_files'):
-                       target = context.get('t2w_files')[0].img
-             # Add other lookups here if needed
+             target = _infer_coregistration_target(context, target_modality)
 
         if not target:
              raise ProcessingError("CoregistrationStep requires a target image (reference).")
@@ -976,134 +1156,140 @@ class CoregistrationStep(BaseProcessingStep):
 
         merged_options = dict(self.options)
         merged_options.update(_flatten_registration_options(options))
-        options = merged_options
-        fs_subjects_dir = None
-        fs_subject_id = None
-        fs_reference_mgz = None
-        fs_registration_target = None
-        uses_arbitrary_registration_pair = bool(
-            options.get("registration_moving") and options.get("registration_fixed")
+        return _CoregRun(
+            context=context,
+            input_image=input_image,
+            in_path=in_path,
+            is_dwi=is_dwi,
+            entities=entities,
+            target=target,
+            target_path=target_path,
+            target_modality=target_modality,
+            options=merged_options,
+            kwargs=kwargs,
         )
-        if self.method == "freesurfer" and not uses_arbitrary_registration_pair:
-            fs_subjects_dir, fs_subject_id = _resolve_freesurfer_subject(
-                self.config,
-                context,
-                input_image=input_image,
-                options=options,
-            )
-            if not fs_subjects_dir or not fs_subject_id:
-                raise ProcessingError(
-                    "FreeSurfer coregistration requires a resolvable SUBJECTS_DIR and subject ID. "
-                    "Set dmri.preprocessing.coregistration.options.subjects_dir or run anatomical recon-all first."
-                )
 
-            if fs_subjects_dir and fs_subject_id:
-                fs_subject_dir = fs_subjects_dir / fs_subject_id
-                fs_reference_mgz = _resolve_freesurfer_anatomical_mgz(fs_subject_dir)
-                if fs_reference_mgz is None:
-                    self.logger.warning(
-                        f"FreeSurfer anatomical reference not found under {fs_subject_dir / 'mri'} "
-                        "(checked orig.mgz, native.mgz). Falling back to target image."
-                    )
-                elif fs_reference_mgz.name == "native.mgz":
-                    self.logger.info(
-                        f"FreeSurfer orig.mgz not found for {fs_subject_id}; using recon-all-clinical native.mgz."
-                    )
-                self.logger.info(f"Using FreeSurfer subject for bbregister: {fs_subject_id} (SUBJECTS_DIR={fs_subjects_dir})")
-
-        output_dir = self.get_step_output_dir(output_dir)
-        
-        apply_method = options.get('apply_method', 'native').lower() # 'native' or 'mrtrix'
-        application_mode = str(options.get("application_mode", "resample")).lower()
-        if application_mode not in {"resample", "header"}:
+    def _resolve_freesurfer_reference(self, s: "_CoregRun") -> None:
+        """For bbregister, find the FreeSurfer subject and its anatomical MGZ."""
+        uses_arbitrary_registration_pair = bool(
+            s.options.get("registration_moving") and s.options.get("registration_fixed")
+        )
+        if self.method != "freesurfer" or uses_arbitrary_registration_pair:
+            return
+        s.fs_subjects_dir, s.fs_subject_id = _resolve_freesurfer_subject(
+            self.config,
+            s.context,
+            input_image=s.input_image,
+            options=s.options,
+        )
+        if not s.fs_subjects_dir or not s.fs_subject_id:
             raise ProcessingError(
-                f"Unknown coregistration application_mode={application_mode!r}; "
-                "expected 'resample' or 'header'."
+                "FreeSurfer coregistration requires a resolvable SUBJECTS_DIR and subject ID. "
+                "Set dmri.preprocessing.coregistration.options.subjects_dir or run anatomical recon-all first."
             )
-        
+
+        fs_subject_dir = s.fs_subjects_dir / s.fs_subject_id
+        s.fs_reference_mgz = _resolve_freesurfer_anatomical_mgz(fs_subject_dir)
+        if s.fs_reference_mgz is None:
+            self.logger.warning(
+                f"FreeSurfer anatomical reference not found under {fs_subject_dir / 'mri'} "
+                "(checked orig.mgz, native.mgz). Falling back to target image."
+            )
+        elif s.fs_reference_mgz.name == "native.mgz":
+            self.logger.info(
+                f"FreeSurfer orig.mgz not found for {s.fs_subject_id}; using recon-all-clinical native.mgz."
+            )
+        self.logger.info(f"Using FreeSurfer subject for bbregister: {s.fs_subject_id} (SUBJECTS_DIR={s.fs_subjects_dir})")
+
+    # --- Phase: output names -------------------------------------------------
+
+    def _plan_outputs(self, s: "_CoregRun", output_dir: Path) -> None:
         from ...core.utils import get_nifti_stem
-        input_stem = get_nifti_stem(in_path)
-        
-        new_desc = "coreg"
-        # BIDS name generic approach often appends entities to a base or rebuilds.
-        # "input_image.entities" is usually safer if available.
-        # But if we just want to ensure NO double ext:
-        # build_bids_name handles it if we pass clean entities.
-        # If build_bids_name uses suffix, it appends ".extension" (usually).
-        
-        # Let's trust build_bids_name but ensure previous ".nii" isn't lingering in some entity value?
-        # Usually entities are clean.
-        
-        output_img = output_dir / build_bids_name({**entities, "desc": new_desc})
-        output_bvec = output_img.with_suffix("").with_suffix(".bvec")
-        output_bval = output_img.with_suffix("").with_suffix(".bval")
-        
         from ...io.bids import get_entities_from_path
 
-        target_entities = get_entities_from_path(target_path)
-        source_space = entities.get("space") or entities.get("suffix") or "orig"
-        target_space = target_entities.get("space") or target_entities.get("suffix") or target_modality
+        s.output_dir = self.get_step_output_dir(output_dir)
+        options = s.options
 
-        def transform_path(description, extension):
-            return _registration_path(
-                output_dir, entities, source_space, target_space, description, extension
+        s.apply_method = options.get('apply_method', 'native').lower() # 'native' or 'mrtrix'
+        s.application_mode = str(options.get("application_mode", "resample")).lower()
+        if s.application_mode not in {"resample", "header"}:
+            raise ProcessingError(
+                f"Unknown coregistration application_mode={s.application_mode!r}; "
+                "expected 'resample' or 'header'."
             )
 
-        output_transform = transform_path("coreg", "")
-        output_mat = output_transform.with_suffix(".mat")
-        mrtrix_transform = transform_path("coregMRtrix", ".txt")
-        reg_lta = transform_path("coregFreeSurfer", ".lta")
-        legacy_prefix = output_dir / get_nifti_stem(
-            build_bids_name({**entities, "desc": "coreg", "suffix": "transform"})
+        s.output_img = s.output_dir / build_bids_name({**s.entities, "desc": s.new_desc})
+        s.output_bvec = s.output_img.with_suffix("").with_suffix(".bvec")
+        s.output_bval = s.output_img.with_suffix("").with_suffix(".bval")
+
+        target_entities = get_entities_from_path(s.target_path)
+        s.source_space = s.entities.get("space") or s.entities.get("suffix") or "orig"
+        s.target_space = target_entities.get("space") or target_entities.get("suffix") or s.target_modality
+
+        s.output_transform = s.transform_path("coreg", "")
+        s.output_mat = s.output_transform.with_suffix(".mat")
+        s.mrtrix_transform = s.transform_path("coregMRtrix", ".txt")
+        s.reg_lta = s.transform_path("coregFreeSurfer", ".lta")
+        # Reuse transforms written under pre-BIDS names by earlier versions.
+        legacy_prefix = s.output_dir / get_nifti_stem(
+            build_bids_name({**s.entities, "desc": "coreg", "suffix": "transform"})
         )
-        if output_img.is_file() and not kwargs.get("force", False):
-            if not output_mat.is_file() and legacy_prefix.with_suffix(".mat").is_file():
-                output_transform = legacy_prefix
-                output_mat = legacy_prefix.with_suffix(".mat")
-            if not mrtrix_transform.is_file() and (output_dir / "transform_mrtrix.txt").is_file():
-                mrtrix_transform = output_dir / "transform_mrtrix.txt"
-            if not reg_lta.is_file() and (output_dir / "bbregister.lta").is_file():
-                reg_lta = output_dir / "bbregister.lta"
+        if s.output_img.is_file() and not s.force:
+            if not s.output_mat.is_file() and legacy_prefix.with_suffix(".mat").is_file():
+                s.output_transform = legacy_prefix
+                s.output_mat = legacy_prefix.with_suffix(".mat")
+            if not s.mrtrix_transform.is_file() and (s.output_dir / "transform_mrtrix.txt").is_file():
+                s.mrtrix_transform = s.output_dir / "transform_mrtrix.txt"
+            if not s.reg_lta.is_file() and (s.output_dir / "bbregister.lta").is_file():
+                s.reg_lta = s.output_dir / "bbregister.lta"
 
-        # Determine nthreads
-        nthreads = kwargs.get('nthreads', self.config.n_cpus)
+    # --- Phase: estimation images --------------------------------------------
 
-        if self.method == "freesurfer" and fs_reference_mgz is not None:
-            fs_registration_target = output_dir / f"freesurfer_{fs_reference_mgz.stem}.nii.gz"
-            if not fs_registration_target.exists() or kwargs.get("force", False):
+    def _prepare_estimation_images(self, s: "_CoregRun") -> None:
+        """Pick the moving image used to estimate the transform.
+
+        Runs even when outputs are current: the mask transform may need it.
+        """
+        nthreads = s.kwargs.get('nthreads', self.config.n_cpus)
+
+        if self.method == "freesurfer" and s.fs_reference_mgz is not None:
+            s.fs_registration_target = s.output_dir / f"freesurfer_{s.fs_reference_mgz.stem}.nii.gz"
+            if not s.fs_registration_target.exists() or s.force:
                 self.logger.info(
-                    f"Converting FreeSurfer {fs_reference_mgz.name} to NIfTI for registration reference..."
+                    f"Converting FreeSurfer {s.fs_reference_mgz.name} to NIfTI for registration reference..."
                 )
-                freesurfer.mri_convert(fs_reference_mgz, fs_registration_target)
+                freesurfer.mri_convert(s.fs_reference_mgz, s.fs_registration_target)
 
-        # --- PRE-REGISTRATION: Extract Reference for Calculation/Application ---
-        # We extract this even if should_run is False, as it may be needed for mask transform conversion
-        moving_for_reg = in_path
-        if is_dwi and not options.get("registration_moving"):
-            # Modality-specific reference extraction
-            if target_modality in ["T1w", "T2w"]:
-                self.logger.info(f"Target is {target_modality}: Extracting and averaging non-b0 volumes for coregistration reference...")
-                avg_dwi_path = output_dir / "temp_avg_dwi_ref.nii.gz"
-                if not avg_dwi_path.exists() or kwargs.get('force', False):
-                    mrtrix.dwiextract(input_image, avg_dwi_path, no_bzero=True, nthreads=nthreads, force=True)
-                    mrtrix.mrmath(avg_dwi_path, "mean", avg_dwi_path, axis=3, nthreads=nthreads, force=True)
-                moving_for_reg = avg_dwi_path
-            else:
-                self.logger.info(f"Target is {target_modality}: Extracting and averaging b0 volumes for coregistration reference...")
-                avg_b0_path = output_dir / "temp_avg_b0_ref.nii.gz"
-                if not avg_b0_path.exists() or kwargs.get('force', False):
-                    try:
-                        mrtrix.dwiextract(input_image, avg_b0_path, bzero=True, nthreads=nthreads, force=True)
-                        mrtrix.mrmath(avg_b0_path, "mean", avg_b0_path, axis=3, nthreads=nthreads, force=True)
-                    except Exception as e:
-                        self.logger.warning(f"MRtrix extraction failed: {e}. Falling back to total series mean via fslmaths.")
-                        run_cmd(f"fslmaths {in_path} -Tmean {avg_b0_path}", label="calculate_total_mean_ref")
-                moving_for_reg = avg_b0_path
-        
-        # --- GRID CONSOLIDATION: Resample target if native resolution requested ---
-        options = options or {}
-        out_res = parse_coregistration_resolution(options.get('output_resolution', 'anatomical'))
-        if application_mode == "header":
+        s.moving_for_reg = s.in_path
+        if not s.is_dwi or s.options.get("registration_moving"):
+            return
+        # Modality-specific reference extraction
+        if s.target_modality in ["T1w", "T2w"]:
+            self.logger.info(f"Target is {s.target_modality}: Extracting and averaging non-b0 volumes for coregistration reference...")
+            avg_dwi_path = s.output_dir / "temp_avg_dwi_ref.nii.gz"
+            if not avg_dwi_path.exists() or s.force:
+                mrtrix.dwiextract(s.input_image, avg_dwi_path, no_bzero=True, nthreads=nthreads, force=True)
+                mrtrix.mrmath(avg_dwi_path, "mean", avg_dwi_path, axis=3, nthreads=nthreads, force=True)
+            s.moving_for_reg = avg_dwi_path
+        else:
+            self.logger.info(f"Target is {s.target_modality}: Extracting and averaging b0 volumes for coregistration reference...")
+            avg_b0_path = s.output_dir / "temp_avg_b0_ref.nii.gz"
+            if not avg_b0_path.exists() or s.force:
+                try:
+                    mrtrix.dwiextract(s.input_image, avg_b0_path, bzero=True, nthreads=nthreads, force=True)
+                    mrtrix.mrmath(avg_b0_path, "mean", avg_b0_path, axis=3, nthreads=nthreads, force=True)
+                except Exception as e:
+                    self.logger.warning(f"MRtrix extraction failed: {e}. Falling back to total series mean via fslmaths.")
+                    run_cmd(f"fslmaths {s.in_path} -Tmean {avg_b0_path}", label="calculate_total_mean_ref")
+            s.moving_for_reg = avg_b0_path
+
+    # --- Phase: output grid --------------------------------------------------
+
+    def _plan_output_grid(self, s: "_CoregRun") -> None:
+        """Validate the mode/resolution pair and resolve the estimation pair and output grid."""
+        options = s.options
+        s.out_res = parse_coregistration_resolution(options.get('output_resolution', 'anatomical'))
+        if s.application_mode == "header":
             transform_type = str(options.get("transform_type", "Rigid"))
             if self.method != "ants":
                 raise ProcessingError("Header-only coregistration currently requires method: ants.")
@@ -1112,36 +1298,36 @@ class CoregistrationStep(BaseProcessingStep):
                     "Header-only coregistration requires transform_type: Rigid; "
                     f"got {transform_type!r}."
                 )
-            if out_res not in {"dwi", "native"}:
+            if s.out_res not in {"dwi", "native"}:
                 raise ProcessingError(
                     "Header-only coregistration preserves the DWI grid and therefore "
                     "requires output_resolution: native (or dwi). Use "
                     "application_mode: resample for anatomical-resolution output."
                 )
-        registration_target = fs_registration_target or target
-        application_fixed = Path(options["application_fixed"]) if options.get("application_fixed") else None
-        if application_fixed and not application_fixed.exists():
-            raise ProcessingError(f"Transform application reference not found: {application_fixed}")
-        registration_moving = Path(options["registration_moving"]) if options.get("registration_moving") else None
-        if registration_moving:
-            if not registration_moving.exists():
-                raise ProcessingError(f"Registration moving image not found: {registration_moving}")
-            self.logger.info(f"Using alternate moving image for transform estimation: {registration_moving.name}")
-            moving_for_reg = registration_moving
+        s.registration_target = s.fs_registration_target or s.target
+        s.application_fixed = Path(options["application_fixed"]) if options.get("application_fixed") else None
+        if s.application_fixed and not s.application_fixed.exists():
+            raise ProcessingError(f"Transform application reference not found: {s.application_fixed}")
+        s.registration_moving = Path(options["registration_moving"]) if options.get("registration_moving") else None
+        if s.registration_moving:
+            if not s.registration_moving.exists():
+                raise ProcessingError(f"Registration moving image not found: {s.registration_moving}")
+            self.logger.info(f"Using alternate moving image for transform estimation: {s.registration_moving.name}")
+            s.moving_for_reg = s.registration_moving
 
-        registration_fixed = Path(options["registration_fixed"]) if options.get("registration_fixed") else None
-        if registration_fixed:
-            if not registration_fixed.exists():
-                raise ProcessingError(f"Registration fixed image not found: {registration_fixed}")
-            self.logger.info(f"Using alternate fixed image for transform estimation: {registration_fixed.name}")
-            registration_target = registration_fixed
-            target_path = registration_fixed
-            target = registration_fixed
+        s.registration_fixed = Path(options["registration_fixed"]) if options.get("registration_fixed") else None
+        if s.registration_fixed:
+            if not s.registration_fixed.exists():
+                raise ProcessingError(f"Registration fixed image not found: {s.registration_fixed}")
+            self.logger.info(f"Using alternate fixed image for transform estimation: {s.registration_fixed.name}")
+            s.registration_target = s.registration_fixed
+            s.target_path = s.registration_fixed
+            s.target = s.registration_fixed
 
-        if out_res in {'dwi', 'native'}:
+        if s.out_res in {'dwi', 'native'}:
              self.logger.info(
                  "Native output mode: estimating registration against the original "
-                 f"full-resolution {target_modality}; output-grid handling is deferred "
+                 f"full-resolution {s.target_modality}; output-grid handling is deferred "
                  "until transform application."
              )
 
@@ -1149,16 +1335,16 @@ class CoregistrationStep(BaseProcessingStep):
         # transform. Resampling back to the native grid uses the exact input
         # DWI lattice. MRtrix native application instead retains the voxel
         # array and moves that lattice into anatomical space via its header.
-        output_grid_ref = _coregistration_output_reference(
-            in_path,
-            registration_target,
-            application_fixed,
-            out_res,
+        s.output_grid_ref = _coregistration_output_reference(
+            s.in_path,
+            s.registration_target,
+            s.application_fixed,
+            s.out_res,
         )
-        if isinstance(out_res, float) or out_res == "dwi-spacing":
-            if out_res == "dwi-spacing":
-                source = nib.load(in_path)
-                target_grid = nib.load(output_grid_ref)
+        if isinstance(s.out_res, float) or s.out_res == "dwi-spacing":
+            if s.out_res == "dwi-spacing":
+                source = nib.load(s.in_path)
+                target_grid = nib.load(s.output_grid_ref)
                 axes = nib.orientations.ornt_transform(
                     nib.orientations.io_orientation(source.affine),
                     nib.orientations.io_orientation(target_grid.affine),
@@ -1166,17 +1352,17 @@ class CoregistrationStep(BaseProcessingStep):
                 order = np.argsort(axes[:, 0])
                 spacing = tuple(nib.affines.voxel_sizes(source.affine)[order])
             else:
-                spacing = (out_res,) * 3
-            output_grid_ref = _anatomical_spacing_reference(
-                output_grid_ref, spacing, output_dir / "coreg_sampling_grid.nii.gz"
+                spacing = (s.out_res,) * 3
+            s.output_grid_ref = _anatomical_spacing_reference(
+                s.output_grid_ref, spacing, s.output_dir / "coreg_sampling_grid.nii.gz"
             )
-        mrtrix_native_header_alignment = (
-            apply_method == "mrtrix"
-            and application_mode != "header"
-            and out_res in {"dwi", "native"}
+        s.mrtrix_native_header_alignment = (
+            s.apply_method == "mrtrix"
+            and s.application_mode != "header"
+            and s.out_res in {"dwi", "native"}
         )
-        if out_res in {"dwi", "native"}:
-            if mrtrix_native_header_alignment:
+        if s.out_res in {"dwi", "native"}:
+            if s.mrtrix_native_header_alignment:
                 self.logger.info(
                     "Native MRtrix mode: retaining the DWI voxel array and applying "
                     "the registration through its image header."
@@ -1184,802 +1370,702 @@ class CoregistrationStep(BaseProcessingStep):
             else:
                 self.logger.info(
                     "Native resolution mode: applying the transform on the exact input "
-                    f"DWI grid ({output_grid_ref.name})."
+                    f"DWI grid ({s.output_grid_ref.name})."
                 )
 
-        # Skip main coregistration if output exists and is valid
-        should_run = True
-        if output_img.exists() and not kwargs.get('force', False):
-             # 0. Check Integrity
-             if not check_nifti_integrity(output_img):
-                  self.logger.warning(f"Output file corrupted: {output_img}. Re-running.")
-                  should_run = True
-             elif is_dwi and getattr(input_image, "bvec", None) and input_image.bvec.exists() and not output_bvec.exists():
-                  self.logger.info(f"Coregistered DWI exists but rotated bvec is missing: {output_bvec}. Re-running.")
-                  should_run = True
-             elif is_dwi and getattr(input_image, "bval", None) and input_image.bval.exists() and not output_bval.exists():
-                  self.logger.info(f"Coregistered DWI exists but bval sidecar is missing: {output_bval}. Re-running.")
-                  should_run = True
-             else:
-                 # Check timestamps: if input is newer than output, we MUST re-run
-                 in_mtime = in_path.stat().st_mtime
-                 out_mtime = output_img.stat().st_mtime
-                 
-                 # Check dimensions consistency (especially for Outlier Removal re-runs)
-                 dims_consistent = True
-                 try:
-                     in_shape = nib.load(in_path).shape
-                     out_shape = nib.load(output_img).shape
-                     # For 4D DWI, check 4th dim. For 3D, check all?
-                     # Main issue is num volumes.
-                     if len(in_shape) != len(out_shape):
-                         dims_consistent = False
-                         self.logger.info(f"Dimension mismatch (Rank: {len(in_shape)} vs {len(out_shape)}). Re-running.")
-                     elif len(in_shape) == 4 and len(out_shape) == 4:
-                         if in_shape[3] != out_shape[3]:
-                             dims_consistent = False
-                             self.logger.info(f"Dimension mismatch (In: {in_shape[3]}, Out: {out_shape[3]}). Re-running.")
-                     expected_image = nib.load(str(output_grid_ref))
-                     expected_spatial_shape = expected_image.shape[:3]
-                     if mrtrix_native_header_alignment:
-                         grid_matches = (
-                             mrtrix_transform.exists()
-                             and _mrtrix_header_alignment_matches(
-                                 output_img,
-                                 in_path,
-                                 mrtrix_transform,
-                             )
-                         )
-                     else:
-                         grid_matches = (
-                             out_shape[:3] == expected_spatial_shape
-                             and (
-                                 application_mode == "header"
-                                 or np.allclose(
-                                     nib.load(str(output_img)).affine,
-                                     expected_image.affine,
-                                     rtol=1e-5,
-                                     atol=1e-5,
-                                 )
-                             )
-                         )
-                     if not grid_matches:
-                         dims_consistent = False
-                         self.logger.info(
-                             "Coregistration output geometry mismatch "
-                             f"(output={out_shape[:3]}, expected={expected_spatial_shape}). Re-running."
-                         )
-                 except Exception as e:
-                     # If read fails, assume incompatible/bad output
-                     self.logger.warning(f"Could not check dimensions: {e}. Re-running.")
-                     dims_consistent = False
-    
-                 if not dims_consistent or in_mtime > out_mtime:
-                     if in_mtime > out_mtime:
-                          self.logger.info(f"Input ({in_path.name}) is newer than output. Re-running coregistration.")
-                          self.logger.info(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, Diff={in_mtime-out_mtime:.2f}s")
-                     else:
-                          self.logger.info("Dimension mismatch (or read error). Re-running coregistration.")
-                     should_run = True
-                 else:
-                     self.logger.info(f"Skipping coregistration (output exists and is up-to-date): {output_img}")
-                     self.logger.debug(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, In Shape={in_shape}, Out Shape={out_shape}")
-                     should_run = False
-                 
-        # Get nthreads from kwargs or config
-        nthreads = kwargs.get('nthreads', self.config.n_cpus)
-        
-        mrtrix_rotated_bvecs = None # Track if MRTrix handled bvecs
-        
-        if should_run:
-            self.logger.info(f"Running {self.method} coregistration with {nthreads} threads...")
-            self.logger.info(f"Application method: {apply_method}")
+    # --- Phase: skip check ---------------------------------------------------
 
-            registration_inputs_stripped = False
-            if self.method in {"ants", "fsl", "synthmorph"}:
-                moving_for_reg, registration_target, registration_inputs_stripped = prepare_registration_images(
-                    self.config,
-                    self.logger,
-                    moving_for_reg,
-                    registration_target,
-                    output_dir,
-                    options,
-                    nthreads,
-                    force=kwargs.get("force", False),
+    def _outputs_need_update(self, s: "_CoregRun") -> bool:
+        """Return False only when the existing output is intact and current."""
+        output_img = s.output_img
+        if not output_img.exists() or s.force:
+            return True
+        input_image = s.input_image
+        # 0. Check Integrity
+        if not check_nifti_integrity(output_img):
+             self.logger.warning(f"Output file corrupted: {output_img}. Re-running.")
+             return True
+        if s.is_dwi and getattr(input_image, "bvec", None) and input_image.bvec.exists() and not s.output_bvec.exists():
+             self.logger.info(f"Coregistered DWI exists but rotated bvec is missing: {s.output_bvec}. Re-running.")
+             return True
+        if s.is_dwi and getattr(input_image, "bval", None) and input_image.bval.exists() and not s.output_bval.exists():
+             self.logger.info(f"Coregistered DWI exists but bval sidecar is missing: {s.output_bval}. Re-running.")
+             return True
+
+        # Check timestamps: if input is newer than output, we MUST re-run
+        in_mtime = s.in_path.stat().st_mtime
+        out_mtime = output_img.stat().st_mtime
+
+        # Check dimensions consistency (especially for Outlier Removal re-runs)
+        dims_consistent = True
+        try:
+            in_shape = nib.load(s.in_path).shape
+            out_shape = nib.load(output_img).shape
+            # For 4D DWI, check 4th dim. For 3D, check all?
+            # Main issue is num volumes.
+            if len(in_shape) != len(out_shape):
+                dims_consistent = False
+                self.logger.info(f"Dimension mismatch (Rank: {len(in_shape)} vs {len(out_shape)}). Re-running.")
+            elif len(in_shape) == 4 and len(out_shape) == 4:
+                if in_shape[3] != out_shape[3]:
+                    dims_consistent = False
+                    self.logger.info(f"Dimension mismatch (In: {in_shape[3]}, Out: {out_shape[3]}). Re-running.")
+            expected_image = nib.load(str(s.output_grid_ref))
+            expected_spatial_shape = expected_image.shape[:3]
+            if s.mrtrix_native_header_alignment:
+                grid_matches = (
+                    s.mrtrix_transform.exists()
+                    and _mrtrix_header_alignment_matches(
+                        output_img,
+                        s.in_path,
+                        s.mrtrix_transform,
+                    )
                 )
-                fixed_extras = options.get("registration_fixed_extras") or []
-                moving_extras = options.get("registration_moving_extras") or []
-                if fixed_extras or moving_extras:
-                    prepared_fixed_extras, prepared_moving_extras = (
-                        prepare_multivariate_registration_images(
-                            self.config,
-                            self.logger,
-                            [Path(path) for path in fixed_extras],
-                            [Path(path) for path in moving_extras],
-                            output_dir,
-                            options,
-                            nthreads,
-                            force=kwargs.get("force", False),
+            else:
+                grid_matches = (
+                    out_shape[:3] == expected_spatial_shape
+                    and (
+                        s.application_mode == "header"
+                        or np.allclose(
+                            nib.load(str(output_img)).affine,
+                            expected_image.affine,
+                            rtol=1e-5,
+                            atol=1e-5,
                         )
                     )
-                    options["registration_fixed_extras"] = prepared_fixed_extras
-                    options["registration_moving_extras"] = prepared_moving_extras
-            if self.method == "fsl":
-                moving_for_reg = _ensure_fsl_registration_nifti(
-                    moving_for_reg,
-                    output_dir,
-                    "moving",
-                    self.logger,
-                    force=kwargs.get("force", False),
                 )
-                registration_target = _ensure_fsl_registration_nifti(
-                    registration_target,
-                    output_dir,
-                    "fixed",
-                    self.logger,
-                    force=kwargs.get("force", False),
+            if not grid_matches:
+                dims_consistent = False
+                self.logger.info(
+                    "Coregistration output geometry mismatch "
+                    f"(output={out_shape[:3]}, expected={expected_spatial_shape}). Re-running."
                 )
+        except Exception as e:
+            # If read fails, assume incompatible/bad output
+            self.logger.warning(f"Could not check dimensions: {e}. Re-running.")
+            dims_consistent = False
 
-            # --- Registration Options Processing ---
-            dof = options.get("dof", 6)
-            cost = options.get("cost", "normmi")
-            
-            # Known args to exclude from extra_opts
-            known_args = [
-                'dof', 'cost', 'extra_args', 'output_resolution', 'interpolation',
-                'enabled', 'reference_image', 'method', 'wm_seg_method',
-                'apply_method', 'application_mode', 'transform_type', 'registration_fixed',
-                'registration_moving', 'application_fixed', 'registration_fixed_extras',
-                'registration_moving_extras', 'multivariate_metric',
-                'multivariate_weight', 'multivariate_sampling',
-                'supersynth_registration', 'supersynth_input',
-                'supersynth_mode', 'supersynth_device',
-                'supersynth_sharpen_synths', 'supersynth_b0_threshold', 'force',
-                'synthmorph_model', 'synthmorph_register_args',
-                'synthmorph_apply_args', 'synthmorph_transform_ext',
-            ] + list(_ALL_SKULL_STRIP_OPTION_KEYS)
-            fsl_opts = {k: v for k, v in options.items() if k not in known_args}
+        if not dims_consistent or in_mtime > out_mtime:
+            if in_mtime > out_mtime:
+                 self.logger.info(f"Input ({s.in_path.name}) is newer than output. Re-running coregistration.")
+                 self.logger.info(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, Diff={in_mtime-out_mtime:.2f}s")
+            else:
+                 self.logger.info("Dimension mismatch (or read error). Re-running coregistration.")
+            return True
+        self.logger.info(f"Skipping coregistration (output exists and is up-to-date): {output_img}")
+        self.logger.debug(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, In Shape={in_shape}, Out Shape={out_shape}")
+        return False
 
-            # Setup BBR if requested
-            if cost == 'bbr':
-                try:
-                    from ..anat.segmentation import generate_wm_segmentation
-                    use_gpu = getattr(self.config, 'use_gpu', False)
-                    wm_seg = generate_wm_segmentation(
-                        target, 
-                        output_dir, 
-                        method=options.get('wm_seg_method', 'fast'), 
-                        nthreads=nthreads,
-                        gpu=use_gpu
+    # --- Phase: registration inputs and options ------------------------------
+
+    def _prepare_registration_inputs(self, s: "_CoregRun") -> None:
+        """Optional skull stripping, multivariate channels, and FSL-readable copies."""
+        options = s.options
+        if self.method in {"ants", "fsl", "synthmorph"}:
+            s.moving_for_reg, s.registration_target, s.registration_inputs_stripped = prepare_registration_images(
+                self.config,
+                self.logger,
+                s.moving_for_reg,
+                s.registration_target,
+                s.output_dir,
+                options,
+                s.nthreads,
+                force=s.force,
+            )
+            fixed_extras = options.get("registration_fixed_extras") or []
+            moving_extras = options.get("registration_moving_extras") or []
+            if fixed_extras or moving_extras:
+                prepared_fixed_extras, prepared_moving_extras = (
+                    prepare_multivariate_registration_images(
+                        self.config,
+                        self.logger,
+                        [Path(path) for path in fixed_extras],
+                        [Path(path) for path in moving_extras],
+                        s.output_dir,
+                        options,
+                        s.nthreads,
+                        force=s.force,
                     )
-                    fsl_opts['wmseg'] = wm_seg
-                except Exception as e:
-                    self.logger.warning(f"BBR setup failed: {e}. Falling back to default cost function.")
-                    cost = "normmi"
+                )
+                options["registration_fixed_extras"] = prepared_fixed_extras
+                options["registration_moving_extras"] = prepared_moving_extras
+        if self.method == "fsl":
+            s.moving_for_reg = _ensure_fsl_registration_nifti(
+                s.moving_for_reg,
+                s.output_dir,
+                "moving",
+                self.logger,
+                force=s.force,
+            )
+            s.registration_target = _ensure_fsl_registration_nifti(
+                s.registration_target,
+                s.output_dir,
+                "fixed",
+                self.logger,
+                force=s.force,
+            )
 
+    def _resolve_registration_options(self, s: "_CoregRun") -> None:
+        """dof, cost (with optional BBR white-matter segmentation) and backend pass-through options."""
+        options = s.options
+        s.dof = options.get("dof", 6)
+        s.cost = options.get("cost", "normmi")
+        s.fsl_opts = {k: v for k, v in options.items() if k not in _COREG_KNOWN_OPTION_KEYS}
+
+        # Setup BBR if requested
+        if s.cost == 'bbr':
             try:
-                # --- Logic Branch: Application Method ---
-                if apply_method == 'mrtrix' and application_mode != "header":
-                    # MRTrix-based Coregistration (handles 4D and gradients correctly)
-                    res_val = out_res
-                    self.logger.info(f"Executing Coregistration via MRtrix (Resolution: {res_val})...")
-                    
-                    # 1. Calculate Registration
-                    transform_file = None
-                    transform_type = 'flirt' 
-                    
-                    transform_ref_image = registration_target
-                    transform_input_image = moving_for_reg
-
-                    if self.method == 'freesurfer':
-                         transform_file = output_mat
-                         if registration_moving and registration_fixed:
-                             freesurfer.mri_coreg(
-                                 moving_file=moving_for_reg,
-                                 reference_file=registration_target,
-                                 out_lta=reg_lta,
-                                 dof=int(dof),
-                                 nthreads=nthreads,
-                                 force=bool(kwargs.get("force", False)),
-                             )
-                             freesurfer.lta_to_fsl(
-                                 reg_lta,
-                                 transform_file,
-                                 src=moving_for_reg,
-                                 trg=registration_target,
-                                 force=bool(kwargs.get("force", False)),
-                             )
-                         else:
-                             if not fs_subjects_dir or not fs_subject_id:
-                                 raise ProcessingError(
-                                     "Unable to resolve FreeSurfer subject directory for bbregister."
-                                 )
-                             fs_subject_dir = fs_subjects_dir / fs_subject_id
-                             if not _ensure_freesurfer_orig_mgz(fs_subject_dir, self.logger):
-                                 raise ProcessingError(
-                                     f"FreeSurfer bbregister requires {fs_subject_dir / 'mri' / 'orig.mgz'} "
-                                     "or recon-all-clinical native.mgz."
-                                 )
-
-                             fs_contrast = _bbregister_contrast(
-                                 options,
-                                 is_dwi=is_dwi,
-                                 target_modality=target_modality,
-                             )
-
-                             freesurfer.bbregister(
-                                 in_file=moving_for_reg,
-                                 target_file=fs_subject_id,
-                                 out_reg_file=reg_lta,
-                                 contrast_type=fs_contrast,
-                                 fsl_mat_out=transform_file,
-                                 subjects_dir=fs_subjects_dir
-                             )
-
-                             if not transform_file.exists():
-                                  raise ProcessingError(
-                                       f"FreeSurfer bbregister did not produce FSL matrix transform: {transform_file}"
-                                  )
-                         
-                    elif self.method == 'ants':
-                         out_prefix = transform_path("coregAnts", "")
-                         transform_file = Path(str(out_prefix) + "0GenericAffine.mat")
-                         
-                         ants.registration(
-                             fixed_file=registration_target,
-                             moving_file=moving_for_reg,
-                             out_prefix=out_prefix,
-                             transform_type='Rigid',
-                             nthreads=nthreads
-                         )
-                         
-                         if not transform_file.exists():
-                              transform_file = Path(str(out_prefix) + "0GenericAffine.mat")
-                         
-                         if not transform_file.exists():
-                              raise ProcessingError(f"ANTs registration failed to produce transform: {transform_file}")
-                         ants_native_affine = transform_file
-                           
-                         # Convert ANTs -> FSL for consistency
-                         fsl_mat = transform_path("coregFSL", ".mat")
-                         c3d.ants2fsl(registration_target, moving_for_reg, transform_file, fsl_mat)
-                         transform_file = fsl_mat
-
-                    elif self.method == 'synthmorph':
-                         model = _synthmorph_coregistration_model(options)
-                         synthmorph_lta = output_transform.with_suffix(".lta")
-                         freesurfer.mri_synthmorph_register(
-                             moving=moving_for_reg,
-                             target=registration_target,
-                             transform_out=synthmorph_lta,
-                             model=model,
-                             extra_args=str(options.get("synthmorph_register_args", "") or ""),
-                             overwrite=bool(kwargs.get("force", False)),
-                         )
-                         if not synthmorph_lta.exists():
-                              raise ProcessingError(
-                                  "SynthMorph registration did not create its linear LTA transform: "
-                                  f"{synthmorph_lta}"
-                              )
-                         transform_file = output_mat
-                         freesurfer.lta_to_fsl(
-                             synthmorph_lta,
-                             transform_file,
-                             src=in_path,
-                             trg=output_grid_ref,
-                             force=bool(kwargs.get("force", False)),
-                         )
-                         transform_ref_image = output_grid_ref
-                         transform_input_image = in_path
-                         
-                    else:
-                         transform_file = output_mat
-                         temp_reg_out = output_dir / "temp_flirt_calc.nii.gz"
-                         fsl.flirt(
-                             in_file=moving_for_reg,
-                             ref_file=registration_target,
-                             out_file=temp_reg_out,
-                             omat=transform_file,
-                             dof=dof,
-                             cost=cost,
-                             extra_opts=fsl_opts
-                         )
-                         if temp_reg_out.exists(): temp_reg_out.unlink()
-
-                    # 2. Apply via MRtrix
-                    temp_mif_in = output_dir / "temp_input.mif"
-                    
-                    # Ensure Gradients are embedded in the MIF
-                    conv_kwargs = {'in_file': in_path, 'out_file': temp_mif_in, 'nthreads': nthreads, 'force': True}
-                    if is_dwi:
-                         bvec_in = getattr(input_image, 'bvec', None)
-                         bval_in = getattr(input_image, 'bval', None)
-                         
-                         if not bvec_in or not bval_in:
-                             # Try sidecars based on filename
-                             candidate_bvec = in_path.with_suffix("").with_suffix(".bvec")
-                             # Reliable way:
-                             base_path = str(in_path).split(".nii")[0]
-                             candidate_bvec = Path(base_path + ".bvec")
-                             candidate_bval = Path(base_path + ".bval")
-
-                             if candidate_bvec.exists() and candidate_bval.exists():
-                                 bvec_in = candidate_bvec
-                                 bval_in = candidate_bval
-                         
-                         if bvec_in and bval_in:
-                             conv_kwargs['in_bvec'] = bvec_in
-                             conv_kwargs['in_bval'] = bval_in
-                             
-                    mrtrix.mrconvert(**conv_kwargs)
-                    
-                    mrtrix_transform = output_dir / "transform_mrtrix.txt"
-                    mrtrix.transformconvert(
-                        in_transform=transform_file,
-                        out_mrtrix_transform=mrtrix_transform,
-                        operation="flirt_import",
-                        ref_image=transform_ref_image,
-                        in_image=transform_input_image,
-                        force=True
-                    )
-                    
-                    # Apply transform with STRIDES logic
-                    temp_mif_out = output_dir / "temp_output.mif"
-                    mrtrix_interp = options.get("interpolation", "linear").lower()
-                    # Map standard interp names to mrtrix
-                    if mrtrix_interp == 'linear': mrtrix_interp = 'linear'
-                    elif mrtrix_interp == 'nearest': mrtrix_interp = 'nearest'
-                    elif mrtrix_interp == 'sinc': mrtrix_interp = 'sinc'
-                    elif mrtrix_interp == 'cubic': mrtrix_interp = 'cubic'
-
-                    mt_kwargs = {
-                        'in_file': temp_mif_in,
-                        'out_file': temp_mif_out,
-                        'linear_transform': mrtrix_transform,
-                        'interp': mrtrix_interp,
-                        'nthreads': nthreads,
-                        'force': True
-                    }
-                    
-                    # Without -template MRtrix retains the voxel array and composes
-                    # the linear transform into the header. Anatomical output still
-                    # uses -template and is resliced onto the requested target grid.
-                    mt_kwargs.update(
-                        _mrtrix_coregistration_grid_options(output_grid_ref, out_res)
-                    )
-
-                    mrtrix.mrtransform(**mt_kwargs)
-                    
-                    # Export to NIfTI
-                    out_bvec = output_bvec
-                    out_bval = output_bval
-                    
-                    mrtrix.mrconvert(
-                        in_file=temp_mif_out,
-                        out_file=output_img,
-                        export_grad_fsl=(out_bvec, out_bval),
-                        nthreads=nthreads,
-                        force=True
-                    )
-                    
-                    if temp_mif_in.exists(): temp_mif_in.unlink()
-                    if temp_mif_out.exists(): temp_mif_out.unlink()
-                    
-                    mrtrix_rotated_bvecs = out_bvec
-
-                else:
-                    # --- STANDARD LOGIC ---
-                    if self.method == 'ants':
-                        transform_type = options.get("transform_type", "Rigid")
-                        warped, prefix = ants.registration(
-                            fixed_file=registration_target, 
-                            moving_file=moving_for_reg, 
-                            out_prefix=output_transform, 
-                            transform_type=transform_type,
-                            nthreads=nthreads,
-                            multivariate_extras=_build_multivariate_extras(options),
-                            **{k:v for k,v in options.items() if k not in known_args}
-                        )
-    
-                        if is_dwi or registration_moving or registration_inputs_stripped:
-                             if application_mode == "header":
-                                 affine_transforms = [Path(t) for t in prefix if str(t).endswith(".mat")]
-                                 if len(affine_transforms) != 1:
-                                     raise ProcessingError(
-                                         "Header-only coregistration expected exactly one rigid affine transform, "
-                                         f"got: {prefix}"
-                                     )
-                                 # Delegate ITK convention conversion and header
-                                 # composition to MRtrix. With -linear and no
-                                 # -template, mrtransform changes the image header
-                                 # transform without reslicing voxel data.
-                                 header_mrtrix_transform = transform_path("coregHeaderMRtrix", ".txt")
-                                 header_world_transform = _apply_mrtrix_header_transform(
-                                     in_path,
-                                     output_img,
-                                     affine_transforms[0],
-                                     header_mrtrix_transform,
-                                     nthreads,
-                                 )
-                             else:
-                                 apply_kwargs = {
-                                     "fixed_file": output_grid_ref,
-                                     "moving_file": in_path,
-                                     "out_file": output_img,
-                                     "transforms": prefix,
-                                     "interpolator": options.get("interpolation", "linear"),
-                                     "nthreads": nthreads,
-                                 }
-                                 if is_dwi:
-                                     apply_kwargs["imagetype"] = 3
-                                 ants.apply_transforms(**apply_kwargs)
-                        elif warped and Path(warped).exists():
-                             shutil.copy(warped, output_img)
-
-                    elif self.method == 'fsl':
-                        output_mat = output_transform.with_suffix(".mat")
-                        estimate_mat = output_mat
-                        flirt_out = output_img
-                        if registration_moving:
-                            estimate_mat = transform_path("coregSyntheticFSL", ".mat")
-                            flirt_out = output_dir / f"{output_transform.name}_synthetic.nii.gz"
-                        if registration_inputs_stripped and not is_dwi:
-                            flirt_out = output_dir / "temp_flirt_calc.nii.gz"
-                        
-                        # Ensure we clean up before running to force execution
-                        if output_img.exists(): output_img.unlink()
-                        if output_mat.exists(): output_mat.unlink()
-                        if estimate_mat != output_mat and estimate_mat.exists():
-                            estimate_mat.unlink()
-                        
-                        self.logger.info(f"DEBUG: Calling fsl.flirt with in={moving_for_reg}, ref={target}, out={output_img}, cost={cost}, dof={dof}")
-                        fsl.flirt(
-                            in_file=moving_for_reg, 
-                            ref_file=registration_target, 
-                            out_file=flirt_out, 
-                            omat=estimate_mat,
-                            dof=dof, 
-                            cost=cost, 
-                            extra_opts=fsl_opts
-                        )
-                        
-                        if is_dwi:
-                            apply_ref = output_grid_ref
-                            if estimate_mat != output_mat:
-                                itk_transform = transform_path("coregSyntheticITK", ".txt")
-                                c3d.fsl2ants(
-                                    registration_target,
-                                    moving_for_reg,
-                                    estimate_mat,
-                                    itk_transform,
-                                )
-                                c3d.ants2fsl(
-                                    apply_ref,
-                                    in_path,
-                                    itk_transform,
-                                    output_mat,
-                                )
-                            self.logger.info(f"Applying 4D transform to full DWI series using FSL (interp={options.get('interpolation', 'trilinear')})...")
-                            fsl.apply_xfm_4d(
-                                in_file=in_path, 
-                                ref_file=apply_ref,
-                                out_file=output_img, 
-                                mat=output_mat,
-                                interp=options.get("interpolation", "trilinear")
-                            )
-                        elif registration_moving:
-                            apply_ref = output_grid_ref
-                            itk_transform = (
-                                output_dir
-                                / f"{output_transform.name}_synthetic_itk.txt"
-                            )
-                            c3d.fsl2ants(
-                                registration_target,
-                                moving_for_reg,
-                                estimate_mat,
-                                itk_transform,
-                            )
-                            c3d.ants2fsl(
-                                apply_ref,
-                                in_path,
-                                itk_transform,
-                                output_mat,
-                            )
-                            fsl.flirt(
-                                in_file=in_path,
-                                ref_file=apply_ref,
-                                out_file=output_img,
-                                extra_args=(
-                                    f"-applyxfm -init {output_mat} -interp "
-                                    f"{options.get('interpolation', 'trilinear')}"
-                                ),
-                            )
-                        elif registration_inputs_stripped:
-                            fsl.flirt(
-                                in_file=in_path,
-                                ref_file=output_grid_ref,
-                                out_file=output_img,
-                                extra_args=f"-applyxfm -init {output_mat} -interp {options.get('interpolation', 'trilinear')}",
-                            )
-                    
-                    elif self.method == 'freesurfer':
-                        output_dat = output_transform.with_suffix(".dat")
-                        if registration_moving and registration_fixed:
-                            freesurfer.mri_coreg(
-                                moving_file=moving_for_reg,
-                                reference_file=registration_target,
-                                out_lta=reg_lta,
-                                dof=int(dof),
-                                nthreads=nthreads,
-                                force=bool(kwargs.get("force", False)),
-                            )
-                            apply_ref = output_grid_ref
-                            freesurfer.lta_to_fsl(
-                                reg_lta,
-                                output_mat,
-                                src=in_path,
-                                trg=apply_ref,
-                                force=bool(kwargs.get("force", False)),
-                            )
-                        else:
-                            fs_contrast = _bbregister_contrast(
-                                options,
-                                is_dwi=is_dwi,
-                                target_modality=target_modality,
-                            )
-                            if not fs_subjects_dir or not fs_subject_id:
-                                raise ProcessingError(
-                                    "Unable to resolve FreeSurfer subject directory for bbregister."
-                                )
-                            freesurfer.bbregister(
-                                in_file=moving_for_reg,
-                                target_file=fs_subject_id,
-                                out_reg_file=output_dat,
-                                contrast_type=fs_contrast,
-                                fsl_mat_out=output_mat,
-                                subjects_dir=fs_subjects_dir,
-                            )
-                        if is_dwi:
-                            apply_ref = output_grid_ref
-                            fsl.apply_xfm_4d(
-                                in_file=in_path,
-                                ref_file=apply_ref,
-                                out_file=output_img,
-                                mat=output_mat,
-                                interp=options.get("interpolation", "trilinear")
-                            )
-                        else:
-                            fsl.flirt(
-                                in_file=in_path,
-                                ref_file=output_grid_ref,
-                                out_file=output_img,
-                                extra_args=f"-applyxfm -init {output_mat} -interp {options.get('interpolation', 'trilinear')}",
-                            )
-
-                    elif self.method == 'synthmorph':
-                        model = _synthmorph_coregistration_model(options)
-                        synthmorph_lta = output_transform.with_suffix(".lta")
-                        freesurfer.mri_synthmorph_register(
-                            moving=moving_for_reg,
-                            target=registration_target,
-                            transform_out=synthmorph_lta,
-                            model=model,
-                            extra_args=str(options.get("synthmorph_register_args", "") or ""),
-                            overwrite=bool(kwargs.get("force", False)),
-                        )
-                        if not synthmorph_lta.exists():
-                            raise ProcessingError(
-                                "SynthMorph registration did not create its linear LTA transform: "
-                                f"{synthmorph_lta}"
-                            )
-                        apply_ref = output_grid_ref
-                        freesurfer.lta_to_fsl(
-                            synthmorph_lta,
-                            output_mat,
-                            src=in_path,
-                            trg=apply_ref,
-                            force=bool(kwargs.get("force", False)),
-                        )
-                        if is_dwi:
-                            fsl.apply_xfm_4d(
-                                in_file=in_path,
-                                ref_file=apply_ref,
-                                out_file=output_img,
-                                mat=output_mat,
-                                interp=options.get("interpolation", "trilinear"),
-                            )
-                        else:
-                            fsl.flirt(
-                                in_file=in_path,
-                                ref_file=apply_ref,
-                                out_file=output_img,
-                                extra_args=(
-                                    f"-applyxfm -init {output_mat} -interp "
-                                    f"{options.get('interpolation', 'trilinear')}"
-                                ),
-                            )
-
-                    else:
-                         raise ValueError(f"Unknown coregistration method: {self.method}")
-
+                from ..anat.segmentation import generate_wm_segmentation
+                use_gpu = getattr(self.config, 'use_gpu', False)
+                wm_seg = generate_wm_segmentation(
+                    s.target,
+                    s.output_dir,
+                    method=options.get('wm_seg_method', 'fast'),
+                    nthreads=s.nthreads,
+                    gpu=use_gpu
+                )
+                s.fsl_opts['wmseg'] = wm_seg
             except Exception as e:
-                 raise ProcessingError(f"Coregistration failed: {e}", step_name="coregistration") from e
+                self.logger.warning(f"BBR setup failed: {e}. Falling back to default cost function.")
+                s.cost = "normmi"
 
-            # --- Rotation Logic ---
-            if is_dwi:
-                 rotated_bvecs = input_image.bvec
-                 
-                 if application_mode == "header":
-                     self.logger.info(
-                         "Header-only coregistration leaves voxel data and image-space b-vectors unchanged."
-                     )
-                     if input_image.bvec and Path(input_image.bvec).exists():
-                         preserved_bvecs = _preserve_header_only_bvec(
-                             Path(input_image.bvec),
-                             output_dir,
-                             entities,
-                             new_desc,
-                         )
-                         rotated_bvecs = preserved_bvecs
-                 elif apply_method == 'mrtrix' and mrtrix_rotated_bvecs:
-                     self.logger.info("Using b-vectors rotated by MRTrix.")
-                     rotated_bvecs = mrtrix_rotated_bvecs
-                 else:
-                     if self.method == 'fsl':
-                         mat_file = output_transform.with_suffix(".mat")
-                         if hasattr(input_image, 'bvec') and input_image.bvec and mat_file.exists():
-                             new_bvec_path = output_dir / build_bids_name({**entities, "desc": new_desc}, suffix="bvec", extension=".bvec")
-                             try:
-                                 fsl.rotate_bvecs(input_image.bvec, mat_file, new_bvec_path)
-                                 rotated_bvecs = new_bvec_path
-                             except Exception as e:
-                                 raise ProcessingError(f"FSL b-vector rotation failed: {e}") from e
+    # --- Phase: register and apply via MRtrix --------------------------------
 
-                     elif self.method == 'freesurfer':
-                         mat_file = output_transform.with_suffix(".mat")
-                         if c3d.is_valid_fsl_affine(mat_file) and hasattr(input_image, 'bvec') and input_image.bvec and input_image.bvec.exists():
-                             new_bvec_path = output_dir / build_bids_name({**entities, "desc": new_desc}, suffix="bvec", extension=".bvec")
-                             try:
-                                 fsl.rotate_bvecs(input_image.bvec, mat_file, new_bvec_path)
-                                 rotated_bvecs = new_bvec_path
-                             except Exception as e:
-                                 raise ProcessingError(f"FreeSurfer b-vector rotation failed: {e}") from e
+    def _register_and_apply_with_mrtrix(self, s: "_CoregRun") -> None:
+        """Estimate an FSL-format transform, then apply it with MRtrix (4D and gradients)."""
+        self.logger.info(f"Executing Coregistration via MRtrix (Resolution: {s.out_res})...")
 
-                     elif self.method == 'synthmorph':
-                         mat_file = output_transform.with_suffix(".mat")
-                         if c3d.is_valid_fsl_affine(mat_file) and hasattr(input_image, 'bvec') and input_image.bvec and input_image.bvec.exists():
-                             new_bvec_path = output_dir / build_bids_name({**entities, "desc": new_desc}, suffix="bvec", extension=".bvec")
-                             try:
-                                 fsl.rotate_bvecs(input_image.bvec, mat_file, new_bvec_path)
-                                 rotated_bvecs = new_bvec_path
-                             except Exception as e:
-                                 raise ProcessingError(f"SynthMorph b-vector rotation failed: {e}") from e
-                     
-                     elif self.method == 'ants':
-                         # Search for ANTs affine if consistent
-                         ants_affine = None
-                         transform_list = locals().get('prefix', [])
-                         for t in transform_list:
-                             if str(t).endswith(".mat"):
-                                 ants_affine = Path(t)
-                                 break
-                         
-                         if not ants_affine:
-                               potential_mat = Path(str(output_transform) + "0GenericAffine.mat")
-                               if potential_mat.exists():
-                                    ants_affine = potential_mat
-                         
-                         if ants_affine and ants_affine.exists():
-                             fsl_mat = transform_path("coregFSL", ".mat")
-                             try:
-                                 ref_moving = locals().get('moving_for_reg')
-                                 if not ref_moving: ref_moving = output_dir / "temp_b0_ref.nii.gz" if is_dwi else in_path
-                                 
-                                 if ref_moving.exists():
-                                     if not c3d.is_valid_fsl_affine(fsl_mat):
-                                         rotation_ref = output_grid_ref
-                                         rotation_src = ref_moving
-                                         if is_dwi:
-                                             rotation_src = in_path
-                                         c3d.ants2fsl(
-                                             rotation_ref,
-                                             rotation_src,
-                                             ants_affine,
-                                             fsl_mat,
-                                         )
-                                     
-                                     if c3d.is_valid_fsl_affine(fsl_mat) and hasattr(input_image, 'bvec') and input_image.bvec and input_image.bvec.exists():
-                                         new_bvec_path = output_dir / build_bids_name({**entities, "desc": new_desc}, suffix="bvec", extension=".bvec")
-                                         fsl.rotate_bvecs(input_image.bvec, fsl_mat, new_bvec_path)
-                                         rotated_bvecs = new_bvec_path
+        # 1. Calculate Registration
+        estimators = {
+            "freesurfer": self._estimate_fsl_matrix_freesurfer,
+            "ants": self._estimate_fsl_matrix_ants,
+            "synthmorph": self._estimate_fsl_matrix_synthmorph,
+        }
+        estimate = estimators.get(self.method, self._estimate_fsl_matrix_flirt)
+        transform_ref_image, transform_input_image = estimate(s)
 
-                             except Exception as e:
-                                 raise ProcessingError(f"ANTs b-vector rotation failed: {e}") from e
+        # 2. Apply via MRtrix
+        output_dir, nthreads = s.output_dir, s.nthreads
+        temp_mif_in = output_dir / "temp_input.mif"
 
-        # --- Result Construction ---
-        if is_dwi:
-             final_bvec = locals().get('rotated_bvecs')
-             if not final_bvec:
-                 base_name = output_img.name
-                 for ext in ['.nii.gz', '.nii']:
-                     if base_name.endswith(ext):
-                         base_name = base_name[:-len(ext)]
-                         break
-                 bvec_cand = output_dir / (base_name + ".bvec")
-                 if bvec_cand.exists(): final_bvec = bvec_cand
-                 elif input_image.bvec and input_image.bvec.exists():
-                      shutil.copy(input_image.bvec, bvec_cand)
-                      final_bvec = bvec_cand
-             
-             final_bval = None
-             if input_image.bval and input_image.bval.exists():
-                 base_name = output_img.name
-                 for ext in ['.nii.gz', '.nii']:
-                     if base_name.endswith(ext):
-                         base_name = base_name[:-len(ext)]
-                         break
-                 bval_path = output_dir / (base_name + ".bval")
-                 if not bval_path.exists(): shutil.copy(input_image.bval, bval_path)
-                 final_bval = bval_path
+        # Ensure Gradients are embedded in the MIF
+        conv_kwargs = {'in_file': s.in_path, 'out_file': temp_mif_in, 'nthreads': nthreads, 'force': True}
+        if s.is_dwi:
+            bvec_in, bval_in = _dwi_gradient_files(s.input_image, s.in_path)
+            if bvec_in and bval_in:
+                conv_kwargs['in_bvec'] = bvec_in
+                conv_kwargs['in_bval'] = bval_in
 
-             final_Delta = None
-             if getattr(input_image, "Delta", None) and input_image.Delta.exists():
-                 base_name = output_img.name
-                 for ext in ['.nii.gz', '.nii']:
-                     if base_name.endswith(ext):
-                         base_name = base_name[:-len(ext)]
-                         break
-                 Delta_path = output_dir / (base_name + ".bigdelta")
-                 if not Delta_path.exists(): shutil.copy(input_image.Delta, Delta_path)
-                 final_Delta = Delta_path
+        mrtrix.mrconvert(**conv_kwargs)
 
-             final_delta = None
-             if getattr(input_image, "delta", None) and input_image.delta.exists():
-                 base_name = output_img.name
-                 for ext in ['.nii.gz', '.nii']:
-                     if base_name.endswith(ext):
-                         base_name = base_name[:-len(ext)]
-                         break
-                 delta_path = output_dir / (base_name + ".delta")
-                 if not delta_path.exists(): shutil.copy(input_image.delta, delta_path)
-                 final_delta = delta_path
-             
-             final_json = None
-             if input_image.json and input_image.json.exists():
-                 base_name = output_img.name
-                 for ext in ['.nii.gz', '.nii']:
-                     if base_name.endswith(ext):
-                         base_name = base_name[:-len(ext)]
-                         break
-                 json_path = output_dir / (base_name + ".json")
-                 final_json = copy_json_with_metadata(input_image.json, json_path)
+        s.mrtrix_transform = output_dir / "transform_mrtrix.txt"
+        mrtrix.transformconvert(
+            in_transform=s.transform_file,
+            out_mrtrix_transform=s.mrtrix_transform,
+            operation="flirt_import",
+            ref_image=transform_ref_image,
+            in_image=transform_input_image,
+            force=True
+        )
 
-             result = DWIFile(
-                 img=output_img,
-                 bvec=final_bvec,
-                 bval=final_bval,
-                 Delta=final_Delta,
-                 delta=final_delta,
-                 entities=entities,
-                 json=final_json,
-             )
+        # Apply transform with STRIDES logic
+        temp_mif_out = output_dir / "temp_output.mif"
+        mt_kwargs = {
+            'in_file': temp_mif_in,
+            'out_file': temp_mif_out,
+            'linear_transform': s.mrtrix_transform,
+            'interp': s.options.get("interpolation", "linear").lower(),
+            'nthreads': nthreads,
+            'force': True
+        }
+
+        # Without -template MRtrix retains the voxel array and composes
+        # the linear transform into the header. Anatomical output still
+        # uses -template and is resliced onto the requested target grid.
+        mt_kwargs.update(
+            _mrtrix_coregistration_grid_options(s.output_grid_ref, s.out_res)
+        )
+
+        mrtrix.mrtransform(**mt_kwargs)
+
+        # Export to NIfTI
+        mrtrix.mrconvert(
+            in_file=temp_mif_out,
+            out_file=s.output_img,
+            export_grad_fsl=(s.output_bvec, s.output_bval),
+            nthreads=nthreads,
+            force=True
+        )
+
+        if temp_mif_in.exists(): temp_mif_in.unlink()
+        if temp_mif_out.exists(): temp_mif_out.unlink()
+
+        s.mrtrix_rotated_bvecs = s.output_bvec
+
+    def _estimate_fsl_matrix_freesurfer(self, s: "_CoregRun"):
+        s.transform_file = s.output_mat
+        if s.registration_moving and s.registration_fixed:
+            freesurfer.mri_coreg(
+                moving_file=s.moving_for_reg,
+                reference_file=s.registration_target,
+                out_lta=s.reg_lta,
+                dof=int(s.dof),
+                nthreads=s.nthreads,
+                force=bool(s.force),
+            )
+            freesurfer.lta_to_fsl(
+                s.reg_lta,
+                s.transform_file,
+                src=s.moving_for_reg,
+                trg=s.registration_target,
+                force=bool(s.force),
+            )
         else:
-             result = ImageFile(img=output_img, entities=entities)
+            if not s.fs_subjects_dir or not s.fs_subject_id:
+                raise ProcessingError(
+                    "Unable to resolve FreeSurfer subject directory for bbregister."
+                )
+            fs_subject_dir = s.fs_subjects_dir / s.fs_subject_id
+            if not _ensure_freesurfer_orig_mgz(fs_subject_dir, self.logger):
+                raise ProcessingError(
+                    f"FreeSurfer bbregister requires {fs_subject_dir / 'mri' / 'orig.mgz'} "
+                    "or recon-all-clinical native.mgz."
+                )
 
+            fs_contrast = _bbregister_contrast(
+                s.options,
+                is_dwi=s.is_dwi,
+                target_modality=s.target_modality,
+            )
+
+            freesurfer.bbregister(
+                in_file=s.moving_for_reg,
+                target_file=s.fs_subject_id,
+                out_reg_file=s.reg_lta,
+                contrast_type=fs_contrast,
+                fsl_mat_out=s.transform_file,
+                subjects_dir=s.fs_subjects_dir
+            )
+
+            if not s.transform_file.exists():
+                 raise ProcessingError(
+                      f"FreeSurfer bbregister did not produce FSL matrix transform: {s.transform_file}"
+                 )
+        return s.registration_target, s.moving_for_reg
+
+    def _estimate_fsl_matrix_ants(self, s: "_CoregRun"):
+        out_prefix = s.transform_path("coregAnts", "")
+        s.transform_file = Path(str(out_prefix) + "0GenericAffine.mat")
+
+        ants.registration(
+            fixed_file=s.registration_target,
+            moving_file=s.moving_for_reg,
+            out_prefix=out_prefix,
+            transform_type='Rigid',
+            nthreads=s.nthreads
+        )
+
+        if not s.transform_file.exists():
+             raise ProcessingError(f"ANTs registration failed to produce transform: {s.transform_file}")
+        s.ants_native_affine = s.transform_file
+
+        # Convert ANTs -> FSL for consistency
+        fsl_mat = s.transform_path("coregFSL", ".mat")
+        c3d.ants2fsl(s.registration_target, s.moving_for_reg, s.transform_file, fsl_mat)
+        s.transform_file = fsl_mat
+        return s.registration_target, s.moving_for_reg
+
+    def _estimate_fsl_matrix_synthmorph(self, s: "_CoregRun"):
+        self._run_synthmorph(s)
+        s.transform_file = s.output_mat
+        freesurfer.lta_to_fsl(
+            s.synthmorph_lta,
+            s.transform_file,
+            src=s.in_path,
+            trg=s.output_grid_ref,
+            force=bool(s.force),
+        )
+        return s.output_grid_ref, s.in_path
+
+    def _estimate_fsl_matrix_flirt(self, s: "_CoregRun"):
+        s.transform_file = s.output_mat
+        temp_reg_out = s.output_dir / "temp_flirt_calc.nii.gz"
+        fsl.flirt(
+            in_file=s.moving_for_reg,
+            ref_file=s.registration_target,
+            out_file=temp_reg_out,
+            omat=s.transform_file,
+            dof=s.dof,
+            cost=s.cost,
+            extra_opts=s.fsl_opts
+        )
+        if temp_reg_out.exists(): temp_reg_out.unlink()
+        return s.registration_target, s.moving_for_reg
+
+    def _run_synthmorph(self, s: "_CoregRun") -> None:
+        """Estimate SynthMorph's linear LTA (shared by both backends)."""
+        model = _synthmorph_coregistration_model(s.options)
+        s.synthmorph_lta = s.output_transform.with_suffix(".lta")
+        freesurfer.mri_synthmorph_register(
+            moving=s.moving_for_reg,
+            target=s.registration_target,
+            transform_out=s.synthmorph_lta,
+            model=model,
+            extra_args=str(s.options.get("synthmorph_register_args", "") or ""),
+            overwrite=bool(s.force),
+        )
+        if not s.synthmorph_lta.exists():
+             raise ProcessingError(
+                 "SynthMorph registration did not create its linear LTA transform: "
+                 f"{s.synthmorph_lta}"
+             )
+
+    # --- Phase: register and apply with each tool's own resampler ------------
+
+    def _register_and_apply_natively(self, s: "_CoregRun") -> None:
+        appliers = {
+            "ants": self._apply_native_ants,
+            "fsl": self._apply_native_fsl,
+            "freesurfer": self._apply_native_freesurfer,
+            "synthmorph": self._apply_native_synthmorph,
+        }
+        apply = appliers.get(self.method)
+        if apply is None:
+            raise ValueError(f"Unknown coregistration method: {self.method}")
+        apply(s)
+
+    def _flirt_apply(self, s: "_CoregRun", reference: Path) -> None:
+        """Resample a 3D input onto ``reference`` with the FSL matrix in ``output_mat``."""
+        fsl.flirt(
+            in_file=s.in_path,
+            ref_file=reference,
+            out_file=s.output_img,
+            extra_args=f"-applyxfm -init {s.output_mat} -interp {s.options.get('interpolation', 'trilinear')}",
+        )
+
+    def _apply_xfm_4d(self, s: "_CoregRun", reference: Path) -> None:
+        """Resample a 4D input onto ``reference`` with the FSL matrix in ``output_mat``."""
+        fsl.apply_xfm_4d(
+            in_file=s.in_path,
+            ref_file=reference,
+            out_file=s.output_img,
+            mat=s.output_mat,
+            interp=s.options.get("interpolation", "trilinear")
+        )
+
+    def _apply_native_ants(self, s: "_CoregRun") -> None:
+        options = s.options
+        transform_type = options.get("transform_type", "Rigid")
+        warped, s.prefix = ants.registration(
+            fixed_file=s.registration_target,
+            moving_file=s.moving_for_reg,
+            out_prefix=s.output_transform,
+            transform_type=transform_type,
+            nthreads=s.nthreads,
+            multivariate_extras=_build_multivariate_extras(options),
+            **{k:v for k,v in options.items() if k not in _COREG_KNOWN_OPTION_KEYS}
+        )
+
+        if s.is_dwi or s.registration_moving or s.registration_inputs_stripped:
+             if s.application_mode == "header":
+                 affine_transforms = [Path(t) for t in s.prefix if str(t).endswith(".mat")]
+                 if len(affine_transforms) != 1:
+                     raise ProcessingError(
+                         "Header-only coregistration expected exactly one rigid affine transform, "
+                         f"got: {s.prefix}"
+                     )
+                 # Delegate ITK convention conversion and header
+                 # composition to MRtrix. With -linear and no
+                 # -template, mrtransform changes the image header
+                 # transform without reslicing voxel data.
+                 s.header_mrtrix_transform = s.transform_path("coregHeaderMRtrix", ".txt")
+                 s.header_world_transform = _apply_mrtrix_header_transform(
+                     s.in_path,
+                     s.output_img,
+                     affine_transforms[0],
+                     s.header_mrtrix_transform,
+                     s.nthreads,
+                 )
+             else:
+                 apply_kwargs = {
+                     "fixed_file": s.output_grid_ref,
+                     "moving_file": s.in_path,
+                     "out_file": s.output_img,
+                     "transforms": s.prefix,
+                     "interpolator": options.get("interpolation", "linear"),
+                     "nthreads": s.nthreads,
+                 }
+                 if s.is_dwi:
+                     apply_kwargs["imagetype"] = 3
+                 ants.apply_transforms(**apply_kwargs)
+        elif warped and Path(warped).exists():
+             shutil.copy(warped, s.output_img)
+
+    def _apply_native_fsl(self, s: "_CoregRun") -> None:
+        output_dir, output_img = s.output_dir, s.output_img
+        s.output_mat = s.output_transform.with_suffix(".mat")
+        s.estimate_mat = s.output_mat
+        flirt_out = output_img
+        if s.registration_moving:
+            s.estimate_mat = s.transform_path("coregSyntheticFSL", ".mat")
+            flirt_out = output_dir / f"{s.output_transform.name}_synthetic.nii.gz"
+        if s.registration_inputs_stripped and not s.is_dwi:
+            flirt_out = output_dir / "temp_flirt_calc.nii.gz"
+
+        # Ensure we clean up before running to force execution
+        if output_img.exists(): output_img.unlink()
+        if s.output_mat.exists(): s.output_mat.unlink()
+        if s.estimate_mat != s.output_mat and s.estimate_mat.exists():
+            s.estimate_mat.unlink()
+
+        self.logger.info(f"DEBUG: Calling fsl.flirt with in={s.moving_for_reg}, ref={s.target}, out={output_img}, cost={s.cost}, dof={s.dof}")
+        fsl.flirt(
+            in_file=s.moving_for_reg,
+            ref_file=s.registration_target,
+            out_file=flirt_out,
+            omat=s.estimate_mat,
+            dof=s.dof,
+            cost=s.cost,
+            extra_opts=s.fsl_opts
+        )
+
+        if s.is_dwi:
+            apply_ref = s.output_grid_ref
+            if s.estimate_mat != s.output_mat:
+                s.itk_transform = s.transform_path("coregSyntheticITK", ".txt")
+                self._reexpress_fsl_matrix(s, apply_ref)
+            self.logger.info(f"Applying 4D transform to full DWI series using FSL (interp={s.options.get('interpolation', 'trilinear')})...")
+            self._apply_xfm_4d(s, apply_ref)
+        elif s.registration_moving:
+            apply_ref = s.output_grid_ref
+            s.itk_transform = (
+                output_dir
+                / f"{s.output_transform.name}_synthetic_itk.txt"
+            )
+            self._reexpress_fsl_matrix(s, apply_ref)
+            self._flirt_apply(s, apply_ref)
+        elif s.registration_inputs_stripped:
+            self._flirt_apply(s, s.output_grid_ref)
+
+    def _reexpress_fsl_matrix(self, s: "_CoregRun", apply_ref: Path) -> None:
+        """Move an FSL matrix estimated on proxy images onto the input -> ``apply_ref`` pair.
+
+        FSL matrices depend on the voxel grids they were estimated with, so
+        the matrix goes through world-space ITK form and back.
+        """
+        c3d.fsl2ants(
+            s.registration_target,
+            s.moving_for_reg,
+            s.estimate_mat,
+            s.itk_transform,
+        )
+        c3d.ants2fsl(
+            apply_ref,
+            s.in_path,
+            s.itk_transform,
+            s.output_mat,
+        )
+
+    def _apply_native_freesurfer(self, s: "_CoregRun") -> None:
+        s.output_dat = s.output_transform.with_suffix(".dat")
+        if s.registration_moving and s.registration_fixed:
+            freesurfer.mri_coreg(
+                moving_file=s.moving_for_reg,
+                reference_file=s.registration_target,
+                out_lta=s.reg_lta,
+                dof=int(s.dof),
+                nthreads=s.nthreads,
+                force=bool(s.force),
+            )
+            freesurfer.lta_to_fsl(
+                s.reg_lta,
+                s.output_mat,
+                src=s.in_path,
+                trg=s.output_grid_ref,
+                force=bool(s.force),
+            )
+        else:
+            fs_contrast = _bbregister_contrast(
+                s.options,
+                is_dwi=s.is_dwi,
+                target_modality=s.target_modality,
+            )
+            if not s.fs_subjects_dir or not s.fs_subject_id:
+                raise ProcessingError(
+                    "Unable to resolve FreeSurfer subject directory for bbregister."
+                )
+            freesurfer.bbregister(
+                in_file=s.moving_for_reg,
+                target_file=s.fs_subject_id,
+                out_reg_file=s.output_dat,
+                contrast_type=fs_contrast,
+                fsl_mat_out=s.output_mat,
+                subjects_dir=s.fs_subjects_dir,
+            )
+        if s.is_dwi:
+            self._apply_xfm_4d(s, s.output_grid_ref)
+        else:
+            self._flirt_apply(s, s.output_grid_ref)
+
+    def _apply_native_synthmorph(self, s: "_CoregRun") -> None:
+        self._run_synthmorph(s)
+        freesurfer.lta_to_fsl(
+            s.synthmorph_lta,
+            s.output_mat,
+            src=s.in_path,
+            trg=s.output_grid_ref,
+            force=bool(s.force),
+        )
+        if s.is_dwi:
+            self._apply_xfm_4d(s, s.output_grid_ref)
+        else:
+            self._flirt_apply(s, s.output_grid_ref)
+
+    # --- Phase: b-vectors -----------------------------------------------------
+
+    def _rotate_bvecs(self, s: "_CoregRun") -> None:
+        input_image = s.input_image
+        s.rotated_bvecs = input_image.bvec
+
+        if s.application_mode == "header":
+            self.logger.info(
+                "Header-only coregistration leaves voxel data and image-space b-vectors unchanged."
+            )
+            if input_image.bvec and Path(input_image.bvec).exists():
+                s.rotated_bvecs = _preserve_header_only_bvec(
+                    Path(input_image.bvec),
+                    s.output_dir,
+                    s.entities,
+                    s.new_desc,
+                )
+            return
+        if s.apply_method == 'mrtrix' and s.mrtrix_rotated_bvecs:
+            self.logger.info("Using b-vectors rotated by MRTrix.")
+            s.rotated_bvecs = s.mrtrix_rotated_bvecs
+            return
+
+        new_bvec_path = s.output_dir / build_bids_name({**s.entities, "desc": s.new_desc}, suffix="bvec", extension=".bvec")
+        mat_file = s.output_transform.with_suffix(".mat")
+        has_bvec = hasattr(input_image, 'bvec') and input_image.bvec
+        if self.method == 'fsl':
+            if has_bvec and mat_file.exists():
+                try:
+                    fsl.rotate_bvecs(input_image.bvec, mat_file, new_bvec_path)
+                    s.rotated_bvecs = new_bvec_path
+                except Exception as e:
+                    raise ProcessingError(f"FSL b-vector rotation failed: {e}") from e
+
+        elif self.method in {'freesurfer', 'synthmorph'}:
+            label = {"freesurfer": "FreeSurfer", "synthmorph": "SynthMorph"}[self.method]
+            if c3d.is_valid_fsl_affine(mat_file) and has_bvec and input_image.bvec.exists():
+                try:
+                    fsl.rotate_bvecs(input_image.bvec, mat_file, new_bvec_path)
+                    s.rotated_bvecs = new_bvec_path
+                except Exception as e:
+                    raise ProcessingError(f"{label} b-vector rotation failed: {e}") from e
+
+        elif self.method == 'ants':
+            self._rotate_bvecs_ants(s, new_bvec_path)
+
+    def _rotate_bvecs_ants(self, s: "_CoregRun", new_bvec_path: Path) -> None:
+        # Search for ANTs affine if consistent
+        input_image = s.input_image
+        ants_affine = None
+        for t in (s.prefix if s.prefix is not None else []):
+            if str(t).endswith(".mat"):
+                ants_affine = Path(t)
+                break
+
+        if not ants_affine:
+              potential_mat = Path(str(s.output_transform) + "0GenericAffine.mat")
+              if potential_mat.exists():
+                   ants_affine = potential_mat
+
+        if not (ants_affine and ants_affine.exists()):
+            return
+        fsl_mat = s.transform_path("coregFSL", ".mat")
+        try:
+            ref_moving = s.moving_for_reg
+            if not ref_moving: ref_moving = s.output_dir / "temp_b0_ref.nii.gz" if s.is_dwi else s.in_path
+
+            if ref_moving.exists():
+                if not c3d.is_valid_fsl_affine(fsl_mat):
+                    rotation_src = s.in_path if s.is_dwi else ref_moving
+                    c3d.ants2fsl(
+                        s.output_grid_ref,
+                        rotation_src,
+                        ants_affine,
+                        fsl_mat,
+                    )
+
+                if c3d.is_valid_fsl_affine(fsl_mat) and hasattr(input_image, 'bvec') and input_image.bvec and input_image.bvec.exists():
+                    fsl.rotate_bvecs(input_image.bvec, fsl_mat, new_bvec_path)
+                    s.rotated_bvecs = new_bvec_path
+
+        except Exception as e:
+            raise ProcessingError(f"ANTs b-vector rotation failed: {e}") from e
+
+    # --- Phase: result --------------------------------------------------------
+
+    def _build_result(self, s: "_CoregRun"):
+        if not s.is_dwi:
+            return ImageFile(img=s.output_img, entities=s.entities)
+
+        input_image, output_dir = s.input_image, s.output_dir
+        base_name = _strip_nifti_extension(s.output_img.name)
+
+        final_bvec = s.rotated_bvecs
+        if not final_bvec:
+            bvec_cand = output_dir / (base_name + ".bvec")
+            if bvec_cand.exists(): final_bvec = bvec_cand
+            elif input_image.bvec and input_image.bvec.exists():
+                 shutil.copy(input_image.bvec, bvec_cand)
+                 final_bvec = bvec_cand
+
+        def copied_sidecar(source, extension):
+            if not (source and source.exists()):
+                return None
+            path = output_dir / (base_name + extension)
+            if not path.exists(): shutil.copy(source, path)
+            return path
+
+        final_bval = copied_sidecar(input_image.bval, ".bval")
+        final_Delta = copied_sidecar(getattr(input_image, "Delta", None), ".bigdelta")
+        final_delta = copied_sidecar(getattr(input_image, "delta", None), ".delta")
+
+        final_json = None
+        if input_image.json and input_image.json.exists():
+            json_path = output_dir / (base_name + ".json")
+            final_json = copy_json_with_metadata(input_image.json, json_path)
+
+        return DWIFile(
+            img=s.output_img,
+            bvec=final_bvec,
+            bval=final_bval,
+            Delta=final_Delta,
+            delta=final_delta,
+            entities=s.entities,
+            json=final_json,
+        )
+
+    # --- Phase: verification --------------------------------------------------
+
+    def _verify_output(self, s: "_CoregRun") -> None:
+        output_img, in_path = s.output_img, s.in_path
         if not output_img.exists():
              raise ProcessingError(f"Coregistration step finished but output not found: {output_img}")
-             
+
         if not check_nifti_integrity(output_img):
              raise ProcessingError(f"Coregistration step finished but output is corrupt/truncated: {output_img}")
 
-        if out_res in {"dwi", "native"} and application_mode != "header":
-             if mrtrix_native_header_alignment:
+        if s.out_res in {"dwi", "native"} and s.application_mode != "header":
+             if s.mrtrix_native_header_alignment:
                  native_geometry_matches = (
-                     mrtrix_transform.exists()
+                     s.mrtrix_transform.exists()
                      and _mrtrix_header_alignment_matches(
                          output_img,
                          in_path,
-                         mrtrix_transform,
+                         s.mrtrix_transform,
                      )
                  )
                  failure_detail = (
@@ -1997,9 +2083,9 @@ class CoregistrationStep(BaseProcessingStep):
                      f"input={nib.load(str(in_path)).shape[:3]}, "
                      f"output={nib.load(str(output_img)).shape[:3]}"
                  )
-        if (isinstance(out_res, float) or out_res == "dwi-spacing") and not _spatial_grids_match(output_img, output_grid_ref):
-             raise ProcessingError(f"Coregistration did not produce the requested output grid: {output_grid_ref}")
-        if application_mode == "header":
+        if (isinstance(s.out_res, float) or s.out_res == "dwi-spacing") and not _spatial_grids_match(output_img, s.output_grid_ref):
+             raise ProcessingError(f"Coregistration did not produce the requested output grid: {s.output_grid_ref}")
+        if s.application_mode == "header":
              header_output = nib.load(str(output_img))
              header_input = nib.load(str(in_path))
              if (
@@ -2014,145 +2100,145 @@ class CoregistrationStep(BaseProcessingStep):
                  raise ProcessingError(
                      "Header-only coregistration changed the DWI matrix or voxel sizes."
                  )
-             if "header_world_transform" not in locals():
-                 header_world_transform = header_output.affine @ np.linalg.inv(header_input.affine)
+             if s.header_world_transform is None:
+                 s.header_world_transform = header_output.affine @ np.linalg.inv(header_input.affine)
 
         # Dimension Verification
         try:
-             chk_img = nib.load(output_img)
-             self.logger.info(f"Coregistration output dimensions: {chk_img.shape}")
-             if is_dwi and len(chk_img.shape) < 4:
-                  self.logger.warning(f"CRITICAL: Coregistration produced a 3D output for a DWI series. DTI/DKI fitting will fail.")
+             s.chk_img = nib.load(output_img)
+             self.logger.info(f"Coregistration output dimensions: {s.chk_img.shape}")
+             if s.is_dwi and len(s.chk_img.shape) < 4:
+                  self.logger.warning("CRITICAL: Coregistration produced a 3D output for a DWI series. DTI/DKI fitting will fail.")
         except Exception as e:
              self.logger.warning(f"Could not verify output dimensions: {e}")
 
-        # --- Mask Handling (Fix for Dimension Mismatch) ---
-        if context is not None and context.get("current_mask"):
-            mask_input = context["current_mask"]
-            mask_in_path = self._extract_path(mask_input)
-            
-            mask_entities = mask_input.entities.copy() if hasattr(mask_input, 'entities') else {}
-            mask_entities['desc'] = new_desc
-            mask_out_path_str = str(output_dir / build_bids_name({**mask_entities, "suffix": "mask"}))
-            
-            if not mask_out_path_str.endswith(".nii.gz") and not mask_out_path_str.endswith(".nii"):
-                mask_out_path = Path(mask_out_path_str + ".nii.gz")
-            else:
-                mask_out_path = Path(mask_out_path_str)
+    # --- Phase: brain mask ----------------------------------------------------
 
-            # Optimization: If output resolution is anatomical, try to find/use the structural mask 
-            # instead of resampling the DWI mask.
-            is_anatomical = out_res == 'anatomical'
-            struct_mask = context.get('structural_mask')
-            
-            if is_anatomical and not struct_mask:
-                # Try to find structural mask near target
-                target_img_path = Path(target_path)
-                parent = target_img_path.parent
-                # Pattern match based on target name
-                t_stem = target_img_path.name.split(".nii")[0]
-                # Common patterns: sub-01_T1w_mask.nii.gz, sub-01_desc-brain_mask.nii.gz
-                potential_masks = [
-                    parent / (t_stem + "_mask.nii.gz"),
-                    parent / (t_stem.replace("_T1w", "_desc-brain_mask")), # sub-01_desc-brain_mask
-                    parent / (t_stem.replace("_T1w", "_desc-brain_mask.nii.gz")),
-                    parent / (t_stem + ".mask.nii.gz")
-                ]
-                for pm in potential_masks:
-                    if pm.exists():
-                        struct_mask = pm
-                        self.logger.info(f"Automatically identified structural mask for anatomical space: {pm.name}")
-                        break
+    def _carry_mask(self, s: "_CoregRun") -> None:
+        """Move the context's current mask into the coregistered space."""
+        context = s.context
+        if context is None or not context.get("current_mask"):
+            return
+        mask_input = context["current_mask"]
+        mask_in_path = self._extract_path(mask_input)
 
-            if is_anatomical and struct_mask:
-                self.logger.info(f"Using structural mask for anatomical space: {Path(struct_mask).name}")
-                shutil.copy(struct_mask, mask_out_path)
-                mask_should_run = False
-            else:
-                # Fallback to resampling
-                # Heuristic: If image is anatomical (usually >100 slices) and mask is native (usually ~60), trigger resampling
-                mask_should_run = should_run
-                if not mask_out_path.exists():
-                    mask_should_run = True
-                elif mask_out_path.exists():
-                    try:
-                        m_img = nib.load(mask_out_path)
-                        # Use explicit target image for comparison if available, or the output image
-                        ref_shape = chk_img.shape[:3] if 'chk_img' in locals() else nib.load(output_img).shape[:3]
-                        
-                        if m_img.shape != ref_shape:
-                            self.logger.info(f"Existing mask {mask_out_path.name} shape {m_img.shape} mismatches image {ref_shape}. Re-resampling.")
-                            mask_should_run = True
-                    except Exception as e:
-                        self.logger.warning(f"Could not verify mask dimensions: {e}")
-                        mask_should_run = True
+        mask_entities = mask_input.entities.copy() if hasattr(mask_input, 'entities') else {}
+        mask_entities['desc'] = s.new_desc
+        mask_out_path_str = str(s.output_dir / build_bids_name({**mask_entities, "suffix": "mask"}))
 
-            if mask_should_run:
-                self.logger.info(f"Applying coregistration transform to mask: {mask_in_path.name}")
-                try:
-                    if application_mode == "header":
-                        if "header_world_transform" not in locals():
-                            raise ProcessingError(
-                                "Header-only mask update requires the rigid header transform."
-                            )
-                        _write_header_registered_image(
-                            mask_in_path,
-                            mask_out_path,
-                            header_world_transform,
+        if not mask_out_path_str.endswith(".nii.gz") and not mask_out_path_str.endswith(".nii"):
+            mask_out_path = Path(mask_out_path_str + ".nii.gz")
+        else:
+            mask_out_path = Path(mask_out_path_str)
+
+        # Optimization: If output resolution is anatomical, try to find/use the structural mask
+        # instead of resampling the DWI mask.
+        is_anatomical = s.out_res == 'anatomical'
+        struct_mask = context.get('structural_mask')
+
+        if is_anatomical and not struct_mask:
+            struct_mask = _find_structural_mask_near(Path(s.target_path))
+            if struct_mask:
+                self.logger.info(f"Automatically identified structural mask for anatomical space: {struct_mask.name}")
+
+        if is_anatomical and struct_mask:
+            self.logger.info(f"Using structural mask for anatomical space: {Path(struct_mask).name}")
+            shutil.copy(struct_mask, mask_out_path)
+            mask_should_run = False
+        else:
+            mask_should_run = self._mask_needs_update(s, mask_out_path)
+
+        if mask_should_run:
+            self.logger.info(f"Applying coregistration transform to mask: {mask_in_path.name}")
+            try:
+                self._apply_transform_to_mask(s, mask_in_path, mask_out_path, is_anatomical)
+            except Exception as e:
+                self.logger.warning(f"Failed to apply coregistration to mask: {e}")
+
+        if mask_out_path.exists():
+            context["current_mask"] = ImageFile(img=mask_out_path, entities=mask_entities)
+
+    def _mask_needs_update(self, s: "_CoregRun", mask_out_path: Path) -> bool:
+        if not mask_out_path.exists():
+            return True
+        try:
+            m_img = nib.load(mask_out_path)
+            # Use explicit target image for comparison if available, or the output image
+            ref_shape = s.chk_img.shape[:3] if s.chk_img is not None else nib.load(s.output_img).shape[:3]
+
+            if m_img.shape != ref_shape:
+                self.logger.info(f"Existing mask {mask_out_path.name} shape {m_img.shape} mismatches image {ref_shape}. Re-resampling.")
+                return True
+        except Exception as e:
+            self.logger.warning(f"Could not verify mask dimensions: {e}")
+            return True
+        return s.should_run
+
+    def _apply_transform_to_mask(self, s: "_CoregRun", mask_in_path: Path, mask_out_path: Path, is_anatomical: bool) -> None:
+        if s.application_mode == "header":
+            if s.header_world_transform is None:
+                raise ProcessingError(
+                    "Header-only mask update requires the rigid header transform."
+                )
+            _write_header_registered_image(
+                mask_in_path,
+                mask_out_path,
+                s.header_world_transform,
+            )
+        # Priority 1: MRTrix transform if applying via MRTrix
+        elif s.apply_method == 'mrtrix':
+            if not s.mrtrix_transform.exists() and s.output_mat.exists():
+                 self.logger.info("Converting existing FSL transform to MRTrix for mask application...")
+                 mrtrix.transformconvert(s.output_mat, s.mrtrix_transform, operation="flirt_import", ref_image=s.registration_target, in_image=s.moving_for_reg, force=True)
+
+            if s.mrtrix_transform.exists():
+                mask_grid_ref = s.output_img if self.method == "freesurfer" or not is_anatomical else s.registration_target
+                mask_kwargs = {
+                    "in_file": mask_in_path,
+                    "out_file": mask_out_path,
+                    "linear_transform": s.mrtrix_transform,
+                    "interp": "nearest",
+                    "nthreads": s.nthreads,
+                    "force": True,
+                }
+                if self.method != "freesurfer" or not is_anatomical:
+                    # Native output omits -template and updates the mask
+                    # header without interpolation, just like the DWI.
+                    # Anatomical output retains template-based reslicing.
+                    mask_kwargs.update(
+                        _mrtrix_coregistration_grid_options(
+                            mask_grid_ref,
+                            s.out_res,
                         )
-                    # Determine which transform to use
-                    # Priority 1: MRTrix transform if applying via MRTrix
-                    elif apply_method == 'mrtrix':
-                        if not mrtrix_transform.exists() and output_mat.exists():
-                             self.logger.info("Converting existing FSL transform to MRTrix for mask application...")
-                             mrtrix.transformconvert(output_mat, mrtrix_transform, operation="flirt_import", ref_image=registration_target, in_image=moving_for_reg, force=True)
-                        
-                        if mrtrix_transform.exists():
-                            mask_grid_ref = output_img if self.method == "freesurfer" or not is_anatomical else registration_target
-                            mask_kwargs = {
-                                "in_file": mask_in_path,
-                                "out_file": mask_out_path,
-                                "linear_transform": mrtrix_transform,
-                                "interp": "nearest",
-                                "nthreads": nthreads,
-                                "force": True,
-                            }
-                            if self.method != "freesurfer" or not is_anatomical:
-                                # Native output omits -template and updates the mask
-                                # header without interpolation, just like the DWI.
-                                # Anatomical output retains template-based reslicing.
-                                mask_kwargs.update(
-                                    _mrtrix_coregistration_grid_options(
-                                        mask_grid_ref,
-                                        out_res,
-                                    )
-                                )
-                            mrtrix.mrtransform(**mask_kwargs)
-                        else:
-                             self.logger.warning(f"MRTrix transform not found. Falling back to FSL for mask.")
-                             if output_mat.exists():
-                                 fsl.flirt(in_file=mask_in_path, ref_file=output_grid_ref, out_file=mask_out_path, extra_opts={"applyxfm": True, "init": output_mat, "interp": "nearestneighbour"})
-                             
-                    elif output_mat.exists():
-                        # Default FSL application
-                        fsl.flirt(
-                            in_file=mask_in_path,
-                            ref_file=output_grid_ref,
-                            out_file=mask_out_path,
-                            extra_opts={
-                                "applyxfm": True,
-                                "init": output_mat,
-                                "interp": "nearestneighbour"
-                            }
-                        )
-                    else:
-                        self.logger.warning("Could not identify transform to apply to mask. Mask might be misaligned.")
-                except Exception as e:
-                    self.logger.warning(f"Failed to apply coregistration to mask: {e}")
-            
-            if mask_out_path.exists():
-                context["current_mask"] = ImageFile(img=mask_out_path, entities=mask_entities)
+                    )
+                mrtrix.mrtransform(**mask_kwargs)
+            else:
+                 self.logger.warning("MRTrix transform not found. Falling back to FSL for mask.")
+                 if s.output_mat.exists():
+                     self._flirt_mask(s, mask_in_path, mask_out_path)
 
+        elif s.output_mat.exists():
+            # Default FSL application
+            self._flirt_mask(s, mask_in_path, mask_out_path)
+        else:
+            self.logger.warning("Could not identify transform to apply to mask. Mask might be misaligned.")
+
+    def _flirt_mask(self, s: "_CoregRun", mask_in_path: Path, mask_out_path: Path) -> None:
+        fsl.flirt(
+            in_file=mask_in_path,
+            ref_file=s.output_grid_ref,
+            out_file=mask_out_path,
+            extra_opts={
+                "applyxfm": True,
+                "init": s.output_mat,
+                "interp": "nearestneighbour"
+            }
+        )
+
+    # --- Phase: transform records --------------------------------------------
+
+    def _describe_transforms(self, s: "_CoregRun") -> None:
+        """Write JSON sidecars for BIDS-named transforms and publish ANTs components."""
         for name, method in (
             ("output_mat", "FSL format"), ("transform_file", "FSL format"),
             ("mrtrix_transform", "MRtrix"), ("header_mrtrix_transform", "MRtrix"),
@@ -2160,58 +2246,60 @@ class CoregistrationStep(BaseProcessingStep):
             ("synthmorph_lta", "SynthMorph"), ("estimate_mat", "FSL format"),
             ("itk_transform", "ITK"),
         ):
-            path = locals().get(name)
+            path = getattr(s, name)
             if isinstance(path, Path) and "_xfm." in path.name:
-                _describe_registration(path, source_space, target_space, target_path, method, moving_for_reg)
+                _describe_registration(path, s.source_space, s.target_space, s.target_path, method, s.moving_for_reg)
 
-        ants_components = locals().get("prefix", [])
-        ants_affine = locals().get("ants_native_affine")
-        if ants_affine:
-            ants_components = [ants_affine]
+        ants_components = s.prefix if s.prefix is not None else []
+        if s.ants_native_affine:
+            ants_components = [s.ants_native_affine]
         for index, component in enumerate(ants_components, start=1):
             component = Path(component)
             if not component.is_file():
                 continue
             extension = ".nii.gz" if component.name.endswith(".nii.gz") else component.suffix
-            named = transform_path(f"coregANTs{index:02d}", extension)
-            if should_run or not named.is_file():
+            named = s.transform_path(f"coregANTs{index:02d}", extension)
+            if s.should_run or not named.is_file():
                 publish_file(component, named)
-            _describe_registration(named, source_space, target_space, target_path, "ANTs", moving_for_reg)
+            _describe_registration(named, s.source_space, s.target_space, s.target_path, "ANTs", s.moving_for_reg)
 
-        if context is not None:
-             spatial_transform = None
-             if is_dwi:
-                  transform_list = []
-                  ants_prefix = locals().get('prefix', [])
-                  if ants_prefix:
-                       transform_list = [str(t) for t in ants_prefix if Path(t).exists()]
-                  affine_path = None
-                  transform_file_local = locals().get('transform_file')
-                  if transform_file_local and Path(transform_file_local).exists():
-                       affine_path = Path(transform_file_local)
-                  elif output_mat.exists():
-                       affine_path = output_mat
+    # --- Phase: context -------------------------------------------------------
 
-                  if transform_list or affine_path:
-                       spatial_transform = {
-                            "type": "linear",
-                            "registration_method": self.method,
-                            "apply_method": apply_method,
-                            "application_mode": application_mode,
-                            "usable_for_gnl_mapping": True,
-                            "transforms": transform_list,
-                            "fsl_affine": str(affine_path) if affine_path else None,
-                            "moving_reference": str(moving_for_reg) if Path(moving_for_reg).exists() else None,
-                            "fixed_reference": str(target) if Path(target).exists() else None,
-                       }
+    def _update_context(self, s: "_CoregRun", result):
+        context = s.context
+        if context is None:
+            return result
+        spatial_transform = self._spatial_transform_record(s) if s.is_dwi else None
 
-             context["current_image"] = result
-             if spatial_transform is not None:
-                  context["spatial_transform"] = spatial_transform
-                  write_transform_chain_to_sidecar(getattr(result, "json", None), [spatial_transform])
-                  gnl_transforms = context.setdefault("gnl_transform_map", {})
-                  gnl_transforms[str(in_path)] = spatial_transform
-             
-             return context
-             
-        return result
+        context["current_image"] = result
+        if spatial_transform is not None:
+             context["spatial_transform"] = spatial_transform
+             write_transform_chain_to_sidecar(getattr(result, "json", None), [spatial_transform])
+             gnl_transforms = context.setdefault("gnl_transform_map", {})
+             gnl_transforms[str(s.in_path)] = spatial_transform
+        return context
+
+    def _spatial_transform_record(self, s: "_CoregRun") -> Optional[Dict[str, Any]]:
+        """The transform record used to map gradient-nonlinearity fields into this space."""
+        transform_list = []
+        if s.prefix:
+             transform_list = [str(t) for t in s.prefix if Path(t).exists()]
+        affine_path = None
+        if s.transform_file and Path(s.transform_file).exists():
+             affine_path = Path(s.transform_file)
+        elif s.output_mat.exists():
+             affine_path = s.output_mat
+
+        if not (transform_list or affine_path):
+            return None
+        return {
+            "type": "linear",
+            "registration_method": self.method,
+            "apply_method": s.apply_method,
+            "application_mode": s.application_mode,
+            "usable_for_gnl_mapping": True,
+            "transforms": transform_list,
+            "fsl_affine": str(affine_path) if affine_path else None,
+            "moving_reference": str(s.moving_for_reg) if Path(s.moving_for_reg).exists() else None,
+            "fixed_reference": str(s.target) if Path(s.target).exists() else None,
+        }

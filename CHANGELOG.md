@@ -4,6 +4,21 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Pipeline hardening (roadmap Phase 2)
+
+- `CoregistrationStep.run` (1,287 lines) is split into named phases that
+  share one `_CoregRun` state object: input resolution, output planning,
+  estimation images, output grid, skip check, registration options,
+  register-and-apply (one method per backend for MRtrix and native
+  application), b-vector rotation, result, verification, mask, transform
+  records and context. `run()` is now 40 lines; no method exceeds 87.
+  The `locals()` lookups are gone. No behavior change.
+- New characterization suite (`tests/test_coregistration_characterization.py`)
+  pins 177 scenarios (method x input x backend x resolution x mode, plus
+  registration pairs, skull stripping, masks, reruns, bbregister, BBR,
+  inferred targets and timing sidecars) against a golden record generated
+  from the code before the split. It covers 80% of the original method.
+
 ### Traceability and visible failures (roadmap Phase 1)
 
 - Each subject/session run now writes `<log name>_provenance.json` beside its
