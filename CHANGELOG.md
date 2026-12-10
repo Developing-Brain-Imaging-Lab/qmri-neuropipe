@@ -6,6 +6,14 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- `TrackingStep.run` (study tracker update, ~490 lines) split into a
+  ~40-line orchestrator plus named phases: baseline metadata, per-modality
+  statuses, atlases, model fits, QC metrics (outlier files, eddy_quad,
+  report fallback, context, scan metadata, outlier slices), report details
+  and ROI stats. Lookup tables (`STEP_STATUS_COLUMNS`, `EDDY_QUAD_METRICS`,
+  `DIFFUSION_MODEL_DIRS`) are module constants. No behavior change: a
+  221-scenario golden-record test (`test_tracking_step_characterization.py`,
+  94% line coverage) records every tracker call and passes before and after.
 - **BIDS entities (behavior change):**
   - Output names use the BIDS 1.11.2 entity order with `desc-` last
     (`..._run-2_flip-3_desc-preproc_VFA`, was `..._run-2_desc-preproc_flip-3_VFA`).
