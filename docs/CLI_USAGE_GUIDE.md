@@ -281,7 +281,7 @@ Details: Please check the path and try again.
 
 ### Invalid BIDS Directory
 
-```bash
+```console
 $ qmri-neuropipe --bids-dir /invalid/path --output-dir /data/out
 
 Configuration Error: BIDS directory does not exist: /invalid/path

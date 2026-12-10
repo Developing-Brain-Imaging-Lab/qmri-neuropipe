@@ -76,20 +76,24 @@ def runtime_identity() -> Dict[str, Any]:
     """Describe the code and container a run executes in."""
     from qmri_neuropipe import __version__ as package_version
 
+    code = {"package_version": package_version, **_git_state(Path(__file__).resolve().parent)}
+    return {"code": code, "container": container_identity()}
+
+
+def container_identity() -> Optional[Dict[str, Any]]:
+    """Describe the Apptainer image this process runs in, or ``None`` outside one."""
     image = (
         os.environ.get(CONTAINER_IMAGE_ENV)
         or os.environ.get("APPTAINER_CONTAINER")
         or os.environ.get("SINGULARITY_CONTAINER")
     )
-    container = None
-    if image:
-        container = {
-            "image": image,
-            "sha256": os.environ.get(CONTAINER_SHA256_ENV) or None,
-            "name": os.environ.get("APPTAINER_NAME") or os.environ.get("SINGULARITY_NAME"),
-        }
-    code = {"package_version": package_version, **_git_state(Path(__file__).resolve().parent)}
-    return {"code": code, "container": container}
+    if not image:
+        return None
+    return {
+        "image": image,
+        "sha256": os.environ.get(CONTAINER_SHA256_ENV) or None,
+        "name": os.environ.get("APPTAINER_NAME") or os.environ.get("SINGULARITY_NAME"),
+    }
 
 
 class ProvenanceTracker:

@@ -39,9 +39,15 @@ extensions = [
     'myst_parser',            # Support Markdown files
 ]
 
+# Document dataclass fields once (from the Attributes section), not twice.
+napoleon_use_ivar = True
+
+# Give Markdown headings GitHub-style anchors so in-page "#7-..." links resolve.
+myst_heading_anchors = 4
+
 templates_path = ['_templates']
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
 # -- Options for HTML output -------------------------------------------------
 html_theme = 'sphinx_rtd_theme'
-html_static_path = ['_static']
+html_static_path = [p for p in ['_static'] if os.path.isdir(os.path.join(os.path.dirname(__file__), p))]

@@ -93,7 +93,7 @@ MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `brain_masking.enabled` | boolean | `false` | Enable mask generation. |
-| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, or `hd-bet`. |
+| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
 | `brain_masking.mask_input` | string | `b0` | For 4D/DWI input, build the mask from `b0` or `average`. |
 | `brain_masking.apply_mask` | boolean | `true` | Also write a skull-stripped image, not only the binary mask. |
 | `brain_masking.use_gpu` | boolean/null | global setting | GPU selection for a GPU-capable backend. |

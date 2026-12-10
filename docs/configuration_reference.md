@@ -62,7 +62,7 @@ Every command executed through `qmri_neuropipe.core.run.run_cmd()` is recorded w
 - explicit environment overrides, when provided
 - return code
 
-Command records are written to the normal log at DEBUG level, attached to per-step provenance records in `provenance.json`, and included in the HTML/PDF report command appendix. dMRI steps reported through the execution engine also show their step-specific commands in the step section.
+Command records are written to the normal log at DEBUG level, attached to per-step records in the run's `logs/<log name>_provenance.json` ([Reproducibility and Provenance](reproducibility.md)), and included in the HTML/PDF report command appendix. dMRI steps reported through the execution engine also show their step-specific commands in the step section.
 
 ## Anatomical Workflow
 
@@ -229,7 +229,7 @@ dmri:
 | Outlier removal | `dmri.preprocessing.outliers.method` | `manual`, `threshold`, `eddy_qc`, `deep_learning` | `deep_learning` is a placeholder/experimental method path |
 | Bias correction | `dmri.preprocessing.bias_correction` | `ants`, `mrtrix` | `mrtrix` uses `dwibiascorrect` |
 | Coregistration | `dmri.preprocessing.coregistration` | `ants`, `fsl`, `freesurfer` | Can target acquired or SuperSynth anatomical references |
-| Brain masking | `dmri.preprocessing.brain_masking` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` | `mask_input` can use `b0` or `average` |
+| Brain masking | `dmri.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet` (`ants` not implemented) | `mask_input` can use `b0` or `average` |
 | Final GNL tensor alignment | `dmri.preprocessing.grad_nonlin.enabled` | internal | Aligns GNL tensor to final DWI space when GNL correction is enabled |
 
 ### Synb0 Options
@@ -477,7 +477,7 @@ relaxometry:
 | Gibbs unringing | `relaxometry.preprocessing.degibbs` | `mrtrix`, `dipy` | Same Gibbs step |
 | Motion correction | `relaxometry.preprocessing.motion_correction` | `ants`, `fsl` | Series registration |
 | B1 mapping | `relaxometry.preprocessing.b1` | `afi`, `external`, `hifi` | `registration.method` can be `ants` or `fsl` |
-| Brain masking | `relaxometry.masking` or `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` | Uses common brain masking step |
+| Brain masking | `relaxometry.masking` or `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet` (`ants` not implemented) | Uses common brain masking step |
 
 ## Import Workflow
 
@@ -541,7 +541,7 @@ brain_masking:
 | --- | --- |
 | `fsl` | FSL BET |
 | `mrtrix` | MRtrix `dwi2mask` |
-| `ants` | ANTs-style masking path |
+| `ants` | Not implemented: stops the run with an error. Reuses an existing mask from an earlier run only. |
 | `freesurfer` | FreeSurfer tools |
 | `synthstrip` | FreeSurfer SynthStrip |
 | `hd-bet` | HD-BET |

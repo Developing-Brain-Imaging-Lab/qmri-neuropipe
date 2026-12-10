@@ -384,7 +384,7 @@ dmri:
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `dmri.preprocessing.brain_masking.enabled` | bool | false | Enable step |
-| `dmri.preprocessing.brain_masking.method` | str | `mrtrix` | `mrtrix`, `fsl`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` |
+| `dmri.preprocessing.brain_masking.method` | str | `mrtrix` | `mrtrix`, `fsl`, `freesurfer`, `synthstrip`, `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
 | `dmri.preprocessing.brain_masking.mask_input` | str | `b0` | `b0`, `average` |
 | `dmri.preprocessing.brain_masking.apply_mask` | bool | true | Apply mask to data |
 | `dmri.preprocessing.brain_masking.use_gpu` | bool | false | Some tools support GPU |

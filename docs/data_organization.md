@@ -39,8 +39,12 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 ### Structure
 ```text
 /path/to/derivatives/
+├── dataset_description.json   (BIDS derivative metadata; see Reproducibility)
 ├── sub-01/
 │   ├── ses-01/
+│   │   ├── logs/
+│   │   │   ├── <log name>.log
+│   │   │   └── <log name>_provenance.json
 │   │   ├── anat/
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.nii.gz
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.json
@@ -56,6 +60,10 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 │   │   └── report.html  (Pipeline Report)
 └── ...
 ```
+
+`dataset_description.json` and the `logs/` provenance files are described in
+[Reproducibility and Provenance](reproducibility.md). Keep both with the
+derivatives.
 
 ### Working Directory
 Intermediate files are stored in the work directory (default: `output_dir/work` or specified via `--work-dir`). These can be massive and should be cleaned up after successful processing if space is a concern.

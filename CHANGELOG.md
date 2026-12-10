@@ -6,6 +6,18 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- Derivative `dataset_description.json` now records `CodeURL` and, inside
+  an Apptainer image, `GeneratedBy[].Container` (`Type: apptainer`, `URI`,
+  and `Tag: sha256:<digest>`). An existing file is refreshed when the
+  package version, code URL or container differ; only this pipeline's
+  `GeneratedBy` entry changes and every user-written field is kept. Files
+  that are unreadable or name no qmri-neuropipe entry are left as they are.
+- Documentation: new *Reproducibility and Provenance* page (provenance
+  files, derivative metadata, container isolation, paths with spaces) and a
+  Changelog page; Getting Started, CLI guide, registration, SOP and
+  migration pages are now in the table of contents; in-page section links
+  resolve; masking tables say `ants` is not implemented; API pages point at
+  the current `lib.common` denoise/gibbs/bias modules.
 - External commands now keep paths with spaces or quotes as one argument.
   `run_cmd` splits command strings with `shlex.split`, but most wrappers
   built them with unquoted f-strings or `" ".join(...)`, so a path such as

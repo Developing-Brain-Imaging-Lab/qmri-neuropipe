@@ -322,7 +322,7 @@ anat:
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `anat.preprocessing.brain_masking.enabled` | bool | false | Enable step |
-| `anat.preprocessing.brain_masking.method` | str | `ants` | `mrtrix`, `fsl`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` |
+| `anat.preprocessing.brain_masking.method` | str | `ants` | `mrtrix`, `fsl`, `freesurfer`, `synthstrip`, `hd-bet`. **Set this explicitly:** the `ants` default is not implemented and stops the run with an error. |
 
 ### 8. Recon-all (Optional)
 Runs FreeSurfer surface reconstruction on the preprocessed T1w image.

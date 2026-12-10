@@ -20,24 +20,24 @@ Common
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: qmri_neuropipe.lib.common.denoise
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: qmri_neuropipe.lib.common.gibbs
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: qmri_neuropipe.lib.common.bias
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Diffusion (dMRI)
 ----------------
-.. automodule:: qmri_neuropipe.lib.dmri.denoise
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: qmri_neuropipe.lib.dmri.gibbs
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: qmri_neuropipe.lib.dmri.eddy
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: qmri_neuropipe.lib.dmri.bias
    :members:
    :undoc-members:
    :show-inheritance:

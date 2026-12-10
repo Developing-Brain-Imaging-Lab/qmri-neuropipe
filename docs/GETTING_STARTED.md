@@ -314,7 +314,7 @@ Confirm all of the following:
 
 - the terminal reports success for the requested participant/session;
 - expected derivative NIfTI files and sidecars exist under the output directory;
-- `provenance.json` and logs identify the commands and settings used;
+- `logs/<log name>_provenance.json` and the logs identify the commands, settings, code version and container used (see [Reproducibility and Provenance](reproducibility.md));
 - the HTML/PDF report, when enabled, opens successfully;
 - brain masks, registrations, distortion correction, motion correction, gradients, and model maps pass visual QC;
 - available disk space is still sufficient for the cohort and the work directory.
@@ -362,7 +362,13 @@ container:
   n_cpus: 8
   memory_gb: 32
   nv: false
+  cleanenv: true      # default; host environment variables stay out
+  contain_all: true   # default; host $HOME and /tmp stay out
 ```
+
+Leave `cleanenv` and `contain_all` on for production runs. Set either to `false`
+(or pass `--no-cleanenv` / `--no-contain-all`) only to debug. See
+[Container isolation](reproducibility.md#container-isolation).
 
 Run it with:
 
@@ -405,4 +411,5 @@ Continue in the full SOP/manual for the processing branches enabled by the study
 - `docs/options_reference.md`: field-by-field options and accepted values
 - `docs/tool_reference.md`: external tools used by each step
 - `docs/data_organization.md`: expected BIDS inputs and derivative structure
+- `docs/reproducibility.md`: provenance files, `dataset_description.json` and container isolation
 - `examples/configs/example_config.yaml`: comprehensive example configuration

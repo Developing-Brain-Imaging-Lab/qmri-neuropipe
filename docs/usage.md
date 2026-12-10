@@ -232,7 +232,7 @@ The pipeline records command-line calls executed through the shared command runn
 Commands are:
 
 - written to the log at DEBUG level
-- stored per step in `provenance.json`
+- stored per step in `sub-*/[ses-*]/logs/<log name>_provenance.json` (see [Reproducibility and Provenance](reproducibility.md))
 - included in the HTML/PDF report command appendix
 - included in individual dMRI step sections when the step is reported by the execution engine
 
