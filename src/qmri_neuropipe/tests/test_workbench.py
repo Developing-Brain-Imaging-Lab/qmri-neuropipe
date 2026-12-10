@@ -540,7 +540,7 @@ def test_workbench_records_reopens_and_dry_runs_saved_qc_decisions(tmp_path, mon
 
     pytest.importorskip("dash")
     from qmri_neuropipe.lib.dmri.qc_review import file_signature, load_review
-    from qmri_neuropipe.lib.workbench import _RunMonitor
+    from qmri_neuropipe.lib.workbench_jobs import JobQueue
 
     bids = tmp_path / "bids"
     (bids / "sub-01" / "ses-02").mkdir(parents=True)
@@ -556,7 +556,7 @@ def test_workbench_records_reopens_and_dry_runs_saved_qc_decisions(tmp_path, mon
         },
     }))
     invoked = []
-    monkeypatch.setattr(_RunMonitor, "start", lambda self, command, dry_run: invoked.append((command, dry_run)))
+    monkeypatch.setattr(JobQueue, "submit", lambda self, command, dry_run, **kw: invoked.append((command, dry_run, kw)))
     app = create_workbench()
     client = app.server.test_client()
     values = {
@@ -569,6 +569,7 @@ def test_workbench_records_reopens_and_dry_runs_saved_qc_decisions(tmp_path, mon
         "output.value": str(tmp_path / "derivatives"),
         "selection.value": "01/02",
         "execution.value": "local",
+        "qc-reviewer.value": "Dr. Reviewer",
     }
 
     def drive(prefix, trigger):
@@ -592,15 +593,18 @@ def test_workbench_records_reopens_and_dry_runs_saved_qc_decisions(tmp_path, mon
     assert "Decisions saved" in saved["qc-review-message"]["children"]
     assert not invoked
     path, = tmp_path.glob("*_decisions.json")
-    assert load_review(path)["excluded"] == []
+    review = load_review(path)
+    assert review["excluded"] == [] and review["reviewer"] == "Dr. Reviewer" and review["version"] == 2
     values["qc-decisions.data"] = None
     values["qc-saved-review.value"] = str(path)
     reopened = drive("qc-decisions.data", "qc-open-review.n_clicks")
     values["qc-decisions.data"] = reopened["qc-decisions"]["data"]
     assert values["qc-decisions.data"] == drafted["qc-decisions"]["data"]
     drive("qc-review-message.children", "qc-dry-run.n_clicks")
-    command, dry_run = invoked[0]
+    command, dry_run, queued = invoked[0]
     assert dry_run
+    assert queued == {"output_dir": str(tmp_path / "derivatives"), "subject": "01", "session": "02",
+                      "kind": "qc-review"}
     assert command[-2:] == ["--infqc-review", str(path.resolve())]
     assert "--session-label" in command
 

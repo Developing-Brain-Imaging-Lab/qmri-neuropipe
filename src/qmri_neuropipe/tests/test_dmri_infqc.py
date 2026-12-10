@@ -63,7 +63,8 @@ def test_infqc_runs_before_merge_and_keeps_gradients_aligned(tmp_path, monkeypat
             step.run(context, tmp_path / "work")
         from qmri_neuropipe.lib.dmri.qc_review import load_review, save_review
 
-        rescue = save_review(report, "01", None, [{"index": 0, "action": "keep", "reason": "Usable b=0"}])
+        rescue = save_review(report, "01", None, [{"index": 0, "action": "keep", "reason": "Usable b=0"}],
+                             reviewer="Tester")
         assert load_review(rescue)["excluded"] == []
     else:
         assert cleaned is dwi
@@ -123,11 +124,11 @@ def test_reviewed_diffusion_dry_run_and_retry_preserve_original(tmp_path, monkey
     original_files = {path: path.stat().st_mtime_ns for path in derivatives.rglob("*") if path.is_file()}
 
     with pytest.raises(ValueError, match="no b=0"):
-        save_review(report, "01", "02", [{"index": 0, "action": "exclude", "reason": "motion"}])
+        save_review(report, "01", "02", [{"index": 0, "action": "exclude", "reason": "motion"}], reviewer="Tester")
     review = save_review(report, "01", "02", [
         {"index": 1, "action": "keep", "reason": "No motion on review"},
         {"index": 2, "action": "exclude", "reason": "Slice dropout"},
-    ])
+    ], reviewer="Tester")
     args += ["--infqc-review", str(review)]
 
     def unexpected_inference(*args):

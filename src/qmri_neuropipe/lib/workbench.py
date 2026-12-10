@@ -5,13 +5,10 @@ from functools import lru_cache
 from pathlib import Path
 import shlex
 from shutil import which
-import subprocess
 import sys
 import sysconfig
-from tempfile import TemporaryFile
 from time import monotonic_ns
 from urllib.parse import urlsplit
-from threading import Lock, Thread
 
 import nibabel as nib
 import numpy as np
@@ -38,6 +35,7 @@ from .workbench_config import builder_layout, register_builder
 from .workbench_group import group_layout, register_group
 from .workbench_study import register_study, study_layout
 from .workbench_print import print_layout, register_print_view
+from .workbench_jobs import JobQueue, read_log_tail
 from .workbench_qc import qc_layout, register_qc
 from .dmri.qc_review import save_review
 from .workbench_tractometry import register_tractometry, tractometry_layout
@@ -100,55 +98,6 @@ def _command(bids, config, output, work, models, selection, pipeline, execution,
     if session:
         command.extend(["--session-label", session])
     return command
-
-
-class _RunMonitor:
-    """Manage one local process and retain its output independently of UI polling."""
-
-    def __init__(self):
-        self.lock = Lock()
-        self.process = None
-        self.log = None
-        self.dry_run = False
-
-    def start(self, command, *, dry_run=False):
-        with self.lock:
-            if self.process is not None and self.process.poll() is None:
-                raise ValueError("A NeuroPipe command is already running.")
-            log = TemporaryFile()
-            try:
-                args = command + (["--dry-run"] if dry_run else [])
-                log.write(f"{shlex.join(args)}\n\n".encode())
-                process = subprocess.Popen(
-                    args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                )
-            except BaseException:
-                log.close()
-                raise
-            if self.log is not None:
-                self.log.close()
-            self.process, self.log, self.dry_run = process, log, dry_run
-            Thread(target=self._capture, args=(process, log), daemon=True).start()
-
-    def _capture(self, process, log):
-        with process.stdout as stream:
-            while chunk := stream.read1(65536):
-                with self.lock:
-                    if log.closed:
-                        return
-                    log.seek(0, 2)
-                    log.write(chunk)
-
-    def snapshot(self):
-        with self.lock:
-            if self.process is None:
-                return "Ready", ""
-            code = self.process.poll()
-            mode = "Dry run" if self.dry_run else "Run"
-            status = f"{mode} running" if code is None else f"{mode} exited with code {code}"
-            size = self.log.seek(0, 2)
-            self.log.seek(max(0, size - 64_000))
-            return status, self.log.read().decode("utf-8", errors="replace")
 
 
 def _study_images(selection, *roots):
@@ -390,6 +339,7 @@ border-radius:7px;padding:12px;font:14px/1.5 ui-monospace,monospace;resize:verti
 @media(max-width:950px){.analysis-columns{grid-template-columns:1fr}}
 .file-picker{display:flex;gap:8px;align-items:center}.file-picker button{margin:0;flex:none}
 .viewer-paths{min-height:58px;font-size:12px}
+.job-table{width:100%;border-collapse:collapse;font-size:12px}.job-table td,.job-table th{padding:4px 6px;border-bottom:1px solid #304353;text-align:left}
 .viewer-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .viewer-file-list{max-height:190px;min-height:42px;overflow:auto;background:#10141b;border:1px solid #344459;border-radius:7px;padding:0 10px}
 .viewer-file-list label{overflow-wrap:anywhere;color:#e6edf3}.viewer-file-list input{margin-right:8px;accent-color:#84e1d0}
@@ -645,6 +595,14 @@ def _workbench_layout(standalone, options, print_paths):
                 html.H2("Execution"),
                 html.H3("Command"),
                 html.Pre(id="command"),
+                html.H3("Jobs"),
+                html.P("Jobs run one at a time, in order. Logs are kept in <derivatives>/logs/workbench.",
+                       className="note"),
+                html.Table(id="job-table", className="job-table"),
+                html.Label("Job", htmlFor="job-select"),
+                dcc.Dropdown(id="job-select", placeholder="Latest job"),
+                html.Button("Cancel job", id="job-cancel"),
+                html.Div(id="job-message", role="status", className="note"),
                 html.H3("Job log"),
                 html.Strong(id="status"), html.Pre(id="log"),
                 dcc.Interval(id="poll", interval=1000, disabled=standalone),
@@ -779,7 +737,7 @@ def _register_navigation(app, standalone, plane_choices):
         return mode != "swipe"
 
 
-def _register_run_controls(app, monitor):
+def _register_run_controls(app, jobs):
     """Session lookup, command preview, launching runs and the job log."""
     from dash import Input, Output, State, ctx, no_update
 
@@ -810,45 +768,86 @@ def _register_run_controls(app, monitor):
                   prevent_initial_call=True)
     def launch(_run, _dry_run, *values):
         try:
-            monitor.start(_command(*values), dry_run=ctx.triggered_id == "dry-run")
+            command = _command(*values)
+            subject, session = _selection(values[fields.index("selection")])
+            job = jobs.submit(command, dry_run=ctx.triggered_id == "dry-run",
+                              output_dir=values[fields.index("output")], subject=subject, session=session)
         except (ValueError, OSError) as exc:
             return str(exc)
-        return "Command started."
+        return f"Queued {job.mode.lower()} for {job.participant}."
 
     @app.callback(Output("qc-review-message", "children"), Output("qc-review-job", "data"),
                   Input("qc-dry-run", "n_clicks"), Input("qc-run", "n_clicks"), Input("qc-save-review", "n_clicks"),
-                  State("qc-decisions", "data"), *(State(key, "value") for key in fields),
+                  State("qc-decisions", "data"), State("qc-reviewer", "value"),
+                  *(State(key, "value") for key in fields),
                   prevent_initial_call=True)
-    def launch_review(_dry, _run, _save, draft, bids, config, output, work, models, selection,
+    def launch_review(_dry, _run, _save, draft, reviewer, bids, config, output, work, models, selection,
                       _pipeline, execution, image):
         if not (draft or {}).get("decisions"):
             return "Record a QC decision first.", no_update
+        if not (reviewer or "").strip():
+            return "Enter your name as reviewer.", no_update
         save_only = ctx.triggered_id == "qc-save-review"
         if not save_only and execution != "local":
             return "Select Local execution in the Pipeline tab to apply QC decisions.", no_update
         try:
             subject, session = _selection(selection)
             signature = draft["signature"]
-            path = save_review(signature[0], subject, session, draft["decisions"], expected_report=signature)
+            path = save_review(signature[0], subject, session, draft["decisions"], expected_report=signature,
+                               reviewer=reviewer)
             if save_only:
                 return f"Decisions saved to {path}.", no_update
             command = _command(bids, config, output, work, models, selection, "dmri", execution, image)
-            monitor.start([*command, "--infqc-review", str(path)], dry_run=ctx.triggered_id == "qc-dry-run")
+            jobs.submit([*command, "--infqc-review", str(path)], dry_run=ctx.triggered_id == "qc-dry-run",
+                        output_dir=output, subject=subject, session=session, kind="qc-review")
         except (KeyError, IndexError, TypeError, ValueError, OSError) as exc:
             return str(exc), no_update
-        return f"Decisions saved to {path}. See the Pipeline tab for the job log.", monotonic_ns()
+        return f"Decisions saved to {path}. Queued; see the Pipeline tab for the job log.", monotonic_ns()
 
     @app.callback(Output("status", "children"), Output("log", "children"),
-                  Input("poll", "n_intervals"), State("status", "children"), State("log", "children"))
-    def update_log(_, previous_status, previous_log):
-        status, log = monitor.snapshot()
-        return no_update if status == previous_status else status, no_update if log == previous_log else log
+                  Output("job-select", "options"), Output("job-table", "children"),
+                  Input("poll", "n_intervals"), Input("job-select", "value"),
+                  State("output", "value"), State("status", "children"), State("log", "children"),
+                  State("job-select", "options"))
+    def update_log(_, selected, output, previous_status, previous_log, previous_options):
+        listed = jobs.jobs(output)[:50]
+        current, _waiting = jobs.counts()
+        shown = next((job for job in listed if job.id == selected), None) or current or next(iter(listed), None)
+        status = jobs.status_line()
+        log = read_log_tail(shown.log_path) if shown else ""
+        options = [{"label": _job_label(job), "value": job.id} for job in listed]
+        return (no_update if status == previous_status else status,
+                no_update if log == previous_log else log,
+                no_update if options == previous_options else options,
+                _job_table(listed[:10]))
 
-    @app.callback(Output("run", "disabled"), Output("dry-run", "disabled"),
-                  Output("qc-run", "disabled"), Output("qc-dry-run", "disabled"), Input("status", "children"))
-    def update_run_controls(status):
-        running = status in {"Dry run running", "Run running"}
-        return (running,) * 4
+    @app.callback(Output("job-message", "children"), Input("job-cancel", "n_clicks"),
+                  State("job-select", "value"), State("output", "value"), prevent_initial_call=True)
+    def cancel_job(_click, selected, output):
+        target = selected
+        if not target:
+            current, _waiting = jobs.counts()
+            target = current.id if current else None
+        if not target:
+            return "No job is running."
+        return jobs.cancel(target)
+
+
+def _job_label(job):
+    started = (job.started_at or job.created_at or "")[11:16]
+    return f"{started} {job.participant or job.kind} · {job.mode} · {job.state}"
+
+
+def _job_table(listed):
+    from dash import html
+
+    header = html.Tr([html.Th(name) for name in ("Queued", "Participant", "Mode", "Status", "Exit")])
+    rows = [
+        html.Tr([html.Td((job.created_at or "")[:19].replace("T", " ")), html.Td(job.participant or job.kind),
+                 html.Td(job.mode), html.Td(job.state), html.Td("" if job.exit_code is None else str(job.exit_code))])
+        for job in listed
+    ]
+    return [header, *rows] if rows else [header, html.Tr(html.Td("No jobs yet.", colSpan=5))]
 
 
 def _register_image_browser(app):
@@ -1368,7 +1367,7 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
     from dash import Dash
 
     app = Dash(__name__, title="qMRI Workbench")
-    monitor = _RunMonitor()
+    jobs = JobQueue()
     _restrict_to_local_browser(app)
     app.index_string = _index_string()
 
@@ -1398,7 +1397,7 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
 
 
     _register_navigation(app, standalone, plane_choices)
-    _register_run_controls(app, monitor)
+    _register_run_controls(app, jobs)
     _register_image_browser(app)
     read_review, review_properties = _register_slice_viewer(app, registry)
     _register_roi_and_export(app, read_review, review_properties)

@@ -16,6 +16,7 @@ New users: start with :doc:`GETTING_STARTED`.
    data_organization
    usage
    CLI_USAGE_GUIDE
+   workbench
    reproducibility
 
 .. toctree::

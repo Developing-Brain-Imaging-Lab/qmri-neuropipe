@@ -2,6 +2,7 @@
 
 import csv
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -86,7 +87,19 @@ def _report_snapshot(report):
     return signature, baseline, volumes, threshold
 
 
-def save_review(report, subject, session, decisions, expected_report=None):
+REVIEW_VERSION = 2
+SUPPORTED_REVIEW_VERSIONS = (1, 2)
+
+
+def save_review(report, subject, session, decisions, expected_report=None, *, reviewer, created_at=None):
+    """Save QC decisions as a version-2 record with the reviewer's name and time (UTC).
+
+    Every save writes a new file: the reviewer and time are part of the
+    record, and the file name carries a digest of the record.
+    """
+    reviewer = (reviewer or "").strip() if isinstance(reviewer, str) else ""
+    if not reviewer:
+        raise ValueError("Enter your name as reviewer.")
     signature, baseline, volumes, threshold = _report_snapshot(report)
     if expected_report is not None and signature != expected_report:
         raise ValueError("Reload the infQC report before saving decisions.")
@@ -97,8 +110,10 @@ def save_review(report, subject, session, decisions, expected_report=None):
         raise ValueError("The report belongs to a different participant or session.")
     excluded = exclusion_indices(volumes, threshold, baseline["remove"], decisions)
     record = {
-        "version": 1, "subject": subject, "session": session,
+        "version": REVIEW_VERSION, "subject": subject, "session": session,
         "report": signature, "baseline": baseline, "decisions": decisions, "excluded": excluded,
+        "reviewer": reviewer,
+        "created_at": created_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     payload = json.dumps(record, sort_keys=True, indent=2) + "\n"
     path = Path(signature[0]).with_name(f"{Path(signature[0]).stem}-{_digest(payload)}_decisions.json")
@@ -121,8 +136,12 @@ def _digest(text):
 def load_review(path):
     payload = Path(path).expanduser().read_text(encoding="utf-8")
     record = json.loads(payload)
-    if record["version"] != 1:
+    if record["version"] not in SUPPORTED_REVIEW_VERSIONS:
         raise ValueError("Unsupported infQC review version.")
+    if record["version"] >= 2:
+        for key in ("reviewer", "created_at"):
+            if not isinstance(record.get(key), str) or not record[key].strip():
+                raise ValueError(f"The QC review is missing its {key.replace('_', ' ')}.")
     signature, baseline, volumes, threshold = _report_snapshot(record["report"][0])
     if record["report"] != signature or record["baseline"] != baseline:
         raise ValueError("The infQC report or its provenance changed. Review the current report again.")

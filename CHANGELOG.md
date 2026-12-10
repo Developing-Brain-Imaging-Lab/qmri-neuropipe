@@ -19,6 +19,18 @@ All notable changes to qmri-neuropipe are documented here.
   into place, so a failed save no longer leaves a half-written file over an
   existing ROI.
 
+- **New: Workbench job queue with saved logs.** Run and Dry run add jobs to
+  a queue that runs them one at a time (buttons stay enabled while a job
+  runs). Each job's command, status and output are saved under
+  `<derivatives>/logs/workbench/`; the Pipeline tab lists current and saved
+  jobs, shows any job's log, and can cancel a waiting or running job (whole
+  process group). Jobs left queued or running by a closed Workbench show as
+  `interrupted`.
+- **New: infQC review records v2.** Saved decisions include `reviewer` and
+  `created_at` (UTC); the QC tab has a Reviewer field kept for the browser
+  session and requires it to save or run. Version 1 records still load.
+- Docs: new *qNeuro Workbench* page.
+
 ### Pipeline hardening (roadmap Phase 2)
 
 - **Removed `Dockerfile`.** It had fallen about four months behind
