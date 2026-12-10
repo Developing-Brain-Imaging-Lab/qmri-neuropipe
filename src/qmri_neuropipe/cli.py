@@ -22,6 +22,7 @@ from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe import __version__
 from qmri_neuropipe.core.exceptions import ConfigurationError
 from qmri_neuropipe.core.parallel import run_parallel as run_parallel_tasks
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, ITK_THREAD_VARS, set_thread_env
 from qmri_neuropipe.core.ui import console
 from qmri_neuropipe.io import DataLoader
 from qmri_neuropipe.workflows.pipelines.import_workflow import ImportWorkflow
@@ -1205,23 +1206,11 @@ def main(
             
         str_cpus = str(effective_cpus)
         
-        # ANTs / ITK
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str_cpus
-        
-        # OpenMP (used by many C modules)
-        # If omp_nthreads is explicitly set via CLI, use it. Otherwise default to n_cpus or system default.
+        # ANTs/ITK, BLAS and numexpr follow n_cpus.
+        set_thread_env(str_cpus, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + ITK_THREAD_VARS)
+        # OpenMP: --omp-nthreads overrides n_cpus.
         if omp_nthreads:
-            os.environ["OMP_NUM_THREADS"] = str(omp_nthreads)
-        else:
-            # It is often safer to set OMP_NUM_THREADS to n_cpus to avoid oversubscription 
-            # if the underlying libraries default to all cores.
-            os.environ["OMP_NUM_THREADS"] = str_cpus
-            
-        # MKL / BLAS
-        os.environ["MKL_NUM_THREADS"] = str_cpus
-        os.environ["OPENBLAS_NUM_THREADS"] = str_cpus
-        os.environ["VECLIB_MAXIMUM_THREADS"] = str_cpus
-        os.environ["NUMEXPR_NUM_THREADS"] = str_cpus
+            set_thread_env(omp_nthreads, ("OMP_NUM_THREADS",))
         
         if config.verbose or verbose:
              console.print(f"[blue]Setting threading environment variables:[/blue] ITK={str_cpus}, OMP={os.environ['OMP_NUM_THREADS']}")

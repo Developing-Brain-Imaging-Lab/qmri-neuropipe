@@ -6,6 +6,18 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **Container build manifest and download pins.** `Apptainer.def` downloads
+  micromamba, the FSL installer, FreeSurfer, SuperSynth and Convert3D
+  through one helper that records each URL and SHA-256 and, when a
+  `*_SHA256` build argument is set, stops on a mismatch. `MICROMAMBA_VERSION`
+  and `FSL_VERSION` can be pinned. The image now records its exact conda and
+  pip packages, FSL/FreeSurfer versions and model-weight checksums under
+  `/opt/qmri-neuropipe/build-manifest/`. Defaults (`unpinned`, `latest`)
+  build the same software as before.
+- `core/threads.py`: one helper (`set_thread_env`, `thread_env`) and named
+  variable groups replace ~50 hand-written thread-count environment writes
+  in the CLI, `run_cmd`, ANTs, DIPY, dmipy and registration code. Each site
+  sets the same variables to the same values as before.
 - **New: parallel timeouts and retries.** `parallel.timeout_hours` (default
   none) stops a subject that runs too long, together with every tool it
   started (its own process group), and reports it as `timed_out`.

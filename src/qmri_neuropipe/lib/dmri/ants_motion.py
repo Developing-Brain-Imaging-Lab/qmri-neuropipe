@@ -14,6 +14,7 @@ from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile
 from ...io.bids import build_bids_name
 from .b0_reference import b0_candidate_indices, load_bvals, select_optimal_b0
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 def closest_rotation(linear: np.ndarray) -> np.ndarray:
@@ -213,8 +214,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
         transform_files: list[list[str]] = []
         nthreads = int(kwargs.get("nthreads", self.config.n_cpus))
 
-        import os
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+        set_thread_env(nthreads, ITK_THREAD_VARS)
         for volume_index in range(data.shape[3]):
             moving_path = work_dir / f"volume_{volume_index:04d}.nii.gz"
             nib.save(

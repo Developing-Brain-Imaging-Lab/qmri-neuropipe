@@ -31,6 +31,7 @@ from qmri_neuropipe.interfaces.dmipy_models import (
     microglia_output_alias,
     microglia_output_maps,
 )
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, NUMBA_THREAD_VARS, set_thread_env
 
 
 def _load_microglia_gradients(bval_file, bvec_file):
@@ -196,9 +197,7 @@ def _fit_microglia_chunk(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -258,9 +257,7 @@ def _fit_microglia_chunk_gnl(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -425,10 +422,7 @@ def fit_microglia(
     # 1. Environment Variables and Numba setup
     worker_threads = nthreads if str(solver).lower() == "jax" else 1
     os.environ["QMRI_DMIPY_WORKER_THREADS"] = str(worker_threads)
-    os.environ["OPENBLAS_NUM_THREADS"] = str(worker_threads)
-    os.environ["MKL_NUM_THREADS"] = str(worker_threads)
-    os.environ["OMP_NUM_THREADS"] = str(worker_threads)
-    os.environ["NUMBA_NUM_THREADS"] = str(worker_threads)
+    set_thread_env(worker_threads, BLAS_THREAD_VARS + NUMBA_THREAD_VARS)
     os.environ["NUMBA_THREADING_LAYER"] = "workqueue"
     os.environ["JOBLIB_START_METHOD"] = "fork"
 

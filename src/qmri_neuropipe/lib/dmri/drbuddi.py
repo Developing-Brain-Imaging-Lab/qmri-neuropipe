@@ -9,7 +9,6 @@ paired reverse-PE groups and warps each PE segment to that midpoint.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
@@ -22,6 +21,7 @@ from ...core.types import DWIFile
 from ...interfaces import ants
 from ...io.bids import build_bids_name
 from ..common.json_metadata import copy_json_with_metadata
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 class NativeDrbuddiStep(BaseProcessingStep):
@@ -326,7 +326,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         axis: str,
         output_dir: Path,
     ) -> Tuple[list[Path], list[Path]]:
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(self.config.get("n_cpus", 1))
+        set_thread_env(self.config.get("n_cpus", 1), ITK_THREAD_VARS)
         import ants as ants_lib
 
         reg_prefix = output_dir / f"drbuddi_axis-{axis}_pairwise_"

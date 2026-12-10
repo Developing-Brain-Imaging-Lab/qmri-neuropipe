@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional, List
 from qmri_neuropipe import configure_runtime_warnings
 from qmri_neuropipe.core.ui import console
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, ITK_THREAD_VARS, set_thread_env
 
 configure_runtime_warnings()
 
@@ -18,13 +19,7 @@ app = typer.Typer(help="Standalone tools for modeling and processing.")
 
 def _setup_threading(nthreads: int):
     """Result threading environment variables."""
-    import os
-    os.environ["OMP_NUM_THREADS"] = str(nthreads)
-    os.environ["MKL_NUM_THREADS"] = str(nthreads)
-    os.environ["OPENBLAS_NUM_THREADS"] = str(nthreads)
-    os.environ["VECLIB_MAXIMUM_THREADS"] = str(nthreads)
-    os.environ["NUMEXPR_NUM_THREADS"] = str(nthreads)
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + ITK_THREAD_VARS)
 
 
 def _parse_metric_list(metrics: List[str]) -> List[str]:

@@ -23,6 +23,7 @@ from .dmipy_backend import (
     jax_run_summary,
 )
 from .dmipy_derivatives import write_dmipy_derivatives
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, NUMBA_THREAD_VARS, set_thread_env
 
 
 def _reshape_gnl_tensor(vox_gnl):
@@ -355,9 +356,7 @@ def _fit_chunk(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -421,9 +420,7 @@ def _fit_chunk_gnl(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -556,9 +553,7 @@ def _fit_sandi_chunk(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -625,9 +620,7 @@ def _fit_sandi_chunk_gnl(args):
         if solver == "jax"
         else "1"
     )
-    os.environ["OMP_NUM_THREADS"] = worker_threads
-    os.environ["MKL_NUM_THREADS"] = worker_threads
-    os.environ["OPENBLAS_NUM_THREADS"] = worker_threads
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     if solver == "jax" and install_dmipy_jax_postprocessing_workaround():
         print(
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
@@ -767,12 +760,7 @@ def fit_noddi(
     # 1. Environment Variables
     worker_threads = nthreads if str(solver).lower() == "jax" else 1
     os.environ["QMRI_DMIPY_WORKER_THREADS"] = str(worker_threads)
-    os.environ["OPENBLAS_NUM_THREADS"] = str(worker_threads)
-    os.environ["MKL_NUM_THREADS"] = str(worker_threads)
-    os.environ["OMP_NUM_THREADS"] = str(worker_threads)
-    os.environ["VECLIB_MAXIMUM_THREADS"] = str(worker_threads)
-    os.environ["NUMEXPR_NUM_THREADS"] = str(worker_threads)
-    os.environ["NUMBA_NUM_THREADS"] = str(worker_threads)
+    set_thread_env(worker_threads, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + NUMBA_THREAD_VARS)
     os.environ["NUMBA_THREADING_LAYER"] = "workqueue"
     os.environ["JOBLIB_START_METHOD"] = "fork"
 
@@ -1183,9 +1171,7 @@ def fit_sandi(
 
     worker_threads = nthreads if str(solver).lower() == "jax" else 1
     os.environ["QMRI_DMIPY_WORKER_THREADS"] = str(worker_threads)
-    os.environ["OPENBLAS_NUM_THREADS"] = str(worker_threads)
-    os.environ["MKL_NUM_THREADS"] = str(worker_threads)
-    os.environ["OMP_NUM_THREADS"] = str(worker_threads)
+    set_thread_env(worker_threads, BLAS_THREAD_VARS)
     runtime = DmipyRuntime.resolve(
         solver=solver,
         device=device,

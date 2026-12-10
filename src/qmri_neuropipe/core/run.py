@@ -1,6 +1,7 @@
 import os
 import subprocess, shlex, logging
 from datetime import datetime
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, ITK_THREAD_VARS, OMP_LIMIT_VARS, set_thread_env
 
 try:
     from qmri_neuropipe.core.ui import console
@@ -65,15 +66,13 @@ def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: d
         cmd_env.update(env)
     
     if n_threads:
-        cmd_env.update({
-            "OMP_NUM_THREADS": str(n_threads),
-            # A hard ceiling even when a program calls omp_set_num_threads().
-            # TORTOISEProcess does this during its own initialization.
-            "OMP_THREAD_LIMIT": str(n_threads),
-            "MKL_NUM_THREADS": str(n_threads),
-            "OPENBLAS_NUM_THREADS": str(n_threads),
-            "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS": str(n_threads),
-        })
+        # OMP_THREAD_LIMIT is a hard ceiling even when a program calls
+        # omp_set_num_threads(); TORTOISEProcess does this during start-up.
+        set_thread_env(
+            n_threads,
+            BLAS_THREAD_VARS + OMP_LIMIT_VARS + ITK_THREAD_VARS,
+            environ=cmd_env,
+        )
 
     proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, errors='replace', env=cmd_env, cwd=cwd)
     command_record["returncode"] = proc.returncode

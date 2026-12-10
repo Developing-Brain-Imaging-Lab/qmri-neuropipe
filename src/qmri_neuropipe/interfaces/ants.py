@@ -6,12 +6,13 @@ from ..core.utils import ensure_dir, extract_image_path
 import os
 import shlex
 import subprocess
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
     """Run an ANTs command without a shell (a string is split with ``shlex``)."""
     env = os.environ.copy()
-    env["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(n_threads)
+    set_thread_env(n_threads, ITK_THREAD_VARS, environ=env)
     args = shlex.split(cmd) if isinstance(cmd, str) else [str(part) for part in cmd]
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     if result.returncode != 0:
@@ -21,7 +22,7 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
 
 def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: Optional[int] = 2, iters=[50,50,30,20], mask: Optional[Path]=None, bias_field: Optional[Path]=None):
     
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     import numpy as np
 
@@ -88,7 +89,7 @@ def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink:
 
 def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = "Rician", nthreads: int = 1, mask: Optional[Path]=None, noise_map: Optional[Path]=None):
     
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     
     in_p = extract_image_path(in_file)
@@ -110,7 +111,7 @@ def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: i
     """
     Wrapper for antsBrainExtraction.sh 
     """
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -253,7 +254,7 @@ def apply_transforms(fixed_file: ImageLike | Path, moving_file: ImageLike | Path
     """
     Apply ANTs transforms.
     """
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
 
     out = Path(out_file)
@@ -317,7 +318,7 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
     """
     Run ANTs registration.
     """
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     
     fixed_p = extract_image_path(fixed_file)
@@ -388,7 +389,7 @@ def iMath(in_file: ImageLike | Path, out_file: Path, operation: str, *args, nthr
     """
     Wrapper for ANTs iMath.
     """
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     
     in_p = extract_image_path(in_file)
@@ -404,7 +405,7 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
     """
     Resample source_file to the resolution/grid of reference_file.
     """
-    os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+    set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     
     src_p = extract_image_path(source_file)

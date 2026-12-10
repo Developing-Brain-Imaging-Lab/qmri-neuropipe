@@ -1,7 +1,6 @@
 from pathlib import Path
 from typing import Any
 import json
-import os
 import shutil
 
 import nibabel as nib
@@ -12,6 +11,7 @@ from ..common.registration import (
     _ALL_SKULL_STRIP_OPTION_KEYS, _describe_registration, _registration_path,
     prepare_registration_images,
 )
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 def _is_reference_target(value: Any) -> bool:
@@ -171,7 +171,7 @@ class NormalizationStep(BaseProcessingStep):
         nthreads: int,
         registration_kwargs: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+        set_thread_env(nthreads, ITK_THREAD_VARS)
         import ants
 
         registration_kwargs = dict(registration_kwargs or {})
@@ -498,7 +498,7 @@ class NormalizationStep(BaseProcessingStep):
 
         # Fetch nthreads
         nthreads = kwargs.get('nthreads', self.config.get('n_cpus', 1))
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+        set_thread_env(nthreads, ITK_THREAD_VARS)
         
         # Build full metric list (including any extra outputs not tracked in context)
         from ...io.bids import get_entities_from_path

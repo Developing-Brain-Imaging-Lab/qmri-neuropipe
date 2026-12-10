@@ -1,5 +1,5 @@
 from pathlib import Path
-import os, json
+import json
 from typing import Optional, Tuple, Dict, Any, Union
 import numpy as np
 import nibabel as nib
@@ -8,6 +8,7 @@ from ..core.utils import extract_image_path, ensure_dir
 import multiprocessing
 import warnings
 import logging
+from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, set_thread_env
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: Opt
     # read_bvals_bvecs returns (bvals, bvecs)
     bvals, _ = read_bvals_bvecs(str(bval_file), None)
 
-    os.environ['OMP_NUM_THREADS'] = str(nthreads)
+    set_thread_env(nthreads, ('OMP_NUM_THREADS',))
     # patch2self signature: data, bvals, ...
     den = p2s(img.get_fdata(), bvals, b0_threshold=50, model=model)
     nib.Nifti1Image(den, img.affine, img.header).to_filename(out_file)
@@ -166,7 +167,7 @@ def mppca(
             mask = None
         
         # Run MP-PCA
-        os.environ['OMP_NUM_THREADS'] = str(nthreads)
+        set_thread_env(nthreads, ('OMP_NUM_THREADS',))
         denoised_arr, sigma = dipy_mppca(data, mask=mask, patch_radius=patch_radius, pca_method=pca_method, return_sigma=True)
 
         if mask is not None and preserve_outside_mask:
@@ -329,13 +330,8 @@ def _global_driver_wrapper(args):
     Global wrapper to unpack arguments for parallel worker.
     args: (chunk_id, chunk_data, gtab, worker_func, kwargs)
     """
-    import os
     # Limit internal threading for each worker to avoid oversubscription
-    os.environ["OMP_NUM_THREADS"] = "1"
-    os.environ["MKL_NUM_THREADS"] = "1" 
-    os.environ["OPENBLAS_NUM_THREADS"] = "1"
-    os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
-    os.environ["NUMEXPR_NUM_THREADS"] = "1"
+    set_thread_env("1", BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS)
 
     chunk_id, chunk_data, gtab, worker_func, kwargs = args
     
