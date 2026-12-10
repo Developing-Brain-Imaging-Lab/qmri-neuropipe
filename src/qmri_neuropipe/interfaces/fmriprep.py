@@ -49,7 +49,9 @@ def run_fmriprep(
         cmd.append(",".join(binds))
         cmd.append(str(container_path))
     else:
-        cmd.extend(["docker", "run", "--rm", "-it"])
+        # No -it: run_cmd captures output, so there is never a terminal and
+        # "docker run -t" would fail with "the input device is not a TTY".
+        cmd.extend(["docker", "run", "--rm"])
         # Bind mounts
         cmd.extend(["-v", f"{bids_dir}:/data:ro"])
         cmd.extend(["-v", f"{output_dir}:/out"])

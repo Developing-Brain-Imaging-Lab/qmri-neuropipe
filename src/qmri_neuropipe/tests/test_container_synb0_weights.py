@@ -12,11 +12,27 @@ def test_apptainer_prefetches_synb0_weights_to_persistent_image_path():
     assert definition.count("export DIPY_HOME=/opt/dipy") >= 2
 
 
-def test_docker_prefetches_synb0_weights_to_persistent_image_path():
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+def test_apptainer_is_the_only_container_definition():
+    assert not (REPO_ROOT / "Dockerfile").exists()
 
-    assert "ENV DIPY_HOME=/opt/dipy" in dockerfile
-    assert "from dipy.data import fetch_synb0_weights; fetch_synb0_weights()" in dockerfile
+
+def test_apptainer_downloads_are_recorded_and_can_be_pinned():
+    definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
+    post = definition.split("%post\n", maxsplit=1)[1].split("\n%environment", maxsplit=1)[0]
+
+    for arg in ("MICROMAMBA_VERSION", "MICROMAMBA_SHA256", "FSL_VERSION", "FSL_INSTALLER_SHA256",
+                "FREESURFER_SHA256", "SUPERSYNTH_SHA256", "C3D_SHA256"):
+        assert f"{{{{ {arg} }}}}" in post
+    for label in ("micromamba", "fslinstaller", "freesurfer", "supersynth", "c3d"):
+        assert f"fetch_verified {label} " in post
+    # No download bypasses the checked helper.
+    assert "curl -fsSL" not in post
+    assert post.count("wget -") == 1  # the one inside fetch_verified
+    assert 'SHA-256 mismatch for ${label}' in post
+    for manifest in ("downloads.tsv", "conda-explicit.txt", "pip-freeze.txt",
+                     "fsl-version.txt", "build-info.txt", "model-weights.sha256"):
+        assert manifest in post
+    assert "test -s /opt/qmri-neuropipe/build-manifest/downloads.tsv" in definition
 
 
 def test_apptainer_installs_and_checks_segmentation_tools():
@@ -35,10 +51,9 @@ def test_apptainer_installs_and_checks_segmentation_tools():
 
 
 def test_container_definitions_upgrade_freesurfer_torch_with_cpu_and_cuda_support():
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
 
-    for source in (dockerfile, definition):
+    for source in (definition,):
         assert "FREESURFER_TORCH_VERSION=2.3.1" in source
         assert "https://download.pytorch.org/whl/cu121" in source
         assert 'torch.version.cuda is not None' in source
@@ -84,26 +99,21 @@ def test_tractseg_extra_supplies_undeclared_pytorch_dependency():
 
 def test_mapmri_extra_and_container_definitions_install_cvxpy():
     project = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
     mapmri_extra = project.split("mapmri = [", maxsplit=1)[1].split("]", maxsplit=1)[0]
     all_extra = project.split("all = [", maxsplit=1)[1].split("]", maxsplit=1)[0]
 
     assert '"cvxpy>=1.4,<2"' in mapmri_extra
     assert '"cvxpy>=1.4,<2"' in all_extra
-    assert 'pip install --no-build-isolation --prefer-binary ".[all]"' in dockerfile
-    assert "import cvxpy; import dmipy_fit" in dockerfile
-    assert "'SCS' in cvxpy.installed_solvers()" in dockerfile
     assert "nexi,mapmri,pyafq" in definition
     assert "import antspynet; import cvxpy; import dmipy_fit" in definition
     assert "'SCS' in cvxpy.installed_solvers()" in definition
 
 
 def test_container_definitions_install_tortoise_fftw_runtime_and_check_loader():
-    dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
 
-    for source in (dockerfile, definition):
+    for source in (definition,):
         assert "libfftw3-double3" in source
         assert "libfftw3-single3" in source
         assert "TORTOISEProcess_cuda" in source

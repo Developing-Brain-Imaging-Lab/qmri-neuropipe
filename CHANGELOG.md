@@ -6,6 +6,13 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **Removed `Dockerfile`.** It had fallen about four months behind
+  `Apptainer.def` (no FireANTs, no baked-in model weights). `Apptainer.def`
+  is the one supported image. Docker stays available as a runtime for
+  FastSurfer, DeepPrep and fMRIPrep.
+- **Fix:** fMRIPrep via Docker ran `docker run --rm -it`; commands run with
+  captured output have no terminal, so Docker stopped with "the input device
+  is not a TTY". The command is now `docker run --rm`.
 - **Container build manifest and download pins.** `Apptainer.def` downloads
   micromamba, the FSL installer, FreeSurfer, SuperSynth and Convert3D
   through one helper that records each URL and SHA-256 and, when a
