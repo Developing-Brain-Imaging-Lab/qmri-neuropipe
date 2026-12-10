@@ -314,6 +314,10 @@ class TrackingStep(BaseProcessingStep):
             self._recover_report_qc_metrics(qc_metrics, output_dir)
         self._add_context_qc_metrics(qc_metrics, context)
         self._add_context_outlier_stats(qc_metrics, context)
+        # Record zero outliers explicitly when neither disk nor context had counts.
+        qc_metrics.setdefault('DWI_Outliers_Removed_Volumes', 0)
+        qc_metrics.setdefault('DWI_Outliers_Total_Volumes', 0)
+        qc_metrics.setdefault('DWI_Outliers_Removed_Pct', 0.0)
         self._add_scan_metadata(qc_metrics, context)
         self._add_outlier_slice_count(qc_metrics, output_dir)
         return qc_metrics
@@ -343,11 +347,6 @@ class TrackingStep(BaseProcessingStep):
             qc_metrics['DWI_Outliers_Removed_Volumes'] = total_removed
             qc_metrics['DWI_Outliers_Removed_Pct'] = (total_removed / total_vols) * 100
             qc_metrics['DWI_Outliers_Total_Volumes'] = total_vols
-        else:
-            # Explicitly record zero outliers if no stats were found
-            qc_metrics.setdefault('DWI_Outliers_Removed_Volumes', 0)
-            qc_metrics.setdefault('DWI_Outliers_Total_Volumes', 0)
-            qc_metrics.setdefault('DWI_Outliers_Removed_Pct', 0.0)
 
         for bv, counts in bval_stats_agg.items():
             qc_metrics[f'DWI_Bval_{bv}_Total'] = counts['total']

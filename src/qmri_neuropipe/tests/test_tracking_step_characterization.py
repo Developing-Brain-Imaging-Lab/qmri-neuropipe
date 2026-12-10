@@ -56,24 +56,6 @@ class FakeTracker:
         self._record("save", *args, **kwargs)
 
 
-class _Config(PipelineConfig):
-    """Config whose ``tracker.enabled`` survives ``config.tracker = <tracker>``.
-
-    In ``PipelineConfig`` the live tracker object and the YAML ``tracker:``
-    section share one key, so setting the tracker hides ``tracker.enabled``.
-    This harness characterizes the body of ``run`` independently of that.
-    """
-
-    def __init__(self, *args, tracker_enabled=True, **kwargs):
-        super().__init__(*args, **kwargs)
-        object.__setattr__(self, "_harness_tracker_enabled", tracker_enabled)
-
-    def get(self, key, default=None):
-        if key == "tracker.enabled":
-            return self._harness_tracker_enabled
-        return super().get(key, default)
-
-
 # --------------------------------------------------------------------------- #
 # Disk fixtures                                                               #
 # --------------------------------------------------------------------------- #
@@ -344,13 +326,10 @@ def run_scenario(base: Path, scenario: dict) -> list:
     for key in scenario["ctx"]:
         context.update(CONTEXT[key](out))
 
-    config_data = {}
+    config_data = {"tracker": {"enabled": scenario.get("enabled", True)}}
     if "study" in scenario:
         config_data["study_name"] = scenario["study"]
-    config = _Config(
-        bids_dir=root / "bids", output_dir=root / "derivatives", config_data=config_data,
-        tracker_enabled=scenario.get("enabled", True),
-    )
+    config = PipelineConfig(bids_dir=root / "bids", output_dir=root / "derivatives", config_data=config_data)
     tracker = FakeTracker(root)
     config.tracker = tracker
 
@@ -380,6 +359,35 @@ def test_tracking_step_matches_golden(scenario, tmp_path_factory, golden, record
         return
     assert golden is not None, f"Golden file missing: {GOLDEN}"
     assert calls == golden[scenario["id"]]
+
+
+def test_context_outlier_counts_used_when_no_stats_files(tmp_path_factory):
+    calls = run_scenario(tmp_path_factory.mktemp("trk"), {
+        "id": "ctx_outliers", "modality": "dwi", "session": "01", "disk": [], "ctx": ["outlier_stats"],
+    })
+    metrics = next(args[2] for name, args, _ in calls if name == "add_metrics")
+    assert metrics["DWI_Outliers_Removed_Volumes"] == 5
+    assert metrics["DWI_Outliers_Total_Volumes"] == 70
+    assert metrics["DWI_Outliers_Removed_Pct"] == 7.1
+
+
+def test_stats_files_win_over_context_outlier_counts(tmp_path_factory):
+    calls = run_scenario(tmp_path_factory.mktemp("trk"), {
+        "id": "both_outliers", "modality": "dwi", "session": "01",
+        "disk": ["outliers"], "ctx": ["outlier_stats"],
+    })
+    metrics = next(args[2] for name, args, _ in calls if name == "add_metrics")
+    assert metrics["DWI_Outliers_Removed_Volumes"] == 3
+    assert metrics["DWI_Outliers_Total_Volumes"] == 60
+
+
+def test_zero_outliers_recorded_when_nothing_known(tmp_path_factory):
+    calls = run_scenario(tmp_path_factory.mktemp("trk"), {
+        "id": "no_outliers", "modality": "dwi", "session": "01", "disk": [], "ctx": [],
+    })
+    metrics = next(args[2] for name, args, _ in calls if name == "add_metrics")
+    assert metrics["DWI_Outliers_Removed_Volumes"] == 0
+    assert metrics["DWI_Outliers_Removed_Pct"] == 0.0
 
 
 def test_write_golden(recorded):

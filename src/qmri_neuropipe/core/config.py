@@ -44,7 +44,6 @@ _STANDARD_CONFIG_DEFAULTS = {
     "verbose": False,
     "gpu_ids": None,
     "anat_input": None,
-    "tracker": None,
 }
 _PATH_CONFIG_FIELDS = {"bids_dir", "output_dir", "models_dir", "work_dir", "subjects_file"}
 
@@ -146,7 +145,8 @@ class PipelineConfig:
     # Custom Input Configuration (e.g. non-standard Anatomical)
     anat_input: Optional[Dict[str, Any]]
 
-    # Tracker instance (to avoid circular imports, type is Any)
+    # Live tracker instance (to avoid circular imports, type is Any). Kept
+    # apart from the YAML ``tracker:`` section, which stays in the store.
     tracker: Optional[Any]
 
     # Additional configuration
@@ -197,13 +197,13 @@ class PipelineConfig:
             "verbose": verbose,
             "gpu_ids": gpu_ids,
             "anat_input": anat_input,
-            "tracker": tracker,
         }
         for key, value in explicit_values.items():
             if value is not _UNSET:
                 data[key] = value
 
         object.__setattr__(self, "_data", data)
+        object.__setattr__(self, "_tracker_instance", None if tracker is _UNSET else tracker)
         self._normalize_store()
 
     def _get_standard_field(self, name: str) -> Any:
@@ -297,10 +297,19 @@ class PipelineConfig:
         lambda self: self._get_standard_field("anat_input"),
         lambda self, value: self._set_standard_field("anat_input", value),
     )
-    tracker = property(
-        lambda self: self._get_standard_field("tracker"),
-        lambda self, value: self._set_standard_field("tracker", value),
-    )
+    @property
+    def tracker(self) -> Optional[Any]:
+        """The live ``NeuroimagingTracker``, or ``None``.
+
+        Stored outside the configuration store, so setting it never replaces
+        the YAML ``tracker:`` section (``tracker.enabled``, ``tracker.file``)
+        and it is never serialized by ``to_dict``.
+        """
+        return self.__dict__.get("_tracker_instance")
+
+    @tracker.setter
+    def tracker(self, value: Optional[Any]) -> None:
+        object.__setattr__(self, "_tracker_instance", value)
 
     @property
     def config_data(self) -> Dict[str, Any]:
@@ -516,7 +525,6 @@ class PipelineConfig:
             Dictionary representation of configuration
         """
         result = dict(self._data)
-        result.pop("tracker", None)
         for key in _PATH_CONFIG_FIELDS:
             if result.get(key) is not None:
                 result[key] = str(result[key])

@@ -106,6 +106,13 @@ anat:
 
 The tracker automatically detects existing outputs on disk when a step was cached and skipped during a re-run. Steps that were completed in a prior run are recorded with their correct completion status even if they did not execute in the current run. This means the tracker remains accurate across incremental or partial re-runs without requiring a full reprocessing of the cohort.
 
+> **Trackers from earlier versions.** Before December 2026 the end-of-subject
+> update was skipped (the live tracker overwrote the `tracker:` settings), and
+> parallel workers ran without the tracker. QC metrics, ROI statistics, model
+> fits and atlases may be empty for those runs. Rerun the subjects with
+> `skip_existing: true`: finished steps are reused, and the tracker fills
+> most of these columns from the outputs on disk.
+
 ## Concurrency
 
 When multiple subjects are processed in parallel, the tracker uses a file-based lock (`study_tracker.xlsx.lock`) to serialize writes to the Excel workbook. Each subject acquires the lock, performs an upsert of its rows, releases the lock, and then exports CSVs. Subjects that cannot acquire the lock within the timeout period log a warning and skip the tracker update for that run.

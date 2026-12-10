@@ -6,6 +6,17 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **Fix (study tracker):** the live tracker object and the YAML `tracker:`
+  section were stored under one key. Setting the tracker at start-up erased
+  `tracker.enabled`, so the end-of-subject update (QC metrics, ROI stats,
+  model fits, atlases) was skipped; with no tracker file yet it failed with
+  `'dict' object has no attribute 'excel_path'`. `to_dict()` also dropped the
+  section, so parallel workers ran with the tracker off. The live tracker is
+  now held apart from the configuration store; `to_dict()` keeps the
+  `tracker:` settings and never includes the live object.
+- **Fix (study tracker):** outlier volume counts from the outlier-removal step
+  are now used when no `*desc-outliers_stats.json` files exist; before, zeros
+  were written first and the real counts were ignored. Stats files still win.
 - `TrackingStep.run` (study tracker update, ~490 lines) split into a
   ~40-line orchestrator plus named phases: baseline metadata, per-modality
   statuses, atlases, model fits, QC metrics (outlier files, eddy_quad,
