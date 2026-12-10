@@ -58,7 +58,8 @@ are kept. Version 1 files (no reviewer or time) still open and run.
 
 ## Synthetic MRI tab
 
-Compute an image from quantitative maps and look at it in the Viewer.
+Compute an image from quantitative maps. The image is shown in the tab and
+updates as you change the sequence, a setting, or the slice.
 
 1. Choose the map files. Either type a path in a map box, or use
    **Browse for maps**: go to a folder, select a file, then press the box it
@@ -66,23 +67,42 @@ Compute an image from quantitative maps and look at it in the Viewer.
    that matches the file name (for example `T1map`, `PD`, `MD`) is
    highlighted as a suggestion; you choose. In the desktop window each map
    box also has a **Browse…** button that opens the system file dialog.
-   T1, T2 and ADC maps are needed by the sequences below; M0 (proton
-   density) is optional (1000 everywhere when empty).
-2. Pick a sequence and set its timing. Only the settings the sequence uses
-   are shown. Times use the unit of your T1/T2 maps (normally ms).
-3. Press **Generate and view**. The image opens in the Viewer as the base
-   image, on the maps' grid, so slicing, colour scales, overlays and figure
-   export all work. **Save image** writes it as NIfTI.
+   M0 (proton density) is optional (1000 everywhere when empty).
+2. **T1/T2 map unit**: *Detect* reads maps with a median under 20 as
+   seconds and converts them to ms; choose *ms* or *s* to override. ADC maps
+   in 10⁻³ mm²/s (values near 0.8) are converted to mm²/s. The message under
+   the image says which units were used.
+3. Pick a sequence. Its typical 3 T settings are filled in; change them with
+   the slider or type a value in the box (the box accepts values beyond the
+   slider's range). Only the settings the sequence uses are shown. Times are
+   in ms.
+4. Choose the plane (sagittal, coronal, axial) and slice under the image.
+5. **Open in Viewer** shows the full volume in the Viewer (on the maps'
+   grid, with all viewer tools). **Save image** writes the full volume as
+   NIfTI.
 
-| Sequence | Maps | Settings |
-| --- | --- | --- |
-| Spin echo (SE) | T1, T2 | TR, TE |
-| Spoiled gradient echo (SPGR / FLASH) | T1 | TR, flip angle |
-| Inversion recovery (IR) | T1, T2 | TR, TE, TI |
-| FLAIR | T1, T2 | TR, TE, TI |
-| Balanced SSFP (bSSFP) | T1, T2 | TR, flip angle |
-| MPRAGE | T1 | TR, TI, flip angle |
-| Diffusion-weighted (DWI) | ADC | b-value (s/mm², ADC in mm²/s) |
+| Sequence | Maps | Settings | Typical values filled in |
+| --- | --- | --- | --- |
+| Spin echo (SE) | T1, T2 | TR, TE | 500, 15 |
+| Spoiled gradient echo (SPGR / FLASH) | T1 | TR, flip angle | 20, 25° |
+| Inversion recovery (IR) | T1; T2 optional | TR, TE, TI | 5000, 10, 700 |
+| FLAIR | T1, T2 | TR, TE, TI | 9000, 100, 2500 |
+| Balanced SSFP (bSSFP) | T1, T2 | TR, flip angle | 5, 50° |
+| MPRAGE | T1 | TR, TI, flip angle, echo spacing, readout pulses | 2300, 900, 9°, 7, 176 |
+| Diffusion-weighted (DWI) | ADC | b-value (s/mm²) | 1000 |
+
+**IR without T2.** When no T2 map is given, T2 decay is ignored
+(exp(−TE/T2) = 1), so the image shows T1 and M0 contrast only.
+
+**MPRAGE model.** The signal is the steady-state magnetization-prepared
+gradient-echo model (Deichmann et al., NeuroImage 2000): each cycle is an
+inversion, a delay, a train of *readout pulses* excitations at the *flip
+angle* spaced *echo spacing* apart, and a delay before the next inversion.
+*TR* is the time between inversions and *TI* the time from inversion to the
+centre of k-space (the middle of the train, linear ordering). TI must be at
+least half the train and TR at least TI plus half the train. T2* decay is
+ignored. The result matches a pulse-by-pulse simulation to machine precision
+and gives WM > GM > CSF at the typical settings.
 
 All maps must be on the same grid. To open the tab with maps filled in:
 

@@ -39,6 +39,19 @@ All notable changes to qmri-neuropipe are documented here.
   and the unused napari viewer (`lib/viewer.py`). Sequences now require their
   maps (SE/IR/FLAIR/bSSFP need T2; the old viewer silently used zeros).
 
+- **Synthetic MRI: live preview and corrected MPRAGE.**
+  - The image is shown in the Synthetic MRI tab and updates as settings
+    change (one slice is computed per update, a few ms). Each setting is a
+    slider with a number box; choosing a sequence fills in typical 3 T
+    values. *Open in Viewer* and *Save image* use the full volume.
+  - MPRAGE now uses the steady-state magnetization-prepared gradient-echo
+    model (inversion, delay, readout train, delay) with new echo spacing and
+    readout-pulse settings; TR is the inversion repetition time and TI the
+    time to the k-space centre. The old formula (IR magnitude × sin α) gave
+    wrong contrast. Verified against a pulse-by-pulse simulation.
+  - IR works without a T2 map (T2 decay ignored).
+  - T1/T2 maps in seconds and ADC maps in 10⁻³ mm²/s are detected and
+    converted (or set the unit).
 - Synthetic MRI tab: **Browse for maps** panel (folder, subfolders, file
   list) with one button per map box; the button matching the file name is
   highlighted. Desktop window adds **Browse…** to each map box.

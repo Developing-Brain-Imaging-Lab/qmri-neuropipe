@@ -328,6 +328,7 @@ border-radius:7px;padding:12px;font:14px/1.5 ui-monospace,monospace;resize:verti
 @media(max-width:950px){.analysis-columns{grid-template-columns:1fr}}
 .file-picker{display:flex;gap:8px;align-items:center}.file-picker button{margin:0;flex:none}
 .viewer-paths{min-height:58px;font-size:12px}
+.synthetic-parameter{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center}
 .job-table{width:100%;border-collapse:collapse;font-size:12px}.job-table td,.job-table th{padding:4px 6px;border-bottom:1px solid #304353;text-align:left}
 .viewer-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .viewer-file-list{max-height:190px;min-height:42px;overflow:auto;background:#10141b;border:1px solid #344459;border-radius:7px;padding:0 10px}

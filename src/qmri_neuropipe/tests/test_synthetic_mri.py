@@ -25,7 +25,7 @@ def maps(tmp_path):
     return paths, loaded
 
 
-PARAMS = {"tr": 2000, "te": 80, "ti": 500, "fa": 15, "bval": 1000}
+PARAMS = {"tr": 2000, "te": 80, "ti": 500, "fa": 15, "bval": 1000, "esp": 7, "nread": 100}
 
 
 @pytest.mark.parametrize("sequence, expected", [
@@ -34,7 +34,7 @@ PARAMS = {"tr": 2000, "te": 80, "ti": 500, "fa": 15, "bval": 1000}
     ("ir", lambda d: eq.synthetic_ir(d["t1"], d["t2"], d["m0"], 2000, 80, 500)),
     ("flair", lambda d: eq.synthetic_flair(d["t1"], d["t2"], d["m0"], 2000, 80, 500)),
     ("bssfp", lambda d: eq.synthetic_ssfp(d["t1"], d["t2"], d["m0"], 2000, 15)),
-    ("mprage", lambda d: eq.synthetic_mprage(d["t1"], d["m0"], 2000, 500, 15)),
+    ("mprage", lambda d: eq.synthetic_mprage(d["t1"], d["m0"], 2000, 500, 15, 7, 100)),
     ("dwi", lambda d: eq.synthetic_dwi(d["adc"], d["m0"], 1000)),
 ])
 def test_each_sequence_matches_its_signal_equation_on_the_map_grid(maps, sequence, expected):
@@ -68,12 +68,14 @@ def test_required_maps_parameters_and_grid_are_checked(maps, tmp_path):
 
 def test_output_name_lists_the_parameters_used():
     assert output_name("se", PARAMS) == "synthetic_se_tr2000_te80.nii.gz"
+    assert output_name("mprage", PARAMS) == "synthetic_mprage_tr2000_ti500_fa15_esp7_nread100.nii.gz"
     assert output_name("dwi", {"bval": 1000.5}) == "synthetic_dwi_bval1000p5.nii.gz"
     assert set(SEQUENCES) == {"se", "spgr", "ir", "flair", "bssfp", "mprage", "dwi"}
 
 
 def _drive(app, client, values, prefix, trigger):
-    key = next(key for key in app.callback_map if key.startswith(f"..{prefix}") or key == prefix)
+    key = next(key for key in app.callback_map
+               if key.startswith(f"..{prefix}") or key == prefix or key.startswith(prefix + "@"))
     spec = app.callback_map[key]
 
     def arguments(group):
@@ -89,7 +91,19 @@ def _drive(app, client, values, prefix, trigger):
     return response.json["response"]
 
 
-def test_workbench_tab_generates_opens_in_viewer_and_saves(maps, tmp_path):
+def _z(heatmap):
+    """Heatmap values, decoding Plotly's base64 typed-array form."""
+    import base64
+
+    z = heatmap["z"]
+    if isinstance(z, dict):
+        array = np.frombuffer(base64.b64decode(z["bdata"]), dtype=np.dtype(z["dtype"]))
+        shape = [int(n) for n in str(z["shape"]).split(",")] if "shape" in z else [-1]
+        return array.reshape(shape).astype(float)
+    return np.asarray(z, dtype=float)
+
+
+def test_workbench_tab_previews_live_opens_in_viewer_and_saves(maps, tmp_path):
     pytest.importorskip("dash")
     from qmri_neuropipe.lib.workbench import create_workbench
 
@@ -97,28 +111,58 @@ def test_workbench_tab_generates_opens_in_viewer_and_saves(maps, tmp_path):
     app = create_workbench(synthetic_maps={"t1": paths["t1"], "t2": paths["t2"]})
     client = app.server.test_client()
     values = {f"synthetic-{name}.value": value for name, value in {**paths, **PARAMS}.items()}
-    values["synthetic-sequence.value"] = "se"
+    values.update({"synthetic-sequence.value": "se", "synthetic-units.value": "ms",
+                   "synthetic-plane.value": 2, "synthetic-position.value": 0.5})
 
-    generated = _drive(app, client, values, "synthetic-message.children", "synthetic-generate.n_clicks")
-    path = generated["synthetic-last"]["data"]
-    assert path.endswith("synthetic_se_tr2000_te80.nii.gz")
-    assert generated["viewer-files"]["data"] == {"paths": [path], "opened": [path], "target": "base"}
-    assert generated["workspace-view"]["value"] == "viewer"
-    np.testing.assert_allclose(
-        nib.load(path).get_fdata(),
-        eq.synthetic_se(loaded["t1"], loaded["t2"], loaded["m0"], 2000, 80).astype(np.float32), rtol=1e-6)
+    shown = _drive(app, client, values, "synthetic-preview.figure", "synthetic-te.value")
+    heatmap = shown["synthetic-preview"]["figure"]["data"][0]
+    expected = eq.synthetic_se(loaded["t1"], loaded["t2"], loaded["m0"], 2000, 80)[:, :, 1].T
+    np.testing.assert_allclose(_z(heatmap), expected.astype(np.float32), rtol=1e-5)
+    assert (heatmap["dx"], heatmap["dy"]) == (2.0, 2.0)
+    assert "Axial slice 2 of 3" in shown["synthetic-preview"]["figure"]["layout"]["title"]["text"]
+
+    values["synthetic-te.value"] = 20  # a change re-renders without leaving the tab
+    changed = _drive(app, client, values, "synthetic-preview.figure", "synthetic-te.value")
+    assert not np.allclose(_z(changed["synthetic-preview"]["figure"]["data"][0]), _z(heatmap))
+
+    opened = _drive(app, client, values, "synthetic-message.children@", "synthetic-generate.n_clicks")
+    path = opened["viewer-files"]["data"]["opened"][0]
+    assert path.endswith("synthetic_se_tr2000_te20.nii.gz") and opened["workspace-view"]["value"] == "viewer"
 
     target = tmp_path / "out" / "se.nii.gz"
     target.parent.mkdir()
-    values.update({"synthetic-last.data": path, "synthetic-save-path.value": str(target)})
+    values["synthetic-save-path.value"] = str(target)
     saved = _drive(app, client, values, "synthetic-save-message.children", "synthetic-save.n_clicks")
     assert saved["synthetic-save-message"]["children"] == f"Saved {target.resolve()}."
+    np.testing.assert_allclose(
+        nib.load(target).get_fdata(),
+        eq.synthetic_se(loaded["t1"], loaded["t2"], loaded["m0"], 2000, 20).astype(np.float32), rtol=1e-6)
     again = _drive(app, client, values, "synthetic-save-message.children", "synthetic-save.n_clicks")
     assert "Tick Overwrite" in again["synthetic-save-message"]["children"]
 
     values["synthetic-t2.value"] = None
-    failed = _drive(app, client, values, "synthetic-message.children", "synthetic-generate.n_clicks")
+    failed = _drive(app, client, values, "synthetic-preview.figure", "synthetic-t2.value")
     assert failed["synthetic-message"]["children"] == "Spin echo (SE) needs a T2 map."
+
+
+def test_slider_and_number_box_stay_in_step(maps):
+    pytest.importorskip("dash")
+    from qmri_neuropipe.lib.workbench import create_workbench
+
+    app = create_workbench(synthetic_maps={})
+    client = app.server.test_client()
+    moved = _drive(app, client, {"synthetic-tr-slider.value": 1500, "synthetic-tr.value": 500},
+                   "synthetic-tr-slider.value", "synthetic-tr-slider.value")
+    assert moved == {"synthetic-tr": {"value": 1500}}
+    typed = _drive(app, client, {"synthetic-tr-slider.value": 500, "synthetic-tr.value": 12000},
+                   "synthetic-tr-slider.value", "synthetic-tr.value")
+    assert typed == {"synthetic-tr-slider": {"value": 10000}}  # box keeps 12000
+    echoed = _drive(app, client, {"synthetic-tr-slider.value": 10000, "synthetic-tr.value": 12000},
+                    "synthetic-tr-slider.value", "synthetic-tr-slider.value")
+    assert echoed == {}
+    defaults = _drive(app, client, {"synthetic-sequence.value": "mprage"},
+                      "synthetic-tr.value@", "synthetic-sequence.value")
+    assert defaults["synthetic-tr"]["value"] == 2300 and defaults["synthetic-nread"]["value"] == 176
 
 
 def test_viewer_command_opens_synthetic_tab(monkeypatch, maps):
@@ -188,3 +232,52 @@ def test_desktop_window_adds_browse_buttons_to_map_fields():
     pickers = {key for key in app.callback_map if key.startswith("synthetic-") and "@" in key}
     assert {f"synthetic-{name}.value" for name in ("t1", "t2", "m0", "adc", "save-path")} <= {
         key.split("@")[0] for key in pickers}
+
+
+def _brute_force_mprage(t1, m0, tr, ti, fa, esp, n, cycles=60):
+    ta, tb = ti - n * esp / 2, tr - (ti - n * esp / 2) - n * esp
+    mz, angle = m0, np.radians(fa)
+    for _ in range(cycles):
+        mz = -mz
+        mz = m0 - (m0 - mz) * np.exp(-ta / t1)
+        for pulse in range(n):
+            if pulse == n // 2:
+                signal = mz * np.sin(angle)
+            mz = m0 - (m0 - mz * np.cos(angle)) * np.exp(-esp / t1)
+        mz = m0 - (m0 - mz) * np.exp(-tb / t1)
+    return abs(signal)
+
+
+def test_mprage_matches_pulse_by_pulse_simulation_and_gives_t1_contrast():
+    t1 = np.array([830.0, 1330.0, 4000.0])  # WM, GM, CSF at 3 T (ms)
+    signal = eq.synthetic_mprage(t1, np.full(3, 1000.0), 2300, 900, 9, 7, 176)
+    expected = [_brute_force_mprage(value, 1000.0, 2300, 900, 9, 7, 176) for value in t1]
+    np.testing.assert_allclose(signal, expected, rtol=1e-9)
+    assert signal[0] > signal[1] > signal[2]  # WM brighter than GM brighter than CSF
+
+
+def test_mprage_rejects_impossible_timing():
+    with pytest.raises(ValueError, match="TI must be at least"):
+        eq.synthetic_mprage(np.array([1000.0]), np.array([1.0]), 2300, 400, 9, 7, 176)
+    with pytest.raises(ValueError, match="TR must be at least"):
+        eq.synthetic_mprage(np.array([1000.0]), np.array([1.0]), 1500, 900, 9, 7, 176)
+
+
+def test_ir_without_t2_ignores_t2_decay(maps):
+    paths, loaded = maps
+    image = synthesize("ir", {"t1": paths["t1"], "m0": paths["m0"]}, PARAMS)
+    expected = eq.synthetic_ir(loaded["t1"], None, loaded["m0"], 2000, 80, 500)
+    np.testing.assert_allclose(image.get_fdata(), expected.astype(np.float32), rtol=1e-6)
+    with_t2 = synthesize("ir", paths, PARAMS).get_fdata()
+    assert np.all(with_t2 <= image.get_fdata() + 1e-3)
+
+
+def test_maps_in_seconds_are_detected_and_converted(tmp_path, maps):
+    paths, loaded = maps
+    seconds = tmp_path / "t1_seconds.nii.gz"
+    nib.save(nib.Nifti1Image((loaded["t1"] / 1000).astype(np.float32), AFFINE), seconds)
+    notes = []
+    image = synthesize("spgr", {"t1": str(seconds), "m0": paths["m0"]}, PARAMS, notes=notes)
+    reference = synthesize("spgr", {"t1": paths["t1"], "m0": paths["m0"]}, PARAMS, units="ms")
+    np.testing.assert_allclose(image.get_fdata(), reference.get_fdata(), rtol=1e-4)
+    assert notes == ["T1/T2 read in s (converted to ms)."]
