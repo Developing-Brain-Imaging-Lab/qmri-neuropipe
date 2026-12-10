@@ -6,6 +6,14 @@ All notable changes to qmri-neuropipe are documented here.
 
 ### Pipeline hardening (roadmap Phase 2)
 
+- **New: parallel timeouts and retries.** `parallel.timeout_hours` (default
+  none) stops a subject that runs too long, together with every tool it
+  started (its own process group), and reports it as `timed_out`.
+  `parallel.retries` (default 0) reruns failed or timed-out subjects after
+  the batch. Attempts are logged, listed in the run summary, and recorded in
+  provenance (`runtime.scheduler`). With both unset, the runner behaves as
+  before (one process pool, one attempt). The pool and UI loops were also
+  merged into one code path.
 - **Fix (study tracker):** the live tracker object and the YAML `tracker:`
   section were stored under one key. Setting the tracker at start-up erased
   `tracker.enabled`, so the end-of-subject update (QC metrics, ROI stats,

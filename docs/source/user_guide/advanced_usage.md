@@ -28,6 +28,42 @@ sub-003
 ```
 (Session is optional)
 
+### Timeouts and Retries
+
+Two optional settings bound each subject in a parallel run (`--jobs` 2 or
+more). Both are off by default; a subject then runs once with no time limit.
+
+```yaml
+parallel:
+  timeout_hours: 12   # stop a subject that runs longer than this
+  retries: 1          # run a failed or timed-out subject once more
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `parallel.timeout_hours` | none | Hours one subject/session may run. Over the limit, the subject's worker **and every tool it started** (FSL, ANTs, MRtrix, ...) are stopped (SIGTERM, then SIGKILL after 10 s), and the subject is reported as failed with `timed_out: true`. |
+| `parallel.retries` | `0` | Extra attempts for a subject that failed or timed out. Retries run after the other subjects in the batch finish. With `skip_existing: true`, a retry reuses the steps the failed attempt completed. |
+
+What you see:
+
+- **Log:** each retry is logged as a warning (`... failed on attempt 1 of 2; retrying`), each timeout and final failure as an error.
+- **Run summary:** failed subjects list `attempts` and, for timeouts, `timed_out`.
+- **Provenance:** when either setting is used, each subject's
+  `logs/<log name>_provenance.json` has `runtime.scheduler`: the attempt
+  number, `max_attempts`, `timeout_hours`, and the reason for each earlier
+  attempt. A subject stopped by a timeout cannot write its own provenance;
+  the retry that follows records the timeout.
+
+Notes:
+
+- With `timeout_hours` set, each subject runs in its own fresh process
+  (`spawn` start method). Start-up adds a few seconds per subject.
+- These settings apply to local parallel runs. A single-subject run
+  (`--jobs 1`) and HTCondor jobs are not limited; for HTCondor use
+  `max_retries` and `periodic_remove` in the submit file.
+- Pick a timeout well above your slowest normal subject (eddy and
+  FreeSurfer can take many hours).
+
 ## HTCondor Submission
 
 To generate submit files for an HTCondor cluster instead of running locally, use the `--submit` flag.

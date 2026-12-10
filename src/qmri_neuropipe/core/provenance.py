@@ -34,6 +34,8 @@ _CHUNK_BYTES = 1024 * 1024
 # Set by container_runner on the host and passed into the container with
 # ``--env``; the SIF itself is usually not readable from inside the container.
 CONTAINER_IMAGE_ENV = "QMRI_CONTAINER_IMAGE"
+# Set by the parallel runner: attempt number, limits and earlier failures.
+SCHEDULER_ENV = "QMRI_SCHEDULER"
 CONTAINER_SHA256_ENV = "QMRI_CONTAINER_SHA256"
 
 
@@ -77,7 +79,15 @@ def runtime_identity() -> Dict[str, Any]:
     from qmri_neuropipe import __version__ as package_version
 
     code = {"package_version": package_version, **_git_state(Path(__file__).resolve().parent)}
-    return {"code": code, "container": container_identity()}
+    identity: Dict[str, Any] = {"code": code, "container": container_identity()}
+    scheduler = os.environ.get(SCHEDULER_ENV)
+    if scheduler:
+        # Set by the parallel runner when parallel.retries / timeout_hours are used.
+        try:
+            identity["scheduler"] = json.loads(scheduler)
+        except ValueError:
+            identity["scheduler"] = {"raw": scheduler}
+    return identity
 
 
 def container_identity() -> Optional[Dict[str, Any]]:
