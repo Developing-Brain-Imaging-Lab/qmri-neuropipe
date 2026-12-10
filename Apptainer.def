@@ -16,6 +16,18 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # qmri-neuropipe by default. Override this comma-separated list at build
     # time when additional ANTsPyNet applications are required.
     ANTSXNET_MODELS=brainExtractionRobustT1,brainExtractionRobustT2,brainExtractionRobustT2Star,brainExtractionRobustFLAIR,brainExtractionRobustBOLD,brainExtractionRobustFA,brainExtractionMra
+    # Download pins. A *_SHA256 value makes the build stop if the downloaded
+    # file differs; "unpinned" only records the file's SHA-256 in
+    # /opt/qmri-neuropipe/build-manifest. Copy the recorded values here (or
+    # pass --build-arg) to make later builds reproducible.
+    MICROMAMBA_VERSION=latest
+    MICROMAMBA_SHA256=unpinned
+    # FSL release passed to fslinstaller -V; "latest" installs the newest.
+    FSL_VERSION=latest
+    FSL_INSTALLER_SHA256=unpinned
+    FREESURFER_SHA256=unpinned
+    SUPERSYNTH_SHA256=unpinned
+    C3D_SHA256=unpinned
 
 %labels
     Author Dean
@@ -43,6 +55,28 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     FREESURFER_URL="${FREESURFER_URL:-https://surfer.nmr.mgh.harvard.edu/pub/dist/freesurfer/${FREESURFER_VERSION}/${FREESURFER_PACKAGE}}"
     FREESURFER_TORCH_VERSION="{{ FREESURFER_TORCH_VERSION }}"
     FREESURFER_TORCH_INDEX_URL="{{ FREESURFER_TORCH_INDEX_URL }}"
+
+    # Every external download goes through fetch_verified: it records the
+    # URL and SHA-256 in the build manifest and, when an expected SHA-256 is
+    # given, stops the build on a mismatch.
+    MANIFEST_DIR=/opt/qmri-neuropipe/build-manifest
+    mkdir -p "${MANIFEST_DIR}"
+    printf 'label\turl\tsha256\tverified\n' > "${MANIFEST_DIR}/downloads.tsv"
+    fetch_verified() {
+        label="$1"; url="$2"; dest="$3"; expected="$4"
+        wget --progress=dot:giga -O "${dest}" "${url}"
+        actual="$(sha256sum "${dest}" | cut -d' ' -f1)"
+        verified=no
+        if [ -n "${expected}" ] && [ "${expected}" != "unpinned" ]; then
+            if [ "${actual}" != "${expected}" ]; then
+                echo "SHA-256 mismatch for ${label} (${url}): expected ${expected}, got ${actual}" >&2
+                exit 1
+            fi
+            verified=yes
+        fi
+        printf '%s\t%s\t%s\t%s\n' "${label}" "${url}" "${actual}" "${verified}" >> "${MANIFEST_DIR}/downloads.tsv"
+        echo "Downloaded ${label}: sha256 ${actual} (verified: ${verified})"
+    }
 
     # The default FreeSurfer package below targets version 8.2.0 for Ubuntu 22.
 
@@ -84,7 +118,11 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # 2. Micromamba and core neuroimaging binaries
     # --------------------------------------------------------------------------------
     mkdir -p /usr/local/bin
-    wget -qO- https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C /tmp bin/micromamba
+    fetch_verified micromamba \
+        "https://micro.mamba.pm/api/micromamba/linux-64/{{ MICROMAMBA_VERSION }}" \
+        /tmp/micromamba.tar.bz2 "{{ MICROMAMBA_SHA256 }}"
+    tar -xvjf /tmp/micromamba.tar.bz2 -C /tmp bin/micromamba
+    rm -f /tmp/micromamba.tar.bz2
     install -m 0755 /tmp/bin/micromamba /usr/local/bin/micromamba
     rm -rf /tmp/bin
 
@@ -105,8 +143,15 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # --------------------------------------------------------------------------------
     export FSLDIR=/usr/local/fsl
     export PATH=${CONDA_DIR}/bin:${FSLDIR}/bin:$PATH
-    curl -fsSL https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/releases/fslinstaller.py -o /tmp/fslinstaller.py
-    python3 /tmp/fslinstaller.py -d ${FSLDIR} -q --no_env
+    fetch_verified fslinstaller \
+        https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/releases/fslinstaller.py \
+        /tmp/fslinstaller.py "{{ FSL_INSTALLER_SHA256 }}"
+    FSL_VERSION="{{ FSL_VERSION }}"
+    if [ -n "${FSL_VERSION}" ] && [ "${FSL_VERSION}" != "latest" ]; then
+        python3 /tmp/fslinstaller.py -d ${FSLDIR} -q --no_env -V "${FSL_VERSION}"
+    else
+        python3 /tmp/fslinstaller.py -d ${FSLDIR} -q --no_env
+    fi
     rm /tmp/fslinstaller.py
 
     # --------------------------------------------------------------------------------
@@ -114,7 +159,7 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # --------------------------------------------------------------------------------
     export FREESURFER_HOME="/usr/local/freesurfer/${FREESURFER_VERSION}"
     mkdir -p ${FREESURFER_HOME}
-    wget -O /tmp/freesurfer.deb ${FREESURFER_URL}
+    fetch_verified freesurfer "${FREESURFER_URL}" /tmp/freesurfer.deb "{{ FREESURFER_SHA256 }}"
     apt-get update
     apt-get install -y --no-install-recommends /tmp/freesurfer.deb
     rm -f /tmp/freesurfer.deb
@@ -139,8 +184,9 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     mkdir -p ${FREESURFER_HOME}/subjects
     touch ${FREESURFER_HOME}/license.txt
     mkdir -p ${FREESURFER_HOME}/models
-    wget -O "${FREESURFER_HOME}/models/SuperSynth_August_2025.pth" \
-        "https://ftp.nmr.mgh.harvard.edu/pub/dist/lcnpublic/dist/SuperSynth_Iglesias_2025/SuperSynth_August_2025.pth"
+    fetch_verified supersynth \
+        "https://ftp.nmr.mgh.harvard.edu/pub/dist/lcnpublic/dist/SuperSynth_Iglesias_2025/SuperSynth_August_2025.pth" \
+        "${FREESURFER_HOME}/models/SuperSynth_August_2025.pth" "{{ SUPERSYNTH_SHA256 }}"
     if [ -x "${FREESURFER_HOME}/python/scripts/mri_synthseg" ] && [ ! -e "${FREESURFER_HOME}/bin/mri_synthseg" ]; then
         ln -s "${FREESURFER_HOME}/python/scripts/mri_synthseg" "${FREESURFER_HOME}/bin/mri_synthseg"
     fi
@@ -159,7 +205,9 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # 5. Convert3D (C3D)
     # --------------------------------------------------------------------------------
     mkdir -p /opt/c3d
-    wget https://sourceforge.net/projects/c3d/files/c3d/1.0.0/c3d-1.0.0-Linux-x86_64.tar.gz/download -O /tmp/c3d.tar.gz
+    fetch_verified c3d \
+        https://sourceforge.net/projects/c3d/files/c3d/1.0.0/c3d-1.0.0-Linux-x86_64.tar.gz/download \
+        /tmp/c3d.tar.gz "{{ C3D_SHA256 }}"
     tar -xzf /tmp/c3d.tar.gz -C /opt/c3d --strip-components=1
     rm /tmp/c3d.tar.gz
     mkdir -p /data /output /code
@@ -323,6 +371,29 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
         "from dipy.data import fetch_synb0_weights; fetch_synb0_weights()"
     chmod -R a+rX "${DIPY_HOME}"
 
+    # Record exactly what was installed, so a later build can be pinned to
+    # it and a run's results can be traced to tool versions. Never fails the
+    # build.
+    micromamba env export -p ${CONDA_DIR} --explicit > "${MANIFEST_DIR}/conda-explicit.txt" || true
+    micromamba list -p ${CONDA_DIR} > "${MANIFEST_DIR}/conda-list.txt" || true
+    ${CONDA_DIR}/bin/python -m pip freeze --all > "${MANIFEST_DIR}/pip-freeze.txt" || true
+    cat "${FSLDIR}/etc/fslversion" > "${MANIFEST_DIR}/fsl-version.txt" 2>/dev/null || true
+    cat "${FREESURFER_HOME}/build-stamp.txt" > "${MANIFEST_DIR}/freesurfer-build-stamp.txt" 2>/dev/null || true
+    "${FS_PYTHON}" -m pip freeze --all > "${MANIFEST_DIR}/freesurfer-pip-freeze.txt" 2>/dev/null || true
+    {
+        echo "base_image=nvidia/cuda:12.2.0-runtime-ubuntu22.04"
+        echo "build_date_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "micromamba_version={{ MICROMAMBA_VERSION }}"
+        echo "fsl_version_requested={{ FSL_VERSION }}"
+        echo "freesurfer_package=${FREESURFER_PACKAGE}"
+        echo "freesurfer_torch=${FREESURFER_TORCH_VERSION}"
+        echo "python_extras={{ PYTHON_EXTRAS }}"
+        echo "antsxnet_models={{ ANTSXNET_MODELS }}"
+    } > "${MANIFEST_DIR}/build-info.txt"
+    find "${ANTSXNET_CACHE_DIRECTORY}" "${TRACTSEG_WEIGHTS_DIR}" "${DIPY_HOME}" -type f \
+        -exec sha256sum {} + > "${MANIFEST_DIR}/model-weights.sha256" 2>/dev/null || true
+    chmod -R a+rX /opt/qmri-neuropipe
+
     # Remove package caches and temporary build content before Apptainer
     # compresses the root filesystem into the final SIF.
     micromamba clean --all --yes
@@ -393,6 +464,7 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
 
 %test
     set -e
+    test -s /opt/qmri-neuropipe/build-manifest/downloads.tsv
     /opt/conda/bin/python -m pip check
     test -x /opt/conda/bin/qmri-neuropipe
     command -v mri_synthmorph >/dev/null
