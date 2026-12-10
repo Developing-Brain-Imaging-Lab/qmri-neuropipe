@@ -1432,39 +1432,47 @@ def workbench_cli(
     meshes: Optional[List[Path]] = typer.Option(
         None, "--mesh", exists=True, dir_okay=False, help="Open an STL or OBJ in 3D Print. Repeat to add more meshes.",
     ),
+    images: Optional[List[Path]] = typer.Option(
+        None, "--image", exists=True, dir_okay=False, help="Open a NIfTI, FreeSurfer, or MRtrix volume. Repeat for more images.",
+    ),
+    browser: bool = typer.Option(False, "--browser", help="Serve Workbench in a web browser."),
 ):
-    """Run qMRI-NeuroPipe and review study images in a local browser."""
+    """Run qMRI-NeuroPipe and review study images in a desktop window."""
     from qmri_neuropipe.lib.workbench import create_workbench
+    from qmri_neuropipe.lib.workbench_desktop import start_workbench
 
     try:
-        workbench = create_workbench(print_meshes=meshes or ())
+        workbench = create_workbench(print_meshes=meshes or (), open_images=images or (), desktop=not browser)
+        start_workbench(workbench, port, browser=browser)
     except ImportError as exc:
         console.print("[red]Install the viewer extra with pip install 'qmri-neuropipe[viewer]'.[/red]")
         raise typer.Exit(code=1) from exc
-    console.print(f"Open http://127.0.0.1:{port} in your browser.")
-    workbench.run(host="127.0.0.1", port=port, debug=False)
+    except RuntimeError as exc:
+        console.print(f"[bold red]Workbench Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
 
 
 @app.command("viewer")
 def viewer_cli(
-    images: List[Path] = typer.Argument(None, help="Generic NIfTI images to load into the viewer"),
+    images: List[Path] = typer.Argument(None, help="NIfTI, FreeSurfer, or MRtrix volumes to load into the viewer"),
     t1: Optional[Path] = typer.Option(None, "--t1", help="T1 map for synthetic generation"),
     t2: Optional[Path] = typer.Option(None, "--t2", help="T2 map for synthetic generation"),
     m0: Optional[Path] = typer.Option(None, "--m0", help="M0 (PD) map for synthetic generation"),
     adc: Optional[Path] = typer.Option(None, "--adc", help="ADC or MD map for synthetic diffusion"),
     port: int = typer.Option(8050, min=1, max=65535, help="Local port for the image viewer."),
+    browser: bool = typer.Option(False, "--browser", help="Serve the NIfTI Viewer in a web browser."),
 ):
-    """Review NIfTI images and export slice figures, or generate synthetic MRI from maps."""
+    """Review volumes and export slice figures, or generate synthetic MRI from maps."""
     try:
-        if images and not any((t1, t2, m0, adc)):
+        if not any((t1, t2, m0, adc)):
             from qmri_neuropipe.lib.workbench import create_workbench
+            from qmri_neuropipe.lib.workbench_desktop import start_workbench
 
-            for image in images:
+            for image in images or ():
                 if not image.is_file():
                     raise typer.BadParameter(f"Image file not found: {image}", param_hint="images")
-            viewer = create_workbench(images=images)
-            console.print(f"Open http://127.0.0.1:{port} in your browser.")
-            viewer.run(host="127.0.0.1", port=port, debug=False)
+            viewer = create_workbench(images=images or [], desktop=not browser)
+            start_workbench(viewer, port, browser=browser, title="qNeuro Viewer")
         else:
             from qmri_neuropipe.lib.plotly_viewer import launch_viewer
 
@@ -1472,6 +1480,9 @@ def viewer_cli(
     except ImportError as e:
         console.print(f"[bold red]Import Error:[/bold red] {e}")
         raise typer.Exit(code=1)
+    except RuntimeError as exc:
+        console.print(f"[bold red]Viewer Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
     except Exception as e:
         console.print(f"[bold red]Viewer Error:[/bold red] {e}")
         import traceback

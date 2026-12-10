@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from difflib import unified_diff
+from math import isfinite
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -19,6 +20,9 @@ class Control:
     kind: str = "check"
     options: tuple = ()
     fallback: str = ""
+    minimum: int | float | None = None
+    maximum: int | float | None = None
+    fallback_by_value: bool = False
 
 
 PIPELINES = {
@@ -26,6 +30,12 @@ PIPELINES = {
     "fmri": "Functional MRI", "gratio": "Aggregate g-ratio",
 }
 TRACTOGRAPHY = "dmri.modeling.tractography"
+DWI = "dmri.preprocessing"
+ANAT = "anat.preprocessing"
+RELAX = "relaxometry.preprocessing"
+STRUCTURAL_MASK_METHODS = ("ants", "fsl", "synthstrip", "hd-bet", "freesurfer")
+GIBBS_METHODS = ("mrtrix", "dipy")
+VOLUME_DENOISERS = ("ants", "mrtrix", "mppca", "patch2self", "nlmeans", "wavelets", "gaussian")
 
 GROUPS = {
     "Study and resources": (
@@ -36,14 +46,51 @@ GROUPS = {
         Control("n_cpus", "CPU threads", "integer"),
         Control("skip_existing", "Reuse existing outputs"),
     ),
+    "Brain masking": (
+        Control(f"{DWI}.brain_masking.enabled", "Generate a diffusion brain mask", fallback="do_brain_masking"),
+        Control(f"{DWI}.brain_masking.method", "Diffusion masking method", "select",
+                ("mrtrix", *STRUCTURAL_MASK_METHODS), fallback="masking_method"),
+        Control(f"{DWI}.brain_masking.mask_input", "Diffusion mask input", "select", ("b0", "average")),
+        Control(f"{DWI}.brain_masking.apply_mask", "Apply mask to the diffusion series", "boolean"),
+        Control(f"{DWI}.brain_masking.use_gpu", "Diffusion masking GPU (SynthStrip or HD-BET)", "boolean"),
+        Control(f"{ANAT}.brain_masking.enabled", "Generate an anatomical brain mask"),
+        Control(f"{ANAT}.brain_masking.method", "Anatomical masking method", "select", STRUCTURAL_MASK_METHODS),
+        Control(f"{ANAT}.brain_masking.use_gpu", "Anatomical masking GPU (SynthStrip or HD-BET)", "boolean"),
+        Control(f"{ANAT}.skull_stripped_outputs", "Save skull-stripped anatomical images", "boolean",
+                fallback=f"{ANAT}.brain_masking.output_skull_stripped", fallback_by_value=True),
+        Control(f"{RELAX}.brain_masking.method", "Relaxometry reference masking method", "select",
+                STRUCTURAL_MASK_METHODS, fallback="relaxometry.masking.method"),
+    ),
     "Diffusion": (
-        Control("dmri.preprocessing.denoising.enabled", "Denoise"),
-        Control("dmri.preprocessing.denoising.method", "Denoising method", "select", ("mrtrix", "mppca", "patch2self", "ants")),
-        Control("dmri.preprocessing.degibbs.enabled", "Remove Gibbs ringing"),
-        Control("dmri.preprocessing.motion_correction.method", "Motion correction", "select", ("none", "eddy", "ants", "niifreeze")),
-        Control("dmri.preprocessing.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi")),
-        Control("dmri.preprocessing.bias_correction.enabled", "Correct bias field"),
+        Control(f"{DWI}.reorient.enabled", "Reorient diffusion images"),
+        Control(f"{DWI}.resample.enabled", "Resample diffusion images"),
+        Control(f"{DWI}.grad_check.enabled", "Check gradient orientations"),
+        Control(f"{DWI}.grad_nonlin.enabled", "Correct gradient nonlinearity"),
+        Control(f"{DWI}.denoising.enabled", "Denoise"),
+        Control(f"{DWI}.denoising.method", "Denoising method", "select", VOLUME_DENOISERS),
+        Control(f"{DWI}.denoising.parameters.patch_radius", "Denoising patch radius (voxels)", "integer",
+                fallback=f"{DWI}.denoising.patch_radius", fallback_by_value=True),
+        Control(f"{DWI}.denoising.parameters.pca_method", "PCA solver (MP-PCA)", "select", ("eig", "svd"),
+                fallback=f"{DWI}.denoising.pca_method", fallback_by_value=True),
+        Control(f"{DWI}.degibbs.enabled", "Remove Gibbs ringing"),
+        Control(f"{DWI}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS),
+        Control(f"{DWI}.motion_correction.method", "Motion correction", "select",
+                ("none", "eddy", "ants", "ants_native", "niifreeze")),
+        Control(f"{DWI}.eddy.mask_dilation", "Eddy mask dilation (voxels)", "integer", minimum=0),
+        Control(f"{DWI}.tortoise_v4.enabled", "Use the integrated TORTOISE v4 workflow"),
+        Control(f"{DWI}.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi")),
+        Control(f"{DWI}.distcorr.fallback", "Allow Synb0 fallback when TOPUP has no reverse phase encoding"),
+        Control(f"{DWI}.bias_correction.enabled", "Correct bias field", fallback="do_bias_correction"),
+        Control(f"{DWI}.bias_correction.method", "Bias correction method", "select", ("ants", "mrtrix"), fallback="bias_method"),
+        Control(f"{DWI}.coregistration.enabled", "Align to anatomy", fallback="do_coregistration"),
+        Control(f"{DWI}.coregistration.method", "Anatomical alignment method", "select",
+                ("ants", "fsl", "synthmorph"), fallback="coreg_method"),
+    ),
+    "Diffusion models": (
         Control("dmri.modeling.dti.enabled", "Fit diffusion tensor (DTI)", fallback="dmri.modeling.tensor.enabled"),
+        Control("dmri.modeling.dti.method", "DTI backend", "select", ("dipy", "mrtrix"),
+                fallback="dmri.modeling.tensor.method"),
+        Control("dmri.modeling.fwe_dti.enabled", "Fit free-water DTI", fallback="dmri.modeling.fwdti.enabled"),
         Control("dmri.modeling.dki.enabled", "Fit diffusion kurtosis (DKI)"),
         Control("dmri.modeling.noddi.enabled", "Fit NODDI"),
         Control("dmri.modeling.sandi.enabled", "Fit SANDI"),
@@ -54,6 +101,9 @@ GROUPS = {
         Control("dmri.preprocessing.outliers.method", "Outlier method", "select", ("infqc", "eddy_qc", "threshold", "manual")),
         Control("dmri.preprocessing.outliers.model_path", "infQC SavedModel directory", "text"),
         Control("dmri.preprocessing.outliers.remove", "Exclude volumes flagged by infQC"),
+        Control(f"{DWI}.outliers.threshold", "Outlier threshold (fraction)", "number", minimum=0, maximum=1),
+        Control(f"{DWI}.outliers.batch_size", "infQC batch size", "integer"),
+        Control(f"{DWI}.outliers.volumes_file", "Manual outlier indices file", "text"),
     ),
     "Tractography and tractometry": (
         Control(f"{TRACTOGRAPHY}.tractseg.enabled", "Segment bundles with TractSeg"),
@@ -71,11 +121,16 @@ GROUPS = {
         Control(f"{TRACTOGRAPHY}.tract_specific.track_density.enabled", "Write track density maps"),
     ),
     "Anatomical": (
-        Control("anat.preprocessing.denoising.enabled", "Denoise"),
-        Control("anat.preprocessing.degibbs.enabled", "Remove Gibbs ringing", fallback="anat.preprocessing.gibbs.enabled"),
-        Control("anat.preprocessing.bias_correction.enabled", "Correct bias field"),
-        Control("anat.preprocessing.brain_masking.enabled", "Extract brain"),
-        Control("anat.preprocessing.brain_masking.method", "Brain extraction method", "select", ("synthstrip", "fsl", "hd-bet")),
+        Control(f"{ANAT}.reorient.enabled", "Reorient anatomical images"),
+        Control(f"{ANAT}.resample.enabled", "Resample anatomical images"),
+        Control(f"{ANAT}.denoising.enabled", "Denoise"),
+        Control(f"{ANAT}.denoising.method", "Denoising method", "select", ("ants", "nlmeans", "wavelets", "gaussian")),
+        Control(f"{ANAT}.degibbs.enabled", "Remove Gibbs ringing", fallback=f"{ANAT}.gibbs.enabled"),
+        Control(f"{ANAT}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS, fallback=f"{ANAT}.gibbs.method"),
+        Control(f"{ANAT}.bias_correction.enabled", "Correct bias field"),
+        Control(f"{ANAT}.sharpen.enabled", "Sharpen anatomical images"),
+        Control(f"{ANAT}.normalization.enabled", "Normalize to a template"),
+        Control(f"{ANAT}.normalization.template", "Normalization template image", "text"),
     ),
     "Anatomical segmentation": (
         Control("anat.segmentation.enabled", "Run atlas-based segmentation"),
@@ -93,9 +148,14 @@ GROUPS = {
         Control("anat.super_synth.compute_volumes", "Compute SuperSynth regional volumes"),
     ),
     "Relaxometry": (
-        Control("relaxometry.preprocessing.denoising.enabled", "Denoise"),
-        Control("relaxometry.preprocessing.degibbs.enabled", "Remove Gibbs ringing"),
-        Control("relaxometry.preprocessing.motion_correction.enabled", "Correct motion across contrasts"),
+        Control(f"{RELAX}.reorient.enabled", "Reorient relaxometry images"),
+        Control(f"{RELAX}.denoising.enabled", "Denoise"),
+        Control(f"{RELAX}.denoising.method", "Denoising method", "select", VOLUME_DENOISERS),
+        Control(f"{RELAX}.degibbs.enabled", "Remove Gibbs ringing"),
+        Control(f"{RELAX}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS),
+        Control(f"{RELAX}.motion_correction.enabled", "Correct motion across contrasts"),
+        Control(f"{RELAX}.motion_correction.reference_volume", "SPGR reference volume (0-based)", "integer", minimum=0),
+        Control("relaxometry.normalization.enabled", "Normalize relaxometry maps"),
         Control("relaxometry.modeling.despot1.enabled", "Fit DESPOT1"),
         Control("relaxometry.modeling.despot1.use_hifi", "Use IR-SPGR for DESPOT1-HIFI"),
         Control("relaxometry.modeling.despot2.enabled", "Fit DESPOT2"),
@@ -110,9 +170,44 @@ GROUPS = {
     ),
 }
 CONTROLS = tuple(item for group in GROUPS.values() for item in group)
+STEP_SETTINGS = {
+    **{f"{DWI}.{step}": f"Diffusion · {label}" for step, label in (
+        ("reorient", "Reorientation"), ("resample", "Resampling"), ("grad_check", "Gradient check"),
+        ("grad_nonlin", "Gradient nonlinearity"), ("denoising", "Denoising"), ("degibbs", "Gibbs unringing"),
+        ("motion_correction", "Motion correction"), ("eddy", "Eddy"), ("distcorr", "Susceptibility correction"),
+        ("tortoise_v4", "TORTOISE v4"), ("outliers", "Outliers and infQC"), ("bias_correction", "Bias correction"),
+        ("coregistration", "Alignment to anatomy"), ("brain_masking", "Brain masking"),
+    )},
+    **{f"{ANAT}.{step}": f"Anatomical · {label}" for step, label in (
+        ("resample", "Resampling"), ("brain_masking", "Brain masking"), ("normalization", "Normalization"),
+    )},
+    **{f"{RELAX}.{step}": f"Relaxometry · {label}" for step, label in (
+        ("denoising", "Denoising"), ("motion_correction", "Motion correction"), ("b1", "B1 correction"),
+    )},
+    "dmri.modeling": "Diffusion · Model fitting",
+    TRACTOGRAPHY: "Diffusion · Tractography and tractometry",
+    "anat.segmentation": "Anatomical · Atlas segmentation",
+    "relaxometry.modeling": "Relaxometry · Model fitting",
+    "relaxometry.normalization": "Relaxometry · Normalization",
+    "fmriprep": "Functional MRI · fMRIPrep",
+}
+STEP_EXAMPLES = {
+    f"{DWI}.reorient": "orientation: RAS",
+    f"{DWI}.resample": "resolution: [1.5, 1.5, 1.5]",
+    f"{DWI}.denoising": "parameters:\n  patch_radius: 2\n  preserve_outside_mask: true",
+    f"{DWI}.eddy": "mask_dilation: 3",
+    f"{DWI}.outliers": "method: manual\nmanual_indices: [0, 5]",
+    f"{DWI}.coregistration": "output_resolution: native",
+    f"{DWI}.tortoise_v4": "epi: 'off'\noutput_res: [1.5, 1.5, 1.5]",
+    f"{ANAT}.resample": "resolution: [1, 1, 1]",
+    f"{ANAT}.brain_masking": "method: synthstrip\nuse_gpu: false",
+    f"{RELAX}.motion_correction": "reference_volume: 0",
+}
 GUIDANCE = {
     "Study and resources": "Pipelines run in the order shown.",
-    "Diffusion": "Use TOPUP when you have suitable reverse phase-encoding data. Choose model fits to match your acquisition.",
+    "Brain masking": "Diffusion can save a mask without applying it to the series. Relaxometry always masks its SPGR reference. "
+                     "Workbench uses the configured methods and requires their corresponding tools to be installed.",
+    "Diffusion": "Use TOPUP when you have suitable reverse phase-encoding data. TORTOISE may take over individual steps.",
     "Diffusion QC": "Select infQC to score volumes with a SavedModel. Leave exclusion unchecked to review flags without dropping volumes.",
     "Relaxometry": "Choose DESPOT1 first for the downstream DESPOT fits. HIFI also needs an IR-SPGR series.",
     "Tractography and tractometry": "TractSeg produces bundle masks. Enable the model that produces each map you want to sample. Edit YAML directly for custom inclusion and exclusion ROIs.",
@@ -152,6 +247,21 @@ def _get(data, path):
     return data
 
 
+def _fallback_applies(data, control):
+    if not control.fallback:
+        return False
+    if control.fallback_by_value or "." not in control.fallback:
+        return _get(data, control.path) is None
+    return not _get(data, control.path.rsplit(".", 1)[0])
+
+
+def _legacy_tortoise(data):
+    from ..workflows.pipelines.integrated_preprocessing_workflow import _TORTOISE_V4_METHODS
+
+    return (_get(data, f"{DWI}.tortoise_v4") is None
+            and _get(data, f"{DWI}.motion_correction.method") in _TORTOISE_V4_METHODS)
+
+
 def control_values(text):
     from ..cli import _resolve_pipeline_plan
 
@@ -160,18 +270,26 @@ def control_values(text):
     values = []
     for control in CONTROLS:
         value = _get(data, control.path)
-        if control.fallback and _get(data, control.path.rsplit(".", 1)[0]) is None:
+        if _fallback_applies(data, control):
             value = _get(data, control.fallback)
+        if control.path == f"{DWI}.tortoise_v4.enabled" and value is None:
+            value = _get(data, f"{DWI}.tortoise_v4") is not None or _legacy_tortoise(data)
         if control.path in {"skip_existing", "n_cpus"}:
             value = config.get(control.path)
         if control.kind == "check":
             value = ["enabled"] if value is True else []
+        elif control.kind == "boolean":
+            value = {True: "true", False: "false"}.get(value) if isinstance(value, bool) else None
         elif control.kind == "plan":
             value = _resolve_pipeline_plan(config, None)
         elif control.kind == "select" and value not in control.options:
             value = None
         elif control.kind == "list":
             value = ", ".join(value) if isinstance(value, list) and all(isinstance(item, str) for item in value) else None
+        elif control.kind in {"integer", "number"} and (not isinstance(value, (int, float)) or isinstance(value, bool)):
+            value = None
+        elif control.kind == "text" and value is not None and not isinstance(value, str):
+            value = None
         values.append(value)
     return values
 
@@ -203,22 +321,66 @@ def apply_controls(text, previous, current):
             continue
         changed = True
         path = control.path
-        if control.fallback and _get(data, path.rsplit(".", 1)[0]) is None:
-            legacy = control.fallback.rsplit(".", 1)[0]
-            if _get(data, legacy) is not None:
+        if not control.fallback_by_value and _fallback_applies(data, control):
+            legacy_parent, separator, _ = control.fallback.rpartition(".")
+            if separator and _get(data, legacy_parent):
                 path = control.fallback
         if control.kind == "plan":
             data.pop("pipeline", None)
             _patch(data, path, list(after or []))
         elif control.kind == "check":
+            if path == f"{DWI}.tortoise_v4.enabled" and _legacy_tortoise(data):
+                _patch(data, f"{DWI}.tortoise_v4", _get(data, f"{DWI}.motion_correction.tortoise_v4") or {})
             _patch(data, path, "enabled" in (after or []))
+        elif control.kind == "boolean":
+            _patch(data, path, after == "true", clear=after is None)
         elif control.kind == "list":
             _patch(data, path, [item.strip() for item in re.split(r"[,\n]", after or "") if item.strip()])
         else:
-            if control.kind == "integer" and after is not None and (after < 1 or after != int(after)):
-                raise ValueError(f"{control.label} must be a positive whole number.")
+            if control.kind in {"integer", "number"} and after is not None:
+                minimum = control.minimum if control.minimum is not None else (1 if control.kind == "integer" else None)
+                if not isinstance(after, (int, float)) or not isfinite(after):
+                    raise ValueError(f"Enter a finite number for {control.label}.")
+                if control.kind == "integer" and after != int(after):
+                    raise ValueError(f"{control.label} must be a whole number.")
+                if minimum is not None and after < minimum:
+                    raise ValueError(f"{control.label} must be at least {minimum}.")
+                if control.maximum is not None and after > control.maximum:
+                    raise ValueError(f"{control.label} must be at most {control.maximum}.")
             _patch(data, path, after, clear=after in ("", None))
     return yaml.safe_dump(data, sort_keys=False, allow_unicode=True) if changed else text
+
+
+def step_settings(text, path):
+    if path not in STEP_SETTINGS:
+        raise ValueError("Choose a processing step.")
+    data = parse_document(text)
+    if path == f"{DWI}.tortoise_v4" and _legacy_tortoise(data):
+        value = _get(data, f"{DWI}.motion_correction.tortoise_v4")
+    else:
+        value = _get(data, path)
+    if value is not None and not isinstance(value, dict):
+        raise ValueError(f"{path} must be a YAML mapping.")
+    return value or {}
+
+
+def apply_step_settings(text, path, fragment):
+    def merge(before, updates):
+        merged = dict(before)
+        for key, value in updates.items():
+            previous = merged.get(key)
+            merged[key] = merge(previous, value) if isinstance(previous, dict) and isinstance(value, dict) else value
+        return merged
+
+    before = step_settings(text, path)
+    updated = merge(before, parse_document(fragment))
+    if before == updated:
+        return text
+    data = parse_document(text)
+    if path == f"{DWI}.tortoise_v4" and _get(data, path) is None and not _legacy_tortoise(data):
+        updated.setdefault("enabled", False)
+    _patch(data, path, updated)
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
 
 
 def validate_document(text):
@@ -337,13 +499,17 @@ def builder_layout():
         component_id = _control_id(field)
         if field.kind == "check":
             return dcc.Checklist([{"label": field.label, "value": "enabled"}], [], id=component_id, className="choices")
-        if field.kind in {"plan", "select"}:
-            options = PIPELINES if field.kind == "plan" else list(field.options)
+        if field.kind in {"plan", "select", "boolean"}:
+            options = {
+                "plan": PIPELINES, "select": list(field.options), "boolean": {"true": "Yes", "false": "No"},
+            }[field.kind]
             component = dcc.Dropdown(options, id=component_id, multi=field.kind == "plan",
-                                     placeholder="Select pipelines" if field.kind == "plan" else "Use configured method")
+                                     placeholder="Select pipelines" if field.kind == "plan" else "Use pipeline default")
         else:
-            component = dcc.Input(id=component_id, debounce=True, type="number" if field.kind == "integer" else "text",
-                                  min=1 if field.kind == "integer" else None)
+            numeric = field.kind in {"integer", "number"}
+            minimum = field.minimum if field.minimum is not None else (1 if field.kind == "integer" else None)
+            component = dcc.Input(id=component_id, debounce=True, type="number" if numeric else "text",
+                                  min=minimum, max=field.maximum, step=1 if field.kind == "integer" else "any" if numeric else None)
         children = [html.Label(field.label, htmlFor=component_id), component]
         if field.kind == "plan":
             children.extend([
@@ -361,8 +527,8 @@ def builder_layout():
             html.Button("Open YAML", id="yaml-open"),
             html.Button("Read settings from editor", id="yaml-read"),
             *[html.Details([html.Summary(title), html.P(GUIDANCE[title]) if title in GUIDANCE else None,
-                           *(widget(item) for item in fields)], open=index == 0)
-              for index, (title, fields) in enumerate(GROUPS.items())],
+                           *(widget(item) for item in fields)], open=title in {"Study and resources", "Brain masking"})
+              for title, fields in GROUPS.items()],
             html.Button("Apply selections", id="yaml-apply", className="primary"),
         ]),
         html.Section([
@@ -370,6 +536,17 @@ def builder_layout():
             html.P("Edit any supported settings here. Applying form selections rewrites YAML formatting and comments; "
                    "the original file stays intact."),
             dcc.Textarea(id="yaml-editor", value=STARTER, spellCheck=False, className="yaml-source"),
+            html.Details([
+                html.Summary("Advanced step settings"),
+                html.P("Choose a step and load its current settings, or enter YAML keys for that step. "
+                       "Apply step settings merges the changes into the main YAML before validation."),
+                html.Label("Processing step", htmlFor="yaml-step"),
+                dcc.Dropdown(STEP_SETTINGS, id="yaml-step", placeholder="Select a processing step"),
+                html.Button("Load step settings", id="yaml-step-load"),
+                dcc.Textarea(id="yaml-step-editor", spellCheck=False, className="yaml-source", style={"height": "120px"}),
+                html.Button("Apply step settings", id="yaml-step-apply"),
+                html.Div(id="yaml-step-info", role="status", className="note"),
+            ]),
             html.Details([
                 html.Summary("Review changes"),
                 html.Div(id="yaml-diff-status", className="note", role="status"),
@@ -397,7 +574,7 @@ def register_builder(app, parse_selection):
 
     controls = [_control_id(item) for item in CONTROLS]
     actions = ["yaml-open", "yaml-read", "yaml-apply", "yaml-validate", "yaml-download", "yaml-save"]
-    actions += ["yaml-move-up", "yaml-move-down"]
+    actions += ["yaml-move-up", "yaml-move-down", "yaml-step-apply"]
     plan_index = next(index for index, item in enumerate(CONTROLS) if item.kind == "plan")
 
     @app.callback(Output("yaml-session-info", "children"), Input("yaml-check-session", "n_clicks"),
@@ -439,6 +616,22 @@ def register_builder(app, parse_selection):
         )) for line in lines]
         return message, markup, False
 
+    @app.callback(Output("yaml-step-editor", "value"), Output("yaml-step-editor", "placeholder"),
+                  Output("yaml-step-info", "children"),
+                  Input("yaml-step-load", "n_clicks"), Input("yaml-step", "value"),
+                  State("yaml-editor", "value"), State("yaml-snapshot", "data"),
+                  *(State(component, "value") for component in controls), prevent_initial_call=True)
+    def load_step(_, path, document, snapshot, *current):
+        example = STEP_EXAMPLES.get(path, "Enter a YAML mapping for this step.")
+        if ctx.triggered_id == "yaml-step":
+            return "", example, ""
+        try:
+            draft = apply_controls(document, snapshot or current, current)
+            settings = step_settings(draft, path)
+        except (ValueError, TypeError, yaml.YAMLError) as exc:
+            return no_update, example, str(exc)
+        return yaml.safe_dump(settings, sort_keys=False, allow_unicode=True) if settings else "", example, ""
+
     @app.callback(
         Output("yaml-editor", "value"), Output("yaml-snapshot", "data"), Output("yaml-info", "children"),
         Output("yaml-file", "data"), Output("yaml-saved-run", "data"),
@@ -447,10 +640,10 @@ def register_builder(app, parse_selection):
         *(Input(action, "n_clicks") for action in actions),
         State("yaml-source", "value"), State("yaml-destination", "value"), State("yaml-editor", "value"),
         State("yaml-snapshot", "data"), *(State(component, "value") for component in controls),
-        State("yaml-order-item", "value"),
+        State("yaml-order-item", "value"), State("yaml-step", "value"), State("yaml-step-editor", "value"),
     )
     def edit(*args):
-        source, destination, document, snapshot, *current, order_item = args[len(actions):]
+        source, destination, document, snapshot, *current, order_item, step, fragment = args[len(actions):]
         action = ctx.triggered_id
         unchanged = [no_update] * len(controls)
         try:
@@ -470,6 +663,10 @@ def register_builder(app, parse_selection):
                 original = document if action == "yaml-open" else no_update
                 return document, values, "Form selections loaded from YAML.", no_update, no_update, *values, original
             document = apply_controls(document, snapshot or current, current)
+            if action == "yaml-step-apply":
+                document = apply_step_settings(document, step, fragment)
+                values = control_values(document)
+                return document, values, f"Applied {STEP_SETTINGS[step]} settings.", no_update, no_update, *values, no_update
             if action == "yaml-apply":
                 return document, current, "Selections applied to the editor.", no_update, no_update, *unchanged, no_update
             config, plan = validate_document(document)

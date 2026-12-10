@@ -122,8 +122,9 @@ def test_workbench_tbss_preparation_opens_analysis_and_viewer(tmp_path):
     values["group-viewer.data"] = opened["group-viewer"]["data"]
     navigation = invoke("config.value", "group-viewer.data")
     assert navigation["workspace-view"]["value"] == "viewer"
-    assert navigation["overlay"]["value"] == [str(mask)]
-    assert invoke("base.options", "group-viewer.data")["base"]["value"] == str(mean)
+    layers = invoke("base.options", "group-viewer.data")
+    assert layers["overlay"]["value"] == [str(mask)]
+    assert layers["base"]["value"] == str(mean)
     inputs = invoke("group-viewer", "tbss-use.n_clicks")
     assert inputs["group-images"]["value"] == str(prep / "projected-images.tsv")
     assert inputs["group-mask"]["value"] == str(mask)
