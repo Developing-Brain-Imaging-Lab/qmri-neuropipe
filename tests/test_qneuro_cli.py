@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 
+import click
 import nibabel as nib
 import numpy as np
 import pytest
@@ -24,8 +25,8 @@ def test_qneuro_runs_configured_pipelines_in_order_and_supports_override(tmp_pat
     runner = CliRunner()
     dry_run = runner.invoke(qneuro.app, ["run", "--config", str(config), "--dry-run"])
     assert dry_run.exit_code == 0, dry_run.output
-    assert "anat → dmri → relaxometry" in dry_run.output
-    assert "sub-001/ses-02" in dry_run.output
+    assert "anat → dmri → relaxometry" in click.unstyle(dry_run.output)
+    assert "sub-001/ses-02" in click.unstyle(dry_run.output)
     assert calls == []
     assert not output.exists()
 

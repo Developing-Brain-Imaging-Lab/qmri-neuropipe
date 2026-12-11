@@ -1,6 +1,7 @@
 import csv
 import logging
 
+import click
 import nibabel as nib
 import numpy as np
 import pytest
@@ -141,9 +142,9 @@ def test_reviewed_diffusion_dry_run_and_retry_preserve_original(tmp_path, monkey
     assert rejected.exit_code != 0
     dry_run = runner.invoke(qneuro.app, [*args, "--dry-run"])
     assert dry_run.exit_code == 0, dry_run.output
-    assert "Exclude original indices" in dry_run.output
-    assert "sub-01/ses-02" in dry_run.output
-    assert "ses-03" not in dry_run.output
+    assert "Exclude original indices" in click.unstyle(dry_run.output)
+    assert "sub-01/ses-02" in click.unstyle(dry_run.output)
+    assert "ses-03" not in click.unstyle(dry_run.output)
     assert not list(tmp_path.glob("derivatives-qcreview-*"))
 
     result = runner.invoke(qneuro.app, args)

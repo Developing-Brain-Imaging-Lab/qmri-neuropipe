@@ -67,8 +67,11 @@ def _variants(root: Path):
 
 
 def _describe(app, root: str) -> dict:
+    home = str(Path.home())
+
     def norm(text: str) -> str:
-        return text.replace(root, "<ROOT>")
+        # Folder fields start in the home folder, which differs per machine.
+        return text.replace(root, "<ROOT>").replace(f'"{home}"', '"<HOME>"').replace(f'"{home}/', '"<HOME>/')
 
     layout = norm(json.dumps(app.layout.to_plotly_json(), cls=PlotlyJSONEncoder, sort_keys=True))
     callbacks = {}

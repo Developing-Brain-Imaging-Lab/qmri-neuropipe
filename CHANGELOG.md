@@ -19,6 +19,8 @@ All notable changes to qmri-neuropipe are documented here.
 - CI installs the `viewer`, `tracker` and `print3d` extras so the Workbench,
   tracker and 3D-print tests run instead of failing on missing `dash` or
   `openpyxl`.
+- Tests no longer depend on the machine: two CLI tests ignore terminal colour
+  codes, and the Workbench layout snapshot ignores the home folder.
 - `qneuro container` runs a study through Apptainer/Singularity (same runner and
   options as `qmri-neuropipe container`), so every command is now under `qneuro`.
 - `qmri-neuropipe` and `qmri-tools` still work unchanged. Run at a terminal, they
