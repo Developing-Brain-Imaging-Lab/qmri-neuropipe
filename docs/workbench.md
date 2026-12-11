@@ -54,8 +54,9 @@ anatomical settings stay visible for diffusion plans because the diffusion
 workflow runs anatomical preprocessing. Hiding a setting never removes it from
 the YAML.
 
-Each step also has a collapsed **More … settings** section (for example
-**More DTI settings** or **More Eddy settings**) with every other documented
+Each step also has a collapsed **More … settings** section, placed right
+under that step's own settings (for example **More DTI settings** under the
+DTI choices, or **More Eddy settings** under the Eddy flags), with every other documented
 setting for that step: solvers, fit methods, algorithms, thresholds and
 backend-specific options. Choices come from the option reference, and a
 method's own settings appear only for that method (for example the DIPY-only

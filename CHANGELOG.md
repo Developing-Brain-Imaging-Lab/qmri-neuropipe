@@ -59,7 +59,8 @@ All notable changes to qmri-neuropipe are documented here.
   The list is generated from `docs/options_reference.md`
   (`lib/assets/options_reference.json`; a test keeps them in step).
 - YAML Builder: every documented scalar setting of each step is now in the
-  form, in a collapsed "More … settings" section per step (DTI, DKI,
+  form, in a collapsed "More … settings" section placed directly under that
+  step's own settings (DTI, DKI,
   free-water DTI, MAP-MRI, CSD, NODDI, SANDI, microglia, NEXI, denoising,
   motion correction, Eddy, TOPUP/Synb0/DR-BUDDI, alignment, tractography and
   anatomical steps), with documented choice lists for solvers, fit methods and

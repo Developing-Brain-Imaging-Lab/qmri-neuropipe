@@ -364,10 +364,20 @@ def _generated(step, label):
     return MoreSettings(step, f"More {label} settings", tuple(controls)) if controls else None
 
 
-FORM = {
-    title: (*controls, *(more for step, label in STEP_FORMS.get(title, ()) if (more := _generated(step, label))))
-    for title, controls in GROUPS.items()
-}
+def _placed(controls, title):
+    """Each step's "More … settings" block right under that step's own settings (so it is easy to find);
+    a step with no settings in the form keeps its block at the end of the section."""
+    after, tail = {}, []
+    for step, label in STEP_FORMS.get(title, ()):
+        if not (more := _generated(step, label)):
+            continue
+        owned = [index for index, control in enumerate(controls)
+                 if control.path == step or control.path.startswith(step + ".")]
+        (after.setdefault(owned[-1], []) if owned else tail).append(more)
+    return tuple(item for index, control in enumerate(controls) for item in (control, *after.get(index, ()))) + tuple(tail)
+
+
+FORM = {title: _placed(controls, title) for title, controls in GROUPS.items()}
 CONTROLS = tuple(control for items in FORM.values() for item in items
                  for control in (item.controls if isinstance(item, MoreSettings) else (item,)))
 
