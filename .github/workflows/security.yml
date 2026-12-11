@@ -1,0 +1,27 @@
+name: Dependency audit
+
+# Checks the tested dependency versions (constraints.txt) for published security
+# advisories. Runs on every push and pull request, and weekly so new advisories for
+# unchanged pins are still noticed.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project with tested versions
+        run: python -m pip install -e ".[dev,viewer]" -c constraints.txt pip-audit
+      - name: Audit installed packages
+        run: pip-audit --skip-editable

@@ -12,14 +12,18 @@ Classes:
     eddy_current_correction: Convenience function for quick eddy current correction without full pipeline setup.
 """
 
-from pathlib import Path
-from typing import Optional, Literal, Tuple
-import numpy as np
-import nibabel as nib
-import logging
+from __future__ import annotations
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.types import ImageFile, DWIFile, ImageLike
+import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Literal
+
+import nibabel as nib
+import numpy as np
+
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.types import DWIFile, ImageFile, ImageLike
 from ...interfaces import fsl
 from ...io.bids import build_bids_name
 from ..common.json_metadata import copy_json_with_metadata
@@ -30,49 +34,49 @@ from .b0_reference import select_optimal_b0
 class EddyCorrectionStep(BaseProcessingStep):
     """
     General eddy current correction step for dMRI.
-    
+
     Supports multiple eddy correction methods:
-    - 'eddy-correct': FSL eddy-correct 
+    - 'eddy-correct': FSL eddy-correct
     - 'eddy': FSL eddy
     - 'two-pass': Combined eddy-correct and eddy correction for large motions
-    
+
     Used by:
     - dMRI
-    
+
     Attributes:
         method: Eddy correction method to use
-        
+
     Example:
         >>> # For dMRI
         >>> corrected = EddyCorrectionStep(config, method='eddy')
         >>> corrected = eddy_current_correction(dwi_file, output_dir)
     """
-    
+
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['eddy-correct', 'eddy', 'two-pass'] = 'eddy',
         mask_dilation: int = 3, # Default 3 passes for eddy to ensure coverage
     ):
         """
         Initialize eddy current correction step.
-        
+
         Args:
             config: Pipeline configuration
             method: Denoising method to use
             logger: Optional logger instance
             provenance: Optional provenance tracker
-        
+
         Raises:
             ProcessingError: If required dependencies are missing
         """
         super().__init__(config, logger, provenance)
-        
+
         self.method = method
         self.mask_dilation = mask_dilation
-        
+
         self.logger.info(f"Initialized eddy current correction with method: {method}")
 
     # _unpack_input in base class handles context vs direct ImageLike
@@ -81,7 +85,7 @@ class EddyCorrectionStep(BaseProcessingStep):
         """Your existing validate_inputs logic, moved here."""
         if not image.img.exists():
             raise ValidationError(f"Input image not found: {image.img}")
-        
+
         # Check it's a valid NIfTI file
         try:
             img = nib.load(str(image.img))
@@ -91,18 +95,18 @@ class EddyCorrectionStep(BaseProcessingStep):
                     f"Eddy current correction requires 4D data, got shape {img.shape}"
                 )
         except Exception as e:
-            raise ValidationError(f"Invalid NIfTI file: {e}")
+            raise ValidationError(f"Invalid NIfTI file: {e}") from e
 
         if not image.img.suffix.endswith(".nii") and not "".join(image.img.suffixes).endswith(".nii.gz"):
             raise ValidationError(f"Input must be NIfTI, got {image.img}")
-        
+
         self.logger.debug(f"Input validation passed for {image.img}")
 
     def _validate_result_image(self, result: ImageLike) -> None:
         """Your existing validate_outputs logic, moved here."""
         if not result.img.exists():
             raise ProcessingError(f"Eddy corrected image not created: {result.img}")
-        
+
         try:
             img = nib.load(str(result.img))
             data = img.get_fdata()
@@ -119,7 +123,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 f"Data range: [{data.min():.2f}, {data.max():.2f}]"
             )
         except Exception as e:
-            raise ProcessingError(f"Output validation failed: {e}")
+            raise ProcessingError(f"Output validation failed: {e}") from e
 
     def validate_inputs(self, first_arg, output_dir: Path, **kwargs) -> None:
         """
@@ -133,10 +137,10 @@ class EddyCorrectionStep(BaseProcessingStep):
     def validate_outputs(self, result) -> None:
         """
         Validate denoising outputs.
-        
+
         Args:
             result: ImageLike object of denoised image
-        
+
         Raises:
             ProcessingError: If output validation fails
         """
@@ -151,9 +155,21 @@ class EddyCorrectionStep(BaseProcessingStep):
             image = result
 
         self._validate_result_image(image)
-    
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Tuple[Path, Optional[Path]]:
+    def _make_mask(self, image: Path, destination: Path, dilation: int) -> Path:
+        """Generate a binary mask from BET's mask output."""
+        with TemporaryDirectory(prefix=".eddy-mask-", dir=destination.parent) as work:
+            work_dir = Path(work)
+            bet_input = image
+            if nib.load(image).shape[3] > 1:
+                bet_input = fsl.maths(image, work_dir / "mean.nii.gz", args="-Tmean")
+            _, bet_mask = fsl.bet(in_file=bet_input, out_file=work_dir / "brain.nii.gz", frac=0.1)
+            if bet_mask is None or not bet_mask.is_file():
+                raise ProcessingError("BET did not produce an eddy mask.")
+            return fsl.maths(bet_mask, destination, args=" -dilM" * max(dilation, 0) + " -fillh -bin -fillh")
+
+
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, **kwargs) -> tuple[Path, Path | None]:
         """
         Run eddy-current correction on input image.
         """
@@ -163,12 +179,12 @@ class EddyCorrectionStep(BaseProcessingStep):
 
         output_dir = self.get_step_output_dir(output_dir)
         output_img = output_dir / build_bids_name({**input_img.entities, "desc": "eddycorrected"})
-        
+
         # Check if output exists (User request: skip if exists)
         # We must also ensure sidecars exist if they are expected (bvecs)
         out_base = output_img.with_suffix("").with_suffix("")
         out_bvec = out_base.with_suffix(".bvec")
-        
+
         topup_base = kwargs.pop("topup_base", None)
         acqp = kwargs.pop("acqp", None)
         index = kwargs.pop("index", None)
@@ -185,12 +201,16 @@ class EddyCorrectionStep(BaseProcessingStep):
 
             acqp = context.get("acqp", acqp)
             index = context.get("index", index)
-            
+
+        if mask is None and context is not None:
+            context_mask = context.get("current_mask")
+            mask = getattr(context_mask, "img", context_mask) or None
+
         output_json = out_base.with_suffix(".json")
         if self.method == "eddy" and not kwargs.get("force", False):
             cache_issue = fsl.eddy_cache_issue(
                 input_img, output_img, topup_base=topup_base,
-                dependencies=(acqp, index, kwargs.get("external_field"), kwargs.get("json_file")),
+                dependencies=(mask, acqp, index, kwargs.get("external_field"), kwargs.get("json_file")),
             )
             if cache_issue:
                 self.logger.info("Eddy cache unavailable: %s", cache_issue)
@@ -210,24 +230,20 @@ class EddyCorrectionStep(BaseProcessingStep):
                 Delta=getattr(input_img, "Delta", None),
                 delta=getattr(input_img, "delta", None),
              )
-             
+
              if context is not None:
                 context["current_image"] = result_img
-                
+
                 # Ensure mask is available for downstream steps (e.g., QC)
                 if "current_mask" not in context or not context["current_mask"]:
                      # Look for expected mask
-                     possible_mask = output_dir / "eddy_mask.nii.gz"
-                     
+                     possible_mask = Path(mask) if mask is not None else output_dir / "eddy_mask.nii.gz"
+
                      if not possible_mask.exists():
                          # If mask doesn't exist (legacy run), generate it!
                          self.logger.info("Output exists but mask missing. Generating temporary BET mask for QC...")
-                         # We use the corrected output for the mask
-                         fsl.bet(in_file=output_img, out_file=possible_mask, frac=0.1)
-                         
-                         # Dilate/Binarize for consistency
-                         fsl.maths(possible_mask, possible_mask, args="-dilM -dilM -dilM -fillh -bin -fillh")
-                      
+                         self._make_mask(output_img, possible_mask, self.mask_dilation)
+
                      if possible_mask.exists():
                          context["current_mask"] = ImageFile(img=possible_mask, entities=dict(result_img.entities, suffix="mask"))
                          self.logger.debug(f"Recovered/Generated mask: {possible_mask}")
@@ -286,81 +302,42 @@ class EddyCorrectionStep(BaseProcessingStep):
                 context['b0_reference_selection'] = b0_selection
                 context['motion_reference'] = b0_selection.pair_average_image
 
-        if context is not None:
-            # Ensure mask exists for eddy and subsequent QC
-            if not mask:
-                mask = context.get("current_mask")
-                if mask and hasattr(mask, 'img'):
-                     mask = mask.img
-                
-                if not mask:
-                     self.logger.info("No mask provided for eddy. Generating temporary robust BET mask...")
-                     mask_path = output_dir / "eddy_mask.nii.gz"
-                     temp_ref = output_dir / f"temp_eddy_ref_{input_img.img.name}"
-                     
-                     bet_input = input_img.img
-                     # Check if 4D
-                     try:
-                         hdr = nib.load(str(input_img.img)).header
-                         if len(hdr.get_data_shape()) > 3 and hdr.get_data_shape()[3] > 1:
-                             # Calculate mean image over series for robust mask reference
-                             from ...core.run import run_cmd
-                             run_cmd(f"fslmaths {input_img.img} -Tmean {temp_ref}", label="calculate_mean_ref_for_eddy_mask")
-                             bet_input = temp_ref
-                     except Exception as e:
-                         self.logger.warning(f"Failed to check image dimensions or calculate mean: {e}")
+        if context is not None and mask is None:
+            self.logger.info("No mask provided for eddy. Generating temporary robust BET mask...")
+            mask = self._make_mask(
+                input_img.img, output_dir / "eddy_mask.nii.gz",
+                kwargs.get("mask_dilation", self.mask_dilation),
+            )
+            context["current_mask"] = ImageFile(img=mask, entities=dict(input_img.entities, suffix="mask"))
 
-                     # Use fsl.bet
-                     fsl.bet(in_file=bet_input, out_file=mask_path, frac=0.1)
-                     
-                     # Cleanup temp ref
-                     if bet_input == temp_ref and temp_ref.exists():
-                         try: temp_ref.unlink()
-                         except: pass
-                     
-                     # Dilate and Binarize (Improve coverage)
-                     # Use configured mask_dilation (default 3)
-                     dilation = kwargs.get('mask_dilation', self.mask_dilation)
-                     fsl_args = ""
-                     if dilation > 0:
-                         fsl_args += (" -dilM" * dilation)
-                     
-                     fsl_args += " -fillh -bin -fillh"
-                     fsl.maths(mask_path, mask_path, args=fsl_args)
-                     
-                     mask = mask_path
-                     
-                     # Persist for QC
-                     context["current_mask"] = ImageFile(img=mask, entities=dict(input_img.entities, suffix="mask"))
-        
         # Fetch nthreads
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
-        
+
         # --- Memory Optimization: Int16 Conversion ---
         # Check config or extra_opts for 'datatype' or 'convert_to_int16'
         # eddy extra_opts doesn't usually allow 'datatype', so we look for custom keys or config
-        
+
         target_datatype = kwargs.get('datatype') or extra_opts.get('datatype')
         # If user put datatype in extra_opts, remove it so it's not passed to fsl.eddy (which rejects it)
         if 'datatype' in extra_opts:
              del extra_opts['datatype']
-             
+
         # Check for optimize_memory in extra_opts (user flexibility)
         if extra_opts.get('optimize_memory'):
              target_datatype = 'int16'
              del extra_opts['optimize_memory']
-             
+
         # Also check explicit config flag if we add one later, e.g. 'optimize_memory'
         if not target_datatype and self.config.get('dmri', {}).get('preprocessing', {}).get('eddy', {}).get('optimize_memory', False):
              target_datatype = 'int16'
 
-        current_input_img = input_img 
+        current_input_img = input_img
         if target_datatype == 'int16':
              self.logger.info("Reducing memory usage: Converting input to int16 before running Eddy...")
              from ...interfaces.mrtrix import mrconvert
-             
+
              temp_int16 = output_dir / f"temp_int16_{input_img.img.name}"
-             
+
              try:
                  mrconvert(
                      in_file=input_img,
@@ -368,7 +345,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                      datatype="int16",
                      nthreads=nthreads
                  )
-                 
+
                  if temp_int16.exists():
                      # Create a temporary DWIFile pointing to this int16 image
                      # preserving gradients
@@ -383,7 +360,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                      )
                  else:
                      self.logger.warning("Int16 conversion failed (output missing). Using original float input.")
-                     
+
              except Exception as e:
                  self.logger.warning(f"Int16 conversion failed: {e}. Using original float input.")
 
@@ -450,22 +427,22 @@ class EddyCorrectionStep(BaseProcessingStep):
 
             else:
                 raise ValueError(f"Unknown eddy current correction method: {self.method}")
-            
+
         except Exception as e:
             raise ProcessingError(
                 f"Eddy current correction failed with method {self.method}",
                 step_name="eddy-current-correction",
                 details=str(e)
-            )
-        
+            ) from e
+
         # Save denoised image
         self.logger.info(f"Eddy current corrected image saved to: {output_img}")
-               
+
         # ecc is a DWIFile
         result_img = ecc
         result_img.json = copy_json_with_metadata(input_img.json, output_json)
 
-        
+
         # ---- Return shape depends on input shape ----
         if context is not None:
             context["current_image"] = result_img
@@ -477,7 +454,7 @@ class EddyCorrectionStep(BaseProcessingStep):
             }
             context["spatial_transform"] = spatial_transform
             write_transform_chain_to_sidecar(getattr(result_img, "json", None), [spatial_transform])
-            setattr(result_img, "spatial_transform", spatial_transform)
+            result_img.spatial_transform = spatial_transform
             # Ensure mask is updated in return context if we generated it
             if mask and "current_mask" not in context:
                 context["current_mask"] = ImageFile(img=Path(mask), entities=dict(result_img.entities, suffix="mask"))
@@ -492,8 +469,8 @@ class EddyCorrectionStep(BaseProcessingStep):
         else:
             # Standalone behavior unchanged
             return result_img
-        
-       
+
+
     def _log_provenance(self, first_arg, output_dir: Path, result, **kwargs) -> None:
         if not self.provenance:
             return
@@ -536,7 +513,7 @@ class EddyCorrectionStep(BaseProcessingStep):
             ),
             commands=getattr(self, "last_commands", []),
         )
-    
+
 
 
 __version__ = '2.0.0'

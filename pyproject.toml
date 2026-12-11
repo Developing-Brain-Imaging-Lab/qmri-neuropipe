@@ -113,20 +113,38 @@ all = [
     "tensorflow>=2.21,<2.22; python_version>='3.10' and python_version<'3.14'"
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.ruff]
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["F401", "F811", "F821", "F822", "F823"]
+# F: undefined/unused names. W: whitespace. I: import order. UP: modern syntax
+# for Python 3.10+. B/SIM: likely bugs and simplifications (reviewed by hand).
+# E501 (line length) is left off: 5,600 long lines, mostly commands and messages.
+select = ["F401", "F811", "F821", "F822", "F823", "W", "I", "UP", "B", "SIM"]
+# Style-only SIM rules left off (nested ifs, return-bool branches, try/except/pass, nested with,
+# one-line if/else):
+# the longer forms are often clearer in this code.
+ignore = [
+    "SIM102", "SIM103", "SIM105", "SIM108", "SIM117",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares options as default values; these calls are evaluated once on purpose.
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [project.scripts]
-qmri-neuropipe = "qmri_neuropipe.cli:app"
-qmri-tools = "qmri_neuropipe.tools:app"
-qneuro-condor = "qmri_neuropipe.examples.condor.qneuro_condor:console_main"
+qneuro = "qmri_neuropipe.qneuro:app"
+qmri-neuropipe = "qmri_neuropipe.legacy_commands:qmri_neuropipe_main"
+qmri-tools = "qmri_neuropipe.legacy_commands:qmri_tools_main"
+qneuro-condor = "qmri_neuropipe.hpc.condor.qneuro_condor:console_main"
 
 [tool.setuptools.package-data]
 "qmri_neuropipe.lib.reporting" = ["*.html"]
 "qmri_neuropipe.lib.dmri" = ["data/*"]
+"qmri_neuropipe.lib" = ["assets/*.js", "assets/*.txt", "assets/*.svg", "assets/*.png", "assets/*.ico", "assets/*.json"]
 
 [tool.setuptools.dynamic]
 version = {attr = "qmri_neuropipe.__version__"}

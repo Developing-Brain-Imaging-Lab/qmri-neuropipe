@@ -1,19 +1,13 @@
-#!/usr/bin/env python3
-"""Compatibility entry point for the canonical qneuro Condor worker."""
+"""Moved to :mod:`qmri_neuropipe.hpc.condor.run_qneuro_condor`; kept for old imports and ``python -m``."""
 
-from __future__ import annotations
-
+import importlib
+import runpy
 import sys
 
-try:
-    from qmri_neuropipe.examples.condor.qneuro_condor import cmd_run
-except ImportError:  # Support an unpacked source checkout.
-    from qneuro_condor import cmd_run  # type: ignore[no-redef]
-
-
-def main(argv: list[str]) -> int:
-    return cmd_run(argv)
-
+_TARGET = "qmri_neuropipe.hpc.condor.run_qneuro_condor"
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    runpy.run_module(_TARGET, run_name="__main__", alter_sys=True)
+else:
+    # Importers get the real module (same object, same __file__), not a copy.
+    sys.modules[__name__] = importlib.import_module(_TARGET)

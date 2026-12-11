@@ -1,4 +1,4 @@
-from .importing import Dcm2NiixStep, Dcm2BidsStep
+from .importing import Dcm2BidsStep, Dcm2NiixStep
 from .mask import BrainMaskingStep
 from .tracker import NeuroimagingTracker
 

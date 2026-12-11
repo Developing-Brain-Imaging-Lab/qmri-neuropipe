@@ -5,8 +5,9 @@ This module contains helper functions for generating reports,
 creating visualizations, and exporting metrics.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Optional, Dict
 
 from qmri_neuropipe.core.utils import get_nifti_stem
 from qmri_neuropipe.io.bids import build_bids_name
@@ -20,11 +21,11 @@ def report_preprocessing_step(
     current_arg,
     target_img,
     figures_dir: Path,
-    step_kwargs: Optional[Dict] = None
+    step_kwargs: dict | None = None
 ):
     """
     Report results for a preprocessing step.
-    
+
     Parameters
     ----------
     reporter : ReportGenerator
@@ -44,36 +45,36 @@ def report_preprocessing_step(
     step_kwargs : dict, optional
         Additional keyword arguments passed to the step
     """
-    from qmri_neuropipe.lib.reporting.viz import create_ortho_view, plot_comparison
-    from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
+    from qmri_neuropipe.lib.common.bias import BiasCorrectionStep
     from qmri_neuropipe.lib.common.denoise import DenoisingStep
     from qmri_neuropipe.lib.common.gibbs import GibbsUnringingStep
-    from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
-    from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
-    from qmri_neuropipe.lib.dmri.topup import TopupStep
+    from qmri_neuropipe.lib.common.mask import BrainMaskingStep
+    from qmri_neuropipe.lib.common.registration import CoregistrationStep
+    from qmri_neuropipe.lib.common.resample import ResampleStep
     from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
     from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
-    from qmri_neuropipe.lib.common.bias import BiasCorrectionStep
+    from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
     from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
-    from qmri_neuropipe.lib.common.registration import CoregistrationStep
     from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
-    from qmri_neuropipe.lib.common.mask import BrainMaskingStep
-    from qmri_neuropipe.lib.common.resample import ResampleStep
-    
+    from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
+    from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
+    from qmri_neuropipe.lib.dmri.topup import TopupStep
+    from qmri_neuropipe.lib.reporting.viz import create_ortho_view, plot_comparison
+
     curr_img_obj = current_arg.get("current_image") if isinstance(current_arg, dict) else current_arg
     step_name = step.__class__.__name__
-    
+
     stem = get_nifti_stem(dwi.img) if dwi else "global"
     output_dir = figures_dir.parent
-    
+
     figures_list = []
     details = {}
     tables = []
-    
+
     # Handle different step types
     if isinstance(step, DMRIReorientStep):
         details = {"Method": step.method, "Status": "Completed (Global)"}
-        
+
     elif isinstance(step, DenoisingStep):
         details = {"Method": step.method, "Stem": stem}
         if step.method in ['mppca', 'nlmeans']:
@@ -81,7 +82,7 @@ def report_preprocessing_step(
             if step.method == 'mppca':
                 details["Block Radius"] = str(step.block_radius)
                 details["PCA Method"] = step.pca_method
-                
+
         fig_out = figures_dir / f"denoise_comp_{stem}.png"
         if prev_img and curr_img_obj:
             create_ortho_view(curr_img_obj.img, fig_out, title="Denoised DWI (b0)")
@@ -90,7 +91,7 @@ def report_preprocessing_step(
                 "title": "Denoising",
                 "caption": "Denoised Image"
             })
-            
+
     elif isinstance(step, GibbsUnringingStep):
         details = {"Method": step.method, "Stem": stem}
         fig_out = figures_dir / f"gibbs_comp_{stem}.png"
@@ -101,13 +102,13 @@ def report_preprocessing_step(
                 "title": "Gibbs Unringing",
                 "caption": "Gibbs Corrected Image"
             })
-            
+
     elif isinstance(step, EddyCorrectionStep):
         details = {"Method": step.method, "Stem": stem}
-        
+
     elif isinstance(step, EddyQuadStep):
         details = {"Status": "QC Generated"}
-        
+
     elif isinstance(step, TopupStep):
         details = {"Method": "Topup (FSL)"}
 
@@ -181,7 +182,7 @@ def report_preprocessing_step(
                 "title": "Native DRBUDDI Residual Summary",
                 "data": qc_rows,
             })
-        
+
     elif isinstance(step, BiasCorrectionStep):
         details = {"Method": step.method, "Stem": stem}
         fig_out = figures_dir / f"bias_corrected_{stem}.png"
@@ -195,7 +196,7 @@ def report_preprocessing_step(
 
     elif isinstance(step, GradientCheckStep):
         details = {"Status": "Verified"}
-        
+
     elif isinstance(step, CoregistrationStep):
         details = {"Method": step.method, "Stem": stem}
         if step_kwargs and "options" in step_kwargs:
@@ -220,11 +221,11 @@ def report_preprocessing_step(
                 "title": "Coregistration Quality",
                 "caption": "Overlay of aligned DWI (red) on T1w (gray)"
             })
-            
+
     elif isinstance(step, OutlierRemovalStep):
         details = {"Method": step.method, "Stem": stem}
         details["Threshold"] = str(getattr(step, 'threshold', 'N/A'))
-        
+
     elif isinstance(step, BrainMaskingStep):
         details = {"Method": step.method, "Stem": stem}
         fig_out = figures_dir / f"brain_mask_{stem}.png"
@@ -239,7 +240,7 @@ def report_preprocessing_step(
                 "title": "Brain Masking",
                 "caption": "Masked Image"
             })
-        
+
     elif isinstance(step, ResampleStep):
         details = {
             "Resolution": str(getattr(step, 'resolution', 'Target')),
@@ -258,16 +259,16 @@ def report_preprocessing_step(
         tables=tables,
         commands=getattr(step, "last_commands", []),
     )
-    
+
     # Check for metrics to report
     if isinstance(current_arg, dict) and ('qc_metrics' in current_arg or 'outlier_stats' in current_arg):
         report_metrics_summary(reporter, dwi, current_arg)
 
 
-def report_metrics_summary(reporter, dwi, current_arg: Dict):
+def report_metrics_summary(reporter, dwi, current_arg: dict):
     """
     Report QC metrics and outlier statistics.
-    
+
     Parameters
     ----------
     reporter : ReportGenerator
@@ -279,7 +280,7 @@ def report_metrics_summary(reporter, dwi, current_arg: Dict):
     """
     outlier_stats = current_arg.get("outlier_stats")
     tables = []
-    
+
     if outlier_stats:
         main_rows = [
             {"Metric": "Total Volumes", "Value": str(outlier_stats["total_volumes"])},
@@ -290,7 +291,7 @@ def report_metrics_summary(reporter, dwi, current_arg: Dict):
             "title": f"Outlier Stats: {dwi.img.name}",
             "data": main_rows
         })
-        
+
         if outlier_stats.get("bvalue_stats"):
             breakdown_rows = []
             for b_stat in outlier_stats["bvalue_stats"]:
@@ -344,7 +345,7 @@ def report_metrics_summary(reporter, dwi, current_arg: Dict):
                 "title": "QC Summary (Eddy Quad)",
                 "data": qc_rows
             })
-    
+
     if tables:
         reporter.add_dmri_step("Quality Control", {}, tables=tables)
 
@@ -354,11 +355,11 @@ def report_modeling_step(
     step,
     dwi,
     output_dir: Path,
-    report_output_dir: Optional[Path] = None
+    report_output_dir: Path | None = None
 ):
     """
     Report results for a modeling step.
-    
+
     Parameters
     ----------
     reporter : ReportGenerator
@@ -373,30 +374,30 @@ def report_modeling_step(
         Directory to use for the path in the report (final output dir)
         If None, uses output_dir
     """
-    from qmri_neuropipe.lib.reporting.viz import create_metric_grid
     from qmri_neuropipe.lib.dmri.fitting import (
-        DTIFittingStep,
         DKIFittingStep,
+        DTIFittingStep,
+        MAPMRIFittingStep,
         NODDIFittingStep,
         SANDIFittingStep,
-        MAPMRIFittingStep
     )
-    
+    from qmri_neuropipe.lib.reporting.viz import create_metric_grid
+
     step_name = step.__class__.__name__
     figures_dir = output_dir / "figures"
     figures_dir.mkdir(exist_ok=True, parents=True)
-    
+
     report_base = report_output_dir if report_output_dir else output_dir
     stem = get_nifti_stem(dwi.img)
-    
+
     ents = dwi.entities.copy()
     for k in ['desc', 'suffix']:
         if k in ents:
             del ents[k]
-            
+
     metric_map = {}
     base_model_dir = output_dir
-    
+
     # Define metrics based on step type
     if isinstance(step, DTIFittingStep):
         ents['model'] = 'DTI'
@@ -436,17 +437,17 @@ def report_modeling_step(
         }
     else:
         return
-        
+
     # Find and plot metrics
     metrics_to_plot = []
     found_any = False
-    
+
     for key, info in metric_map.items():
         suffix = info['suffix']
-        
+
         # Robust file finding
         fpath = find_metric_file(base_model_dir, key, suffix, ents)
-        
+
         if fpath and fpath.exists():
             found_any = True
             metrics_to_plot.append({
@@ -459,24 +460,24 @@ def report_modeling_step(
         grid_name = f"{step_name}_grid_{stem}.png"
         grid_out = figures_dir / grid_name
         grid_report = report_base / "figures" / grid_name if report_output_dir else grid_out
-        
+
         create_metric_grid(
             metrics_to_plot,
             grid_out,
             title=f"{ents.get('model', 'dMRI')} Metrics"
         )
-        
+
         details = {
             "Model": ents.get('model', 'Unknown'),
             "Metrics Found": ", ".join([m['title'] for m in metrics_to_plot])
         }
-        
+
         figures = [{
-            "path": str(grid_report), 
-            "title": f"{ents.get('model')} Metrics Grid", 
+            "path": str(grid_report),
+            "title": f"{ents.get('model')} Metrics Grid",
             "caption": "Rows: Metrics, Cols: Sagittal / Coronal / Axial"
         }]
-        
+
         reporter.add_dmri_step(
             f"Modeling: {ents.get('model', step_name)}",
             details,
@@ -488,11 +489,11 @@ def find_metric_file(
     base_dir: Path,
     key: str,
     suffix: str,
-    entities: Dict
-) -> Optional[Path]:
+    entities: dict
+) -> Path | None:
     """
     Find a metric file in a directory with robust matching.
-    
+
     Parameters
     ----------
     base_dir : Path
@@ -503,7 +504,7 @@ def find_metric_file(
         File suffix to match
     entities : dict
         BIDS entities for the file
-        
+
     Returns
     -------
     Path or None
@@ -511,34 +512,34 @@ def find_metric_file(
     """
     # Search for candidates
     candidates = list(base_dir.glob(f"*{suffix}*"))
-    
+
     sub_id = entities.get("sub")
     ses_id = entities.get("ses")
-    
+
     valid_candidates = []
     for c in candidates:
         if not c.name.endswith((".nii.gz", ".nii")):
             continue
-            
+
         stem_lower = c.name.lower().split(".")[0]
-        
+
         # Skip non-scalar outputs
         if any(x in stem_lower for x in ['tensor', 'color_fa', 'evals', 'evecs']):
             continue
-            
+
         # Strict suffix match
         target_suffix = f"_{key.lower()}"
         if not stem_lower.endswith(target_suffix):
             continue
-            
+
         # Match subject/session
         if sub_id and f"sub-{sub_id}" not in c.name:
             continue
         if ses_id and f"ses-{ses_id}" not in c.name:
             continue
-        
+
         valid_candidates.append(c)
-        
+
     if valid_candidates:
         # Prefer file with model label
         best_cand = valid_candidates[0]
@@ -555,5 +556,5 @@ def find_metric_file(
         fpath_strict = base_dir / fname
         if fpath_strict.exists():
             return fpath_strict
-    
+
     return None

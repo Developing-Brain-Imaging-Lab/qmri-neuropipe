@@ -1,10 +1,13 @@
+from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import List, Dict, Optional, Any
-import nibabel as nib
-from ..core.types import ImageFile
+from typing import Any
 
+import nibabel as nib
+
+from ..core.types import ImageFile
+from ..core.utils import staged_output
 
 NUMERIC_METADATA_KEYS = {
     "FlipAngle",
@@ -83,7 +86,7 @@ def _append_param_series(entry: dict, key: str, value: Any, n_expected: int) -> 
         entry[key].extend([float(value)] * max(int(n_expected), 1))
 
 
-def _collapse_constant_scalar_series(entry: dict, keys: List[str]) -> None:
+def _collapse_constant_scalar_series(entry: dict, keys: list[str]) -> None:
     for key in keys:
         values = entry.get(key)
         if not isinstance(values, list) or not values:
@@ -93,14 +96,14 @@ def _collapse_constant_scalar_series(entry: dict, keys: List[str]) -> None:
             entry[key] = first
 
 def generate_acq_params(
-    spgr_images: List[ImageFile],
-    ssfp_images: List[ImageFile] = [],
-    irspgr_images: List[ImageFile] = [],
-    output_path: Optional[Path] = None
-) -> Dict:
+    spgr_images: list[ImageFile],
+    ssfp_images: list[ImageFile] | None = None,
+    irspgr_images: list[ImageFile] | None = None,
+    output_path: Path | None = None
+) -> dict:
     """
     Generate acquisition parameter dictionary for qmri_fit_* binaries.
-    
+
     Structure:
     {
       "SPGR": [{"FlipAngle": [...], "RepetitionTime": [...], "EchoTime": [...]}],
@@ -108,7 +111,11 @@ def generate_acq_params(
       "IRSPGR": [{"FlipAngle": [], "RepetitionTime": [], "EchoTime": [], "InversionTime": [], "EchoTrainLength": []}]
     }
     """
-    
+    if ssfp_images is None:
+        ssfp_images = []
+    if irspgr_images is None:
+        irspgr_images = []
+
     params = {}
 
     # Process SPGR
@@ -123,13 +130,13 @@ def generate_acq_params(
             vol_count = _nvols(img)
             fa_count = len(fa) if isinstance(fa, list) else 1
             expected_count = max(vol_count, fa_count)
-            
+
             # Handle Single Value vs List
             if isinstance(fa, list):
                 spgr_entry["FlipAngle"].extend([float(v) for v in fa])
             elif fa is not None:
                 spgr_entry["FlipAngle"].extend([float(fa)] * expected_count)
-                
+
             _append_param_series(spgr_entry, "RepetitionTime", tr, expected_count)
             _append_param_series(spgr_entry, "EchoTime", te, expected_count)
 
@@ -150,13 +157,13 @@ def generate_acq_params(
             fa_count = len(fa) if isinstance(fa, list) else 1
             pc_count = len(pc) if isinstance(pc, list) else 1
             expected_count = max(vol_count, fa_count, pc_count)
-            
+
             if isinstance(fa, list): ssfp_entry["FlipAngle"].extend([float(v) for v in fa])
             elif fa is not None: ssfp_entry["FlipAngle"].extend([float(fa)] * expected_count)
-            
+
             _append_param_series(ssfp_entry, "RepetitionTime", tr, expected_count)
             _append_param_series(ssfp_entry, "EchoTime", te, expected_count)
-            
+
             if isinstance(pc, list): ssfp_entry["PhaseCycling"].extend([float(v) for v in pc])
             elif pc is not None: ssfp_entry["PhaseCycling"].extend([float(pc)] * expected_count)
             else: ssfp_entry["PhaseCycling"].extend([0.0] * expected_count) # Default 0 or 180?
@@ -178,26 +185,26 @@ def generate_acq_params(
             ti_count = len(ti) if isinstance(ti, list) else 1
             etl_count = len(etl) if isinstance(etl, list) else 1
             expected_count = max(vol_count, fa_count, ti_count, etl_count)
-            
+
             if isinstance(fa, list): ir_entry["FlipAngle"].extend([float(v) for v in fa])
             elif fa is not None: ir_entry["FlipAngle"].extend([float(fa)] * expected_count)
-            
+
             _append_param_series(ir_entry, "RepetitionTime", tr, expected_count)
             _append_param_series(ir_entry, "EchoTime", te, expected_count)
-            
+
             _append_param_series(ir_entry, "InversionTime", ti, expected_count)
-            
+
             if isinstance(etl, list): ir_entry["EchoTrainLength"].extend([float(v) for v in etl])
             elif etl is not None: ir_entry["EchoTrainLength"].extend([float(etl)] * expected_count)
-            
+
         _collapse_constant_scalar_series(
             ir_entry,
             ["RepetitionTime", "EchoTime", "InversionTime", "EchoTrainLength"],
         )
         params["IRSPGR"] = [ir_entry]
-        
+
     if output_path:
-        with open(output_path, 'w') as f:
-            json.dump(params, f, indent=2)
-            
+        with staged_output(Path(output_path)) as staged:
+            staged.write_text(json.dumps(params, indent=2), encoding="utf-8")
+
     return params

@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
-from collections import deque
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from contextlib import contextmanager, nullcontext
 import inspect
+import json
 import logging
 import multiprocessing
 import os
+import signal
 import sys
 import threading
-from typing import Any, Callable, Iterable, Iterator, Optional
+import time
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import ExitStack, contextmanager, nullcontext
+from dataclasses import dataclass
+from typing import Any
 
 from qmri_neuropipe.core.config import PipelineConfig
+
+# Carries each attempt's scheduling details to provenance (``runtime.scheduler``).
+from qmri_neuropipe.core.provenance import SCHEDULER_ENV
 
 try:
     from rich import box
@@ -34,8 +42,49 @@ except ImportError:  # Rich remains optional for programmatic pipeline use.
     Live = None
 
 
-Task = tuple[str, Optional[str]]
+Task = tuple[str, str | None]
 Result = dict[str, Any]
+
+# Seconds a timed-out worker gets after SIGTERM before SIGKILL.
+TERMINATE_GRACE_SECONDS = 10.0
+_POLL_SECONDS = 0.5
+
+
+@dataclass(frozen=True)
+class ParallelSettings:
+    """``parallel:`` settings: per-subject timeout and retry count.
+
+    ``timeout_hours`` is ``None`` (no limit) by default. ``retries`` is 0 by
+    default, so a failed subject is not run again.
+    """
+
+    timeout_hours: float | None = None
+    retries: int = 0
+
+    @classmethod
+    def from_config(cls, config: PipelineConfig) -> ParallelSettings:
+        timeout = config.get("parallel.timeout_hours")
+        retries = config.get("parallel.retries", 0)
+        if timeout is not None:
+            try:
+                timeout = float(timeout)
+            except (TypeError, ValueError):
+                raise ValueError(f"parallel.timeout_hours must be a number of hours, got {timeout!r}") from None
+            if timeout <= 0:
+                raise ValueError(f"parallel.timeout_hours must be greater than 0, got {timeout}")
+        if retries is None:
+            retries = 0
+        if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+            raise ValueError(f"parallel.retries must be a whole number 0 or more, got {retries!r}")
+        return cls(timeout_hours=timeout, retries=retries)
+
+    @property
+    def max_attempts(self) -> int:
+        return self.retries + 1
+
+    @property
+    def active(self) -> bool:
+        return self.timeout_hours is not None or self.retries > 0
 
 
 def _rebuild_worker_config(config_dict: dict[str, Any]) -> PipelineConfig:
@@ -158,14 +207,25 @@ def run_pipeline_worker(
     pipeline_cls: type,
     config_dict: dict[str, Any],
     subject: str,
-    session: Optional[str],
+    session: str | None,
     log_queue=None,
     slot_queue=None,
+    scheduler: dict[str, Any] | None = None,
+    job_id: int = 0,
 ) -> Result:
-    """Process one subject/session pair in a pool worker."""
-    job_id = slot_queue.get() if slot_queue is not None else 0
+    """Process one subject/session pair in a pool worker.
+
+    ``scheduler`` (attempt number, limits, earlier failures) is exposed to the
+    pipeline through ``QMRI_SCHEDULER`` for provenance. ``job_id`` is used
+    when no ``slot_queue`` hands one out.
+    """
+    if slot_queue is not None:
+        job_id = slot_queue.get()
     previous_worker_marker = os.environ.get("QMRI_PARALLEL_WORKER")
     os.environ["QMRI_PARALLEL_WORKER"] = "1"
+    previous_scheduler = os.environ.get(SCHEDULER_ENV)
+    if scheduler is not None:
+        os.environ[SCHEDULER_ENV] = json.dumps(scheduler)
     try:
         with redirect_worker_output(log_queue, job_id):
             config = _rebuild_worker_config(config_dict)
@@ -228,6 +288,11 @@ def run_pipeline_worker(
             os.environ.pop("QMRI_PARALLEL_WORKER", None)
         else:
             os.environ["QMRI_PARALLEL_WORKER"] = previous_worker_marker
+        if scheduler is not None:
+            if previous_scheduler is None:
+                os.environ.pop(SCHEDULER_ENV, None)
+            else:
+                os.environ[SCHEDULER_ENV] = previous_scheduler
         if slot_queue is not None:
             slot_queue.put(job_id)
 
@@ -349,7 +414,7 @@ class ParallelUIState:
             return layout
 
 
-def _failure(subject: str, session: Optional[str], error: Exception | str) -> Result:
+def _failure(subject: str, session: str | None, error: Exception | str) -> Result:
     return {
         "n_success": 0,
         "n_failed": 1,
@@ -372,19 +437,21 @@ def _aggregate_results(results: Iterable[Result], n_skipped: int) -> Result:
         summary["n_failed"] += result.get("n_failed", 0)
         summary["n_skipped"] += result.get("n_skipped", 0)
         if result.get("n_failed", 0):
-            summary["failures"].append(
-                {
-                    "subject": result.get("subject"),
-                    "session": result.get("session"),
-                    "error": result.get("error", "Unknown error"),
-                }
-            )
+            failure = {
+                "subject": result.get("subject"),
+                "session": result.get("session"),
+                "error": result.get("error", "Unknown error"),
+            }
+            for key in ("attempts", "timed_out"):
+                if key in result:
+                    failure[key] = result[key]
+            summary["failures"].append(failure)
     return summary
 
 
 def _partition_tasks(
     tasks: Iterable[Task],
-    should_skip: Optional[Callable[[str, Optional[str]], bool]],
+    should_skip: Callable[[str, str | None], bool] | None,
     logger: logging.Logger,
 ) -> tuple[list[Task], int, list[Result]]:
     runnable = []
@@ -423,12 +490,18 @@ def run_parallel(
     tasks: Iterable[Task],
     jobs: int,
     *,
-    should_skip: Optional[Callable[[str, Optional[str]], bool]] = None,
-    logger: Optional[logging.Logger] = None,
-    show_ui: Optional[bool] = None,
+    should_skip: Callable[[str, str | None], bool] | None = None,
+    logger: logging.Logger | None = None,
+    show_ui: bool | None = None,
 ) -> Result:
-    """Run all non-cached pairs through the shared process-pool worker."""
+    """Run all non-cached pairs through the shared process-pool worker.
+
+    ``parallel.timeout_hours`` and ``parallel.retries`` (see
+    :class:`ParallelSettings`) bound each subject's run time and rerun failed
+    subjects. With both unset, subjects run once in a process pool.
+    """
     logger = logger or logging.getLogger("qmri-neuropipe.parallel")
+    settings = ParallelSettings.from_config(config)
     runnable, n_skipped, results = _partition_tasks(
         list(tasks),
         should_skip,
@@ -446,7 +519,7 @@ def run_parallel(
         except ImportError:
             show_ui = False
 
-    needs_manager = bool(show_ui or config.get("gpu_ids"))
+    needs_manager = bool(show_ui or (config.get("gpu_ids") and settings.timeout_hours is None))
     manager_context = (
         multiprocessing.Manager() if needs_manager else nullcontext(None)
     )
@@ -471,43 +544,43 @@ def run_parallel(
                 screen=True,
             )
 
-        with ProcessPoolExecutor(max_workers=jobs) as executor:
-            futures = {
-                executor.submit(
-                    run_pipeline_worker,
-                    pipeline_cls,
-                    config_dict,
-                    subject,
-                    session,
-                    log_queue,
-                    slot_queue,
-                ): (subject, session)
-                for subject, session in runnable
-            }
+        run_round = _pool_round if settings.timeout_hours is None else _timed_round
+        with ExitStack() as stack:
+            live = None
 
-            if live_context is not None:
-                with live_context as live:
-                    monitor = threading.Thread(
-                        target=_monitor_events,
-                        args=(log_queue, state, live),
-                        daemon=True,
-                    )
-                    monitor.start()
-                    for future in as_completed(futures):
-                        subject, session = futures[future]
-                        try:
-                            results.append(future.result())
-                        except Exception as exc:
-                            results.append(_failure(subject, session, exc))
-                        state.advance()
-                        live.update(state.layout())
-            else:
-                for future in as_completed(futures):
-                    subject, session = futures[future]
-                    try:
-                        results.append(future.result())
-                    except Exception as exc:
-                        results.append(_failure(subject, session, exc))
+            def start_display() -> None:
+                # Started only after the first workers are dispatched, so pool
+                # workers are forked before the monitor thread exists.
+                nonlocal live, monitor
+                if live_context is None or live is not None:
+                    return
+                live = stack.enter_context(live_context)
+                monitor = threading.Thread(
+                    target=_monitor_events,
+                    args=(log_queue, state, live),
+                    daemon=True,
+                )
+                monitor.start()
+
+            def on_final(result: Result) -> None:
+                results.append(result)
+                if state is not None and live is not None:
+                    state.advance()
+                    live.update(state.layout())
+
+            _run_with_retries(
+                run_round,
+                runnable,
+                settings,
+                on_final,
+                logger,
+                pipeline_cls=pipeline_cls,
+                config_dict=config_dict,
+                jobs=jobs,
+                log_queue=log_queue,
+                slot_queue=slot_queue,
+                after_dispatch=start_display,
+            )
 
         if log_queue is not None:
             log_queue.put("STOP")
@@ -515,3 +588,188 @@ def run_parallel(
             monitor.join(timeout=1)
 
     return _aggregate_results(results, n_skipped)
+
+
+# --------------------------------------------------------------------------- #
+# Rounds, retries and timeouts                                                #
+# --------------------------------------------------------------------------- #
+
+def _run_with_retries(run_round, tasks, settings, on_final, logger, **round_kwargs) -> None:
+    """Run ``tasks`` in rounds; failed subjects go to the next round until out of attempts."""
+    pending = list(tasks)
+    history: dict[Task, list[dict[str, Any]]] = {}
+    attempt = 1
+    while pending:
+        retry = []
+        for task, result in run_round(pending, attempt, settings, history, logger, **round_kwargs):
+            failed = bool(result.get("n_failed", 0))
+            if settings.active:
+                result["attempts"] = attempt
+            if failed and attempt < settings.max_attempts:
+                reason = "timed out" if result.get("timed_out") else "failed"
+                history.setdefault(task, []).append(
+                    {"attempt": attempt, "reason": reason, "error": result.get("error")}
+                )
+                logger.warning(
+                    "%s %s %s on attempt %d of %d; retrying: %s",
+                    task[0], task[1] or "", reason, attempt, settings.max_attempts,
+                    result.get("error"),
+                )
+                retry.append(task)
+                continue
+            if failed and settings.active:
+                logger.error(
+                    "%s %s failed after %d attempt(s): %s",
+                    task[0], task[1] or "", attempt, result.get("error"),
+                )
+            on_final(result)
+        pending = retry
+        attempt += 1
+
+
+def _scheduler_info(settings, attempt, history, task) -> dict[str, Any] | None:
+    if not settings.active:
+        return None
+    return {
+        "attempt": attempt,
+        "max_attempts": settings.max_attempts,
+        "timeout_hours": settings.timeout_hours,
+        "previous_attempts": list(history.get(task, [])),
+    }
+
+
+def _pool_round(tasks, attempt, settings, history, logger, *, pipeline_cls, config_dict,
+                jobs, log_queue, slot_queue, after_dispatch):
+    """One round in a process pool (no timeout). Yields ``(task, result)``."""
+    with ProcessPoolExecutor(max_workers=jobs) as executor:
+        futures = {}
+        for task in tasks:
+            args = [pipeline_cls, config_dict, task[0], task[1], log_queue, slot_queue]
+            info = _scheduler_info(settings, attempt, history, task)
+            if info is not None:
+                args.append(info)
+            futures[executor.submit(run_pipeline_worker, *args)] = task
+        after_dispatch()
+        for future in as_completed(futures):
+            task = futures[future]
+            try:
+                result = future.result()
+            except Exception as exc:
+                result = _failure(task[0], task[1], exc)
+            yield task, result
+
+
+def _timed_worker_entry(conn, pipeline_cls, config_dict, subject, session, log_queue,
+                        scheduler, job_id) -> None:
+    """Child-process entry for timed runs: own process group, result over a pipe."""
+    if hasattr(os, "setsid"):
+        try:
+            os.setsid()  # so a timeout can stop the external tools it starts too
+        except OSError:
+            pass
+    try:
+        result = run_pipeline_worker(
+            pipeline_cls, config_dict, subject, session, log_queue, None,
+            scheduler=scheduler, job_id=job_id,
+        )
+    except BaseException as exc:  # report anything, including SystemExit
+        result = _failure(subject, session, exc)
+    try:
+        conn.send(result)
+    finally:
+        conn.close()
+
+
+def _stop_process_group(process, logger) -> None:
+    """SIGTERM the worker's process group, then SIGKILL after a grace period."""
+    use_group = hasattr(os, "killpg")
+
+    def _signal(sig, fallback):
+        try:
+            if use_group:
+                os.killpg(process.pid, sig)
+            else:
+                fallback()
+        except (ProcessLookupError, PermissionError, OSError) as exc:
+            logger.debug("Could not signal worker %s: %s", process.pid, exc)
+
+    _signal(getattr(signal, "SIGTERM", None) or signal.SIGINT, process.terminate)
+    process.join(TERMINATE_GRACE_SECONDS)
+    if process.is_alive():
+        _signal(getattr(signal, "SIGKILL", signal.SIGTERM), process.kill)
+        process.join(TERMINATE_GRACE_SECONDS)
+
+
+def _timed_round(tasks, attempt, settings, history, logger, *, pipeline_cls, config_dict,
+                 jobs, log_queue, slot_queue, after_dispatch):
+    """One round with a per-subject time limit: one process per subject.
+
+    Yields ``(task, result)``. A subject over ``timeout_hours`` is stopped
+    with its whole process group and reported as failed with
+    ``timed_out: True``. Workers use the ``spawn`` start method: the parent
+    has threads running (display, result polling), and forking a threaded
+    process can deadlock the child.
+    """
+    context = multiprocessing.get_context("spawn")
+    limit = settings.timeout_hours * 3600.0
+    queue = deque(tasks)
+    free_jobs = deque(range(jobs))
+    running: dict[int, tuple[Any, Any, Task, float]] = {}
+    try:
+        while queue or running:
+            while queue and free_jobs:
+                task = queue.popleft()
+                job_id = free_jobs.popleft()
+                parent_conn, child_conn = context.Pipe(duplex=False)
+                process = context.Process(
+                    target=_timed_worker_entry,
+                    args=(child_conn, pipeline_cls, config_dict, task[0], task[1], log_queue,
+                          _scheduler_info(settings, attempt, history, task), job_id),
+                    daemon=False,
+                )
+                process.start()
+                child_conn.close()
+                running[job_id] = (process, parent_conn, task, time.monotonic())
+            after_dispatch()
+
+            finished = False
+            for job_id, (process, conn, task, started) in list(running.items()):
+                result = None
+                if conn.poll():
+                    try:
+                        result = conn.recv()
+                    except (EOFError, OSError):
+                        result = None  # pipe closed: the worker died; report its exit code below
+                    process.join(TERMINATE_GRACE_SECONDS)
+                    if result is None:
+                        result = _failure(
+                            task[0], task[1], f"Worker exited with code {process.exitcode} without a result"
+                        )
+                elif not process.is_alive():
+                    process.join()
+                    result = _failure(
+                        task[0], task[1], f"Worker exited with code {process.exitcode} without a result"
+                    )
+                elif time.monotonic() - started > limit:
+                    logger.error(
+                        "%s %s exceeded parallel.timeout_hours=%g; stopping it",
+                        task[0], task[1] or "", settings.timeout_hours,
+                    )
+                    _stop_process_group(process, logger)
+                    result = _failure(
+                        task[0], task[1], f"Timed out after {settings.timeout_hours:g} hours"
+                    )
+                    result["timed_out"] = True
+                if result is None:
+                    continue
+                conn.close()
+                del running[job_id]
+                free_jobs.append(job_id)
+                finished = True
+                yield task, result
+            if not finished:
+                time.sleep(_POLL_SECONDS)
+    finally:
+        for process, conn, _task, _started in running.values():
+            _stop_process_group(process, logger)
+            conn.close()

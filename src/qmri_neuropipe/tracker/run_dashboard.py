@@ -44,14 +44,13 @@ The approach is a context-manager-style monkeypatch that only takes effect
 when launched through this file, so app.py itself is never modified.
 """
 
+import argparse
 import os
 import sys
 import uuid
-import argparse
 from pathlib import Path
 
 import streamlit as st
-
 
 # ── Parse args / environment ──────────────────────────────────────────────────
 
@@ -206,8 +205,8 @@ def _render_dashboard(data: dict):
     injecting the adapter — see the comment at the bottom of this file.
     """
     import numpy as np
-    import plotly.express as px
     import pandas as pd
+    import plotly.express as px
 
     def color_status(val):
         if not isinstance(val, str): return ""
@@ -230,8 +229,6 @@ def _render_dashboard(data: dict):
 
     st.title("🧠 qMRI Neuroimaging Tracker")
     st.caption("Powered by LabDB PostgreSQL")
-
-    selected_study = "All"  # study filter in sidebar handled above
 
     # ── Global metrics ────────────────────────────────────────────────────────
     df_ps = data.get("Processing_Status", pd.DataFrame())
@@ -338,7 +335,6 @@ def _render_dashboard(data: dict):
             df = data[sel_sheet].copy()
 
             is_vol = sel_sheet == "Volume_Statistics"
-            is_tidy = "Metric" in df.columns and "Statistic" in df.columns
 
             models = ["All"] + sorted(df["Model"].unique().tolist()) if "Model" in df.columns else ["All"]
             metrics = sorted(df["Structure"].unique()) if is_vol and "Structure" in df.columns \
@@ -518,7 +514,7 @@ def _maybe_add_research_db_to_path():
     """Add research_db to sys.path if it isn't installed as a package."""
     try:
         import research_db  # noqa
-    except ImportError:
+    except ImportError as err:
         # Try common locations relative to this file
         candidates = [
             Path(__file__).parents[2] / "research_db",  # tracker/../research_db
@@ -534,7 +530,7 @@ def _maybe_add_research_db_to_path():
             "research_db package not found. Install it with:\n"
             "    pip install -e /path/to/research_db\n"
             "or set PYTHONPATH to include its parent directory."
-        )
+        ) from err
 
 
 if __name__ == "__main__":

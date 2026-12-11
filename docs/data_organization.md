@@ -32,6 +32,44 @@ You can choose a specific `T1w` or `T2w` in the config using
 └── ...
 ```
 
+## BIDS Entities and File Names
+
+The pipeline follows the BIDS 1.11.2 entity rules for every file it reads
+and writes.
+
+**Inputs are found in a fixed order.** Files are ordered by their BIDS
+entities in spec order (`sub`, `ses`, `task`, `acq`, ..., `dir`, `run`,
+`echo`, ...). Number entities (`run`, `echo`, `flip`, `inv`, `mt`, `chunk`,
+`split`) sort as numbers, so `run-2` comes before `run-10`. The same data
+always give the same order, so merged DWI volumes and their gradient tables
+come out the same on every run and every node.
+
+**Output names keep the source entities.** A derivative carries the BIDS
+entities that were in its source file name, written in spec order with the
+pipeline's own `desc-` last:
+
+| Source | Output |
+| --- | --- |
+| `sub-01_acq-spgr_flip-3_run-2_VFA.nii.gz` | `sub-01_acq-spgr_run-2_flip-3_desc-preproc_VFA.nii.gz` |
+| `sub-01_inv-1_part-mag_MP2RAGE.nii.gz` | `sub-01_inv-1_part-mag_desc-preproc_MP2RAGE.nii.gz` |
+| `sub-01_dwi.nii.gz` | `sub-01_desc-preproc_dwi.nii.gz` |
+
+- Optional entities are never added. A file without `run-` gets no `run-`.
+- Keys that are not BIDS entities (for example `foo-bar`) are not carried.
+- Pipeline entities outside BIDS (`model-`, and `from-`/`to-`/`mode-` on
+  transforms) are written just before `desc-`.
+
+**Merged DWI names.** When several DWI files are merged, the merged file
+keeps only entities that all inputs share. Merging `dir-AP_run-1` and
+`dir-PA_run-2` gives `sub-01_desc-merged_dwi.nii.gz`; merging
+`acq-multishell_dir-AP_run-1` and `acq-multishell_dir-PA_run-1` keeps
+`acq-multishell_run-1`.
+
+**Choosing inputs.** Use `dmri.inputs.select` to pick files by entity
+(for example only `run: [1]`) and `dmri.inputs.separate_by` to process
+groups (for example each `run`) separately. See the
+[Diffusion workflow](workflows/diffusion.md#selecting-and-grouping-inputs).
+
 ## Output: Derivatives
 
 Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe` folder is created if not already present (though currently the pipeline writes directly to the output dir structure if specified as such).
@@ -39,8 +77,12 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 ### Structure
 ```text
 /path/to/derivatives/
+├── dataset_description.json   (BIDS derivative metadata; see Reproducibility)
 ├── sub-01/
 │   ├── ses-01/
+│   │   ├── logs/
+│   │   │   ├── <log name>.log
+│   │   │   └── <log name>_provenance.json
 │   │   ├── anat/
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.nii.gz
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.json
@@ -56,6 +98,10 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 │   │   └── report.html  (Pipeline Report)
 └── ...
 ```
+
+`dataset_description.json` and the `logs/` provenance files are described in
+[Reproducibility and Provenance](reproducibility.md). Keep both with the
+derivatives.
 
 ### Working Directory
 Intermediate files are stored in the work directory (default: `output_dir/work` or specified via `--work-dir`). These can be massive and should be cleaned up after successful processing if space is a concern.

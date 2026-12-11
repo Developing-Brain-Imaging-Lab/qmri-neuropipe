@@ -1,18 +1,26 @@
+from __future__ import annotations
+
 import json
+import logging
 from pathlib import Path
-from typing import List, Optional
 
 import nibabel as nib
 import numpy as np
 
 from ...core import BaseProcessingStep
+from ...core.run import quote_arg
 from ...core.types import ImageFile
 from ...core.utils import ensure_dir, get_nifti_stem
-from ...io.bids import build_bids_name
 from ...interfaces import ants
+from ...io.bids import build_bids_name
 from ...utils.relax_params import _extract_bids_param
 from ..common.json_metadata import copy_json_with_metadata
-from ..common.registration import prepare_registration_images, _ALL_SKULL_STRIP_OPTION_KEYS
+from ..common.registration import (
+    _ALL_SKULL_STRIP_OPTION_KEYS,
+    prepare_registration_images,
+)
+
+logger = logging.getLogger(__name__)
 
 class RelaxometryMotionCorrectionStep(BaseProcessingStep):
     """
@@ -21,7 +29,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
     The workflow normally supplies a materialized shared SPGR reference. The
     highest-flip-angle fallback is retained for direct callers.
     """
-    
+
 
     def __init__(self, config, logger, provenance, method="ants", options: dict = None):
         super().__init__(config, logger, provenance)
@@ -38,7 +46,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
         return "Motion_Correction"
 
     @staticmethod
-    def _preprocessed_entities(img: ImageFile, modality: Optional[str]) -> dict:
+    def _preprocessed_entities(img: ImageFile, modality: str | None) -> dict:
         """Return output entities without repeating a modality in ``desc``."""
         entities = dict(img.entities)
         acquisition = str(entities.get("acq", "") or "").strip().lower()
@@ -103,8 +111,8 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                     shutil.rmtree(path, ignore_errors=True)
                 elif path.exists():
                     path.unlink()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug(f"Could not remove ANTs output {path}: {exc}")
 
     def _ssfp_two_stage_config(self) -> dict:
         raw = self.options.get("ssfp_two_stage", {})
@@ -112,7 +120,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             return {"enabled": raw}
         return dict(raw or {})
 
-    def _ssfp_two_stage_enabled(self, modality: Optional[str]) -> bool:
+    def _ssfp_two_stage_enabled(self, modality: str | None) -> bool:
         return (
             str(modality or "").strip().upper() == "SSFP"
             and bool(self._ssfp_two_stage_config().get("enabled", False))
@@ -495,7 +503,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 in_file=moving,
                 ref_file=fixed,
                 out_file=output,
-                extra_args=f"-applyxfm -init {transform} -interp {interpolator}",
+                extra_args=f"-applyxfm -init {quote_arg(transform)} -interp {interpolator}",
             )
         elif self.method == "synthmorph":
             from ...interfaces import freesurfer
@@ -546,12 +554,12 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
 
     def _run_two_stage_ssfp(
         self,
-        volumes: List[Path],
+        volumes: list[Path],
         ssfp_reference: Path,
         spgr_reference: Path,
         split_dir: Path,
-        cross_reference: Optional[Path] = None,
-    ) -> List[Path]:
+        cross_reference: Path | None = None,
+    ) -> list[Path]:
         """Compose volume-to-SSFP and SSFP-to-SPGR transforms per volume."""
         if self.method not in {"ants", "fsl", "synthmorph"}:
             raise ValueError(
@@ -581,7 +589,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             if self._aligned_templates_enabled():
                 aligned_volumes = []
                 for index, (volume, within_transforms) in enumerate(
-                    zip(volumes, within_transform_sets)
+                    zip(volumes, within_transform_sets, strict=True)
                 ):
                     aligned_output = split_dir / f"vol{index:04d}_within_aligned.nii.gz"
                     self._apply_backend_transform(
@@ -611,9 +619,9 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 cross_options,
             )
 
-            corrected: List[Path] = []
+            corrected: list[Path] = []
             for index, (volume, within_transforms) in enumerate(
-                zip(volumes, within_transform_sets)
+                zip(volumes, within_transform_sets, strict=True)
             ):
                 output = split_dir / f"vol{index:04d}_moco.nii.gz"
                 composed_transforms = self._compose_backend_transforms(
@@ -634,16 +642,16 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             if self.method == "ants":
                 for prefix in cleanup_prefixes:
                     self._cleanup_ants_outputs(prefix)
-        
-    def run(self, 
-            images: List[ImageFile], 
-            output_dir: Path, 
+
+    def run(self,
+            images: list[ImageFile],
+            output_dir: Path,
             force: bool = False,
-            reference_image: Optional[ImageFile] = None,
-            modality: Optional[str] = None,
-            cross_reference_image: Optional[ImageFile] = None,
-           ) -> List[ImageFile]:
-           
+            reference_image: ImageFile | None = None,
+            modality: str | None = None,
+            cross_reference_image: ImageFile | None = None,
+           ) -> list[ImageFile]:
+
 
         output_dir = ensure_dir(output_dir)
         processed_outputs = []
@@ -658,13 +666,13 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                  if float(fa) > max_fa:
                      max_fa = float(fa)
                      ref_img_candidate = img
-             
+
              if not ref_img_candidate:
                  ref_img_candidate = images[0]
-                 
+
              reference_image = ref_img_candidate
              self.logger.info(f"Selected reference image (FA={max_fa}): {reference_image.img.name}")
-             
+
         # Ensure Reference is 3D
         ref_path = Path(reference_image.img)
         try:
@@ -694,22 +702,22 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 nii = nib.load(img.img)
                 if len(nii.shape) == 4 and nii.shape[3] > 1:
                     is_4d = True
-            except:
-                pass
-            
+            except Exception as exc:
+                self.logger.warning(f"Could not read {img.img}; treating it as 3D: {exc}")
+
             # acq-SPGR/acq-SSFP already identifies the sequence, so the
             # canonical derivative is simply desc-preproc. Retain the legacy
             # modality-qualified fallback when no recognized acq is present.
             ents = self._preprocessed_entities(img, modality)
-            
+
             out_name = build_bids_name(ents)
             out_path = output_dir / out_name
             out_json = out_path.with_suffix("").with_suffix(".json")
-            
+
             # Check if exists and valid
             use_two_stage_ssfp = is_4d and self._ssfp_two_stage_enabled(modality)
             if out_path.exists() and not force:
-                try: 
+                try:
                     check = nib.load(out_path)
                     reference_grid = nib.load(ref_path)
                     if check.shape[:3] != reference_grid.shape[:3] or not np.allclose(
@@ -751,8 +759,8 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                          result_json = out_json if out_json.exists() else getattr(img, "json", None)
                          processed_outputs.append(ImageFile(img=out_path, entities=ents, json=result_json))
                          continue
-                except:
-                    pass 
+                except Exception as exc:
+                    self.logger.debug(f"Not reusing existing {out_name}: {exc}")
 
             sequence_label = str(
                 modality or img.entities.get("acq") or "Relaxometry"
@@ -762,17 +770,17 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 sequence_label,
                 img.img.name,
             )
-            
+
             if is_4d:
-                from ...interfaces.fsl import split, merge
+                from ...interfaces.fsl import merge, split
                 self.logger.info(f"  Input is 4D. Splitting and registering {nii.shape[3]} volumes...")
-                
+
                 split_dir = output_dir / f"temp_split_{img.img.stem}"
                 split_dir.mkdir(exist_ok=True)
                 split_prefix = split_dir / "vol"
-                
+
                 vols = split(img.img, split_prefix)
-                
+
                 if use_two_stage_ssfp:
                     two_stage_cfg = self._ssfp_two_stage_config()
                     ssfp_ref = split_dir / "ssfp_reference.nii.gz"
@@ -800,12 +808,12 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                         vol_out = split_dir / f"vol{i:04d}_moco.nii.gz"
                         self._register(vol, ref_path, vol_out)
                         corrected_vols.append(vol_out)
-                    
+
                 merge(corrected_vols, out_path, dimension='t')
-                
+
                 import shutil
                 shutil.rmtree(split_dir)
-                
+
             else:
                 self._register(img.img, ref_path, out_path)
 
@@ -841,16 +849,16 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                     json.dump(metadata, f, indent=2)
                     f.write("\n")
             result_json = out_json if out_json.exists() else getattr(img, "json", None)
-                
+
             processed_outputs.append(ImageFile(img=out_path, entities=ents, json=result_json))
-            
+
         # Cleanup temp ref if it was created
         if ref_path.name == "temp_ref.nii.gz" and ref_path.exists():
             try:
                 ref_path.unlink()
             except Exception as e:
                 self.logger.warning(f"Failed to remove temp ref: {e}")
-            
+
         return processed_outputs
 
     def _register(self, in_file, ref_file, out_file):
@@ -945,7 +953,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                      in_file=in_file,
                      ref_file=ref_for_reg,
                      out_file=out_file,
-                     extra_args=f"-applyxfm -init {mat_file} -interp {interpolator}",
+                     extra_args=f"-applyxfm -init {quote_arg(mat_file)} -interp {interpolator}",
                  )
 
         elif self.method == 'synthmorph':

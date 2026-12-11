@@ -4,24 +4,26 @@ TractSeg interface wrapper.
 Handles calls to the TractSeg CLI tools for tract segmentation and analysis.
 """
 
-from pathlib import Path
-from typing import Optional, List, Dict, Union, Any
+from __future__ import annotations
+
 import logging
+from pathlib import Path
+from typing import Any
 
 from ..core import ensure_dir
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 
 logger = logging.getLogger(__name__)
 
 def run_tractseg(
-    input_file: Union[Path, str],
-    output_dir: Union[Path, str],
+    input_file: Path | str,
+    output_dir: Path | str,
     input_type: str = "peaks",
     output_type: str = "bundle_masks",
-    brain_mask: Optional[Union[Path, str]] = None,
-    raw_diffusion: Optional[Union[Path, str]] = None,
-    bvals: Optional[Union[Path, str]] = None,
-    bvecs: Optional[Union[Path, str]] = None,
+    brain_mask: Path | str | None = None,
+    raw_diffusion: Path | str | None = None,
+    bvals: Path | str | None = None,
+    bvecs: Path | str | None = None,
     preview: bool = False,
     single_output_file: bool = False,
     bundle_specific_threshold: bool = False,
@@ -35,8 +37,8 @@ def run_tractseg(
     uncertainty: bool = False,
     tract_definition: str = "TractSeg",
     preprocess: bool = False,
-    bundle_names: Optional[List[str]] = None,
-    extra_args: Optional[Dict[str, Any]] = None,
+    bundle_names: list[str] | None = None,
+    extra_args: dict[str, Any] | None = None,
 ) -> Path:
     """
     Run TractSeg.
@@ -75,54 +77,54 @@ def run_tractseg(
     output_dir = ensure_dir(output_dir)
 
     cmd_parts = ["TractSeg"]
-    
-    cmd_parts.append(f"-i {input_file}")
-    cmd_parts.append(f"-o {output_dir}")
+
+    cmd_parts.append(f"-i {quote_arg(input_file)}")
+    cmd_parts.append(f"-o {quote_arg(output_dir)}")
     cmd_parts.append(f"--output_type {output_type}")
-    
+
     if brain_mask:
-        cmd_parts.append(f"--brain_mask {brain_mask}")
-        
+        cmd_parts.append(f"--brain_mask {quote_arg(brain_mask)}")
+
     if input_type == "dmri":
-        # TractSeg handles checking for bvals/bvecs automagically if in same dir, 
+        # TractSeg handles checking for bvals/bvecs automagically if in same dir,
         # but explicit flags might exist or handled via input.
-        # Check doc: usually expects --raw_diffusion usage for TOM tracking, 
+        # Check doc: usually expects --raw_diffusion usage for TOM tracking,
         # but for segmentation from DWI, it preprocesses.
         # Actually, TractSeg -i <dwi> --raw_diffusion <dwi> --bvals <bvals> --bvecs <bvecs> is standard for DWI input.
-        if bvals: cmd_parts.append(f"--bvals {bvals}")
-        if bvecs: cmd_parts.append(f"--bvecs {bvecs}")
-        if raw_diffusion: cmd_parts.append(f"--raw_diffusion {raw_diffusion}")
-        
+        if bvals: cmd_parts.append(f"--bvals {quote_arg(bvals)}")
+        if bvecs: cmd_parts.append(f"--bvecs {quote_arg(bvecs)}")
+        if raw_diffusion: cmd_parts.append(f"--raw_diffusion {quote_arg(raw_diffusion)}")
+
     if preview:
         cmd_parts.append("--preview")
-        
+
     if single_output_file:
         cmd_parts.append("--single_output_file")
-        
+
     if bundle_specific_threshold:
         cmd_parts.append("--bundle_specific_threshold")
-        
+
     if get_priors:
         cmd_parts.append("--get_priors")
-        
+
     if keep_intermediate_files:
         cmd_parts.append("--keep_intermediate_files")
-        
+
     if csc_peaks:
         cmd_parts.append("--csc_peaks")
-        
+
     if super_resolution:
         cmd_parts.append("--super_resolution")
-        
+
     if uncertainty:
         cmd_parts.append("--uncertainty")
-        
+
     if tract_definition and tract_definition != "TractSeg":
          cmd_parts.append(f"--tract_definition {tract_definition}")
 
     if preprocess:
         cmd_parts.append("--preprocess")
-        
+
     if bundle_names:
         logger.info(
             "TractSeg does not support selecting bundles at segmentation time; "
@@ -150,19 +152,19 @@ def run_tractseg(
             if v is True:
                 cmd_parts.append(f"--{k}")
             elif v is not False and v is not None:
-                cmd_parts.append(f"--{k} {v}")
+                cmd_parts.append(f"--{k} {quote_arg(v)}")
 
     full_cmd = f"{prefix} {' '.join(cmd_parts)}" if prefix else ' '.join(cmd_parts)
-    
+
     run_cmd(full_cmd, label="TractSeg")
-    
+
     return output_dir
 
 def run_tractometry(
-    bundle_mask_file: Union[Path, str],
-    metric_file: Union[Path, str],
-    output_file: Union[Path, str],
-    tom_trackings: Optional[Union[Path, str]] = None,
+    bundle_mask_file: Path | str,
+    metric_file: Path | str,
+    output_file: Path | str,
+    tom_trackings: Path | str | None = None,
     tracking_format: str = "tck",
     nr_points: int = 100,
     dilate_bundle_masks: bool = False,
@@ -171,33 +173,33 @@ def run_tractometry(
 ):
     """
     Run Tractometry (extracts metrics along tracts).
-    
+
     This wraps the 'Tractometry' command from TractSeg.
     """
     # Note: Tractometry command usage:
     # Tractometry -i <bundles> -m <scalar> -o <output>
     # If providing TOM streamlines, might differ.
-    
+
     cmd_parts = ["Tractometry"]
-    
-    cmd_parts.append(f"-i {bundle_mask_file}")
-    cmd_parts.append(f"-m {metric_file}")
-    cmd_parts.append(f"-o {output_file}")
-    
+
+    cmd_parts.append(f"-i {quote_arg(bundle_mask_file)}")
+    cmd_parts.append(f"-m {quote_arg(metric_file)}")
+    cmd_parts.append(f"-o {quote_arg(output_file)}")
+
     if tom_trackings:
-         cmd_parts.append(f"--tom_trackings {tom_trackings}")
-         
+         cmd_parts.append(f"--tom_trackings {quote_arg(tom_trackings)}")
+
     cmd_parts.append(f"--tracking_format {tracking_format}")
     cmd_parts.append(f"--nr_points {nr_points}")
-    
+
     if dilate_bundle_masks:
         cmd_parts.append("--dilate_bundle_masks")
-        
+
     if min_track_len:
          cmd_parts.append(f"--min_track_len {min_track_len}")
-         
+
     prefix = f"env CUDA_VISIBLE_DEVICES={gpu_id}"
     full_cmd = f"{prefix} {' '.join(cmd_parts)}"
-    
+
     run_cmd(full_cmd, label="Tractometry")
     return output_file

@@ -1,18 +1,17 @@
+from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Optional, Dict, Sequence, Union
 import json
 import math
-
 import shutil
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
 # Optional dependencies imported locally
-
-
 from ..core import ProcessingError
+from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
-from ..core.types import ImageLike, DWIFile
 from ..io.bids import build_bids_name, get_entities_from_path
-
 
 SANDI_AMICO_DEFAULTS = {
     # User-facing units follow the SANDI literature: um and um^2/ms.
@@ -32,12 +31,12 @@ def _positive_grid(name: str, values: Sequence[float]) -> tuple[float, ...]:
         raise ValueError(f"{name} must be a sequence of numbers.") from exc
     if not grid or any(not math.isfinite(value) or value <= 0 for value in grid):
         raise ValueError(f"{name} must contain one or more finite positive values.")
-    if any(right <= left for left, right in zip(grid, grid[1:])):
+    if any(right <= left for left, right in zip(grid, grid[1:], strict=False)):
         raise ValueError(f"{name} must be strictly increasing.")
     return grid
 
 
-def _configure_sandi_model(model, **kwargs) -> Dict[str, Any]:
+def _configure_sandi_model(model, **kwargs) -> dict[str, Any]:
     """Configure an AMICO SANDI model using literature-friendly units."""
     settings = {**SANDI_AMICO_DEFAULTS, **kwargs}
     d_is = float(settings["soma_diffusivity"])
@@ -82,10 +81,10 @@ def _normalize_sandi_scheme_header(scheme_file: Path) -> None:
 def _move_amico_metric_outputs(
     res_dir: Path,
     out_dir: Path,
-    ent_base: Dict[str, str],
-    mapping: Dict[str, tuple[str, ...]],
-    sidecar: Dict[str, Any],
-) -> Dict[str, Path]:
+    ent_base: dict[str, str],
+    mapping: dict[str, tuple[str, ...]],
+    sidecar: dict[str, Any],
+) -> dict[str, Path]:
     output_files = {}
     for suffix, source_names in mapping.items():
         src = next((res_dir / name for name in source_names if (res_dir / name).exists()), None)
@@ -106,46 +105,46 @@ def _move_amico_metric_outputs(
 
 
 def fit_noddi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     subject_id: str = "subject",
     n_cpus: int = 1,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     try:
         import os
         os.environ["TQDM_DISABLE"] = "1"
         import amico
-    except ImportError:
-        raise ProcessingError("AMICO not installed.")
-        
+    except ImportError as err:
+        raise ProcessingError("AMICO not installed.") from err
+
     out_dir = ensure_dir(out_dir).resolve()
     studies_path = out_dir / "AMICO_studies"
     studies_path.mkdir(exist_ok=True)
 
     n_cpus = int(kwargs.pop("nthreads", n_cpus))
-    
+
     amico.core.setup()
-    
+
     if bval_file is None or bvec_file is None:
         if isinstance(in_file, DWIFile):
             bval_file = bval_file or in_file.bval
             bvec_file = bvec_file or in_file.bvec
-            
+
     if not bval_file or not bvec_file:
          raise ValueError("Gradient files (bval/bvec) are required but not provided or found in input DWIFile.")
-    
+
     amico.core.setup()
-    
+
     bval_file = Path(bval_file).resolve()
     bvec_file = Path(bvec_file).resolve()
     mask_file = Path(mask_file).resolve() if mask_file else None
     scheme_file = (out_dir / 'scheme.txt').resolve()
     amico.util.fsl2scheme(str(bval_file), str(bvec_file), str(scheme_file))
-    
+
     in_path = extract_image_path(in_file).resolve()
     ae = amico.Evaluation(str(studies_path), subject_id) # Initialize ae here
     ae.load_data(
@@ -159,14 +158,14 @@ def fit_noddi(
     ae.load_kernels()
     ae.fit()
     ae.save_results()
-    
+
     # Results are in studies_path/subject_id/AMICO/NODDI
     res_dir = studies_path / subject_id / "AMICO" / "NODDI"
-    
+
     ent_base = get_entities_from_path(in_path)
     if 'desc' in ent_base: del ent_base['desc']
     ent_base['model'] = 'NODDI'
-    
+
     # Map AMICO outputs
     mapping = {
         "ICVF": ("fit_NDI.nii.gz", "fit_ICVF.nii.gz"),
@@ -182,55 +181,55 @@ def fit_noddi(
     }
 
     output_files = _move_amico_metric_outputs(res_dir, out_dir, ent_base, mapping, sidecar)
-    
+
     # Cleanup
     os.environ["TQDM_DISABLE"] = "0"
     shutil.rmtree(studies_path)
-    
+
     return output_files
 
 def fit_sandi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     subject_id: str = "subject",
     n_cpus: int = 1,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     try:
         import amico
-    except ImportError:
-        raise ProcessingError("AMICO not installed.")
-        
+    except ImportError as err:
+        raise ProcessingError("AMICO not installed.") from err
+
     out_dir = ensure_dir(out_dir).resolve()
     studies_path = out_dir / "AMICO_studies"
     studies_path.mkdir(exist_ok=True)
 
     n_cpus = int(kwargs.pop("nthreads", n_cpus))
-    
+
     out_dir = ensure_dir(out_dir).resolve()
     studies_path = out_dir / "AMICO_studies"
     studies_path.mkdir(exist_ok=True)
-    
+
     if bval_file is None or bvec_file is None:
         if isinstance(in_file, DWIFile):
             bval_file = bval_file or in_file.bval
             bvec_file = bvec_file or in_file.bvec
-            
+
     if not bval_file or not bvec_file:
          raise ValueError("Gradient files (bval/bvec) are required but not provided or found in input DWIFile.")
-    
+
     bval_file = Path(bval_file).resolve()
     bvec_file = Path(bvec_file).resolve()
     mask_file = Path(mask_file).resolve() if mask_file else None
 
     amico.core.setup()
     ae = amico.Evaluation(str(studies_path), subject_id)
-    
+
     scheme_file = (out_dir / 'scheme.txt').resolve()
-    
+
     Delta_file = kwargs.get('Delta_file')
     delta_file = kwargs.get('delta_file')
     if isinstance(in_file, DWIFile):
@@ -252,7 +251,7 @@ def fit_sandi(
         schemeFilename=str(scheme_file),
     )
     _normalize_sandi_scheme_header(scheme_file)
-    
+
     in_path = extract_image_path(in_file).resolve()
     ae.load_data(
         dwi_filename=str(in_path),
@@ -282,20 +281,20 @@ def fit_sandi(
     ae.load_kernels()
     ae.fit()
     ae.save_results()
-    
+
     res_dir = studies_path / subject_id / "AMICO" / "SANDI"
-    
+
     ent_base = get_entities_from_path(in_path)
     if 'desc' in ent_base: del ent_base['desc']
     ent_base['model'] = 'SANDI'
-    
+
     mapping = {
         'fsoma': ('fit_fsoma.nii.gz', 'SANDI_fsoma.nii.gz'),
         'fneurite': ('fit_fneurite.nii.gz', 'SANDI_fneurite.nii.gz'),
         'fextra': ('fit_fextra.nii.gz', 'SANDI_fextra.nii.gz'),
         'Rsoma': ('fit_Rsoma.nii.gz', 'fit_rsoma.nii.gz', 'SANDI_Rsoma.nii.gz'),
     }
-    
+
     sidecar = {
         "ModelName": "SANDI (Soma and Neurite Density Imaging)",
         "FittingSoftware": "AMICO",
@@ -303,7 +302,7 @@ def fit_sandi(
         "FittingMethod": "AMICO accelerated fitting",
         **sandi_settings,
     }
-    
+
     output_files = _move_amico_metric_outputs(res_dir, out_dir, ent_base, mapping, sidecar)
-            
+
     return output_files

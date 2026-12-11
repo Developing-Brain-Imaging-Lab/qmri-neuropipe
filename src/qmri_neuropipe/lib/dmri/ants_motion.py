@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
+
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile
@@ -110,15 +111,15 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
         *,
         mode: str = "motion",
         slice_to_volume: bool = False,
-        reference_selection: Optional[dict] = None,
-        transform_type: Optional[str] = None,
+        reference_selection: dict | None = None,
+        transform_type: str | None = None,
         interpolator: str = "linear",
-        registration_options: Optional[dict] = None,
+        registration_options: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         if mode not in {"motion", "motion_eddy"}:
@@ -176,7 +177,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
                 delta=getattr(input_dwi, "delta", None),
             )
             if output_slice_bvec.exists():
-                setattr(result, "slice_bvec", output_slice_bvec)
+                result.slice_bvec = output_slice_bvec
             return self._return_result(context, result)
 
         preferred_index = self.reference_selection.get("index")
@@ -213,8 +214,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
         transform_files: list[list[str]] = []
         nthreads = int(kwargs.get("nthreads", self.config.n_cpus))
 
-        import os
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str(nthreads)
+        set_thread_env(nthreads, ITK_THREAD_VARS)
         for volume_index in range(data.shape[3]):
             moving_path = work_dir / f"volume_{volume_index:04d}.nii.gz"
             nib.save(
@@ -287,7 +287,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
             delta=getattr(input_dwi, "delta", None),
         )
         if slice_bvec_file:
-            setattr(result, "slice_bvec", slice_bvec_file)
+            result.slice_bvec = slice_bvec_file
         result.json = _write_sidecar(
             input_dwi,
             result,

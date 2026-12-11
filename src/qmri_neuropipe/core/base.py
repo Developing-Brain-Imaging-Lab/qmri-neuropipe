@@ -14,78 +14,89 @@ Classes:
     BasePipeline: Base class for complete pipelines
 """
 
-from abc import ABC, abstractmethod
-from pathlib import Path
-from typing import Any, List, Optional, Union, Type, Tuple, Dict
+from __future__ import annotations
+
 import logging
-import shutil
-from datetime import datetime
 import os
 import re
+import shutil
+from abc import ABC, abstractmethod
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
 
 from qmri_neuropipe.core.config import PipelineConfig
-from qmri_neuropipe.core.provenance import ProvenanceTracker
+from qmri_neuropipe.core.exceptions import (
+    PipelineError,
+    ProcessingError,
+    ValidationError,
+)
 from qmri_neuropipe.core.parallel import run_parallel as run_parallel_tasks
+from qmri_neuropipe.core.provenance import ProvenanceTracker
 from qmri_neuropipe.core.run import command_history_len, get_command_history
 from qmri_neuropipe.core.tracking import flush_tracker, update_step_status
-from qmri_neuropipe.core.exceptions import (
-    ValidationError,
-    ProcessingError,
-    PipelineError
-)
+
 try:
     from tqdm import tqdm
 except ImportError:
     tqdm = None
-    
+
 try:
-    from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TimeRemainingColumn
+    from rich.progress import (
+        BarColumn,
+        Progress,
+        SpinnerColumn,
+        TextColumn,
+        TimeRemainingColumn,
+    )
 except ImportError:
     Progress = None
 
 from qmri_neuropipe.io import DataLoader
 from qmri_neuropipe.io.bids import select_participants_sessions
 
+
 class BaseProcessingStep(ABC):
     """
     Abstract base class for all processing steps.
-    
+
     All processing steps (both common and modality-specific) inherit from this.
     Provides standard interface for validation, execution, and provenance tracking.
-    
+
     The __call__ method wraps run() with automatic validation, timing, and
     provenance logging, so subclasses only need to implement run().
-    
+
     Attributes:
         config: Pipeline configuration
         logger: Logger instance for this step
         provenance: Optional provenance tracker
         start_time: Timestamp when step started
         end_time: Timestamp when step completed
-    
+
     Example:
         >>> class MyStep(BaseProcessingStep):
         ...     def run(self, input_file: Path, output_dir: Path) -> Path:
         ...         # Process input_file
         ...         return output_file
-        ...     
+        ...
         ...     def validate_inputs(self, input_file: Path, **kwargs):
         ...         if not input_file.exists():
         ...             raise ValidationError(f"Input not found: {input_file}")
-        >>> 
+        >>>
         >>> step = MyStep(config)
         >>> result = step(input_file, output_dir)  # Automatic validation & logging
     """
-    
+
     def __init__(
         self,
         config: PipelineConfig,
-        logger: Optional[logging.Logger] = None,
-        provenance: Optional[ProvenanceTracker] = None
+        logger: logging.Logger | None = None,
+        provenance: ProvenanceTracker | None = None
     ):
         """
         Initialize processing step.
-        
+
         Args:
             config: Pipeline configuration
             logger: Optional logger instance (creates new if None)
@@ -94,22 +105,22 @@ class BaseProcessingStep(ABC):
         self.config = config
         self.logger = logger or logging.getLogger(self.__class__.__name__)
         self.provenance = provenance
-        
+
         # Timing information
-        self.start_time: Optional[datetime] = None
-        self.end_time: Optional[datetime] = None
-        
+        self.start_time: datetime | None = None
+        self.end_time: datetime | None = None
+
         self.step_name = self.__class__.__name__
-        self.modality: Optional[str] = None # Set by workflow if needed
+        self.modality: str | None = None # Set by workflow if needed
 
     @staticmethod
     def normalize_tracker_module(step_name: str) -> str:
         """
         Normalize a processing step name to match tracker column headers.
-        
+
         Args:
             step_name: Name of the step (e.g. BrainMaskingStep or Brain_Masking)
-            
+
         Returns:
             Normalized column name (e.g. Brain_Masking)
         """
@@ -148,11 +159,11 @@ class BaseProcessingStep(ABC):
             "B1_Mapping": "B1_Mapping_Method"
         }
         return mismatch_map.get(tracker_module, tracker_module)
-    
+
     def __call__(self, *args, **kwargs) -> Any:
         """
         Execute the processing step with automatic validation and tracking.
-        
+
         This is the main entry point that wraps run() with:
         - Input validation
         - Timing
@@ -160,17 +171,17 @@ class BaseProcessingStep(ABC):
         - Provenance tracking
         - Output validation
         - Error handling
-        
+
         Users should call this method (or use the instance as a callable)
         rather than calling run() directly.
-        
+
         Args:
             *args: Positional arguments passed to run()
             **kwargs: Keyword arguments passed to run()
-        
+
         Returns:
             Result from run() method
-        
+
         Raises:
             ValidationError: If input validation fails
             ProcessingError: If processing fails
@@ -179,38 +190,38 @@ class BaseProcessingStep(ABC):
         self.start_time = datetime.now()
         command_start_idx = command_history_len()
         self.last_commands = []
-        
+
         # Extract subject/session for tracking if available
         context, _ = self.unpack_input(args[0]) if args else (None, None)
         subject = context.get('subject') if context else None
         session = context.get('session') if context else None
         study = context.get('study_name', self.config.get('study_name')) if context else self.config.get('study_name')
-        
+
         # Normalize step name for tracker
         tracker_module = self.normalize_tracker_module(self.step_name)
-        
+
         tracker = self.config.tracker
         update_step_status(self.config, context, self, "running")
 
         try:
             # Validate inputs before processing
             self.validate_inputs(*args, **kwargs)
-            
+
             # Execute the actual processing
             result = self.run(*args, **kwargs)
-            
+
             # Validate outputs after processing
             self.validate_outputs(result)
-            
+
             # Record completion time
             self.end_time = datetime.now()
             duration_s = (self.end_time - self.start_time).total_seconds()
             self.last_commands = get_command_history(command_start_idx)
-            
+
             # Log provenance if tracker is available
             if self.provenance:
                 self._log_provenance(*args, result=result, **kwargs)
-            
+
             if update_step_status(
                 self.config,
                 context,
@@ -218,13 +229,13 @@ class BaseProcessingStep(ABC):
                 "completed",
             ):
                 tracker.log_time(subject, session, tracker_module, duration_s / 60.0, study)
-            
+
             self.logger.info(
                 f"{self.step_name} completed successfully in {duration_s:.1f}s"
             )
-            
+
             return result
-            
+
         except ValidationError as e:
             self.last_commands = get_command_history(command_start_idx)
             if update_step_status(
@@ -237,7 +248,7 @@ class BaseProcessingStep(ABC):
                 flush_tracker(self.config, force=True)
             self.logger.error(f"{self.step_name} validation failed: {e}")
             raise
-            
+
         except Exception as e:
             self.last_commands = get_command_history(command_start_idx)
             if update_step_status(
@@ -255,45 +266,45 @@ class BaseProcessingStep(ABC):
             raise ProcessingError(
                 f"Processing step {self.step_name} failed: {str(e)}"
             ) from e
-    
+
     @abstractmethod
     def run(self, *args, **kwargs) -> Any:
         """
         Execute the processing step.
-        
+
         This is the core processing method that subclasses must implement.
         It should contain the actual processing logic without validation
         or logging (which is handled by __call__).
-        
+
         Args:
             *args: Step-specific positional arguments
             **kwargs: Step-specific keyword arguments
-        
+
         Returns:
             Processing results (step-specific type)
-        
+
         Note:
             This method should focus only on processing logic.
             Input/output validation should be in validate_inputs/outputs.
         """
         pass
-    
-    def validate_inputs(self, *args, **kwargs) -> None:
+
+    def validate_inputs(self, *args, **kwargs) -> None:  # noqa: B027 - optional hook, not abstract
         """
         Validate inputs before processing.
-        
+
         Override in subclass to add specific validation logic.
         Should raise ValidationError if inputs are invalid.
-        
+
         Default implementation does nothing (no validation).
-        
+
         Args:
             *args: Positional arguments to validate
             **kwargs: Keyword arguments to validate
-        
+
         Raises:
             ValidationError: If inputs are invalid
-        
+
         Example:
             >>> def validate_inputs(self, input_file: Path, **kwargs):
             ...     if not input_file.exists():
@@ -302,22 +313,22 @@ class BaseProcessingStep(ABC):
             ...         raise ValidationError("Input must be NIfTI format")
         """
         pass
-    
-    def validate_outputs(self, result: Any) -> None:
+
+    def validate_outputs(self, result: Any) -> None:  # noqa: B027 - optional hook, not abstract
         """
         Validate outputs after processing.
-        
+
         Override in subclass to add specific validation logic.
         Should raise ProcessingError if outputs are invalid.
-        
+
         Default implementation does nothing (no validation).
-        
+
         Args:
             result: Output from run() method to validate
-        
+
         Raises:
             ProcessingError: If outputs are invalid
-        
+
         Example:
             >>> def validate_outputs(self, result: Path):
             ...     if not result.exists():
@@ -326,16 +337,16 @@ class BaseProcessingStep(ABC):
             ...         raise ProcessingError("Output file is empty")
         """
         pass
-    
+
     @staticmethod
     def check_output_validity(path: Path, min_size: int = 100) -> bool:
         """
         Check if an output file is valid (exists and has non-zero size).
-        
+
         Args:
             path: Path to check
             min_size: Minimum size in bytes (default 100 bytes for header)
-            
+
         Returns:
             True if valid, False otherwise
         """
@@ -344,9 +355,9 @@ class BaseProcessingStep(ABC):
             if path.stat().st_size < min_size: return False
         except OSError:
             return False
-            
+
         return True
-    
+
     def _log_provenance(self, *args, result: Any, **kwargs) -> None:
         """
         Log provenance information for this step.
@@ -356,12 +367,12 @@ class BaseProcessingStep(ABC):
             inputs = {}
             for i, arg in enumerate(args):
                 if hasattr(arg, 'img'): # ImageFile / DWIFile
-                    inputs[f'arg_{i}'] = str(getattr(arg, 'img'))
+                    inputs[f'arg_{i}'] = str(arg.img)
                 elif isinstance(arg, dict):
                     # Handle context dictionary summary
                     if 'current_image' in arg:
                         img = arg['current_image']
-                        inputs[f'current_image'] = str(getattr(img, 'img')) if hasattr(img, 'img') else str(img)
+                        inputs[f'current_image'] = str(img.img) if hasattr(img, 'img') else str(img)
                     else:
                         inputs[f'arg_{i}'] = f"<dict: {list(arg.keys())[:5]}...>"
                 else:
@@ -369,10 +380,10 @@ class BaseProcessingStep(ABC):
 
             outputs = {}
             if hasattr(result, 'img'):
-                 outputs['result'] = str(getattr(result, 'img'))
+                 outputs['result'] = str(result.img)
             elif isinstance(result, dict) and 'current_image' in result:
                  img = result['current_image']
-                 outputs['result'] = str(getattr(img, 'img')) if hasattr(img, 'img') else str(img)
+                 outputs['result'] = str(img.img) if hasattr(img, 'img') else str(img)
             else:
                  outputs['result'] = str(result)
 
@@ -388,10 +399,10 @@ class BaseProcessingStep(ABC):
     def get_step_output_dir(self, output_dir: Path) -> Path:
         """
         Get and create the specific output directory for this step.
-        
+
         Args:
             output_dir: Base output directory.
-            
+
         Returns:
             Path to the step-specific output directory.
         """
@@ -404,18 +415,18 @@ class BaseProcessingStep(ABC):
         if suffix == "gibbsunringing": suffix = "gibbs"
         if suffix == "eddycorrection": suffix = "eddy"
         if suffix == "coregistration": suffix = "registration"
-        
+
         path = output_dir / suffix
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    def unpack_input(self, first_arg: Any) -> Tuple[Optional[Dict], Any]:
+    def unpack_input(self, first_arg: Any) -> tuple[dict | None, Any]:
         """
         Unpack the first argument to separate context from direct input.
-        
+
         Args:
             first_arg: The first positional argument passed to run().
-            
+
         Returns:
             Tuple containing:
             - context (dict | None): Copy of the context dictionary if input was a dict, else None.
@@ -440,22 +451,22 @@ class BaseProcessingStep(ABC):
 class BaseWorkflow(ABC):
     """
     Abstract base class for processing workflows.
-    
+
     Workflows orchestrate multiple processing steps into a coherent processing
     pipeline. Both modality-specific preprocessing workflows and general
     workflows inherit from this.
-    
+
     Subclasses should:
     1. Implement _initialize_steps() to set up processing steps
     2. Implement run() to define workflow execution
-    
+
     Attributes:
         config: Pipeline configuration
         logger: Logger instance for this workflow
         provenance: Provenance tracker for metadata
         steps: List of processing steps in workflow
         workflow_name: Name of the workflow
-    
+
     Example:
         >>> class PreprocessingWorkflow(BaseWorkflow):
         ...     def _initialize_steps(self):
@@ -463,23 +474,23 @@ class BaseWorkflow(ABC):
         ...             DenoisingStep(self.config),
         ...             BrainExtractionStep(self.config)
         ...         ]
-        ...     
+        ...
         ...     def run(self, input_file: Path, output_dir: Path):
         ...         current = input_file
         ...         for step in self.steps:
         ...             current = step(current, output_dir)
         ...         return current
     """
-    
+
     def __init__(
         self,
         config: PipelineConfig,
-        logger: Optional[logging.Logger] = None,
-        provenance: Optional[ProvenanceTracker] = None
+        logger: logging.Logger | None = None,
+        provenance: ProvenanceTracker | None = None
     ):
         """
         Initialize workflow.
-        
+
         Args:
             config: Pipeline configuration
             logger: Optional logger instance
@@ -488,23 +499,23 @@ class BaseWorkflow(ABC):
         self.config = config
         self.logger = logger or logging.getLogger(self.__class__.__name__)
         self.provenance = provenance
-        
+
         self.workflow_name = self.__class__.__name__
-        self.modality: Optional[str] = None # Set by subclass
-        self.steps: List[BaseProcessingStep] = []
-        
+        self.modality: str | None = None # Set by subclass
+        self.steps: list[BaseProcessingStep] = []
+
         # Initialize steps (implemented by subclass)
         self._initialize_steps()
-        
+
         self.logger.info(
             f"Initialized {self.workflow_name} with {len(self.steps)} steps"
         )
-    
 
-    def add_step(self, step: BaseProcessingStep, position: Optional[int] = None) -> None:
+
+    def add_step(self, step: BaseProcessingStep, position: int | None = None) -> None:
         """
         Add a processing step to the workflow.
-        
+
         Args:
             step: Instance of BaseProcessingStep (or subclass)
             position: Optional index at which to insert the step.
@@ -514,11 +525,11 @@ class BaseWorkflow(ABC):
             raise TypeError(
                 f"step must be a BaseProcessingStep, got {type(step)}"
             )
-            
+
         # Propagate modality to step
         if self.modality and not step.modality:
              step.modality = self.modality
-        
+
         if position is None:
             self.steps.append(step)
             self.logger.info(
@@ -543,7 +554,8 @@ class BaseWorkflow(ABC):
     ) -> list[str]:
         """Restore missing saved intermediate directories into a work tree.
 
-        Existing work directories take precedence. Individual processing steps
+        Existing work entries take precedence. Stage each restored entry before
+        publishing it so an interrupted copy can be retried. Processing steps
         remain responsible for validating cached files and deciding whether to
         reuse or recompute them.
         """
@@ -561,23 +573,28 @@ class BaseWorkflow(ABC):
         recovered = []
         for saved_path in sorted(saved_intermediate_dir.iterdir()):
             target = work_dir / saved_path.name
-            if target.exists():
+            if target.exists() or target.is_symlink():
                 self.logger.debug(f"Keeping existing work cache: {target}")
                 continue
-            if saved_path.is_dir():
-                shutil.copytree(saved_path, target)
-            elif saved_path.is_file():
-                shutil.copy2(saved_path, target)
-            else:
+            if not (saved_path.is_dir() or saved_path.is_file()):
                 continue
+            with TemporaryDirectory(prefix=".recover-", dir=work_dir) as temp_dir:
+                staged = Path(temp_dir) / saved_path.name
+                if saved_path.is_dir():
+                    shutil.copytree(saved_path, staged)
+                else:
+                    shutil.copy2(saved_path, staged)
+                if target.exists() or target.is_symlink():
+                    continue
+                staged.rename(target)
             recovered.append(saved_path.name)
             self.logger.info(f"Recovered intermediate cache: {target}")
         return recovered
 
-    def insert_step_before(self, target: Union[Type[BaseProcessingStep], str], step: BaseProcessingStep) -> None:
+    def insert_step_before(self, target: type[BaseProcessingStep] | str, step: BaseProcessingStep) -> None:
         """
         Insert a step before a target step (by class or name).
-        
+
         Args:
             target: Step class or step class name to insert before
             step: Step instance to insert
@@ -585,10 +602,10 @@ class BaseWorkflow(ABC):
         idx = self._find_step_index(target)
         self.add_step(step, position=idx)
 
-    def insert_step_after(self, target: Union[Type[BaseProcessingStep], str], step: BaseProcessingStep) -> None:
+    def insert_step_after(self, target: type[BaseProcessingStep] | str, step: BaseProcessingStep) -> None:
         """
         Insert a step after a target step (by class or name).
-        
+
         Args:
             target: Step class or step class name to insert after
             step: Step instance to insert
@@ -596,7 +613,7 @@ class BaseWorkflow(ABC):
         idx = self._find_step_index(target)
         self.add_step(step, position=idx + 1)
 
-    def remove_step(self, target: Union[Type[BaseProcessingStep], str]) -> None:
+    def remove_step(self, target: type[BaseProcessingStep] | str) -> None:
         """
         Remove a step from the workflow (by class or name).
         """
@@ -607,16 +624,16 @@ class BaseWorkflow(ABC):
             f"from {self.workflow_name}"
         )
 
-    def _find_step_index(self, target: Union[Type[BaseProcessingStep], str]) -> int:
+    def _find_step_index(self, target: type[BaseProcessingStep] | str) -> int:
         """
         Find index of a step by class or name.
-        
+
         Args:
             target: Step class (e.g. DenoisingStep) or class name ('DenoisingStep')
-        
+
         Returns:
             Index of the step in self.steps
-        
+
         Raises:
             ValueError if no matching step is found.
         """
@@ -628,7 +645,7 @@ class BaseWorkflow(ABC):
             for i, step in enumerate(self.steps):
                 if isinstance(step, target):
                     return i
-        
+
         raise ValueError(
             f"Step {target} not found in workflow {self.workflow_name}"
         )
@@ -637,10 +654,10 @@ class BaseWorkflow(ABC):
     def _initialize_steps(self) -> None:
         """
         Initialize the processing steps for this workflow.
-        
+
         Subclasses should create processing step instances and append them
         to self.steps in the desired execution order.
-        
+
         Example:
             >>> def _initialize_steps(self):
             ...     self.steps = [
@@ -650,50 +667,50 @@ class BaseWorkflow(ABC):
             ...     ]
         """
         pass
-    
+
     @abstractmethod
     def run(self, *args, **kwargs) -> Any:
         """
         Execute the complete workflow.
-        
+
         Subclasses must implement this to define how steps are executed.
         Can use execute_steps() helper for simple sequential execution,
         or implement custom logic for complex workflows.
-        
+
         Args:
             *args: Workflow-specific input arguments
             **kwargs: Workflow-specific keyword arguments
-        
+
         Returns:
             Workflow results (workflow-specific type)
         """
         pass
-    
+
     def execute_steps(self, *args, **kwargs) -> Any:
         """
         Execute all steps in sequence.
-        
+
         This is a convenience method that workflows can use for simple
         sequential execution. For more complex workflows (parallel processing,
         conditional steps, etc.), implement custom logic in run().
-        
+
         Args:
             *args: Initial input arguments
             **kwargs: Keyword arguments passed to all steps
-        
+
         Returns:
             Result from final step
-        
+
         Raises:
             ProcessingError: If any step fails
         """
         if not self.steps:
             raise PipelineError(f"{self.workflow_name} has no steps defined")
-        
+
         self.logger.info(f"Executing {len(self.steps)} steps in {self.workflow_name}")
-        
+
         result = args
-        
+
         # Use rich progress if available, else fallback
         if Progress:
              from .ui import console
@@ -706,24 +723,24 @@ class BaseWorkflow(ABC):
                 transient=True, # Clear bar after completion
                 console=console # Use shared console to align with logging
              ) as progress:
-                 
+
                  task_id = progress.add_task(f"[cyan]Running {self.workflow_name}...", total=len(self.steps))
-                 
+
                  for i, step in enumerate(self.steps, 1):
                     step_name = step.__class__.__name__
                     progress.update(task_id, description=f"[cyan]Step {i}/{len(self.steps)}: {step_name}")
-                    
+
                     self.logger.info(f"Step {i}/{len(self.steps)}: {step_name}")
-                    
+
                     try:
                         # Execute step (result becomes input for next step)
                         if isinstance(result, tuple):
                             result = step(*result, **kwargs)
                         else:
                             result = step(result, **kwargs)
-                        
+
                         progress.advance(task_id)
-                            
+
                     except Exception as e:
                         self.logger.error(
                             f"{self.workflow_name} failed at step {i} ({step_name}): {e}"
@@ -736,14 +753,14 @@ class BaseWorkflow(ABC):
             for i, step in enumerate(self.steps, 1):
                 step_name = step.__class__.__name__
                 self.logger.info(f"Step {i}/{len(self.steps)}: {step_name}")
-                
+
                 try:
                     # Execute step (result becomes input for next step)
                     if isinstance(result, tuple):
                         result = step(*result, **kwargs)
                     else:
                         result = step(result, **kwargs)
-                        
+
                 except Exception as e:
                     self.logger.error(
                         f"{self.workflow_name} failed at step {i} ({step_name}): {e}"
@@ -751,7 +768,7 @@ class BaseWorkflow(ABC):
                     raise ProcessingError(
                         f"Workflow failed at step {step_name}"
                     ) from e
-        
+
         self.logger.info(f"{self.workflow_name} completed successfully")
         return result
 
@@ -764,7 +781,7 @@ class BaseWorkflow(ABC):
 class BasePipeline(ABC):
     """
     Abstract base class for complete processing pipelines.
-    
+
     All modality-specific pipelines (DMRIPipeline, FMRIPipeline, etc.)
     inherit from this. Provides common functionality for:
     - Pipeline execution and subject iteration
@@ -772,37 +789,37 @@ class BasePipeline(ABC):
     - Provenance tracking
     - Output management
     - Error handling and recovery
-    
+
     Subclasses must implement:
     - name property: Pipeline name
     - version property: Pipeline version
     - _initialize_pipeline(): Set up workflows and steps
     - process_subject(): Process a single subject
-    
+
     Attributes:
         config: Pipeline configuration
         logger: Logger instance for this pipeline
         provenance: Provenance tracker for metadata
-    
+
     Example:
         >>> class DMRIPipeline(BasePipeline):
         ...     @property
         ...     def name(self) -> str:
         ...         return 'dmri-pipeline'
-        ...     
+        ...
         ...     @property
         ...     def version(self) -> str:
         ...         return '2.0.0'
-        ...     
+        ...
         ...     def _initialize_pipeline(self):
         ...         self.preprocessing = PreprocessingWorkflow(self.config)
-        ...     
+        ...
         ...     def process_subject(self, subject: str, session: Optional[str]):
         ...         # Process subject
         ...         pass
     """
-    
-    def __init__(self, config: PipelineConfig, logger: Optional[logging.Logger] = None):
+
+    def __init__(self, config: PipelineConfig, logger: logging.Logger | None = None):
         """
         Initialize pipeline.
 
@@ -814,14 +831,18 @@ class BasePipeline(ABC):
 
         # Set up logging infrastructure
         self.logger = logger or self._setup_logging()
-        
+
         # Set up provenance tracking
         self.provenance = ProvenanceTracker(
             output_dir=Path(config.get('output_dir')),
             pipeline_name=self.name,
             pipeline_version=self.version
         )
-        
+        try:
+            self.provenance.set_config(config.to_dict())
+        except Exception as exc:  # provenance must never stop a run
+            self.logger.warning(f"Could not record the configuration in provenance: {exc}")
+
         # Initialize tracker if configured
         tracker_enabled = bool(config.get('tracker.enabled', False))
         if tracker_enabled:
@@ -830,7 +851,7 @@ class BasePipeline(ABC):
                 default_tracker = Path(config.output_dir) / "study_tracker.xlsx"
                 if default_tracker.exists():
                     tracker_file = default_tracker
-            
+
             if tracker_file:
                 from qmri_neuropipe.lib.common.tracker import NeuroimagingTracker
                 self.config.tracker = NeuroimagingTracker(Path(tracker_file), logger=self.logger)
@@ -839,42 +860,42 @@ class BasePipeline(ABC):
 
         # Initialize workflows and steps (implemented by subclass)
         self._initialize_pipeline()
-        
+
         self.logger.info(
             f"Initialized {self.name} v{self.version} "
             f"(output: {config.get('output_dir')})"
         )
-    
+
     @property
     @abstractmethod
     def name(self) -> str:
         """
         Pipeline name.
-        
+
         Returns:
             Pipeline name (e.g., 'dmri-pipeline')
         """
         pass
-    
+
     @property
     @abstractmethod
     def version(self) -> str:
         """
         Pipeline version.
-        
+
         Returns:
             Version string (e.g., '2.0.0')
         """
         pass
-    
+
     @abstractmethod
     def _initialize_pipeline(self) -> None:
         """
         Initialize workflows and processing steps.
-        
+
         Subclasses should create workflow and step instances here.
         These can be stored as instance attributes for use in process_subject().
-        
+
         Example:
             >>> def _initialize_pipeline(self):
             ...     self.preprocessing = PreprocessingWorkflow(
@@ -885,60 +906,60 @@ class BasePipeline(ABC):
             ...     )
         """
         pass
-    
+
     @abstractmethod
     def process_subject(
         self,
         subject: str,
-        session: Optional[str] = None
+        session: str | None = None
     ) -> None:
         """
         Process a single subject.
-        
+
         This is the main processing method that subclasses must implement.
         It should contain the complete processing pipeline for one subject.
-        
+
         Args:
             subject: Subject ID (e.g., 'sub-01')
             session: Optional session ID (e.g., 'ses-01')
-        
+
         Raises:
             ProcessingError: If processing fails
         """
         pass
-    
+
     def run(
         self,
-        subjects: Optional[List[str]] = None,
-        sessions: Optional[List[str]] = None,
-        pairs: Optional[List[Tuple[str, Optional[str]]]] = None
-    ) -> Dict[str, Any]:
+        subjects: list[str] | None = None,
+        sessions: list[str] | None = None,
+        pairs: list[tuple[str, str | None]] | None = None
+    ) -> dict[str, Any]:
         """
         Run pipeline on specified subjects.
-        
+
         This method handles:
         - Subject iteration
         - Session handling
         - Error handling and recovery
         - Progress tracking
         - Summary reporting
-        
+
         Subclasses typically don't need to override this method.
-        
+
         Args:
             subjects: List of subject IDs (None = all subjects in BIDS dataset)
             sessions: List of session IDs (None = all sessions)
-            pairs: Optional list of explicit (subject, session) pairs. 
+            pairs: Optional list of explicit (subject, session) pairs.
                   If provided, subjects and sessions args are ignored.
 
         Returns:
             Execution counts and per-subject failure details.
         """
         self.logger.info(f"Starting {self.name} v{self.version}")
-        
+
         # Get data to process
         loader = DataLoader(self.config.get('bids_dir'))
-        
+
         if pairs is not None:
             self.logger.info(f"Processing {len(pairs)} specified subject/session pairs")
             data = loader.load_multiple_subjects(pairs=pairs)
@@ -953,13 +974,13 @@ class BasePipeline(ABC):
             subjects = self._get_all_subjects()
             self.logger.info(f"Found {len(subjects)} subjects in BIDS dataset")
             data = loader.load_multiple_subjects(subjects=subjects, sessions=sessions)
-        
+
         # Initialize counters
         n_success = 0
         n_failed = 0
         n_skipped = 0
         failed_subjects = []
-        
+
         # Check for submit mode
         if self.config.get('submit', False):
             self._generate_htcondor_submission(data)
@@ -971,6 +992,13 @@ class BasePipeline(ABC):
             }
 
         # Check for parallel execution
+        if data:
+            from qmri_neuropipe.io.bids import ensure_derivative_description
+
+            ensure_derivative_description(self.config.output_dir, self.config.bids_dir)
+            if self.config.models_dir:
+                ensure_derivative_description(self.config.models_dir, self.config.bids_dir)
+
         jobs = self.config.get('jobs', 1)
         if jobs > 1:
             return self._run_parallel(data, jobs)
@@ -985,19 +1013,19 @@ class BasePipeline(ABC):
                     )
                     n_skipped += 1
                     continue
-                
+
                 # Process subject/session
                 self.logger.info("\n" + "="*80)
                 self.logger.info(f"  PROCESSING: sub-{subject}" + (f" ses-{session}" if session else ""))
                 self.logger.info("="*80 + "\n")
-                
+
                 self._process_subject_with_subject_log(subject, session)
-                
+
                 n_success += 1
                 self.logger.info(
                     f"Successfully processed {subject} {session}"
                 )
-                
+
             except Exception as e:
                 n_failed += 1
                 failed_subjects.append({
@@ -1009,12 +1037,12 @@ class BasePipeline(ABC):
                     f"Failed to process {subject} {session}: {e}",
                     exc_info=self.config.get('debug', False)
                 )
-                
+
                 # Continue with next subject unless configured to stop
                 if self.config.get('stop_on_error', False):
                     self.logger.error("Stopping pipeline due to error")
                     break
-        
+
         return {
             'n_success': n_success,
             'n_failed': n_failed,
@@ -1022,7 +1050,7 @@ class BasePipeline(ABC):
             'failures': failed_subjects,
         }
 
-    def _subject_log_file(self, subject: str, session: Optional[str]) -> Path:
+    def _subject_log_file(self, subject: str, session: str | None) -> Path:
         """Return a per-subject derivative log path for this pipeline run."""
         log_dir = self._get_output_dir(subject, session) / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -1032,7 +1060,7 @@ class BasePipeline(ABC):
             name += f"_ses-{session}"
         return log_dir / f"{name}_{timestamp}.log"
 
-    def _process_subject_with_subject_log(self, subject: str, session: Optional[str]) -> None:
+    def _process_subject_with_subject_log(self, subject: str, session: str | None) -> None:
         """
         Process one subject while teeing logs into that subject's derivative folder.
 
@@ -1051,14 +1079,44 @@ class BasePipeline(ABC):
         for logger in loggers:
             logger.addHandler(handler)
 
+        provenance = getattr(self, "provenance", None)
+        first_step = provenance.step_count() if provenance is not None else 0
+        started = datetime.now()
+        error = None
         try:
             self.logger.info(f"Subject/session log: {log_file}")
             self.process_subject(subject, session)
+        except BaseException as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            raise
         finally:
             flush_tracker(self.config, force=True)
+            if provenance is not None:
+                self._save_subject_provenance(
+                    provenance, log_file, subject, session, started, first_step, error,
+                )
             for logger in loggers:
                 logger.removeHandler(handler)
             handler.close()
+
+    def _save_subject_provenance(
+        self, provenance, log_file: Path, subject: str, session: str | None,
+        started: datetime, first_step: int, error: str | None,
+    ) -> None:
+        """Write ``<log stem>_provenance.json`` beside the subject log; never raises."""
+        path = log_file.with_name(f"{log_file.stem}_provenance.json")
+        try:
+            provenance.save_run(
+                path,
+                subject=subject,
+                session=session,
+                status="failed" if error else "complete",
+                started=started,
+                first_step=first_step,
+                error=error,
+            )
+        except Exception as exc:
+            self.logger.warning(f"Could not save provenance to {path}: {exc}")
 
     def _run_parallel(self, data, jobs):
         """Execute pipeline through the shared parallel runner."""
@@ -1075,7 +1133,7 @@ class BasePipeline(ABC):
     def _generate_htcondor_submission(self, data):
         """Generate HTCondor submit file and subjects list."""
         out_dir = self.config.output_dir
-        
+
         # Determine submit file path
         # config.get('submit') can be:
         # - True/False (legacy bool)
@@ -1083,7 +1141,7 @@ class BasePipeline(ABC):
         # - "/path/to/file.sub" (explicit path)
         submit_val = self.config.get('submit')
         submit_file = out_dir / "job.sub" # Default
-        
+
         if isinstance(submit_val, (str, Path)):
              s_val_str = str(submit_val)
              if s_val_str and s_val_str != "DEFAULT" and s_val_str.lower() != "true":
@@ -1094,17 +1152,17 @@ class BasePipeline(ABC):
         subjects_file = out_dir / "subjects.txt"
         logs_dir = out_dir / "logs"
         logs_dir.mkdir(exist_ok=True)
-        
+
         # Save current config to be used by jobs
         config_path = out_dir / "config.yaml"
         self.config.save(config_path)
-        
+
         # Write subjects file
         # Prepare subject list
         subjects_entries = []
         if self.config.subjects_file and self.config.subjects_file.exists():
             self.logger.info(f"Using custom subjects list from: {self.config.subjects_file}")
-            with open(self.config.subjects_file, 'r') as f:
+            with open(self.config.subjects_file) as f:
                 for line in f:
                     parts = [p.strip() for p in line.strip().split(',')]
                     if parts and parts[0]:
@@ -1126,10 +1184,10 @@ class BasePipeline(ABC):
                      gpu_ids = [int(x.strip()) for x in gpu_ids.split(',')]
                  except ValueError:
                      self.logger.warning(f"Could not parse gpu_ids string: {gpu_ids}")
-                     # Fallback to None or keep as string which might fail later? 
+                     # Fallback to None or keep as string which might fail later?
                      # Better to set to None or handle gracefully.
                      gpu_ids = None
-        
+
         with open(subjects_file, "w") as f:
             for i, (sub, ses) in enumerate(subjects_entries):
                 line = f"{sub},{ses}"
@@ -1138,12 +1196,12 @@ class BasePipeline(ABC):
                     gpu_id = gpu_ids[i % len(gpu_ids)]
                     line += f",{gpu_id}"
                 f.write(line + "\n")
-        
+
         # Construct submit content
         req_gpus = ""
         gpu_arg = ""
         queue_line = f"queue sub,ses from {subjects_file}"
-        
+
         if gpu_ids:
             gpu_arg = " --gpu-ids $(gpu)"
             queue_line = f"queue sub,ses,gpu from {subjects_file}"
@@ -1154,7 +1212,7 @@ class BasePipeline(ABC):
 
         # Concurrency Limit (max_materialize)
         # Use 'jobs' parameter (CLI -j or config 'jobs')
-        # Default is 1 (from CLI), which we treat as "unlimited" for submission 
+        # Default is 1 (from CLI), which we treat as "unlimited" for submission
         # (to avoid accidentally serializing cluster jobs).
         # Only apply limit if explicitly > 1.
         concurrency_directive = ""
@@ -1185,52 +1243,52 @@ getenv = True{concurrency_directive}
 """
         with open(submit_file, "w") as f:
             f.write(content.strip() + "\n")
-            
+
         self.logger.info(f"Generated HTCondor submit file: {submit_file}")
         self.logger.info(f"To submit, run: condor_submit {submit_file}")
-                
 
-        
 
-        
 
-    
+
+
+
+
     def _setup_logging(self) -> logging.Logger:
         """
         Set up logging infrastructure for the pipeline.
-        
+
         Creates:
         - Log directory
         - File handler (detailed logs)
         - Console handler (user-friendly output)
-        
+
         Returns:
             Configured logger instance
         """
         # Create log directory
         log_dir = Path(self.config.get('output_dir')) / 'logs'
         log_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Create logger
         logger = logging.getLogger(self.name)
         logger.setLevel(logging.DEBUG)  # Capture everything
-        
+
         # Remove existing handlers (avoid duplicates)
         logger.handlers.clear()
-        
+
         # File handler (detailed logging)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         log_file = log_dir / f"{self.name}_{timestamp}.log"
         fh = logging.FileHandler(log_file)
         fh.setLevel(logging.DEBUG)
-        
+
         # Create file formatter
         file_formatter = logging.Formatter(
             '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
         )
         fh.setFormatter(file_formatter)
         logger.addHandler(fh)
-        
+
         # Console Handler
         # Skip console handler in parallel mode to avoid duplication in TUI
         if os.environ.get('QMRI_PARALLEL_WORKER'):
@@ -1242,16 +1300,17 @@ getenv = True{concurrency_directive}
             return logger
 
         console_formatter = logging.Formatter('%(levelname)s: %(message)s')
-        
+
         try:
             from rich.logging import RichHandler
+
             from .ui import console
             # Use RichHandler with cleaner output for alignment
             # omit_repeated_times=False keeps the rhythm consistent
             # show_path=False avoids alignment jumping due to filename length
             ch = RichHandler(
-                rich_tracebacks=True, 
-                markup=True, 
+                rich_tracebacks=True,
+                markup=True,
                 console=console,
                 show_path=False,
                 omit_repeated_times=False,
@@ -1262,26 +1321,26 @@ getenv = True{concurrency_directive}
         except ImportError:
             ch = logging.StreamHandler()
             ch.setFormatter(console_formatter)
-        
+
         ch.setLevel(getattr(logging, self.config.log_level))
-        
+
         logger.addHandler(ch)
-        
+
         # ALSO configure the 'qmri-neuropipe' logger used by utilities
         lib_logger = logging.getLogger("qmri-neuropipe")
-        lib_logger.setLevel(logging.DEBUG) 
+        lib_logger.setLevel(logging.DEBUG)
         lib_logger.handlers.clear()
         lib_logger.addHandler(fh)
         lib_logger.addHandler(ch)
-        
+
         logger.info(f"Logging to {log_file}")
-        
+
         return logger
-    
-    def _get_all_subjects(self) -> List[str]:
+
+    def _get_all_subjects(self) -> list[str]:
         """
         Get all subjects from BIDS dataset.
-        
+
         Returns:
             List of subject IDs
         """
@@ -1290,49 +1349,49 @@ getenv = True{concurrency_directive}
         # Extract unique subjects
         subjects = sorted(list(set(p[0] for p in pairs)))
         return subjects
-    
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         """
         Check if subject/session should be skipped.
-        
+
         Skips if skip_existing is enabled and outputs already exist.
-        
+
         Args:
             subject: Subject ID
             session: Session ID
-        
+
         Returns:
             True if should skip, False otherwise
         """
         if not self.config.get('skip_existing', False):
             return False
-        
+
         # Check if outputs exist (subclass can override)
         output_dir = self._get_output_dir(subject, session)
-        
+
         if not output_dir.exists():
             return False
-        
+
         # Check if directory has any files (not just empty)
         return next(output_dir.rglob('*.*'), None) is not None
-    
+
     def _get_output_dir(
         self,
         subject: str,
-        session: Optional[str] = None
+        session: str | None = None
     ) -> Path:
         """
         Get output directory for subject/session.
-        
+
         Args:
             subject: Subject ID
             session: Optional session ID
-        
+
         Returns:
             Path to output directory
         """
         output_root = Path(self.config.get('output_dir'))
-        
+
         if session:
             return output_root / f'sub-{subject}' / f'ses-{session}'
         else:

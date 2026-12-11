@@ -1,17 +1,18 @@
+from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional
 import tarfile
-from qmri_neuropipe.core import BaseWorkflow, PipelineContext
-from qmri_neuropipe.core import ProcessingError
+from pathlib import Path
+
+from qmri_neuropipe.core import BaseWorkflow, PipelineContext, ProcessingError
 from qmri_neuropipe.lib.common.importing import (
-    Dcm2NiixStep,
     Dcm2BidsStep,
+    Dcm2NiixStep,
     ImportGnlMetadataStep,
     ImportGradientOverrideStep,
     ImportMetadataOverrideStep,
     _import_metadata_override_cfg,
 )
+
 
 class ImportWorkflow(BaseWorkflow):
     """
@@ -20,13 +21,13 @@ class ImportWorkflow(BaseWorkflow):
     def _initialize_steps(self):
         self.modality = "Import"
         self.steps = []
-        
+
     def build_pipeline(self, context: dict):
         self.steps = []
         import_cfg = self.config.get('import', {})
-        
+
         method = import_cfg.get('method', 'dcm2bids')
-        
+
         if method == 'dcm2bids':
             self.add_step(Dcm2BidsStep(
                 config=self.config,
@@ -105,7 +106,7 @@ class ImportWorkflow(BaseWorkflow):
             f"the requested subject/session tokens {tokens}."
         )
 
-    def _resolve_import_source(self, dicom_dir: Path, context: Optional[dict] = None) -> Path:
+    def _resolve_import_source(self, dicom_dir: Path, context: dict | None = None) -> Path:
         """
         Resolve an import source directory from either:
         - a directory containing DICOM files
@@ -284,7 +285,7 @@ class ImportWorkflow(BaseWorkflow):
             return []
 
         return sorted(self._snapshot_import_outputs(root).keys())
-            
+
     def run(self, dicom_dir: Path, output_dir: Path, context: dict) -> PipelineContext:
         self.logger.info("Starting Import Workflow")
         resolved_dicom_dir = self._resolve_import_source(Path(dicom_dir), context)
@@ -295,7 +296,7 @@ class ImportWorkflow(BaseWorkflow):
         sidecars_before = self._snapshot_dwi_sidecars(output_dir)
         image_sidecars_before = self._snapshot_image_sidecars(output_dir)
         had_existing_outputs = bool(outputs_before)
-        
+
         for step in self.steps:
             if isinstance(step, (Dcm2BidsStep, Dcm2NiixStep)):
                 step.run(resolved_dicom_dir, output_dir, **step_context)
@@ -360,5 +361,5 @@ class ImportWorkflow(BaseWorkflow):
                 result = step(context, output_dir=output_dir, **context)
                 if isinstance(result, dict):
                     context.update(result)
-                
+
         return PipelineContext.ensure(context)

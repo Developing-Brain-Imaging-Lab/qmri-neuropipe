@@ -1,10 +1,11 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
-import plotly.express as px
-from pathlib import Path
-import sys
 import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import streamlit as st
 
 # Add the project root to sys.path to allow imports from qmri_neuropipe
 try:
@@ -64,7 +65,7 @@ if final_tracker_path:
     try:
         tracker = NeuroimagingTracker(final_tracker_path)
         data = tracker._data
-        
+
         if not data:
             st.warning(f"Tracker file is empty: {final_tracker_path}")
             st.info("Please initialize it using: `qmri-tools tracker-init --output path/to/tracker.xlsx`")
@@ -74,14 +75,14 @@ if final_tracker_path:
         st.info("This usually happens if the file is not a valid Excel file or is empty.")
         st.info("Try initializing a new tracker: `qmri-tools tracker-init --output path/to/tracker.xlsx`")
         st.stop()
-    
+
     # Study selector
     studies = ["All"]
     if "Subject_Metadata" in data and "Study" in data["Subject_Metadata"].columns:
         studies.extend(data["Subject_Metadata"]["Study"].unique().tolist())
-    
+
     selected_study = st.sidebar.selectbox("Filter by Study", studies)
-    
+
     # --- GLOBAL STUDY METRICS (Calculated once for all tabs) ---
     total_subjs = 0
     total_sess = 0
@@ -91,34 +92,34 @@ if final_tracker_path:
     avg_mot = "N/A"
     outliers_removed = "N/A"
     outliers_removed_pct = "N/A"
-    
+
     if "Processing_Status" in data:
         df_ps_all = data["Processing_Status"]
         if selected_study != "All" and "Study" in df_ps_all.columns:
              df_ps_all = df_ps_all[df_ps_all["Study"] == selected_study]
-        
+
         total_subjs = df_ps_all["Subject_ID"].nunique()
         total_sess = len(df_ps_all)
-        
+
     if "Anatomical_Status" in data:
          df_anat = data["Anatomical_Status"]
          if selected_study != "All" and "Study" in df_anat.columns: df_anat = df_anat[df_anat["Study"] == selected_study]
          if "Overall_Status" in df_anat.columns:
               comp = (df_anat["Overall_Status"].astype(str).str.contains("Complete", case=False)).sum()
               anat_comp_rate = f"{(comp/total_sess)*100:.1f}%" if total_sess > 0 else "0%"
-              
+
     if "Diffusion_Status" in data:
          df_diff = data["Diffusion_Status"]
          if selected_study != "All" and "Study" in df_diff.columns: df_diff = df_diff[df_diff["Study"] == selected_study]
          if "Overall_Status" in df_diff.columns:
               comp = (df_diff["Overall_Status"].astype(str).str.contains("Complete", case=False)).sum()
               diff_comp_rate = f"{(comp/total_sess)*100:.1f}%" if total_sess > 0 else "0%"
-    
+
     if "Quality_Metrics" in data:
          df_qm = data["Quality_Metrics"]
          if selected_study != "All" and "Study" in df_qm.columns:
               df_qm = df_qm[df_qm["Study"] == selected_study]
-         
+
          if "DWI_SNR" in df_qm.columns:
               val = df_qm["DWI_SNR"].dropna().mean()
               if pd.notna(val): avg_snr = f"{val:.1f}"
@@ -145,7 +146,7 @@ if final_tracker_path:
 
     with tab_summary:
         st.header("Executive Summary")
-        
+
         # 1. High-Level Metric Cards
         col_m1, col_m2, col_m3, col_m4 = st.columns(4)
 
@@ -153,7 +154,7 @@ if final_tracker_path:
         col_m2.metric("Total Sessions", total_sess)
         col_m3.metric("Anatomical Success", anat_comp_rate)
         col_m4.metric("Diffusion Success", diff_comp_rate)
-        
+
         # Second row for quality metrics
         q_col1, q_col2, q_col3, q_col4 = st.columns(4)
         q_col1.metric("Avg DWI SNR", avg_snr)
@@ -170,7 +171,7 @@ if final_tracker_path:
                 st.subheader("📋 Study Summary")
                 df_sum = data["Summary"]
                 st.dataframe(df_sum, width=None, use_container_width=True, hide_index=True)
-                
+
                 # Recently Processed
                 if "Processing_Status" in data:
                      st.subheader("🕒 Recent Activity")
@@ -183,10 +184,10 @@ if final_tracker_path:
 
             with col2:
                 st.subheader("📊 Pipeline Status Distribution")
-                
+
                 # Gather all status data to show side-by-side or selectable
                 status_plots = []
-                
+
                 # 1. Overall
                 if "Processing_Status" in data:
                     df_ps = data["Processing_Status"]
@@ -196,7 +197,7 @@ if final_tracker_path:
                          counts = df_ps["Overall_Pipeline_Status"].value_counts().reset_index()
                          counts.columns = ["Status", "Count"]
                          status_plots.append(("Overall", counts))
-                
+
                 # 2. Modalities
                 for mod_name, sheet in [("Anatomical", "Anatomical_Status"), ("Diffusion", "Diffusion_Status"), ("Relaxometry", "Relaxometry_Status")]:
                      if sheet in data:
@@ -207,24 +208,24 @@ if final_tracker_path:
                                counts = df_mod["Overall_Status"].value_counts().reset_index()
                                counts.columns = ["Status", "Count"]
                                status_plots.append((mod_name, counts))
-                
+
                 if status_plots:
                      color_map = {
                          "Complete": "#C6EFCE", "In Progress": "#BEE5EB", "Failed": "#FFC7CE",
                          "Pending": "#E2E3E5", "Error": "#FFC7CE", "Warning": "#FFEB9C"
                      }
-                     
+
                      # If we have multiple, use a columns or a facet-able df
                      if len(status_plots) > 1:
                           view_type = st.radio("Chart View", ["Grid View", "Slide View"], horizontal=True, label_visibility="collapsed")
-                          
+
                           if view_type == "Grid View":
                                sub_col1, sub_col2 = st.columns(2)
                                for i, (p_name, p_counts) in enumerate(status_plots):
                                     target_col = sub_col1 if i % 2 == 0 else sub_col2
                                     fig = px.pie(p_counts, values="Count", names="Status", title=f"{p_name} Status",
                                                  color="Status", color_discrete_map=color_map, hole=0.4)
-                                    fig.update_layout(title_x=0.5, margin=dict(t=30, b=0, l=0, r=0), showlegend=False if i > 0 else True)
+                                    fig.update_layout(title_x=0.5, margin=dict(t=30, b=0, l=0, r=0), showlegend=i <= 0)
                                     target_col.plotly_chart(fig, use_container_width=True)
                           else:
                                # Combined for slide or dropdown
@@ -243,12 +244,12 @@ if final_tracker_path:
                           st.plotly_chart(fig, use_container_width=True)
         else:
             st.info("No summary data found. Re-save your tracker to generate a summary.")
-    
+
     with tab_overview:
         st.header("Modality Processing Status")
         status_sheets = ["Processing_Status", "Anatomical_Status", "Diffusion_Status", "Relaxometry_Status"]
         available_status = [s for s in status_sheets if s in data]
-        
+
         if available_status:
             sel_status_sheet = st.selectbox("Select Status View", available_status)
             df_status = data[sel_status_sheet]
@@ -267,16 +268,16 @@ if final_tracker_path:
              first_df = next(iter(data.values()))
              if "Subject_ID" in first_df.columns:
                   subjects = sorted(first_df["Subject_ID"].unique().tolist())
-        
+
         if subjects:
              selected_subj = st.selectbox("Select Subject", subjects, key="subj_detail_selector")
              sessions = []
              if "Processing_Status" in data:
                   sessions = data["Processing_Status"][data["Processing_Status"]["Subject_ID"] == selected_subj]["Session"].unique().tolist()
              sessions = [str(s) if pd.notna(s) else "N/A" for s in sessions]
-             
+
              st.info(f"Showing data for **{len(sessions)}** session(s): {', '.join(sessions) if sessions else 'N/A'}")
-             
+
              st.subheader("📋 Processing Status (All Sessions)")
              if "Processing_Status" in data:
                   df_status = data["Processing_Status"][data["Processing_Status"]["Subject_ID"] == selected_subj].copy()
@@ -285,8 +286,8 @@ if final_tracker_path:
                        st.dataframe(style_status_df(df_status), use_container_width=True, hide_index=True)
                   else:
                        st.info("No processing status found for this subject.")
-             
-             modality_sheets = [s for s in data.keys() if s.endswith("_Status") and s != "Processing_Status"]
+
+             modality_sheets = [s for s in data if s.endswith("_Status") and s != "Processing_Status"]
              if modality_sheets:
                   st.subheader("🔬 Modality-Specific Status (All Sessions)")
                   tabs_modality = st.tabs([s.replace("_Status", "") for s in modality_sheets])
@@ -298,7 +299,7 @@ if final_tracker_path:
                                  st.dataframe(style_status_df(df_mod), use_container_width=True, hide_index=True)
                             else:
                                  st.info(f"No {sheet_name.replace('_Status', '')} data for this subject.")
-             
+
              st.markdown("---")
              col_meta, col_qc = st.columns(2)
              with col_meta:
@@ -321,21 +322,21 @@ if final_tracker_path:
                             st.dataframe(df_qc, use_container_width=True, hide_index=True)
                        else:
                             st.info("No QC metrics found for this subject.")
-             
+
              st.markdown("---")
              st.subheader("🧠 ROI Statistics (All Sessions)")
-             roi_sheets = [s for s in data.keys() if "Metrics" in s and s != "Quality_Metrics"]
+             roi_sheets = [s for s in data if "Metrics" in s and s != "Quality_Metrics"]
              if roi_sheets:
                   sel_roi_sheet = st.selectbox("View ROI Stats from Sheet", roi_sheets, key="roi_sheet_selector")
                   df_roi = data[sel_roi_sheet]
                   df_roi_sub = df_roi[df_roi["Subject_ID"] == selected_subj].copy()
-                  
+
                   if not df_roi_sub.empty:
                        df_roi_sub["Session"] = df_roi_sub["Session"].apply(lambda x: str(x) if pd.notna(x) else "N/A")
-                       
+
                        # Format Awareness
                        is_wide = "ROI_Name" not in df_roi_sub.columns
-                       
+
                        # Data Table View
                        exp_table = st.expander("Explore Raw Subject ROI Data", expanded=False)
                        with exp_table:
@@ -360,21 +361,21 @@ if final_tracker_path:
                        st.markdown("---")
                        st.subheader("📈 Subject ROI Analysis")
                        st.info("Visualize metric distributions across ROIs for this subject.")
-                       
+
                        c1, c2, c3, c4 = st.columns(4)
                        avail_models = sorted(df_roi_sub["Model"].unique().tolist()) if "Model" in df_roi_sub.columns else ["N/A"]
                        avail_metrics = sorted(df_roi_sub["Metric"].unique().tolist()) if "Metric" in df_roi_sub.columns else ["N/A"]
                        avail_stats = sorted(df_roi_sub["Statistic"].unique().tolist()) if "Statistic" in df_roi_sub.columns else ["Mean"]
-                       
+
                        sel_models = c1.multiselect("Models", avail_models, default=avail_models[:1] if avail_models else [])
                        sel_metrics = c2.multiselect("Metrics", avail_metrics, default=avail_metrics[:1] if avail_metrics else [])
                        sel_stats = c3.multiselect("Statistics", avail_stats, default=["Mean"] if "Mean" in avail_stats else avail_stats[:1])
-                       
+
                        plot_df = df_roi_sub.copy()
                        if "Model" in plot_df.columns and sel_models: plot_df = plot_df[plot_df["Model"].isin(sel_models)]
                        if "Metric" in plot_df.columns and sel_metrics: plot_df = plot_df[plot_df["Metric"].isin(sel_metrics)]
                        if "Statistic" in plot_df.columns and sel_stats: plot_df = plot_df[plot_df["Statistic"].isin(sel_stats)]
-                       
+
                        meta_cols = ['Subject_ID', 'Session', 'Study', 'Model', 'Metric', 'Statistic', 'Modality', 'ROI_Source', 'Timestamp']
                        if is_wide:
                             roi_cols = [c for c in plot_df.columns if c not in meta_cols and pd.api.types.is_numeric_dtype(plot_df[c])]
@@ -393,13 +394,13 @@ if final_tracker_path:
                             elif len(sel_metrics) > 1: plot_group = "Metric"
                             elif len(sel_models) > 1: plot_group = "Model"
                             else: plot_group = "Session"
-                            
+
                             fig = px.bar(plot_df, x="ROI_Name", y="Value", color=plot_group, barmode="group",
                                          facet_row="Session" if len(plot_df["Session"].unique()) > 1 else None,
                                          title=f"ROI Metrics for {selected_subj}")
                             fig.update_layout(xaxis={'categoryorder':'total descending'})
                             st.plotly_chart(fig, use_container_width=True)
-                            
+
                             fig_box = px.box(plot_df, x="Metric", y="Value", color=plot_group, points="all", hover_name="ROI_Name",
                                              title=f"Distribution across regions for {selected_subj}")
                             st.plotly_chart(fig_box, use_container_width=True)
@@ -409,7 +410,7 @@ if final_tracker_path:
                        st.info("No ROI stats found for this subject.")
              else:
                   st.info("No ROI metric sheets found.")
-             
+
              st.markdown("---")
              st.subheader("⚙️ Processing Details (All Sessions)")
              if "Processing_Details" in data:
@@ -445,30 +446,30 @@ if final_tracker_path:
     with tab_study_details:
         st.header("📊 Study-Wide Metric Analysis")
         st.info("Filter and visualize metrics across the entire study population.")
-        
+
         # 1. Global Filters for this Tab
         sheet_names = list(data.keys())
         metric_sheets = [s for s in sheet_names if s.endswith("_Metrics") or s == "Volume_Statistics"]
-        
+
         if not metric_sheets:
             st.warning("No metric or volume sheets found in tracker.")
         else:
             c1, c2, c3, c4 = st.columns(4)
             sel_sheet = c1.selectbox("Select Data Sheet", metric_sheets, key="sd_sheet")
             df = data[sel_sheet].copy()
-            
+
             if selected_study != "All" and "Study" in df.columns:
                 df = df[df["Study"] == selected_study]
-            
+
             # Dynamic Filters based on Sheet
             is_volume = sel_sheet == "Volume_Statistics"
             is_tidy = "Metric" in df.columns and "Statistic" in df.columns
-            is_wide = sel_sheet.endswith("_Metrics") and not is_tidy 
-            
+            is_wide = sel_sheet.endswith("_Metrics") and not is_tidy
+
             models = ["All"]
             metrics = []
             stats = ["All"]
-            
+
             if "Model" in df.columns:
                 models = ["All"] + sorted(df["Model"].unique().tolist())
             if "Metric" in df.columns:
@@ -481,7 +482,7 @@ if final_tracker_path:
             sel_model = c2.selectbox("Filter by Model", models, key="sd_model")
             sel_metric = c3.selectbox("Select Metric/Structure", metrics, key="sd_metric")
             sel_stat = c4.selectbox("Filter by Statistic", stats, key="sd_stat")
-            
+
             # Apply Filters
             if sel_model != "All" and "Model" in df.columns: df = df[df["Model"] == sel_model]
             if is_volume:
@@ -501,9 +502,9 @@ if final_tracker_path:
                 potential_rois = sorted([c for c in df.columns if c not in meta_cols and pd.api.types.is_numeric_dtype(df[c])])
             elif roi_col in df.columns:
                 potential_rois = sorted(df[roi_col].unique().tolist())
-            
+
             sel_rois = st.multiselect("Filter by Region(s)", potential_rois, key="sd_rois")
-            
+
             if is_wide and sel_rois:
                 df = df.melt(id_vars=[c for c in df.columns if c not in sel_rois], value_vars=sel_rois, var_name='ROI_Name', value_name='Value')
                 roi_col = "ROI_Name"
@@ -531,11 +532,11 @@ if final_tracker_path:
                 # 3. Distributions
                 st.markdown("---")
                 st.subheader("📊 Metric Distributions")
-                
+
                 group_options = ["None"] + [c for c in df.columns if df[c].dtype == object and c not in [val_col]]
                 default_group = roi_col if roi_col in group_options else "None"
                 sel_group = st.selectbox("Group Distributions By", group_options, index=group_options.index(default_group))
-                
+
                 dist_col1, dist_col2 = st.columns(2)
                 with dist_col1:
                     fig_hist = px.histogram(df, x=val_col, nbins=20, color=None if sel_group == "None" else sel_group,
@@ -543,7 +544,7 @@ if final_tracker_path:
                     st.plotly_chart(fig_hist, use_container_width=True)
                 with dist_col2:
                     fig_box = px.box(df, y=val_col, x=None if sel_group == "None" else sel_group,
-                                    color=None if sel_group == "None" else sel_group, 
+                                    color=None if sel_group == "None" else sel_group,
                                     title=f"Variation in {sel_metric}", points="all", hover_data=["Subject_ID"])
                     st.plotly_chart(fig_box, use_container_width=True)
 

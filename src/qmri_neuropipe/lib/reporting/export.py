@@ -1,8 +1,12 @@
-import pandas as pd
-from pathlib import Path
-from typing import List, Dict, Any
+from __future__ import annotations
 
-def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+
+def flatten_dict(d: dict[str, Any], parent_key: str = '', sep: str = '_') -> dict[str, Any]:
     """
     Recursively flatten a nested dictionary.
     """
@@ -15,10 +19,10 @@ def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dic
             items.append((new_key, v))
     return dict(items)
 
-def save_qc_metrics_csv(qc_data_list: List[Dict[str, Any]], output_file: Path):
+def save_qc_metrics_csv(qc_data_list: list[dict[str, Any]], output_file: Path):
     """
     Save a list of QC metrics (dictionaries) to a CSV/TSV file.
-    
+
     Args:
         qc_data_list: List of dictionaries containing QC metrics for each subject.
         output_file: Path to save the CSV file.
@@ -36,9 +40,9 @@ def save_qc_metrics_csv(qc_data_list: List[Dict[str, Any]], output_file: Path):
 
     if not flattened_data:
         return
-        
+
     df = pd.DataFrame(flattened_data)
-    
+
     # Sort columns?
     # Ensure 'subject' and 'session' are first if present
     cols = df.columns.tolist()

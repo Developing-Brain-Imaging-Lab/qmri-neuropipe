@@ -4,19 +4,23 @@ Tractography and Bundle Segmentation Module.
 This module provides processing steps for tractography (TractSeg, PyAFQ).
 """
 
-from pathlib import Path
-from typing import Any, Union
+from __future__ import annotations
+
 import csv
 import json
 import re
 import shutil
+from pathlib import Path
+from typing import Any
 
-import numpy as np
 import nibabel as nib
+import numpy as np
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.utils import staged_output
 from ...interfaces import mrtrix, tractseg
 from ...io.bids import build_bids_name
+from .tract_endpoints import orient_profile_bundle
 
 
 def _path(value):
@@ -434,10 +438,13 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
         bundle_dir.mkdir(parents=True, exist_ok=True)
         sample_dir.mkdir(parents=True, exist_ok=True)
         bundles = {}
+        endpoint_specs = {}
         for definition in cfg.pop("bundles", []):
             if isinstance(definition, str):
                 definition = {"name": definition, "source": "tractseg"}
             name = definition["name"]
+            if "profile_endpoints" in definition:
+                endpoint_specs[name] = definition["profile_endpoints"]
             include = [Path(p) for p in definition.get("include", [])]
             if definition.get("source", "roi").lower() == "tractseg":
                 tractseg_mask = self._tractseg_mask(context, name)
@@ -463,18 +470,30 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
         samples = {}
         statistic = cfg.pop("streamline_statistic", "mean")
         profiles = cfg.pop("profiles", {}) or {}
-        profile_rows = []
+        profile_rows = {False: [], True: []}
+        orientation = {}
         for bundle_name, bundle in bundles.items():
             samples[bundle_name] = {}
             profile_bundle = bundle
+            oriented = bundle_name in endpoint_specs and profiles.get("enabled", False)
             if profiles.get("enabled", False):
+                profile_source = bundle
+                if oriented:
+                    profile_source = _bids_path(
+                        sample_dir, context, desc=f"{bundle_name}endpoints",
+                        suffix="tractography", extension=".tck",
+                    )
+                    orientation[bundle_name] = orient_profile_bundle(
+                        bundle, profile_source, endpoint_specs[bundle_name], _path(context.get("current_image")),
+                    )
+                descriptor = "alignedResampled" if oriented else "resampled"
                 profile_bundle = _bids_path(
-                    bundle_dir, context, desc=f"{bundle_name}resampled",
+                    bundle_dir, context, desc=f"{bundle_name}{descriptor}",
                     suffix="tractography", extension=".tck",
                 )
                 mrtrix.tckresample(
-                    bundle, profile_bundle, num_points=int(profiles.get("nodes", 100)),
-                    nthreads=self.nthreads, force=force,
+                    profile_source, profile_bundle, num_points=int(profiles.get("nodes", 100)),
+                    nthreads=self.nthreads, force=force or oriented,
                 )
             if cfg.get("track_density", {}).get("enabled", False):
                 tdi = _bids_path(out_dir, context, desc=bundle_name, suffix="tdi", extension=".nii.gz")
@@ -497,17 +516,18 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
                                  "n_streamlines": int(finite.size), "mean": float(np.mean(finite)),
                                  "median": float(np.median(finite)), "std": float(np.std(finite))})
                 if profiles.get("enabled", False):
+                    descriptor = "alignedProfile" if oriented else "profile"
                     profile_file = _bids_path(
-                        sample_dir, context, desc=f"{bundle_name}{metric_name}profile",
+                        sample_dir, context, desc=f"{bundle_name}{metric_name}{descriptor}",
                         suffix="samples", extension=".tsv",
                     )
                     mrtrix.tcksample(profile_bundle, metric_path, profile_file,
-                                     nthreads=self.nthreads, force=force)
+                                     nthreads=self.nthreads, force=force or oriented)
                     profile_values = np.loadtxt(profile_file, ndmin=2)
                     for node, node_values in enumerate(profile_values.T):
                         node_values = node_values[np.isfinite(node_values)]
                         if node_values.size:
-                            profile_rows.append({
+                            profile_rows[bool(oriented)].append({
                                 "tract": bundle_name, "metric": metric_name, "node": node,
                                 "mean": float(np.mean(node_values)),
                                 "median": float(np.median(node_values)),
@@ -521,15 +541,23 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
                 writer.writeheader()
                 writer.writerows(rows)
             tract_ctx["statistics"] = stats_file
-        if profile_rows:
+        for aligned, records in profile_rows.items():
+            if not records:
+                continue
+            descriptor = "alongtractAligned" if aligned else "alongtract"
             profiles_file = _bids_path(
-                out_dir, context, desc="alongtract", suffix="profiles", extension=".tsv"
+                out_dir, context, desc=descriptor, suffix="profiles", extension=".tsv"
             )
-            with profiles_file.open("w", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=list(profile_rows[0]), delimiter="\t")
-                writer.writeheader()
-                writer.writerows(profile_rows)
-            tract_ctx["profiles"] = profiles_file
+            with staged_output(profiles_file) as staged:
+                with staged.open("w", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(records[0]), delimiter="\t")
+                    writer.writeheader()
+                    writer.writerows(records)
+            if aligned:
+                _write_json_sidecar(profiles_file, {
+                    "NodeCount": int(profiles.get("nodes", 100)), "EndpointOrientation": orientation,
+                })
+            tract_ctx["aligned_profiles" if aligned else "profiles"] = profiles_file
         connectome = cfg.pop("connectome", {}) or {}
         if connectome.get("enabled", False):
             nodes = _path(connectome.get("nodes"))
@@ -550,11 +578,11 @@ class TractSpecificAnalysisStep(BaseProcessingStep):
 class TractSegStep(BaseProcessingStep):
     """
     Step to run TractSeg bundle segmentation.
-    
+
     Can run on:
     1. Peaks (generated via CSD -> sh2peaks)
     2. Input DWI (TractSeg handles preprocessing)
-    
+
     If 'peaks' are not found in context, we generate them using MRtrix.
     """
     def __init__(self, config, logger, provenance, method='tractseg', nthreads=1, **kwargs):
@@ -571,38 +599,38 @@ class TractSegStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         tractseg_out = output_dir / "TractSeg"
         tractseg_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check logic for skip existing
         skip = hasattr(self.config, 'skip_existing') and self.config.skip_existing
         bundle_out_dir = tractseg_out / "bundle_masks"
-        
+
         if skip and bundle_out_dir.exists() and any(bundle_out_dir.glob("*.nii.gz")):
              self.logger.info(f"Skipping TractSeg for {dwi.img.name} (Found existing bundles)")
              # Populate context
              # TractSeg outputs many files (one per bundle).
              # We store the directory path in context, or a list?
              # Probably directory path is cleaner for downstream Analysis step.
-             
+
              context.setdefault('segmentations', {})['TractSeg'] = bundle_out_dir
              return context
 
         self.logger.info(f"Running TractSeg on {dwi.img.name}")
-        
+
         # 1. Input Preparation: Peaks vs DWI
         # TractSeg works best with Peaks.
         # Check context for CSD peaks?
         input_file = None
-        input_type = "peaks" 
-        
+        input_type = "peaks"
+
         # Check if we have CSD output in context (e.g. from CSDFittingStep)
         # We need the SH coefficients (FOD) to convert to peaks.
         # usually stored in context['modeling_results']['CSD']['wmFOD'] or 'FOD'
-        
+
         csd_results = context.get('modeling_results', {}).get('CSD', {})
         fod_path = csd_results.get('wmFOD') or csd_results.get('FOD')
-        
+
         peaks_path = tractseg_out / "peaks.nii.gz"
-        
+
         if fod_path and Path(fod_path).exists():
              self.logger.info(f"Using existing CSD FOD for peak generation: {fod_path}")
              # Generate peaks
@@ -612,49 +640,49 @@ class TractSegStep(BaseProcessingStep):
         else:
              # Fallback: Let TractSeg handle DWI? Or generate CSD here?
              # TractSeg from DWI requires simplified preprocessing (DWI -> CSD -> Peaks).
-             # It might be safer to let TractSeg do it if we trust its pipeline, 
+             # It might be safer to let TractSeg do it if we trust its pipeline,
              # OR we enforce our pipeline's CSD.
              # If we haven't run CSD step, we probably should pass DWI to TractSeg and let it run 'auto'.
-             
+
              self.logger.info("No CSD FOD found in context. Passing DWI to TractSeg (will perform internal CSD Preprocessing).")
              input_file = dwi.img
              input_type = "dmri"
-        
+
         # Prepare Mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
         else:
              mask_path = mask
-             
+
         # Run TractSeg
         # Output type: bundle_masks (default). We might also want TOM/endings later?
         # For now, just bundles.
-        
+
         # Extract extra args
         ts_kwargs = self.kwargs.copy()
         output_type = ts_kwargs.pop('output_type', 'tract_segmentation')
-        
+
         # MNI Registration / Preprocess logic
         preprocess = ts_kwargs.pop('preprocess', True) # Default to True for "improved segmentation"
         bundle_names = ts_kwargs.pop('bundles', None) or ts_kwargs.pop('bundle_names', None)
-        
+
         # --- Manual Registration Logic ---
         input_file_for_ts = input_file
-        
+
         fwd_xfm = context.get('MNI_fwd_xfm')
         inv_xfm = context.get('MNI_inv_xfm')
         mni_ref = context.get('MNI_ref') or ts_kwargs.pop('mni_template', None)
-        
+
         if preprocess and fwd_xfm and inv_xfm and mni_ref:
             self.logger.info("Performing manual MNI warping for TractSeg using pipeline transforms...")
             mni_peaks = tractseg_out / "peaks_mni.nii.gz"
             if not mni_peaks.exists() or not skip:
                 self._apply_ants_warp(input_file, mni_peaks, fwd_xfm, mni_ref, interp='linear')
-            
+
             input_file_for_ts = mni_peaks
             mni_out = tractseg_out / "mni"
             mni_out.mkdir(exist_ok=True)
-            
+
             tractseg.run_tractseg(
                 input_file=input_file_for_ts,
                 output_dir=mni_out,
@@ -666,7 +694,7 @@ class TractSegStep(BaseProcessingStep):
                 bundle_names=bundle_names,
                 extra_args=ts_kwargs
             )
-            
+
             mni_bundle_dir = mni_out / "bundle_masks"
             if mni_bundle_dir.exists():
                 self.logger.info(f"Inverse warping bundles back to native space...")
@@ -698,32 +726,32 @@ class TractSegStep(BaseProcessingStep):
             elif (tractseg_out / "bundle_masks").exists():
                  # Fallback for standard
                  context.setdefault('segmentations', {})['TractSeg'] = tractseg_out / "bundle_masks"
-             
+
         # Optional: Tractometry
         # If requested via config?
         # For now, we just do segmentation.
-        
+
         return context
 
-    def _apply_ants_warp(self, in_path: Union[Path, str], out_path: Union[Path, str], transform_list: Union[list, str, Path], reference: Union[Path, str], interp: str = 'linear'):
+    def _apply_ants_warp(self, in_path: Path | str, out_path: Path | str, transform_list: list | str | Path, reference: Path | str, interp: str = 'linear'):
         """Helper to apply ANTs warping."""
         try:
             import ants
             mov = ants.image_read(str(in_path))
             fix = ants.image_read(str(reference))
-            
+
             # Determine image type
             # TractSeg peaks are 4D (9 volumes)
             # ANTs apply_transforms handles 4D if imagetype=3
             is_4d = mov.dimension == 4
             imagetype = 3 if is_4d else 0
-            
+
             # Ensure transform_list is a list of strings
             if not isinstance(transform_list, (list, tuple)):
                 transform_list = [transform_list]
-            
+
             tx_list = [str(tx) for tx in transform_list]
-            
+
             warped = ants.apply_transforms(
                 fixed=fix,
                 moving=mov,
@@ -732,12 +760,12 @@ class TractSegStep(BaseProcessingStep):
                 imagetype=imagetype
             )
             ants.image_write(warped, str(out_path))
-        except ImportError:
+        except ImportError as err:
             self.logger.error("ANTsPy not installed. Manual warping failed.")
-            raise ProcessingError("Manual warping requires ANTsPy.")
+            raise ProcessingError("Manual warping requires ANTsPy.") from err
         except Exception as e:
             self.logger.error(f"ANTs warping failed: {e}")
-            raise ProcessingError(f"Warping failed: {e}")
+            raise ProcessingError(f"Warping failed: {e}") from e
 
 class PyAFQStep(BaseProcessingStep):
     """
@@ -745,7 +773,7 @@ class PyAFQStep(BaseProcessingStep):
     """
     def __init__(self, config, logger, provenance, method='pyafq', nthreads=1, **kwargs):
         super().__init__(config, logger, provenance)
-        self.method = method 
+        self.method = method
         self.nthreads = nthreads
         if hasattr(self.config, 'n_cpus'):
              self.nthreads = self.config.n_cpus
@@ -755,20 +783,20 @@ class PyAFQStep(BaseProcessingStep):
 
     def run(self, context: dict | object, output_dir: Path, mask=None, **kwargs) -> dict | object:
         from ...interfaces import pyafq
-        
+
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         afq_out = output_dir / "PyAFQ"
         afq_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Output directory for AFQ (PyAFQ usually creates subfolders)
         # We can pass afq_out as the base.
-        
+
         # Check logic for skip existing
         skip = hasattr(self.config, 'skip_existing') and self.config.skip_existing
         # AFQ usually creates 'bundles' folder
         bundles_dir = afq_out / "sub-01" / "ses-01" / "dwi" / "bundles" # Standard AFQ structure is strict?
         # Actually PyAFQ's structure depends on customization but usually follows BIDS derivatives.
-        
+
         # Let's rely on interface wrapper returning output path or checking existence
         # For simple check:
         if skip and any(afq_out.glob("**/*.trk")): # Check for any track file
@@ -778,19 +806,19 @@ class PyAFQStep(BaseProcessingStep):
              return context
 
         self.logger.info(f"Running PyAFQ on {dwi.img.name}")
-        
+
         # Prepare Mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
         else:
              mask_path = mask
-             
+
         # Extract Config
         afq_kwargs = self.kwargs.copy()
         profile = afq_kwargs.pop('profile', 'default')
-        
+
         # Clean kwargs of known non-AFQ args?
-        
+
         try:
             out_p = pyafq.run_afq(
                 dwi_file=dwi.img,
@@ -802,13 +830,13 @@ class PyAFQStep(BaseProcessingStep):
                 n_cpus=self.nthreads,
                 **afq_kwargs
             )
-            
+
             context.setdefault('segmentations', {})['PyAFQ'] = out_p
-            
+
         except ImportError:
             self.logger.error("PyAFQ not installed. Skipping.")
         except Exception as e:
             self.logger.error(f"PyAFQ failed: {e}")
             if self.config.stop_on_error: raise e
-            
+
         return context

@@ -1,11 +1,13 @@
-from pathlib import Path
-from typing import List, Dict, Optional, Any
-import logging
-from datetime import datetime
+from __future__ import annotations
+
 import base64
-import os
 import contextlib
 import json
+import logging
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -15,8 +17,8 @@ except ImportError:
 # WeasyPrint check
 try:
     # On macOS, WeasyPrint might need help finding Pango if installed via Homebrew
-    import sys
     import os
+    import sys
     if sys.platform == "darwin":
         # Add common Homebrew paths to DYLD_FALLBACK_LIBRARY_PATH if not already there
         brew_lib = "/opt/homebrew/lib"
@@ -37,14 +39,14 @@ class ReportGenerator:
     Generates HTML and PDF reports using Jinja2 templates.
     Supports structured hierarchical data and persistence across runs.
     """
-    
+
     def __init__(self, output_dir: Path, title: str = "QMRI-Neuropipe Report"):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.title = title
         self.logger = logging.getLogger("ReportGenerator")
         self.data_file = self.output_dir / "report_data.json"
-        
+
         # Default Structured Data Storage
         self.data = {
             "header": {
@@ -73,14 +75,14 @@ class ReportGenerator:
             },
             "commands": []
         }
-        
+
         # Load existing data if available
         self._load_data()
-        
+
         # Always update generation time and title for new run
         self.data["header"]["generated_at"] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         self.data["header"]["title"] = title
-        
+
         # Template Setup
         if Environment:
             template_dir = Path(__file__).parent
@@ -98,7 +100,7 @@ class ReportGenerator:
         """Load data from JSON file if it exists."""
         if self.data_file.exists():
             try:
-                with open(self.data_file, 'r') as f:
+                with open(self.data_file) as f:
                     loaded_data = json.load(f)
                     # Deep merge or just update top-level keys?
                     # For a robust merge, we update keys that exist.
@@ -115,18 +117,18 @@ class ReportGenerator:
     def _save_data(self):
         """Save data to JSON file."""
         try:
-            # We don't want to save the base64 images in the JSON? 
+            # We don't want to save the base64 images in the JSON?
             # If we don't, then re-runs won't have the images from previous runs.
             # But the JSON will become massive.
             # However, the user wants the information retained.
-            # For now, let's save everything. 
+            # For now, let's save everything.
             # Note: Figures contain 'src' which is the base64 string.
             with open(self.data_file, 'w') as f:
                 json.dump(self.data, f, indent=4)
         except Exception as e:
             self.logger.warning(f"Failed to save report data: {e}")
 
-    def set_header_info(self, subject: str, session: Optional[str] = None, bids_dir: str = "", work_dir: str = ""):
+    def set_header_info(self, subject: str, session: str | None = None, bids_dir: str = "", work_dir: str = ""):
         """Update header information."""
         self.data["header"]["subject"] = subject
         self.data["header"]["session"] = session or ""
@@ -134,7 +136,7 @@ class ReportGenerator:
         self.data["header"]["work_dir"] = work_dir
         self._save_data()
 
-    def set_participant_summary(self, summary: str, details: Optional[Dict[str, Any]] = None):
+    def set_participant_summary(self, summary: str, details: dict[str, Any] | None = None):
         """Set participant summary information."""
         self.data["participant"]["summary"] = summary
         if details:
@@ -142,12 +144,12 @@ class ReportGenerator:
         self._save_data()
 
     # --- Anatomical Reporting Methods ---
-    
-    def add_anat_input(self, modality: str, path: Path, figure_path: Optional[Path] = None, caption: str = ""):
+
+    def add_anat_input(self, modality: str, path: Path, figure_path: Path | None = None, caption: str = ""):
         """Add anatomical input image info."""
         # Avoid duplicates based on modality
         self.data["anat"]["inputs"] = [item for item in self.data["anat"]["inputs"] if item.get("modality") != modality]
-        
+
         item = {
             "modality": modality,
             "path": str(path)
@@ -157,7 +159,7 @@ class ReportGenerator:
         self.data["anat"]["inputs"].append(item)
         self._save_data()
 
-    def add_anat_step(self, step_name: str, details: Dict[str, Any], figures: List[Dict[str, str]] = None, commands: List[Dict[str, Any]] = None):
+    def add_anat_step(self, step_name: str, details: dict[str, Any], figures: list[dict[str, str]] = None, commands: list[dict[str, Any]] = None):
         """
         Add an anatomical processing step.
         figures: List of dicts with keys 'path', 'title', 'caption'
@@ -167,13 +169,10 @@ class ReportGenerator:
         modality = details.get("Modality")
         for s in self.data["anat"]["steps"]:
             if s["name"] == step_name:
-                if modality and s.get("details", {}).get("Modality") == modality:
+                if modality and s.get("details", {}).get("Modality") == modality or not modality and not s.get("details", {}).get("Modality"):
                      existing = s
                      break
-                elif not modality and not s.get("details", {}).get("Modality"):
-                     existing = s
-                     break
-        
+
         step = {
             "name": step_name,
             "details": details,
@@ -185,15 +184,15 @@ class ReportGenerator:
                 path = Path(fig["path"])
                 if path.exists():
                     step["figures"].append(self._create_figure_obj(path, fig.get("title", ""), fig.get("caption", "")))
-        
+
         if existing:
             existing.update(step)
         else:
             self.data["anat"]["steps"].append(step)
-        
+
         self._save_data()
 
-    def add_anat_summary(self, title: str, data: List[Dict[str, str]]):
+    def add_anat_summary(self, title: str, data: list[dict[str, str]]):
         """Add anatomical summary table."""
         if not data: return
         self.data["anat"]["summary_table"] = {
@@ -204,34 +203,34 @@ class ReportGenerator:
         self._save_data()
 
     # --- dMRI Reporting Methods ---
-    
+
     def set_dmri_input_summary(self, summary_text: str):
         self.data["dmri"]["inputs"]["summary"] = summary_text
         self._save_data()
 
     def add_dmri_input_figure(self, path: Path, caption: str):
         if path.exists():
-             # Avoid duplicate figures based on caption or path? 
+             # Avoid duplicate figures based on caption or path?
              # Let's just append for now but maybe clear if it's the main input?
              self.data["dmri"]["inputs"]["figures"].append(self._create_figure_obj(path, "dMRI Input", caption))
         self._save_data()
 
-    def add_dmri_step(self, step_name: str, details: Dict[str, Any], figures: List[Dict[str, str]] = None, tables: List[Dict[str, Any]] = None, commands: List[Dict[str, Any]] = None):
+    def add_dmri_step(self, step_name: str, details: dict[str, Any], figures: list[dict[str, str]] = None, tables: list[dict[str, Any]] = None, commands: list[dict[str, Any]] = None):
         """
         Add a dMRI processing step.
         tables: List of dicts {title: str, data: List[Dict]}
         """
-        # Overwrite if step with same name exists? 
+        # Overwrite if step with same name exists?
         # For dMRI, sometimes we have multiple instances of same step (per image).
         # Actually PreprocessingWorkflow._report_step uses the step name.
         # But for per-image steps, the name is same.
         # If we overwrite, we only see the LAST image.
         # So we should only overwrite if it's a GLOBAL step.
         # Or better: check if step+details matches? Too complex.
-        
+
         # Let's check if the user wants "all steps run".
         # If per-image, maybe we want to append.
-        
+
         step = {
             "name": step_name,
             "details": details,
@@ -244,7 +243,7 @@ class ReportGenerator:
                 path = Path(fig["path"])
                 if path.exists():
                     step["figures"].append(self._create_figure_obj(path, fig.get("title", ""), fig.get("caption", "")))
-        
+
         if tables:
             for tbl in tables:
                 if tbl.get("data"):
@@ -253,13 +252,13 @@ class ReportGenerator:
                          "columns": list(tbl["data"][0].keys()),
                          "rows": tbl["data"]
                      })
-        
+
         # Check if we should overwrite or append.
         # For now, if details has 'File' or 'Stem', it's per-image.
         # If it's a global step (like Topup), we overwrite.
-        
+
         is_global = step_name in ["TopupStep", "ApplyTopupStep", "Synb0EstimationStep", "SyntheticReversePEStep", "MergeStep", "DMRIReorientStep", "EddyQuadStep", "EddyCorrectionStep", "NativeDrbuddiStep"]
-        
+
         if is_global:
             existing = None
             for s in self.data["dmri"]["steps"]:
@@ -287,10 +286,10 @@ class ReportGenerator:
                     self.data["dmri"]["steps"].append(step)
             else:
                 self.data["dmri"]["steps"].append(step)
-        
+
         self._save_data()
 
-    def add_dmri_summary(self, title: str, data: List[Dict[str, str]]):
+    def add_dmri_summary(self, title: str, data: list[dict[str, str]]):
         if not data: return
         self.data["dmri"]["summary_table"] = {
             "title": title,
@@ -299,19 +298,19 @@ class ReportGenerator:
         }
         self._save_data()
 
-    def set_dmri_outputs(self, outputs: List[Dict[str, str]]):
+    def set_dmri_outputs(self, outputs: list[dict[str, str]]):
         """Set final dMRI output files list."""
         self.data["dmri"]["outputs"] = outputs
         self._save_data()
 
-    def set_anat_outputs(self, outputs: List[Dict[str, str]]):
+    def set_anat_outputs(self, outputs: list[dict[str, str]]):
         """Set final anatomical output files list."""
         self.data["anat"]["outputs"] = outputs
         self._save_data()
 
     # --- Generic/Helpers ---
 
-    def _create_figure_obj(self, path: Path, title: str, caption: str) -> Dict[str, str]:
+    def _create_figure_obj(self, path: Path, title: str, caption: str) -> dict[str, str]:
         """Read image and create base64 src object."""
         try:
             with open(path, "rb") as img_f:
@@ -330,7 +329,7 @@ class ReportGenerator:
         if not self.template:
             self.logger.error("Template not loaded. Cannot generate report.")
             return None
-            
+
         out_file = self.output_dir / filename
         try:
             self._refresh_command_history()
@@ -347,12 +346,12 @@ class ReportGenerator:
         if not weasyprint:
             self.logger.debug("weasyprint not installed. Skipping PDF generation.")
             return None
-            
+
         # Re-render to ensure latest data
         if not self.template: return None
         self._refresh_command_history()
         html_content = self.template.render(**self.data)
-        
+
         out_file = self.output_dir / filename
         try:
             weasyprint.HTML(string=html_content).write_pdf(out_file)

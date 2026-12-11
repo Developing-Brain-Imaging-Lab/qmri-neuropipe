@@ -26,9 +26,13 @@ def registration(
     try:
         from fireants.io import BatchedImages, Image
         if transform_type == "rigid":
-            from fireants.registration.rigid import RigidRegistration as LinearRegistration
+            from fireants.registration.rigid import (
+                RigidRegistration as LinearRegistration,
+            )
         else:
-            from fireants.registration.affine import AffineRegistration as LinearRegistration
+            from fireants.registration.affine import (
+                AffineRegistration as LinearRegistration,
+            )
         if nonlinear:
             from fireants.registration.greedy import GreedyRegistration
     except ImportError as exc:

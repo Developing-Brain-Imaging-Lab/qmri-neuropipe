@@ -2,9 +2,7 @@ Core Modules
 ============
 
 .. automodule:: qmri_neuropipe.core
-   :members:
-   :undoc-members:
-   :show-inheritance:
+   :no-index:
 
 .. automodule:: qmri_neuropipe.core.base
    :members:
@@ -15,3 +13,10 @@ Core Modules
    :members:
    :undoc-members:
    :show-inheritance:
+
+.. automodule:: qmri_neuropipe.core.provenance
+   :members:
+   :show-inheritance:
+
+.. automodule:: qmri_neuropipe.core.run
+   :members: run_cmd, quote_arg

@@ -1,0 +1,4221 @@
+{
+ "_versions": {
+  "dash": "4.5.2",
+  "plotly": "7.1.0"
+ },
+ "default": {
+  "callbacks": {
+   "..analysis-editor.value...analysis-language.value...analysis-path.value...analysis-output.value...analysis-message.children...analysis-source.data...analysis-context.children...analysis-opened.data..": {
+    "body_sha256": "9d1f375c2b55edd1bf5b340e6f16148bd68962bd79f3195f1846e5a075eca089",
+    "function": "edit",
+    "inputs": [
+     {
+      "id": "analysis-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-update",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "analysis-stop",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tract-analysis",
+      "property": "data"
+     },
+     {
+      "id": "study-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-analysis",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-editor",
+      "property": "value"
+     },
+     {
+      "id": "analysis-language",
+      "property": "value"
+     },
+     {
+      "id": "analysis-path",
+      "property": "value"
+     },
+     {
+      "id": "analysis-output",
+      "property": "value"
+     },
+     {
+      "id": "analysis-work",
+      "property": "value"
+     },
+     {
+      "id": "analysis-interpreter",
+      "property": "value"
+     },
+     {
+      "id": "analysis-source",
+      "property": "data"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "analysis-opened",
+      "property": "data"
+     }
+    ]
+   },
+   "..analysis-status.children...analysis-location.children...analysis-console.children...analysis-directory.data...analysis-result.options...analysis-run.disabled...analysis-stop.disabled..": {
+    "body_sha256": "b7aadb5d8ea214ee879099f3a7a937377514d2e1e19aa7c1c12e4b14b5b03310",
+    "function": "monitor",
+    "inputs": [
+     {
+      "id": "analysis-poll",
+      "property": "n_intervals"
+     },
+     {
+      "id": "analysis-message",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     },
+     {
+      "id": "analysis-result",
+      "property": "options"
+     }
+    ]
+   },
+   "..atlas-catalog.data...atlas-status.children..": {
+    "body_sha256": "8b1bea5592ab983606accb12a1faf5b303d15fae6681cbdda9864c5a5b1b34dc",
+    "function": "load_atlases",
+    "inputs": [
+     {
+      "id": "atlas-add",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-path",
+      "property": "value"
+     },
+     {
+      "id": "atlas-lut",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ]
+   },
+   "..atlas-region.options...atlas-region.value..": {
+    "body_sha256": "b4b318e0de103dc316155c23bf99c589e00891689d14062d12af4ecce8ff1873",
+    "function": "atlas_regions",
+    "inputs": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ]
+   },
+   "..atlas-select.options...atlas-select.value...atlas-enabled.options...atlas-enabled.value..": {
+    "body_sha256": "79404d82eee6aa1714155dca83f7ad2effe7189244d5bb6d973657f619c93247",
+    "function": "atlas_choices",
+    "inputs": [
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     }
+    ]
+   },
+   "..atlas-status.children@7fc68b6ab8701da7729d4f83c202afe6dd8818c4481a915da92d0f7dd9689ffe...viewer-files.data@7fc68b6ab8701da7729d4f83c202afe6dd8818c4481a915da92d0f7dd9689ffe..": {
+    "body_sha256": "25db5e2c9c3e9d561d2ad4f5864f6e86da4c420df4931209ddda5ea6696e2b4e",
+    "function": "show_atlas",
+    "inputs": [
+     {
+      "id": "atlas-show",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     }
+    ]
+   },
+   "..base-display-settings.data...base-range.value...base-min.value...base-max.value...base-palette.value...base-brightness.value...base-window.value...base-interpolation.value..": {
+    "body_sha256": "c01f3bc334ee4b830e4e3f997815346a033414636690ecd9a0599d01a4fcaf6a",
+    "function": "remember_base_display",
+    "inputs": [
+     {
+      "id": "base-reset",
+      "property": "n_clicks"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base-display-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..base.options...overlay.options...base.value...overlay.value..": {
+    "body_sha256": "b1d40cc25de5788571765b03825f45b5b55ced0f2c5f9a9f86384a005ac5aa73",
+    "function": "browse",
+    "inputs": [
+     {
+      "id": "refresh",
+      "property": "n_clicks"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "group-viewer",
+      "property": "data"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "overlay-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "overlay-down",
+      "property": "n_clicks"
+     },
+     {
+      "id": "overlay-remove",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ]
+   },
+   "..bottom-location.hidden...bottom-timeseries.hidden...bottom-atlas.hidden...bottom-goto.hidden..": {
+    "body_sha256": "8881542e2787eec0ae5ea3a053e4aef9a67d100f920f13890b8144b1774d38e4",
+    "function": "show_bottom_tab",
+    "inputs": [
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..config.value...bids.value...output.value...work.value...models.value...pipeline.value...workspace-view.value..": {
+    "body_sha256": "bced65a49a8ae70326167af8cf886d1558dbb36c7a9ccdab71cc658801b01f0d",
+    "function": "open_workspace",
+    "inputs": [
+     {
+      "id": "yaml-saved-run",
+      "property": "data"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "qc-review-job",
+      "property": "data"
+     },
+     {
+      "id": "tract-analysis",
+      "property": "data"
+     },
+     {
+      "id": "study-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-analysis",
+      "property": "data"
+     },
+     {
+      "id": "group-viewer",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..figure-file.data...export-message.children..": {
+    "body_sha256": "1ade4fceeb2ed688f642918e7dbf72c6222ce41d6aebbccae86e48ae6290d3e1",
+    "function": "download",
+    "inputs": [
+     {
+      "id": "save-figure",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "roi-tables",
+      "property": "data"
+     },
+     {
+      "id": "roi-series",
+      "property": "value"
+     },
+     {
+      "id": "roi-statistic",
+      "property": "value"
+     },
+     {
+      "id": "roi-mode",
+      "property": "value"
+     },
+     {
+      "id": "roi-visit-table",
+      "property": "value"
+     },
+     {
+      "id": "roi-age-unit",
+      "property": "value"
+     },
+     {
+      "id": "roi-units",
+      "property": "value"
+     },
+     {
+      "id": "figure-title",
+      "property": "value"
+     },
+     {
+      "id": "figure-format",
+      "property": "value"
+     },
+     {
+      "id": "figure-dpi",
+      "property": "value"
+     },
+     {
+      "id": "figure-content",
+      "property": "value"
+     }
+    ]
+   },
+   "..frame-clock.disabled...frame-play.value..": {
+    "body_sha256": "543436e802e4cfbba3575c2e259332b9d3b53e003b4bbb751c670a8df0034bd7",
+    "function": "control_playback",
+    "inputs": [
+     {
+      "id": "frame-play",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "workspace-view",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "max"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..frame-controls.hidden...frame-position.children...frame-prev.disabled...frame-next.disabled..": {
+    "body_sha256": "a68e5d9896e2fd7f9c9a4783c127265c657d72763b101784921fc357674a048e",
+    "function": "show_frame_controls",
+    "inputs": [
+     {
+      "id": "volume",
+      "property": "max"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..group-analysis.data...group-save-status.children..": {
+    "body_sha256": "58dcd6f19bc6b5358dbcdb81b0532ce0f358adec4253104f5a109a8f339e4ee6",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "group-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tbss-open",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tbss-plan",
+      "property": "data"
+     },
+     {
+      "id": "group-plan",
+      "property": "data"
+     },
+     {
+      "id": "group-destination",
+      "property": "value"
+     }
+    ]
+   },
+   "..group-guide.children...group-gbss-options.style..": {
+    "body_sha256": "04a49d563fbd438ae91666fb38048bc8929693091f429bb4df0e1c3015741a15",
+    "function": "method_guide",
+    "inputs": [
+     {
+      "id": "group-method",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..group-plan.data...group-preview.children...group-review-status.children..": {
+    "body_sha256": "a00a8aaa54ce7b5f0b734186eb1fcddaca5097e755854371af840c8c8764e3d9",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "group-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-method",
+      "property": "value"
+     },
+     {
+      "id": "group-images",
+      "property": "value"
+     },
+     {
+      "id": "group-mask",
+      "property": "value"
+     },
+     {
+      "id": "group-cohort",
+      "property": "value"
+     },
+     {
+      "id": "group-visits",
+      "property": "value"
+     },
+     {
+      "id": "group-field",
+      "property": "value"
+     },
+     {
+      "id": "group-reference",
+      "property": "value"
+     },
+     {
+      "id": "group-comparison",
+      "property": "value"
+     },
+     {
+      "id": "group-covariates",
+      "property": "value"
+     },
+     {
+      "id": "group-effect",
+      "property": "value"
+     },
+     {
+      "id": "group-permutations",
+      "property": "value"
+     },
+     {
+      "id": "group-tfce",
+      "property": "value"
+     }
+    ]
+   },
+   "..group-qc-image.options...group-qc-image.value..": {
+    "body_sha256": "f22f24b20a1e9a19a162ae5e3b558024234def7ae74bbe55c43703fe7b8e8672",
+    "function": "find_qc",
+    "inputs": [
+     {
+      "id": "group-find-qc",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-result-folder",
+      "property": "value"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ]
+   },
+   "..group-viewer.data...group-images.value...group-mask.value...group-method.value...group-qc-status.children..": {
+    "body_sha256": "a325501767dcf32cddfcd024b360c016f523d28760cfc874722911866a309f21",
+    "function": "launch_qc",
+    "inputs": [
+     {
+      "id": "group-view-result",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tbss-use",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-qc-image",
+      "property": "value"
+     },
+     {
+      "id": "group-result-folder",
+      "property": "value"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ]
+   },
+   "..layer-continuous-options.hidden...layer-label-options.hidden...layer-mask-options.hidden...layer-interpolation-options.hidden...layer-outline.style...layer-invert.style...layer-vector-options.hidden..": {
+    "body_sha256": "0e146f952484fa6c0c4c5ba29f9a737c6cbad3972db4ad0c773d73d0c5e59a32",
+    "function": "show_display_options",
+    "inputs": [
+     {
+      "id": "layer-display",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-controls.hidden...overlay-down.disabled...overlay-up.disabled...overlay-remove.disabled...layer-toggle.disabled...layer-volume.max...layer-file-info.children...layer-empty.hidden..": {
+    "body_sha256": "40d421103384d92f64625248578d8e711c30a017624bd4c00cdba7480f3b5f28",
+    "function": "layer_form",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-list.children...layer-base-row.children...layer-base-row.disabled...layer-base-row.className..": {
+    "body_sha256": "a0715353195ec21cc1eb6672004a9234867cbf15ae71dc8204d22093ccbfbf44",
+    "function": "render_layer_list",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "layer-kind",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..layer-quick.hidden...base-quick.hidden...layerbar-name.children..": {
+    "body_sha256": "14f64337ae322fe5eefde107041293020c8b4004f259411db185578f3590131b",
+    "function": "show_layer_toolbar",
+    "inputs": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..lightbox-range.style...ortho-options.hidden...plane-options.hidden...lightbox-navigation.hidden..": {
+    "body_sha256": "d58f676177ecf84e4c66c0ba244ed78319622ffda871278de4a540d5a9298c9f",
+    "function": "show_view_options",
+    "inputs": [
+     {
+      "id": "view-mode",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..mesh-layers.data...mesh-open-status.children..": {
+    "body_sha256": "7cf43f88f68df4619fa022a9130352e44e46b0097c54e061e5488c6e6a0abc8a",
+    "function": "change_meshes",
+    "inputs": [
+     {
+      "id": "mesh-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "mesh-remove",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-paths",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ]
+   },
+   "..mesh-settings.data...mesh-status.children...mesh-color.value...mesh-opacity.value...mesh-shader.value...mesh-fiber-color.value...mesh-fiber-radius.value...mesh-fiber-length.value...mesh-decimation.value...mesh-layer.value...mesh-layer-palette.value...mesh-layer-opacity.value..": {
+    "body_sha256": "6a26de1b78bae7ae52653f4fa7a14b698de7eb53b30e09e7f60de7e155843851",
+    "function": "edit_mesh",
+    "inputs": [
+     {
+      "id": "mesh-eye-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-color",
+      "property": "value"
+     },
+     {
+      "id": "mesh-opacity",
+      "property": "value"
+     },
+     {
+      "id": "mesh-shader",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-color",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-radius",
+      "property": "value"
+     },
+     {
+      "id": "mesh-fiber-length",
+      "property": "value"
+     },
+     {
+      "id": "mesh-decimation",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer-palette",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layer-opacity",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..overlay-focus.options...overlay-focus.value..": {
+    "body_sha256": "c3d6dbc5ff9de754c2b2868e3b3b8c418a0704206c6622e04e149d00b344d168",
+    "function": "layer_selection",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "layer-row-click",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ]
+   },
+   "..overlay-settings.data...layer-status.children...layer-flags.value...layer-palette.value...layer-opacity.value...layer-min.value...layer-max.value...layer-threshold.value...layer-clip-above.value...layer-label.value...layer-volume.value...layer-grid.value...layer-interpolation.value...layer-display.value...layer-lut.value...layer-label-ids.value...layer-mask-color.value...layer-outline.value...layer-invert.value...layer-negative.value...layer-vector-flags.value...layer-modulate.value..": {
+    "body_sha256": "93fb3ae81717be0175e717da3fda57a01546a0db5d49b65aa9a1d85ede929733",
+    "function": "edit_layer",
+    "inputs": [
+     {
+      "id": "layer-toggle",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-reset",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-eye-click",
+      "property": "data"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "layer-flags",
+      "property": "value"
+     },
+     {
+      "id": "layer-palette",
+      "property": "value"
+     },
+     {
+      "id": "layer-opacity",
+      "property": "value"
+     },
+     {
+      "id": "layer-min",
+      "property": "value"
+     },
+     {
+      "id": "layer-max",
+      "property": "value"
+     },
+     {
+      "id": "layer-threshold",
+      "property": "value"
+     },
+     {
+      "id": "layer-clip-above",
+      "property": "value"
+     },
+     {
+      "id": "layer-label",
+      "property": "value"
+     },
+     {
+      "id": "layer-volume",
+      "property": "value"
+     },
+     {
+      "id": "layer-grid",
+      "property": "value"
+     },
+     {
+      "id": "layer-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "layer-display",
+      "property": "value"
+     },
+     {
+      "id": "layer-lut",
+      "property": "value"
+     },
+     {
+      "id": "layer-label-ids",
+      "property": "value"
+     },
+     {
+      "id": "layer-mask-color",
+      "property": "value"
+     },
+     {
+      "id": "layer-outline",
+      "property": "value"
+     },
+     {
+      "id": "layer-invert",
+      "property": "value"
+     },
+     {
+      "id": "layer-negative",
+      "property": "value"
+     },
+     {
+      "id": "layer-vector-flags",
+      "property": "value"
+     },
+     {
+      "id": "layer-modulate",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "layer-volume",
+      "property": "max"
+     }
+    ]
+   },
+   "..print-figure.figure...print-info.children..": {
+    "body_sha256": "aeb5252c8e99c9b772144402bfd4d4e58ea35e43f157e37447dbc8348c37b85e",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "print-opened",
+      "property": "data"
+     },
+     {
+      "id": "print-detail",
+      "property": "value"
+     },
+     {
+      "id": "print-camera",
+      "property": "value"
+     },
+     {
+      "id": "print-grid",
+      "property": "value"
+     },
+     {
+      "id": "print-reset",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..print-opened.data...print-load-status.children..": {
+    "body_sha256": "00e16bcd616ab22d7a859ebd9dfbb1391496127cc223d98913f32420cbdf26d3",
+    "function": "open_mesh",
+    "inputs": [
+     {
+      "id": "print-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "print-path",
+      "property": "value"
+     },
+     {
+      "id": "print-mesh",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-decisions.data...qc-decision-list.children...qc-decision-message.children..": {
+    "body_sha256": "9cc110e97979958a6ed4dc486d4d40bdfc7fc36a4509cb23489301af71b87028",
+    "function": "update_decisions",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-record",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-clear",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-open-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-review-index",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-action",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-reason",
+      "property": "value"
+     },
+     {
+      "id": "qc-decisions",
+      "property": "data"
+     },
+     {
+      "id": "qc-saved-review",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-plot.figure...qc-summary.children...qc-indices.children..": {
+    "body_sha256": "d878af2ed60f7969f19034e292b4de031b3fb22eed987f8cda4face02c191daa",
+    "function": "plot_scores",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-threshold",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..qc-review-index.options...qc-review-index.value..": {
+    "body_sha256": "a599eba0e99fda49d9488c1ac94b4db6ca7902479723a4fdc6a237ff6ecd9c6a",
+    "function": "decision_options",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..qc-review-message.children...qc-review-job.data..": {
+    "body_sha256": "20b1b81cfe19c8f5c5de0e4723df3b0300a090db11de8d5285e09f668fda328a",
+    "function": "launch_review",
+    "inputs": [
+     {
+      "id": "qc-dry-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-save-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-decisions",
+      "property": "data"
+     },
+     {
+      "id": "qc-reviewer",
+      "property": "value"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-saved-review.options...qc-saved-review.value..": {
+    "body_sha256": "331c04db62b8db4bc16cb81de7eef3201ea6990199f76133522193cb03712b8a",
+    "function": "saved_reviews",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-review-message",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-saved-review",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-scores.data...qc-threshold.value...qc-load-info.children..": {
+    "body_sha256": "c95db76f41ff88ca0577427df70a13e53592032a0f4f3213ab9f96873dc04b84",
+    "function": "load_scores",
+    "inputs": [
+     {
+      "id": "qc-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-path",
+      "property": "value"
+     },
+     {
+      "id": "qc-report",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-volume-target.data...qc-jump-info.children..": {
+    "body_sha256": "55643fcd1d1dbbb65a22e5d7fd934f4e0cfe5007dd0319493c2ad5281b5296f4",
+    "function": "open_volume",
+    "inputs": [
+     {
+      "id": "qc-plot",
+      "property": "clickData"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-source-image",
+      "property": "value"
+     }
+    ]
+   },
+   "..roi-plot.figure...roi-info.children...roi-plot.style..": {
+    "body_sha256": "6f13b8d079da6e7069192db28850e099118d0e9375ae8e14752ef0f9d01fbca3",
+    "function": "render_roi",
+    "inputs": [
+     {
+      "id": "roi-tables",
+      "property": "data"
+     },
+     {
+      "id": "roi-series",
+      "property": "value"
+     },
+     {
+      "id": "roi-statistic",
+      "property": "value"
+     },
+     {
+      "id": "roi-mode",
+      "property": "value"
+     },
+     {
+      "id": "roi-visit-table",
+      "property": "value"
+     },
+     {
+      "id": "roi-age-unit",
+      "property": "value"
+     },
+     {
+      "id": "roi-units",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..roi-tables.data...roi-series.options...roi-series.value...roi-load-info.children..": {
+    "body_sha256": "b25135f6275325e4cfc606d97aa13a3b55403957f99a524b2bc2fde4395da28e",
+    "function": "load_roi",
+    "inputs": [
+     {
+      "id": "load-roi",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "roi-location",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     }
+    ]
+   },
+   "..ruler-points.data...ruler-status.children..": {
+    "body_sha256": "a4dccce45a20f6810e6dc51622e336859f44a792de708bd8e1da1ea8f4ac5a59",
+    "function": "measure_distance",
+    "inputs": [
+     {
+      "id": "ruler-click",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "ruler-points",
+      "property": "data"
+     }
+    ]
+   },
+   "..run-view.style...viewer-view.style...builder-view.style...qc-view.style...tract-view.style...print-view.style...analysis-view.style...study-view.style...group-view.style..": {
+    "body_sha256": "e2d8af5d4143049ff6047ea53e462df5506be8af6b946c8284ebb2180a0bb7d5",
+    "function": "switch_page",
+    "inputs": [
+     {
+      "id": "workspace-view",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..selection.options...selection.value..": {
+    "body_sha256": "ca2ea305080749b28fb4b892350dddff3c949d5a012622774c19434b8e2dc9f7",
+    "function": "sessions",
+    "inputs": [
+     {
+      "id": "find",
+      "property": "n_clicks"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "value"
+     }
+    ]
+   },
+   "..slice-x.value...slice-y.value...slice-z.value...jump-cursor-status.children..": {
+    "body_sha256": "e8f813a3623a76377440e0dcf8b5ac0b4915f5e2054373b3cc01d05ebde8a0db",
+    "function": "navigate_slices",
+    "inputs": [
+     {
+      "id": "slices",
+      "property": "clickData"
+     },
+     {
+      "id": "viewer-nav",
+      "property": "data"
+     },
+     {
+      "id": "center-cursor",
+      "property": "n_clicks"
+     },
+     {
+      "id": "jump-cursor",
+      "property": "n_clicks"
+     },
+     {
+      "id": "jump-x",
+      "property": "n_submit"
+     },
+     {
+      "id": "jump-y",
+      "property": "n_submit"
+     },
+     {
+      "id": "jump-z",
+      "property": "n_submit"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "jump-units",
+      "property": "value"
+     },
+     {
+      "id": "jump-x",
+      "property": "value"
+     },
+     {
+      "id": "jump-y",
+      "property": "value"
+     },
+     {
+      "id": "jump-z",
+      "property": "value"
+     },
+     {
+      "id": "slices",
+      "property": "figure"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ]
+   },
+   "..slices.figure...image-info.children..": {
+    "body_sha256": "651cae2ae2e826ac44bbbc241c56a3dc3b7526b46be13ec97b7b45ab9be83402",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     },
+     {
+      "id": "viewer-engine",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..status.children...log.children...job-select.options...job-table.children..": {
+    "body_sha256": "01a2929ec8d0d09cd2df17e3e3d8d3890207fa4fbb2fb61843831359b3db177a",
+    "function": "update_log",
+    "inputs": [
+     {
+      "id": "poll",
+      "property": "n_intervals"
+     },
+     {
+      "id": "job-select",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     },
+     {
+      "id": "log",
+      "property": "children"
+     },
+     {
+      "id": "job-select",
+      "property": "options"
+     }
+    ]
+   },
+   "..study-age-column.options...study-age-column.value...study-age-status.children..": {
+    "body_sha256": "966a69b3680d1682003d21dbccfa182d0a3f6aa1a64cb432801441fb8b8aa81e",
+    "function": "age_fields",
+    "inputs": [
+     {
+      "id": "study-load-ages",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-ages",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-measure.options...study-measure.value...study-load-status.children..": {
+    "body_sha256": "a539c60b19d2ca40ad881f6c55058f9f0b6b9d932ab5a0840ee1a64b116176e7",
+    "function": "load",
+    "inputs": [
+     {
+      "id": "study-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-root",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "study-kind",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-snapshot.data...study-preview.children...study-status.children..": {
+    "body_sha256": "27df8adae1963b1b28cb1030fdcd77215f608e2ffccf0d2b6392260113ec382c",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "study-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-bids",
+      "property": "value"
+     },
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "study-membership",
+      "property": "value"
+     },
+     {
+      "id": "study-participants",
+      "property": "value"
+     },
+     {
+      "id": "study-sessions",
+      "property": "value"
+     },
+     {
+      "id": "study-root",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "study-kind",
+      "property": "value"
+     },
+     {
+      "id": "study-measure",
+      "property": "value"
+     },
+     {
+      "id": "study-statistic",
+      "property": "value"
+     },
+     {
+      "id": "study-ages",
+      "property": "value"
+     },
+     {
+      "id": "study-age-column",
+      "property": "value"
+     },
+     {
+      "id": "study-age-unit",
+      "property": "value"
+     }
+    ]
+   },
+   "..study-tsv.data...study-analysis.data...study-save-status.children..": {
+    "body_sha256": "831cffb046a865d00b5fd0ce6bee48631a115a288195e640c8445c3e73651c27",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "study-download",
+      "property": "n_clicks"
+     },
+     {
+      "id": "study-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "study-open",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "study-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "study-save-to",
+      "property": "value"
+     },
+     {
+      "id": "study-bin",
+      "property": "value"
+     }
+    ]
+   },
+   "..synthetic-bval-slider.value...synthetic-bval.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-bval-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-bval",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-esp-slider.value...synthetic-esp.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-esp-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-esp",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-fa-slider.value...synthetic-fa.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-fa-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-fa",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-folder.value...synthetic-subfolder.options...synthetic-subfolder.value...synthetic-browser-files.options...synthetic-browser-files.value...synthetic-folder-status.children...synthetic-folder-current.data..": {
+    "body_sha256": "2334b3c179db3be0d278843977aad1b538cf35c1891dc5f7eec086828efe7fc0",
+    "function": "browse_folder",
+    "inputs": [
+     {
+      "id": "synthetic-folder-go",
+      "property": "n_clicks"
+     },
+     {
+      "id": "synthetic-folder-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "synthetic-folder",
+      "property": "n_submit"
+     },
+     {
+      "id": "synthetic-subfolder",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-folder-home",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "synthetic-folder",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-folder-current",
+      "property": "data"
+     }
+    ]
+   },
+   "..synthetic-layout-field.hidden...synthetic-plane-field.hidden..": {
+    "body_sha256": "b3583461a4de4f76602ed19edebee6741f3eb12289cddd5f35adb1e7655ea2dd",
+    "function": "show_layout",
+    "inputs": [
+     {
+      "id": "synthetic-view-mode",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-message.children@1e892576d271477abba54937b62f2903863089062312b669e47e437e0663a3a9...viewer-files.data@1e892576d271477abba54937b62f2903863089062312b669e47e437e0663a3a9...workspace-view.value@1e892576d271477abba54937b62f2903863089062312b669e47e437e0663a3a9..": {
+    "body_sha256": "065f941a45b98018c9d4d2ed0427c40f33e9a2256c24861cefc2c244ebef747e",
+    "function": "open_in_viewer",
+    "inputs": [
+     {
+      "id": "synthetic-generate",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "synthetic-sequence",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-units",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t1",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t2",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-m0",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-adc",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-tr",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-te",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-ti",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-fa",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-esp",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-nread",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-bval",
+      "property": "value"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     }
+    ]
+   },
+   "..synthetic-nread-slider.value...synthetic-nread.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-nread-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-nread",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-position-0.value...synthetic-position-1.value...synthetic-position-2.value..": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "synthetic-nav",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-preview.figure...synthetic-message.children..": {
+    "body_sha256": "5e3126298dd98db1c86d25ed0675a826a1d75fe30a4dcb47549b6cb5ea299cf6",
+    "function": "preview",
+    "inputs": [
+     {
+      "id": "synthetic-sequence",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-units",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t1",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t2",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-m0",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-adc",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-tr",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-te",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-ti",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-fa",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-esp",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-nread",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-bval",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-view-mode",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-plane",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-layout",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-display",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-position-0",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-position-1",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-position-2",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-t1.value@598d6779d41b5bf9fa0f61936a200db2723f6c626ddcb2644fffd9a21ba97f9c...synthetic-t2.value@598d6779d41b5bf9fa0f61936a200db2723f6c626ddcb2644fffd9a21ba97f9c...synthetic-m0.value@598d6779d41b5bf9fa0f61936a200db2723f6c626ddcb2644fffd9a21ba97f9c...synthetic-adc.value@598d6779d41b5bf9fa0f61936a200db2723f6c626ddcb2644fffd9a21ba97f9c...synthetic-folder-status.children@598d6779d41b5bf9fa0f61936a200db2723f6c626ddcb2644fffd9a21ba97f9c..": {
+    "body_sha256": "77eb165cfd420beb8fe269edd018f3d6fb24d1e165ac05e1ada5af2e710a75a4",
+    "function": "use_file",
+    "inputs": [
+     {
+      "id": "synthetic-use-t1",
+      "property": "n_clicks"
+     },
+     {
+      "id": "synthetic-use-t2",
+      "property": "n_clicks"
+     },
+     {
+      "id": "synthetic-use-m0",
+      "property": "n_clicks"
+     },
+     {
+      "id": "synthetic-use-adc",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "synthetic-browser-files",
+      "property": "value"
+     }
+    ]
+   },
+   "..synthetic-te-slider.value...synthetic-te.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-te-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-te",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-ti-slider.value...synthetic-ti.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-ti-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-ti",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-tr-field.hidden...synthetic-te-field.hidden...synthetic-ti-field.hidden...synthetic-fa-field.hidden...synthetic-esp-field.hidden...synthetic-nread-field.hidden...synthetic-bval-field.hidden...synthetic-sequence-help.children..": {
+    "body_sha256": "e53c3eec5e8deee3f5918e845354a0f207d0630dadc5913f813430e17e77dd96",
+    "function": "show_parameters",
+    "inputs": [
+     {
+      "id": "synthetic-sequence",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-tr-slider.value...synthetic-tr.value..": {
+    "body_sha256": "ec9af05328af494afaec56395d29b78193614b0dd009c5c809816623332c45db",
+    "function": "sync",
+    "inputs": [
+     {
+      "id": "synthetic-tr-slider",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-tr",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-tr.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-te.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-ti.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-fa.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-esp.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-nread.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3...synthetic-bval.value@ca6021f43e4e74de8c2189410b8c1ab9b9543b413417083e472cdfcd7869efa3..": {
+    "body_sha256": "2279610410ac7b420fb772397d965ba5cf18134f331f8eef6055948cbeb2e6f5",
+    "function": "typical_parameters",
+    "inputs": [
+     {
+      "id": "synthetic-sequence",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..synthetic-use-t1.disabled...synthetic-use-t2.disabled...synthetic-use-m0.disabled...synthetic-use-adc.disabled...synthetic-use-t1.className...synthetic-use-t2.className...synthetic-use-m0.className...synthetic-use-adc.className..": {
+    "body_sha256": "d8e2d1b8357d501148f3d7afa38b7564cf8db68f72984620f19738cfcac5cb1b",
+    "function": "mark_suggestion",
+    "inputs": [
+     {
+      "id": "synthetic-browser-files",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..tbss-plan.data...tbss-prep-preview.children...tbss-prep-status.children..": {
+    "body_sha256": "473f1aa0ec3dbe7752a6525bfda62ec2bba49c2827fdb7144762858c32f97517",
+    "function": "review_tbss",
+    "inputs": [
+     {
+      "id": "tbss-review",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "group-images",
+      "property": "value"
+     },
+     {
+      "id": "group-cohort",
+      "property": "value"
+     },
+     {
+      "id": "tbss-derivatives",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "tbss-pattern",
+      "property": "value"
+     },
+     {
+      "id": "tbss-template",
+      "property": "value"
+     },
+     {
+      "id": "tbss-search",
+      "property": "value"
+     },
+     {
+      "id": "tbss-config",
+      "property": "value"
+     },
+     {
+      "id": "tbss-threshold",
+      "property": "value"
+     },
+     {
+      "id": "tbss-destination",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-analysis.data...tract-analysis-info.children..": {
+    "body_sha256": "7603c9908faf5092dedcaa3d6ce8ca5116fbc10a8663664477807c845e693283",
+    "function": "analyze",
+    "inputs": [
+     {
+      "id": "tract-analyze-r",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-file.data...tract-export-info.children..": {
+    "body_sha256": "13974a559a52f32befd937913df072a61306d9e351a1f597159ea6b23e3fe785",
+    "function": "download",
+    "inputs": [
+     {
+      "id": "tract-export",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     },
+     {
+      "id": "tract-overlays",
+      "property": "value"
+     },
+     {
+      "id": "tract-format",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-loaded.data...tract-series.options...tract-series.value...tract-load-info.children..": {
+    "body_sha256": "33deef0ad064db08f57c2b0c1c993b62cfa2cf64d5e249ad2879d0cf604590dc",
+    "function": "load",
+    "inputs": [
+     {
+      "id": "tract-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-path",
+      "property": "value"
+     },
+     {
+      "id": "tract-report",
+      "property": "value"
+     }
+    ]
+   },
+   "..tract-plot.figure...tract-plot.style...tract-info.children..": {
+    "body_sha256": "65ab535e2870f08375011d226e349420b1249e73f16692f0c7430fcaf9153dcc",
+    "function": "render",
+    "inputs": [
+     {
+      "id": "tract-loaded",
+      "property": "data"
+     },
+     {
+      "id": "tract-series",
+      "property": "value"
+     },
+     {
+      "id": "tract-statistic",
+      "property": "value"
+     },
+     {
+      "id": "tract-overlays",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-files.data...viewer-open-status.children..": {
+    "body_sha256": "da4a52e1825f4754f3415f7b6be0c0941b595fe7dd3a7bcf9ca42aee7b10c532",
+    "function": "open_local_images",
+    "inputs": [
+     {
+      "id": "viewer-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-picked",
+      "property": "data"
+     },
+     {
+      "id": "viewer-native-picked",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-paths",
+      "property": "value"
+     },
+     {
+      "id": "viewer-files",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ]
+   },
+   "..viewer-folder.value...viewer-subfolder.options...viewer-subfolder.value...viewer-browser-files.options...viewer-browser-files.value...viewer-folder-status.children...viewer-folder-current.data..": {
+    "body_sha256": "ec513b357ec5cd38989d7a9a0b103d08a9ece29527334b061fa21ae8247402bf",
+    "function": "browse_folder",
+    "inputs": [
+     {
+      "id": "viewer-folder-go",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-folder-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-folder",
+      "property": "n_submit"
+     },
+     {
+      "id": "viewer-subfolder",
+      "property": "value"
+     },
+     {
+      "id": "viewer-folder-home",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-folder",
+      "property": "value"
+     },
+     {
+      "id": "viewer-folder-current",
+      "property": "data"
+     }
+    ]
+   },
+   "..viewer-location.children...jump-x.value...jump-y.value...jump-z.value..": {
+    "body_sha256": "1d53128cd811351d494a4864d500e9a53840d969f7e1d8e6a8af65a658f4e9f2",
+    "function": "describe_location",
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "jump-units",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-nav.data...atlas-status.children@7cf7be886695402ccc2dccf3af8d3fe511b47d289680459da135b63eccafd5b3..": {
+    "body_sha256": "7aa2ac62021f4d1e87f07e9da3eca1e6c149d05f11102762b31bbef06e6c5aed",
+    "function": "go_to_region",
+    "inputs": [
+     {
+      "id": "atlas-region",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "atlas-select",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     }
+    ]
+   },
+   "..viewer-pick-base.disabled...viewer-pick-overlays.disabled..": {
+    "body_sha256": "90f6f45e7d116f670dae7d522a8eb52917c88956ac8d1c36b4cbb16906043b4a",
+    "function": "selection_buttons",
+    "inputs": [
+     {
+      "id": "viewer-browser-files",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden...viewer-tab-export.hidden..": {
+    "body_sha256": "786d4467042a0de71ec5a42c64b3b0108ba8ca21c79bf34a3bb9c68d594de716",
+    "function": "show_viewer_tab",
+    "inputs": [
+     {
+      "id": "viewer-tabs",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..viewer-tabs.value...layer-kind.data...viewer-panels.value..": {
+    "body_sha256": "5f106f8d3f3c94ae0e7e1de29e43afae0401382756c3f24ac69fd2a4a7b47475",
+    "function": "select_layer_kind",
+    "inputs": [
+     {
+      "id": "layer-base-row",
+      "property": "n_clicks"
+     },
+     {
+      "id": "layer-row-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-row-click",
+      "property": "data"
+     },
+     {
+      "id": "layerbar-settings",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "viewer-panels",
+      "property": "value"
+     }
+    ]
+   },
+   "..volume-histogram.figure...volume-histogram.style...histogram-status.children..": {
+    "body_sha256": "9fe912b844a1883a34a8a7fa63465f73ea0c1651a599bf179fa9dee1833ddb6f",
+    "function": "plot_histogram",
+    "inputs": [
+     {
+      "id": "plot-histogram",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "histogram-source",
+      "property": "value"
+     },
+     {
+      "id": "histogram-bins",
+      "property": "value"
+     },
+     {
+      "id": "histogram-scale",
+      "property": "value"
+     },
+     {
+      "id": "histogram-flags",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..volume-layer-form.hidden...mesh-form.hidden...mesh-tract-options.hidden...mesh-surface-options.hidden...mesh-form-title.children..": {
+    "body_sha256": "970f56449e0df8af0d958c378d63129c530db1b76136bbabb9d92fcd268360be",
+    "function": "show_mesh_form",
+    "inputs": [
+     {
+      "id": "layer-kind",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..volume.max...volume.value..": {
+    "body_sha256": "0c0013f2cb284de96a2c78a9bd871aae7e32014529133d6551d0f9757a22b771",
+    "function": "volume_range",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     },
+     {
+      "id": "voxel-profile",
+      "property": "clickData"
+     },
+     {
+      "id": "frame-prev",
+      "property": "n_clicks"
+     },
+     {
+      "id": "frame-next",
+      "property": "n_clicks"
+     },
+     {
+      "id": "frame-clock",
+      "property": "n_intervals"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "frame-play",
+      "property": "value"
+     },
+     {
+      "id": "workspace-view",
+      "property": "value"
+     }
+    ]
+   },
+   "..voxel-profile.figure...voxel-profile.style...voxel-profile-status.children..": {
+    "body_sha256": "1ef1340e14bca339f91c71d509295ff6cb3f13bbd475fdfec6888e229ff22937",
+    "function": "plot_timeseries",
+    "inputs": [
+     {
+      "id": "plot-voxel",
+      "property": "n_clicks"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "timeseries-scale",
+      "property": "value"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-diff-status.children...yaml-diff.children...yaml-diff.hidden..": {
+    "body_sha256": "695f1a1514f106170b7a197c1a9b88ee1d824fee68b010e55d60a0f905d714ec",
+    "function": "review",
+    "inputs": [
+     {
+      "id": "yaml-original",
+      "property": "data"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-editor.value...yaml-snapshot.data...yaml-info.children...yaml-file.data...yaml-saved-run.data...{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}.value...yaml-original.data..": {
+    "body_sha256": "85d1edeedf3928538ae1ca8258934e2ada7d35a7299d29a0b42bfcd76e711c6c",
+    "function": "edit",
+    "inputs": [
+     {
+      "id": "yaml-open",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-read",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-apply",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-validate",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-download",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-move-up",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-move-down",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-step-apply",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "yaml-source",
+      "property": "value"
+     },
+     {
+      "id": "yaml-destination",
+      "property": "value"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}",
+      "property": "value"
+     },
+     {
+      "id": "yaml-order-item",
+      "property": "value"
+     },
+     {
+      "id": "yaml-step",
+      "property": "value"
+     },
+     {
+      "id": "yaml-step-editor",
+      "property": "value"
+     }
+    ]
+   },
+   "..yaml-order-item.options...yaml-move-up.disabled...yaml-move-down.disabled..": {
+    "body_sha256": "523ae7a59f25f74f9b1909139b42e736d9546d0b1ee114edc7bb8c8999a3199b",
+    "function": "order_controls",
+    "inputs": [
+     {
+      "id": "{\"index\":\"pipelines\",\"type\":\"yaml-control\"}",
+      "property": "value"
+     },
+     {
+      "id": "yaml-order-item",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "..yaml-step-editor.value...yaml-step-editor.placeholder...yaml-step-info.children..": {
+    "body_sha256": "cff61913aaf8ae329ecf31b88adda35c617dd87616af22139fe8623d4b21b087",
+    "function": "load_step",
+    "inputs": [
+     {
+      "id": "yaml-step-load",
+      "property": "n_clicks"
+     },
+     {
+      "id": "yaml-step",
+      "property": "value"
+     },
+     {
+      "id": "yaml-step-template",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "yaml-step-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}",
+      "property": "value"
+     }
+    ]
+   },
+   "analysis-highlighted.children": {
+    "body_sha256": "7936ea36e6fe8eb97b897f30000d49e9052f0102410688131d65aad1a3299fdf",
+    "function": "highlight",
+    "inputs": [
+     {
+      "id": "analysis-highlight",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "analysis-editor",
+      "property": "value"
+     },
+     {
+      "id": "analysis-language",
+      "property": "value"
+     }
+    ]
+   },
+   "analysis-preview.children": {
+    "body_sha256": "af9f5b308bcf67a143eb38cecc8d460b0da435472d47332a7afe61b8f45bd08d",
+    "function": "preview",
+    "inputs": [
+     {
+      "id": "analysis-result",
+      "property": "value"
+     },
+     {
+      "id": "analysis-result",
+      "property": "options"
+     },
+     {
+      "id": "analysis-directory",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "atlas-readout.children": {
+    "body_sha256": "2592503114d14cdd41536c6e62dc6b8cbda22db094be7d589071b9ab2ca59e38",
+    "function": "atlas_information",
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "atlas-enabled",
+      "property": "value"
+     },
+     {
+      "id": "atlas-catalog",
+      "property": "data"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "command.children": {
+    "body_sha256": "037257ae6cd964a597a79bf4ce7a76567f0c5ee3e6a8eaf5e25802e6d9455d50",
+    "function": "preview",
+    "inputs": [
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "draw-options.hidden": {
+    "body_sha256": "820ab53bc03283b135a0426f4466aa3fce30508c3c631b3af454fff3526038d5",
+    "function": "show_draw_tools",
+    "inputs": [
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "draw-save-path.value": {
+    "body_sha256": "ecf288edeb81931e93d29dc4eb285da9684c106fc0903ea9809c4b7351d0c9ab",
+    "function": "suggest_roi_path",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "draw-save-path",
+      "property": "value"
+     }
+    ]
+   },
+   "draw-settings.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "draw-mode",
+      "property": "value"
+     },
+     {
+      "id": "draw-value",
+      "property": "value"
+     },
+     {
+      "id": "draw-size",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "image-details.children": {
+    "body_sha256": "6d36476e5867cad983b872d11eff6dc4cf22be29894307fd99144a3513cd29d8",
+    "function": "inspect_image",
+    "inputs": [
+     {
+      "id": "image-details-source",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "job-message.children": {
+    "body_sha256": "3bd9c9d014737aa72c8056eef7e86524bd723f3c966bc598b31342a3760fff0d",
+    "function": "cancel_job",
+    "inputs": [
+     {
+      "id": "job-cancel",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "job-select",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     }
+    ]
+   },
+   "layer-eye-click.data": {
+    "body_sha256": "27681c1bd466383f227169b888b901f9295830efeda1a0b3ded443ddcb5e6837",
+    "function": "relay_eye",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"layer-eye\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ]
+   },
+   "layer-modulate.options": {
+    "body_sha256": "58e00ae91d07c3579491ddcfe9903c4f1d5194806118961f0faa4382a4510ba3",
+    "function": "modulation_sources",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "layer-region-key.children": {
+    "body_sha256": "f3d2b43bc58f88b4a4680bf127616df149acbb318a5d529bcb35517271d36735",
+    "function": "show_region_key",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "layer-row-click.data": {
+    "body_sha256": "38ebd04974e6059eda80d0add2b5ccccbef5479122f28474fa215a521a99d46c",
+    "function": "relay_row",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"layer-row\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ]
+   },
+   "layer-toggle.children": {
+    "body_sha256": "9c35c0397d09b93d11271f3954476a5bb5d51775199983ee65806bc2a40711aa",
+    "function": "visibility_label",
+    "inputs": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "mesh-eye-click.data": {
+    "body_sha256": "19f30ef8776575f710c2953d2f5f6afdce8c3a06feaddb73f9c2e79d4ce2881d",
+    "function": "relay_mesh_eye",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"mesh-eye\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ]
+   },
+   "mesh-focus.data": {
+    "body_sha256": "ee07426ba3016bc7a05133fa4853d5fb0e5e0851780d48f90c39f6eba2caaa6d",
+    "function": "focus_mesh",
+    "inputs": [
+     {
+      "id": "mesh-row-click",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     }
+    ]
+   },
+   "mesh-list.children": {
+    "body_sha256": "9a36c04eebcb8aa8ada7812f1c8adc1a65da5cc57cf71519fb587cfaeddd6d37",
+    "function": "render_mesh_list",
+    "inputs": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     },
+     {
+      "id": "mesh-focus",
+      "property": "data"
+     },
+     {
+      "id": "layer-kind",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "mesh-row-click.data": {
+    "body_sha256": "631aef7689671e233d158064605dc804f6927ae93a2106e52bc50d2306d0606a",
+    "function": "relay_mesh_row",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"mesh-row\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     }
+    ]
+   },
+   "ortho-hero-options.hidden": {
+    "body_sha256": "80b342beec72734ba9a38bcb8d51984513dd1db16260bf25141f7c8edf17e53f",
+    "function": "show_hero_view",
+    "inputs": [
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "ortho-planes.options": {
+    "body_sha256": "f8ca4609b8d046ac4d495bdad8d448d49e34f7e7695f1047eeb0f30d3484e2e0",
+    "function": "keep_one_plane",
+    "inputs": [
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "print-mesh.options": {
+    "body_sha256": "806c9fa82f6ec6a03800b5fe40db851f77684d632e70164912b82c4c3eb26512",
+    "function": "discover",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "qc-comparison.children": {
+    "body_sha256": "ae8b334556999531b5c813205ecdbc24eaae0fa6fa5af707bcb06e3e883b4877",
+    "function": "show_comparison",
+    "inputs": [
+     {
+      "id": "qc-scores",
+      "property": "data"
+     },
+     {
+      "id": "qc-source-image",
+      "property": "value"
+     },
+     {
+      "id": "qc-review-index",
+      "property": "value"
+     },
+     {
+      "id": "qc-compare-plane",
+      "property": "value"
+     },
+     {
+      "id": "qc-compare-slice",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "qc-report.options": {
+    "body_sha256": "99f6a470df89416bf1032bb67634725a79532ba2d1030a1b41cfcd14f12e68b0",
+    "function": "reports",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "roi-age-settings.style": {
+    "body_sha256": "69a404ba3b2cccb8aeefd94c5b94c82813d64475dd815ed0de0d5c1c6c66486e",
+    "function": "show_visit_fields",
+    "inputs": [
+     {
+      "id": "roi-mode",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "run-message.children": {
+    "body_sha256": "2e0f2bbae9e2969a723310991b63f3b044b922412f58474a3c74d48b22da20aa",
+    "function": "launch",
+    "inputs": [
+     {
+      "id": "run",
+      "property": "n_clicks"
+     },
+     {
+      "id": "dry-run",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "bids",
+      "property": "value"
+     },
+     {
+      "id": "config",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "pipeline",
+      "property": "value"
+     },
+     {
+      "id": "execution",
+      "property": "value"
+     },
+     {
+      "id": "image",
+      "property": "value"
+     }
+    ]
+   },
+   "synthetic-save-message.children": {
+    "body_sha256": "5176cd990b981c2055195199fe286506ccec76ff5f4e652cdee726af76293f7d",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "synthetic-save",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "synthetic-save-path",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-overwrite",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-sequence",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-units",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t1",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-t2",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-m0",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-adc",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-tr",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-te",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-ti",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-fa",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-esp",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-nread",
+      "property": "value"
+     },
+     {
+      "id": "synthetic-bval",
+      "property": "value"
+     }
+    ]
+   },
+   "synthetic-view.style": {
+    "body_sha256": "f86e3b40e0570df44318b683c4429aa567ad8447c8955a85ae35a1fb5da616ca",
+    "function": "show_page",
+    "inputs": [
+     {
+      "id": "workspace-view",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "tract-report.options": {
+    "body_sha256": "af877453221d862d6d5ef8c7b4ef43cc1ff44b5820f6c25261fb7d0beaa2c796",
+    "function": "reports",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     },
+     {
+      "id": "work",
+      "property": "value"
+     },
+     {
+      "id": "status",
+      "property": "children"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "view-coverage.value": {
+    "body_sha256": "d2c440bf84a8aaa932364867d92db4a20199c53751768295cc17074d3848e58a",
+    "function": "page_lightbox",
+    "inputs": [
+     {
+      "id": "lightbox-prev",
+      "property": "n_clicks"
+     },
+     {
+      "id": "lightbox-next",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-canvas-applied.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "viewer-canvas-spec",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-canvas-position.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-canvas-spec.data": {
+    "body_sha256": "81170f6ae82a71edd79d84deec6057d6333641ea0c4914da8db7289c8bba89c6",
+    "function": "describe_canvas",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "viewer-engine",
+      "property": "value"
+     },
+     {
+      "id": "nav-tool",
+      "property": "value"
+     },
+     {
+      "id": "view-radiological",
+      "property": "value"
+     },
+     {
+      "id": "ortho-render",
+      "property": "value"
+     },
+     {
+      "id": "canvas-background",
+      "property": "value"
+     },
+     {
+      "id": "crosshair-color",
+      "property": "value"
+     },
+     {
+      "id": "render-clip",
+      "property": "value"
+     },
+     {
+      "id": "render-clip-depth",
+      "property": "value"
+     },
+     {
+      "id": "render-shading",
+      "property": "value"
+     },
+     {
+      "id": "base-gamma",
+      "property": "value"
+     },
+     {
+      "id": "ortho-hero",
+      "property": "value"
+     },
+     {
+      "id": "mesh-slab",
+      "property": "value"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-compare.hidden": {
+    "body_sha256": "a74bf80c99495aaede972750d6109c85785cc7f4d2c1000645088076ad0d8613",
+    "function": "show_comparison",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "viewer-display-preview.data": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "layer-opacity",
+      "property": "drag_value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "drag_value"
+     },
+     {
+      "id": "base-window",
+      "property": "drag_value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-picked.data": {
+    "body_sha256": "0f194af2ba89b896fc6bb686b2291480040136d5449d9e81d3bb4c4a8efa096e",
+    "function": "select_files",
+    "inputs": [
+     {
+      "id": "viewer-pick-base",
+      "property": "n_clicks"
+     },
+     {
+      "id": "viewer-pick-overlays",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "viewer-browser-files",
+      "property": "value"
+     }
+    ]
+   },
+   "viewer-swipe-controls.hidden": {
+    "body_sha256": "86a08788fe34d0087c8f0b67e3a30a6e3516b20d77dd6f8e5f1e2a0234d9eb14",
+    "function": "show_swipe",
+    "inputs": [
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "volume-origin.children": {
+    "body_sha256": "f34d97a927cd4be7c3e1daa19eab0d0009dcfd1744b74348174b7a5ee2f2b422",
+    "function": "identify_qc_volume",
+    "inputs": [
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "qc-volume-target",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "yaml-form.className": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
+   "yaml-session-info.children": {
+    "body_sha256": "14142b4e301c71b4d1b02c156111b905a1431563c0d0b265e76c56fb8f66e607",
+    "function": "check_session",
+    "inputs": [
+     {
+      "id": "yaml-check-session",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "yaml-editor",
+      "property": "value"
+     },
+     {
+      "id": "yaml-snapshot",
+      "property": "data"
+     },
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"yaml-control\"}",
+      "property": "value"
+     }
+    ]
+   },
+   "yaml-step-reference.children": {
+    "body_sha256": "e2e155399a7a1c7134c8235ce58ecea8b33c6296fc9a2ebfe819a8ed31514c5f",
+    "function": "show_reference",
+    "inputs": [
+     {
+      "id": "yaml-step",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   }
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "82c1789afedac7ba94a1663f96c3ad09ec5c932f02bd8a49354e33480caa8f5a",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "c9fc0f320eff97e505d0d3261d73c0a2bb3838078fcfc035b47c821d30713980",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b0978333e212ad513f8a9ccbb33db80d07ad28be9aff1804698837aed5a3f96f",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 446715,
+  "layout_sha256": "cf5aacc38a0f16ccb09b87cb27b1a82e21a3d6e4a69a77a1529a120b09f15a95",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qNeuro Workbench"
+ },
+ "desktop": {
+  "callbacks": {
+   "sha256": "4bc16e6c9f64f40fe526ee63274e4db3aec8a4cd38926aba2c84137e10168cd2"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "ad825206ae7226603515687eccaa92218eba669f098e1c3025c3f5f285548023",
+   "bba1651f73f2edbbdc3581a914013e2b26d0aa04c5f6a6698f31421a80f05e12",
+   "4af2f7c19d60f0023dd3d5baac68f1c99ed088c8cb6a79f9979f62ef61def9a8",
+   "27b287b655a4fa1533b3f8fff3aa9ede4225e2506bee19a7d64e866036861d66",
+   "697188de5ebeed00d5e933ba888ec8935ab901c6082917575c60c7e2ca4309c1",
+   "e45af261e05e523171ea287236ca224f7ce9a83f4282eb0308030724b43eeeec",
+   "4b89bfffbe45482ea92b4f4b0ac05f5a6be78b2ac60a5f2e0ef58fa775dd1c16",
+   "b13d3f8bf9fb737c4ec3d05825f03fb5f59ead2b523e00b2aaa398af0c33e79e",
+   "77b907e0766b7fa3527639ad32ca835a39ddf24e968d545351b8427bc1943ff1",
+   "a90ed892c95efba58c9a7cc319506a6db5250523dc54be71af48615ce5fe35ad",
+   "d6d307f5e6b70577cfcdacfc77fd1ed509143fe54203c6863296fcec89901a91",
+   "1a1c31b95648d99d176494aa92e6dec6cb290040d14d223755f420ed37d2fd74",
+   "482b553466204230a003a80a075ab01584230de244ca85b135890c344b5af49a",
+   "92036697e82566636fd89ea4c818bb906ee7e16d00f770953bdbfa7cea220e85",
+   "82c1789afedac7ba94a1663f96c3ad09ec5c932f02bd8a49354e33480caa8f5a",
+   "6df3f8f0a8c335ac59a66bb62459a89908b18930f2c076cabc82976403db4f09",
+   "1192ccf83554e9dff7fd3757c6d51c8ff98b2c700fe44d23c4a6356b210822ab",
+   "b41ba9083447721c83fb93f7c5a42dda8f264be25cb2f750130425c8f3a5fcb5",
+   "6dddd05648be5ec316c1864b463ff4369a67db26cafed10214a1188785777cd8",
+   "61d2b88efd1bd814a4961b97d46e7ff302ee34e427dbab9b5cdd73b8aa29b2a1",
+   "808a504a9eb70e4bfbff94853ffb853206fb60f3f2aa7a1b7a1ee791d0840d0d",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "fb7c79510b0379af48186a7d0055b542bf65d2b3d75c88d2a6eca7b6d3e4cd83",
+   "dde0d1ea605d5ae944e7b6c86f7d5c3dcea3cf7064c2b4a64f0eb1a08bee1a33",
+   "6c84fabe82db02c2093fb2b7bd6d158540d25e825e1ea00f9022faa55b01a96f",
+   "a4893d926969df036012f58691da7cb0bf17efbf06764e3a895aed3ca93e735f",
+   "c73358d026c9285fb2ed4f4b07cd1beabd853792604507d6dfe638c115b7da42",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
+   "ca1885dcc1c0460083d78af9b858410bb055c541c6228f711c40496ea1982cf6",
+   "fb29aea4257f224701a0f498ba5743712afc967798b6242f835d5d76081f3820",
+   "3fdb1390662c584da0c5aebd6b5f8e739142b859bce3cd33258c559e06f1a4de",
+   "a781d76c42239c8dd7631e94801f4e8ebdcd1d4d11cb50acab7717d2c0bc5971",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "2ead3de8f6d240fbb8e650a869f56d7e6df0add472b5f0239a279a4ee5eb51ae",
+   "0fb9dce2ef01221f931989c0043afb6eb02fb744d38173e348c24109dc2b0d60",
+   "f26df39537b0342b3fb5376f9c86dcfed8a923505a899a0f3b0f600fbc611241",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77",
+   "2ed46bd686e422d730775e8fa95775a4fddb2ac4a144b247510de449cea71f27",
+   "a43b762fbeb9c19bd55f21facd7a0d922cb7eaf54cdca4394d6648910374a982",
+   "748f35e4dde88d7549ce432c444eeedc763a7c92fcb2946d0bf39f323be4209a",
+   "326e5995ea04f06d728f0737fffc6c3f4ad62a1cb09a30eda10425bec1a15ce6",
+   "26bcc3530423dc3afdf3dc7308af4dbacd3fedd3390f6098e486eb26c50af71c",
+   "72ad566af283ca6b640b34baa3277f4feaa9a4eaa1e81391c69ae116c0cf2341",
+   "a1e569f9b6026e1ef668870e39ee71e90261fef92605b716f3f976d17df241fc",
+   "ec1dfb72c52cf864e672d9d0e94ab9c6ba9951c8a13c3f72714d85b58e20ecb2"
+  ],
+  "index_string_sha256": "c9fc0f320eff97e505d0d3261d73c0a2bb3838078fcfc035b47c821d30713980",
+  "inline_scripts_sha256": [
+   "94e7b18a81793a670eec58150b774377dd47df37ad0c0cace949d013c8ec9797",
+   "5016e639056401a4f37fdf544a54bdad75c6f8a473ac3f7ddd82966e0f207935",
+   "f90f59749400cfc6c553a68c06abd5ab922bda6e7033fd323b4eeae0ba2c4e70",
+   "0adf5e0c53aef131113ab18dae074009f5153dd2d24a0c57e90c311f36b5b43c",
+   "02fe4e44dcba7f86a40044b90a62ec2bc807e3ca54b9fd4632550a77fef5bc6c",
+   "c24590195f23942019ea323cc9920eae024de4c82354beee42f20b9c76552a0c",
+   "36bc4b4ce827549994f83921c914fd1d8bf77804c881ec67161e61c6db12b20b",
+   "220d8eb8283f21a9955f6f466e388fac3aac0213e64402c172a61f16fa467473",
+   "28d72cce74572164f351bfd75db3fd6c6cfbc77df7e294a77fe1802a7307af60",
+   "0c7e85ae01556ca3636dd52349a56fc35fe24a4a1faa2834a725334c6b945bfa",
+   "a73b1f17ff3256bc18263bc5fed8dc8d2989f400b0312f2a76fd674417e7584b",
+   "f1e783c721977eab83e08566d81bc041ba56858c6a2668a1dc9db1c05208032a",
+   "896b2bbda7b0b4cb5889764dbfbbfbafd1353135c6061c37f9081bcef31e361e",
+   "a053e018d3f9d10f28164064a11cfd9851df0abb1d890522070a17bb6f0309c7",
+   "2580acd842bb349a53f9eee28b5a1a9ca2bc75aaf7abdbde44a005fc2c2f1f77",
+   "ecfaff32fdaa4d5f1f589e0eaaaf5ca79a67c712fe1aab20376050d55093dc6e",
+   "e47db6e807ca1ab83d481f909de0cf9b536996e8b4524955217cf10d6575d5c9",
+   "4904e72d9aa2f29e9d12a156c8d11af3f061fde869694f1d52fdb7d8159ce936",
+   "9c061de86ed5efa5bc9b8717a915e48fa17c55b09bec4607b0ef9213ed829ad7",
+   "eddd426bf6fe08e3352c6d2e60a3ac15213af092041e69cbf58897e97f62d37f",
+   "943b37b524b3454fdbc3db0ce072de4e20afb083a4fab5778d039cfd91e6b8f0",
+   "61e97fe5b54f65b714445654a964c012fb806e431b9dcc3578efd1660676bde8",
+   "ab73ad080a65ce66e8b731f30c4e784699fd0f7142b04ed5a881501b8201bd4f",
+   "2f093ffb9d2777c41b149b5a7fa3757d90fd43e1c6fb239a31b27933e170fa0e",
+   "4936bc54b96b96969225cddd0a994bc73ebc60dae66744cf1712a8ac18c0e7d1",
+   "7a11f3ad5b386e69f187f8513f33841f53d175a3f51b845e53d15361fa2722c4",
+   "1a28e3d76d133cebe7636dd1ab41de833cb8e2873d12c189f5a26cf3faaccbaf",
+   "dd803fc26a57c61929d1f36cd6b8bab77f82b3030561cbdadef061293fa7149f",
+   "a70b8441bc65bf6728ad557f4ff2409918768a159c8f80f458ba2499ddcfe73f",
+   "cf5f9e3f90ccaf027985407ed7a0608076e865a01bb3390ef620c360b36539b1",
+   "e8522aca5b9631d219639850d21ba5be8e4ddb5b75492b58012012b1e65881d1",
+   "462d9d705dff0338fb214050ea3a0de189d68772c2d37d06793d1279365d9039",
+   "f0d57c91175d6eb3b2c8ac4364eaf654fb98a4f3c0837a7056acf20b6ab1ad66",
+   "0e5578a45cd53896e2b5e54f0b569139788139994624d6e177cf8b496a3e1d1f",
+   "c1e96d5c4e7ba08c1d574da44bbbfcadbb10f1a14de0014103db0e363d4e94e4",
+   "dc6475f7d5da803905b02898dd6355f6bdb8c3dc229ae7ecd4adac6bf0fa5558",
+   "dc4913ce3e8dad7a00aa94f1b1d4d8f3099540c032e814dcb84cf9cff2173161",
+   "fba369051e5e5bc907ce2e6592f14586dde431b91ec969863decc1bcc54eb85d",
+   "b73350bdeb2ded187d3c6671fd8d7d39ef7320ec747aa26f900ea2bc35e911cb",
+   "21d12d9967dbfa57e67b4d2f808a9635397651fcc4513fc6eb0cac676533dc5d",
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b0978333e212ad513f8a9ccbb33db80d07ad28be9aff1804698837aed5a3f96f",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 455908,
+  "layout_sha256": "6c44251fb25a6df909d8169c9153d680c64f2853a4015a722c92ca8087b0e295",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qNeuro Workbench"
+ },
+ "open_images": {
+  "callbacks": {
+   "sha256": "f403d61b2f7cef106e96b2d46957013d0015d647a8a289de0a396f36e5d13547"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "82c1789afedac7ba94a1663f96c3ad09ec5c932f02bd8a49354e33480caa8f5a",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "c9fc0f320eff97e505d0d3261d73c0a2bb3838078fcfc035b47c821d30713980",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b0978333e212ad513f8a9ccbb33db80d07ad28be9aff1804698837aed5a3f96f",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 446884,
+  "layout_sha256": "2cce7837dd82567e50ff5a3e8bd41ccddfae635b65408108d3d7787e1281b30c",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qNeuro Workbench"
+ },
+ "print_meshes": {
+  "callbacks": {
+   "sha256": "f403d61b2f7cef106e96b2d46957013d0015d647a8a289de0a396f36e5d13547"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "82c1789afedac7ba94a1663f96c3ad09ec5c932f02bd8a49354e33480caa8f5a",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "c9fc0f320eff97e505d0d3261d73c0a2bb3838078fcfc035b47c821d30713980",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b0978333e212ad513f8a9ccbb33db80d07ad28be9aff1804698837aed5a3f96f",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 446841,
+  "layout_sha256": "32ff65447bb59ef4ea2d38f82cdc6e03a1b760fda69755bca93495e06e9bc5a6",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qNeuro Workbench"
+ },
+ "standalone_viewer": {
+  "callbacks": {
+   "sha256": "0627440bcf1ca59e9df27f143bda905fb131cc6ec4388078152904eb7a60dc4a"
+  },
+  "clientside_sha256": [
+   "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
+   "82c1789afedac7ba94a1663f96c3ad09ec5c932f02bd8a49354e33480caa8f5a",
+   "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
+   "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
+  ],
+  "index_string_sha256": "c9fc0f320eff97e505d0d3261d73c0a2bb3838078fcfc035b47c821d30713980",
+  "inline_scripts_sha256": [
+   "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b0978333e212ad513f8a9ccbb33db80d07ad28be9aff1804698837aed5a3f96f",
+   "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
+   "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
+   "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
+  ],
+  "layout_bytes": 428655,
+  "layout_sha256": "eb4954938e0c3801adf03cefd7170c3563debe6b89ca2e42a875f38f7d581913",
+  "routes": [
+   "/ ['GET'] /",
+   "/<path:path> ['GET'] /<path:path>",
+   "/_dash-component-suites/<string:package_name>/<path:fingerprinted_path> ['GET'] /_dash-component-suites/<string:package_name>/<path:fingerprinted_path>",
+   "/_dash-dependencies ['GET'] /_dash-dependencies",
+   "/_dash-layout ['GET'] /_dash-layout",
+   "/_dash-update-component ['POST'] /_dash-update-component",
+   "/_favicon.ico ['GET'] /_favicon.ico",
+   "/_reload-hash ['GET'] /_reload-hash",
+   "/assets/<path:filename> ['GET'] _dash_assets.static",
+   "/static/<path:filename> ['GET'] static",
+   "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/save-roi ['POST'] save_drawing",
+   "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
+  ],
+  "title": "qNeuro Viewer"
+ }
+}

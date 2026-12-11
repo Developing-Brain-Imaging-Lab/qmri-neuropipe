@@ -6,7 +6,6 @@ import json
 import logging
 import shutil
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -14,11 +13,11 @@ import numpy as np
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile, ImageFile
 from ...interfaces import freesurfer
-from ...io.bids import build_bids_name
 from ...interfaces.tortoise import (
     normalize_output_data_combination,
     tortoise_v4_motion_eddy,
 )
+from ...io.bids import build_bids_name
 from ...io.dmri.bids import (
     infer_phase_encoding_direction,
     transform_phase_encoding_direction,
@@ -49,7 +48,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
         **options,
     ):
@@ -86,7 +85,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         )
         return result
 
-    def _requested_output_orientation(self) -> Optional[str]:
+    def _requested_output_orientation(self) -> str | None:
         """Return the delegated axis orientation, including the legacy flag."""
         requested = self.options.get("reorient_to_orientation")
         if requested is None and self.options.get("reorient_to_canonical", False):
@@ -94,13 +93,13 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         return normalize_target_orientation(requested) if requested is not None else None
 
     @staticmethod
-    def _first_path(context: Optional[dict], key: str) -> Optional[Path]:
+    def _first_path(context: dict | None, key: str) -> Path | None:
         values = (context or {}).get(key) or []
         if not values:
             return None
         return Path(getattr(values[0], "img", values[0]))
 
-    def _select_anatomical_reference(self, context: Optional[dict]) -> Optional[Path]:
+    def _select_anatomical_reference(self, context: dict | None) -> Path | None:
         coreg = self._coregistration_config()
         configured = coreg.get("reference_file") or self.options.get("reorientation_file")
         if configured:
@@ -131,10 +130,10 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _synthesize_t2w(
         self,
-        context: Optional[dict],
+        context: dict | None,
         output_dir: Path,
         force: bool,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         configured = self.options.get("t2w_fallback", {})
         if configured is False or (
             isinstance(configured, dict) and not configured.get("enabled", True)
@@ -188,10 +187,10 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _select_t2w_reference(
         self,
-        context: Optional[dict],
+        context: dict | None,
         output_dir: Path,
         force: bool,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """Select an acquired or SuperSynth T2w for TORTOISE EPI correction."""
         configured = self.options.get("t2w_fallback", {})
         fallback_cfg = dict(configured) if isinstance(configured, dict) else {}
@@ -220,10 +219,10 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _select_structural(
         self,
-        context: Optional[dict],
+        context: dict | None,
         output_dir: Path,
         force: bool,
-    ) -> Optional[list[Path]]:
+    ) -> list[Path] | None:
         if self.options.get("use_synb0", False):
             if not context:
                 raise ValidationError(
@@ -296,11 +295,11 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _select_reorientation(
         self,
-        context: Optional[dict],
+        context: dict | None,
         structurals,
-        output_dir: Optional[Path] = None,
+        output_dir: Path | None = None,
         force: bool = False,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         if not self._coregistration_config().get("enabled", False):
             return None
         preference = str(
@@ -366,7 +365,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         self,
         sidecar: Path,
         output: Path,
-        context: Optional[dict],
+        context: dict | None,
     ) -> bool:
         """Invalidate outputs created when Synb0 was incorrectly used as down_data."""
         expected = bool(self.options.get("use_synb0", False))
@@ -402,7 +401,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     @staticmethod
     def _cached_output_combination_matches(
-        sidecar: Path, expected: Optional[str]
+        sidecar: Path, expected: str | None
     ) -> bool:
         """Invalidate paired-data outputs when the requested final policy changed."""
         try:
@@ -445,14 +444,14 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _mask_selected_structurals(
         self,
-        context: Optional[dict],
-        structurals: Optional[list[Path]],
-        reorientation: Optional[Path],
+        context: dict | None,
+        structurals: list[Path] | None,
+        reorientation: Path | None,
         output_dir: Path,
         *,
         force: bool,
         nthreads: int,
-    ) -> tuple[Optional[list[Path]], Optional[Path]]:
+    ) -> tuple[list[Path] | None, Path | None]:
         """Create private skull-stripped copies for TORTOISE structural roles."""
         masking_cfg = self._structural_masking_config()
         if not masking_cfg.get("enabled", False):
@@ -545,14 +544,14 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
     def _resolve_output_grid(
         self,
         input_dwi: DWIFile,
-        reorientation: Optional[Path],
-    ) -> tuple[Optional[list[float]], Optional[list[int]], str]:
+        reorientation: Path | None,
+    ) -> tuple[list[float] | None, list[int] | None, str]:
         output_res = self.options.get("output_res")
         output_voxels = self.options.get("output_voxels")
         output_orientation = self.options.get("output_orientation")
         coreg = self._coregistration_config()
         resolution_mode = str(coreg.get("output_resolution", "")).strip().lower()
-        grid_reference: Optional[Path] = None
+        grid_reference: Path | None = None
         if resolution_mode in {"native", "dwi"}:
             grid_reference = Path(input_dwi.img)
         elif resolution_mode == "anatomical":
@@ -590,7 +589,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
 
     def _uses_implicit_native_output_grid(
         self,
-        reorientation: Optional[Path],
+        reorientation: Path | None,
     ) -> bool:
         """Return whether TORTOISE should retain the current DWI field of view."""
         resolution_mode = str(
@@ -795,7 +794,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
             shutil.rmtree(temp_folder)
         return temp_folder
 
-    def _find_synb0_output(self, context: dict) -> Optional[DWIFile]:
+    def _find_synb0_output(self, context: dict) -> DWIFile | None:
         for group_item in context.get("topup_groups", []):
             inputs = group_item.get("inputs", []) if isinstance(group_item, dict) else group_item
             for candidate in inputs:
@@ -804,7 +803,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
                     return candidate
         return None
 
-    def _select_up_down(self, context: Optional[dict], fallback: DWIFile) -> tuple[DWIFile, Optional[DWIFile]]:
+    def _select_up_down(self, context: dict | None, fallback: DWIFile) -> tuple[DWIFile, DWIFile | None]:
         if not context:
             return fallback, None
         files = list(context.get("dwi_files") or [fallback])
@@ -853,8 +852,8 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         return up, down
 
     def _resolve_output_data_combination(
-        self, down_dwi: Optional[DWIFile]
-    ) -> Optional[str]:
+        self, down_dwi: DWIFile | None
+    ) -> str | None:
         """Choose a safe, explicit final-data policy for the selected PE pair."""
         configured = self.options.get("output_data_combination")
         try:

@@ -6,7 +6,6 @@ import json
 import logging
 import shutil
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -15,7 +14,6 @@ from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile
 from ...interfaces import fsl
 from ...io.dmri.bids import infer_phase_encoding_direction
-
 
 _OPPOSITE_PE = {"i": "i-", "i-": "i", "j": "j-", "j-": "j", "k": "k-", "k-": "k"}
 _FUGUE_DIRECTION = {"i": "x", "i-": "x-", "j": "y", "j-": "y-", "k": "z", "k-": "z-"}
@@ -27,9 +25,9 @@ class SyntheticReversePEStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
-        options: Optional[dict] = None,
+        options: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.options = dict(options or {})

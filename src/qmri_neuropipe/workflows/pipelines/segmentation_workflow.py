@@ -1,9 +1,13 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
+from qmri_neuropipe.lib.common.analysis import (
+    AtlasRegistrationStep,
+    StatsExtractionStep,
+)
 from qmri_neuropipe.lib.common.segmentation import SegmentationStep
-from qmri_neuropipe.lib.common.analysis import AtlasRegistrationStep, StatsExtractionStep
 
 
 class SegmentationWorkflow(BaseWorkflow):
@@ -48,7 +52,7 @@ class SegmentationWorkflow(BaseWorkflow):
         output_dir: Path,
         context: dict,
         reporter=None,
-        final_output_dir: Optional[Path] = None,
+        final_output_dir: Path | None = None,
     ) -> PipelineContext:
         context = PipelineContext.ensure(context)
         if not self.steps:

@@ -4,9 +4,11 @@ Bias field correction module.
 Supports ANTs N4BiasFieldCorrection and MRtrix3 dwibiascorrect.
 """
 
-from pathlib import Path
-from typing import Optional, Literal, Any
+from __future__ import annotations
+
 import logging
+from pathlib import Path
+from typing import Any, Literal
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile, ImageFile
@@ -17,16 +19,16 @@ from ...io.bids import build_bids_name
 class BiasCorrectionStep(BaseProcessingStep):
     """
     Bias field correction step.
-    
+
     Methods:
     - 'ants': Uses ANTs N4BiasFieldCorrection (via simple wrapper or dipy-like logic if needed).
     - 'mrtrix': Uses MRtrix3 dwibiascorrect.
     """
-    
+
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['ants', 'mrtrix', 'dipy'] = 'ants'
     ):
@@ -42,7 +44,7 @@ class BiasCorrectionStep(BaseProcessingStep):
 
     # _extract_image logic replaced by self.unpack_input in base class
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, **kwargs) -> Any:
         context, input_img = self.unpack_input(first_arg)
         if input_img is None:
              raise ProcessingError("No input image provided")
@@ -73,7 +75,7 @@ class BiasCorrectionStep(BaseProcessingStep):
              # Check timestamps
              in_mtime = input_img.img.stat().st_mtime
              out_mtime = output_img.stat().st_mtime
-             
+
              if in_mtime > out_mtime:
                   self.logger.info(f"Bias input ({input_img.img.name}) is newer than output. Re-running.")
                   self.logger.debug(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, Diff={in_mtime-out_mtime:.2f}s")
@@ -104,7 +106,7 @@ class BiasCorrectionStep(BaseProcessingStep):
             self.logger.info(f"Bias correction output missing ({output_img.name}). Running.")
 
         self.logger.info(f"Running {self.method} bias correction...")
-        
+
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
 
         try:
@@ -133,8 +135,8 @@ class BiasCorrectionStep(BaseProcessingStep):
                         **kwargs
                     )
                 else:
-                    # Fallback or error if not DWI? 
-                    # dwibiascorrect is specific to DWI. 
+                    # Fallback or error if not DWI?
+                    # dwibiascorrect is specific to DWI.
                     # If this is structural, maybe just use N4 via ants?
                     # For now, let's assume this is mostly for DWI pipeline based on usage.
                     raise ProcessingError("MRtrix dwibiascorrect requires DWI input with bvec/bval.")

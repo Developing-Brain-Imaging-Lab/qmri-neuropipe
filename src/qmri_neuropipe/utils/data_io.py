@@ -5,34 +5,36 @@ This module provides functions for file copying, validation,
 recovery of intermediate results, and output management.
 """
 
-from pathlib import Path
-from typing import List, Dict, Optional
+from __future__ import annotations
+
 import json
 import shutil
+from pathlib import Path
+
 import nibabel as nib
 import numpy as np
 
 from qmri_neuropipe.core.types import DWIFile
+from qmri_neuropipe.core.utils import get_nifti_stem, publish_file, staged_output
 from qmri_neuropipe.io.bids import build_bids_name, parse_bids_filename
 from qmri_neuropipe.io.dmri.bids import ensure_dwi_timing_sidecars
-from qmri_neuropipe.core.utils import get_nifti_stem
 
 
 class DataIOManager:
     """
     Manager for data input/output operations in the pipeline.
-    
+
     Handles:
     - Copying raw data to work directories
     - Saving final outputs
     - Recovering intermediate results
     - Validating file existence
     """
-    
+
     def __init__(self, config, logger):
         """
         Initialize the data I/O manager.
-        
+
         Parameters
         ----------
         config : PipelineConfig
@@ -43,7 +45,7 @@ class DataIOManager:
         self.config = config
         self.logger = logger
 
-    def _configured_derivative_drop_entities(self) -> List[str]:
+    def _configured_derivative_drop_entities(self) -> list[str]:
         """Entities to omit from final derivative names when doing so is collision-safe."""
         dmri_cfg = self.config.get("dmri", {}) if hasattr(self.config, "get") else {}
         derivatives_cfg = dmri_cfg.get("derivatives", {}) or {}
@@ -61,12 +63,12 @@ class DataIOManager:
 
     def derivative_entities_for_dwis(
         self,
-        dwis: List[DWIFile],
-        context: Dict,
+        dwis: list[DWIFile],
+        context: dict,
         *,
         desc: str = "preproc",
         suffix: str = "dwi",
-    ) -> List[Dict[str, str]]:
+    ) -> list[dict[str, str]]:
         """
         Build final derivative entities and drop configured entities only if
         filenames remain unique across the DWI set.
@@ -106,14 +108,14 @@ class DataIOManager:
 
         return prepared
 
-    def normalize_context_derivative_entities(self, context: Dict) -> None:
+    def normalize_context_derivative_entities(self, context: dict) -> None:
         """Mutate preprocessed DWI entities so downstream derivatives share clean names."""
         dwis = context.get("preprocessed_dwis", []) or []
         if not dwis:
             return
         cleaned = self.derivative_entities_for_dwis(dwis, context, desc="preproc", suffix="dwi")
         changed = False
-        for dwi, ents in zip(dwis, cleaned):
+        for dwi, ents in zip(dwis, cleaned, strict=True):
             old = dict(getattr(dwi, "entities", {}) or {})
             new_ents = dict(old)
             for key in self._configured_derivative_drop_entities():
@@ -129,17 +131,17 @@ class DataIOManager:
                 if dwi is current:
                     context["current_image"] = dwi
                     break
-    
+
     def copy_raw_data_to_workdir(
         self,
-        dwi_files: List[DWIFile],
+        dwi_files: list[DWIFile],
         work_dir: Path,
         subject: str,
-        session: Optional[str] = None
-    ) -> List[DWIFile]:
+        session: str | None = None
+    ) -> list[DWIFile]:
         """
         Copy raw DWI data to working directory.
-        
+
         Parameters
         ----------
         dwi_files : list of DWIFile
@@ -150,7 +152,7 @@ class DataIOManager:
             Subject ID
         session : str, optional
             Session ID
-            
+
         Returns
         -------
         list of DWIFile
@@ -158,31 +160,31 @@ class DataIOManager:
         """
         raw_work_dir = work_dir / "rawdata"
         raw_work_dir.mkdir(parents=True, exist_ok=True)
-        
+
         self.logger.info(f"Copying {len(dwi_files)} DWI files to {raw_work_dir}")
-        
+
         copied_dwi_files = []
-        
+
         for d in dwi_files:
             ensure_dwi_timing_sidecars(d, logger=self.logger)
             # Copy main image
             dest_img = raw_work_dir / d.img.name
             if not dest_img.exists():
                 shutil.copy(d.img, dest_img)
-            
+
             # Copy sidecars
             dest_bval = self._copy_sidecar(d.bval, raw_work_dir)
             dest_bvec = self._copy_sidecar(d.bvec, raw_work_dir)
             dest_json = self._copy_sidecar(d.json, raw_work_dir)
             dest_Delta = self._copy_sidecar(d.Delta, raw_work_dir)
             dest_delta = self._copy_sidecar(d.delta, raw_work_dir)
-            
+
             # Ensure entities match the processing subject/session
             current_entities = d.entities.copy()
             current_entities['sub'] = subject
             if session:
                 current_entities['ses'] = session
-            
+
             # Create new DWIFile pointing to work dir
             new_dwi = DWIFile(
                 img=dest_img,
@@ -194,27 +196,27 @@ class DataIOManager:
                 entities=current_entities
             )
             copied_dwi_files.append(new_dwi)
-        
+
         self.logger.info("Raw data copying complete")
         return copied_dwi_files
-    
-    def _copy_sidecar(self, src: Optional[Path], dest_dir: Path) -> Optional[Path]:
+
+    def _copy_sidecar(self, src: Path | None, dest_dir: Path) -> Path | None:
         """Copy a sidecar file if it exists."""
         if not src or not src.exists():
             return None
-        
+
         dest = dest_dir / src.name
         if not dest.exists():
             shutil.copy(src, dest)
-        
+
         return dest
 
     def _find_sidecar_for_image(
         self,
         img: Path,
         extension: str,
-        search_dirs: Optional[List[Path]] = None
-    ) -> Optional[Path]:
+        search_dirs: list[Path] | None = None
+    ) -> Path | None:
         """Find a sidecar file based on an image path and extension."""
         if not img or not img.exists():
             return None
@@ -226,6 +228,7 @@ class DataIOManager:
 
         try:
             img_ents = parse_bids_filename(img)
+            identity = ("sub", "ses", "task", "acq", "rec", "dir", "run")
             dirs = search_dirs or [img.parent]
             for directory in dirs:
                 if not directory or not directory.exists():
@@ -233,6 +236,8 @@ class DataIOManager:
                 for path in directory.glob(f"*{extension}"):
                     sidecar_ents = parse_bids_filename(path)
                     if sidecar_ents.get("suffix") != "dwi":
+                        continue
+                    if any(sidecar_ents.get(key) != img_ents.get(key) for key in identity):
                         continue
 
                     matches = True
@@ -255,8 +260,8 @@ class DataIOManager:
     def _find_mask_for_image(
         self,
         img: Path,
-        search_dirs: Optional[List[Path]] = None
-    ) -> Optional[Path]:
+        search_dirs: list[Path] | None = None
+    ) -> Path | None:
         """Find a mask file that corresponds to an image path."""
         if not img or not img.exists():
             return None
@@ -298,16 +303,16 @@ class DataIOManager:
             return None
 
         return None
-    
+
     def save_final_outputs(
         self,
-        context: Dict,
+        context: dict,
         output_dir: Path,
         skip_existing: bool = True
     ):
         """
         Save final preprocessed DWI files to output directory.
-        
+
         Parameters
         ----------
         context : dict
@@ -319,13 +324,13 @@ class DataIOManager:
         """
         dwis = context.get("preprocessed_dwis", [])
         masks = context.get("preprocessed_masks", [])
-        
+
         if not dwis:
             self.logger.warning("No preprocessed DWIs to save")
             return
-        
+
         self.logger.info(f"Saving {len(dwis)} preprocessed DWI files to {output_dir}")
-        
+
         base_out = self.config.output_dir
         apply_mask_to_final = bool(
             self.config.get("dmri", {})
@@ -339,38 +344,38 @@ class DataIOManager:
         if len(mask_list) < len(dwis):
             mask_list.extend([None] * (len(dwis) - len(mask_list)))
 
-        for dwi, mask, ents in zip(dwis, mask_list, derivative_entities):
+        for dwi, mask, ents in zip(dwis, mask_list, derivative_entities, strict=True):
             if not dwi.img.exists():
                 self.logger.warning(f"Final DWI missing: {dwi.img}")
                 continue
-            
+
             # Determine output path
             ents = ents.copy()
             sub = ents.get("sub") or context.get("subject", "unknown")
             ses = ents.get("ses")
-            
+
             ents['sub'] = sub
             if ses:
                 ents['ses'] = ses
-            
+
             # Force valid suffix
             ents['suffix'] = 'dwi'
             ents['desc'] = 'preproc'
-            
+
             # Construct directory
             target_dir = base_out / f"sub-{sub}"
             if ses:
                 target_dir /= f"ses-{ses}"
             target_dir /= "dwi"
             target_dir.mkdir(parents=True, exist_ok=True)
-            
+
             # Construct filenames
             fname = build_bids_name(ents)
             if not fname.endswith(".nii.gz"):
                 fname += ".nii.gz"
-            
+
             target_img = target_dir / fname
-            
+
             copy_image = True
             if skip_existing and target_img.exists():
                 source_mtime = dwi.img.stat().st_mtime
@@ -383,7 +388,7 @@ class DataIOManager:
                 else:
                     self.logger.debug(f"Skipping existing image file but refreshing sidecars: {target_img}")
                     copy_image = False
-            
+
             # Copy files
             if copy_image:
                 self.logger.info(f"Saving: {target_img}")
@@ -450,9 +455,9 @@ class DataIOManager:
                     self.logger.warning(
                         f"Failed to apply final brain mask for {dwi.img.name}: {exc}. Saving unmasked DWI."
                     )
-                    shutil.copy(dwi.img, target_img)
+                    publish_file(dwi.img, target_img)
             else:
-                shutil.copy(dwi.img, target_img)
+                publish_file(dwi.img, target_img)
 
             # Copy sidecars (fall back to BIDS-matched files in search dirs)
             bval_src = getattr(dwi, "bval", None) or self._find_sidecar_for_image(dwi.img, ".bval", search_dirs)
@@ -481,21 +486,21 @@ class DataIOManager:
             if mask_src:
                 mask_ents = ents.copy()
                 mask_ents['suffix'] = 'mask'
-                
+
                 mask_name = build_bids_name(mask_ents)
                 if not mask_name.endswith(".nii.gz"):
                     mask_name += ".nii.gz"
-                
+
                 target_mask = target_dir / mask_name
-                
+
                 mask_is_newer = (
                     target_mask.exists()
                     and mask_src.stat().st_mtime > target_mask.stat().st_mtime
                 )
                 if not (skip_existing and target_mask.exists() and not mask_is_newer):
                     self.logger.info(f"Saving mask: {target_mask}")
-                    shutil.copy(mask_src, target_mask)
-        
+                    publish_file(mask_src, target_mask)
+
         # Save GNL maps if present
         self._save_gnl_maps(context, base_out, skip_existing)
 
@@ -528,14 +533,15 @@ class DataIOManager:
 
         header = dwi_img.header.copy()
         masked_img = nib.Nifti1Image(masked_data.astype(data.dtype, copy=False), dwi_img.affine, header)
-        nib.save(masked_img, str(target_img))
+        with staged_output(target_img) as staged:
+            nib.save(masked_img, str(staged))
 
     def _mark_json_mask_applied(self, json_path: Path, mask_path: Path) -> None:
         """Record final-output mask application in the saved JSON sidecar."""
-        payload: Dict[str, object] = {}
+        payload: dict[str, object] = {}
         if json_path.exists():
             try:
-                with open(json_path, "r") as f:
+                with open(json_path) as f:
                     payload = json.load(f)
             except Exception:
                 payload = {}
@@ -543,40 +549,40 @@ class DataIOManager:
         payload["BrainMaskAppliedToFinalPreprocessedDWI"] = True
         payload["BrainMaskAppliedToFinalPreprocessedDWIPath"] = str(mask_path)
 
-        with open(json_path, "w") as f:
-            json.dump(payload, f, indent=4)
-    
+        with staged_output(json_path) as staged:
+            staged.write_text(json.dumps(payload, indent=4), encoding="utf-8")
+
     def _copy_sidecar_with_new_name(
         self,
-        src: Optional[Path],
+        src: Path | None,
         target_img: Path,
         extension: str
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """Copy sidecar with new name matching target image."""
         if not src or not src.exists():
             return None
-        
+
         # Determine target path
         target_path = target_img.with_suffix("").with_suffix("")
         target_path = Path(str(target_path) + extension)
-        
-        shutil.copy(src, target_path)
+
+        publish_file(src, target_path)
         return target_path
 
     def _update_json_history(
         self,
         json_path: Path,
         steps: list,
-        step_details: Optional[List[Dict]] = None
+        step_details: list[dict] | None = None
     ) -> None:
         """Update JSON sidecar with processing history."""
         if not json_path:
             return
 
-        data: Dict[str, object] = {}
+        data: dict[str, object] = {}
         if json_path.exists():
             try:
-                with open(json_path, "r") as f:
+                with open(json_path) as f:
                     data = json.load(f)
             except Exception:
                 data = {}
@@ -592,12 +598,12 @@ class DataIOManager:
         if step_details:
             data["ProcessingStepsDetail"] = step_details
 
-        with open(json_path, "w") as f:
-            json.dump(data, f, indent=4, default=str)
-    
+        with staged_output(json_path) as staged:
+            staged.write_text(json.dumps(data, indent=4, default=str), encoding="utf-8")
+
     def _save_gnl_maps(
         self,
-        context: Dict,
+        context: dict,
         base_out: Path,
         skip_existing: bool
     ):
@@ -613,7 +619,7 @@ class DataIOManager:
             id(dwi): ents
             for dwi, ents in zip(
                 preprocessed_dwis,
-                self.derivative_entities_for_dwis(preprocessed_dwis, context, desc="gnl_tensor", suffix="dwi"),
+                self.derivative_entities_for_dwis(preprocessed_dwis, context, desc="gnl_tensor", suffix="dwi"), strict=True,
             )
         }
 
@@ -692,8 +698,8 @@ class DataIOManager:
 
             action = "Updating" if target_gnl.exists() else "Saving"
             self.logger.info(f"{action} GNL Tensor Map: {target_gnl}")
-            shutil.copy(gnl_map, target_gnl)
-    
+            publish_file(gnl_map, target_gnl)
+
     def recover_intermediates(
         self,
         work_dir: Path,
@@ -701,9 +707,9 @@ class DataIOManager:
     ):
         """
         Recover intermediate data from final output directory to working directory.
-        
+
         This allows the pipeline to skip steps that were previously computed.
-        
+
         Parameters
         ----------
         work_dir : Path
@@ -712,13 +718,13 @@ class DataIOManager:
             Final output directory with intermediate subdirectory
         """
         self.logger.info("Attempting to recover intermediate data...")
-        
+
         intermediate_store = output_dir / "intermediate"
-        
+
         if not intermediate_store.exists():
             self.logger.debug(f"No intermediate storage found at {intermediate_store}")
             return
-        
+
         # Recover topup results
         if (intermediate_store / "topup").exists():
             target_work = work_dir / "topup"
@@ -731,7 +737,7 @@ class DataIOManager:
                     target_work,
                     dirs_exist_ok=True
                 )
-        
+
         # Recover Synb0 results
         if (intermediate_store / "synb0").exists():
             target_work = work_dir / "synb0"
@@ -744,24 +750,24 @@ class DataIOManager:
                     target_work,
                     dirs_exist_ok=True
                 )
-        
+
         self.logger.info("Intermediate recovery complete")
-    
+
     def validate_outputs(
         self,
         expected_preproc_path: Path,
-        config: Dict
+        config: dict
     ) -> tuple:
         """
         Validate that all expected preprocessing outputs exist and are valid.
-        
+
         Parameters
         ----------
         expected_preproc_path : Path
             Expected path to main preprocessed DWI
         config : dict
             Configuration dict
-            
+
         Returns
         -------
         tuple
@@ -770,42 +776,42 @@ class DataIOManager:
         # Check main files
         if not expected_preproc_path.exists():
             return False, "Main DWI file missing"
-        
+
         expected_bval_path = expected_preproc_path.with_suffix("").with_suffix(".bval")
         if not expected_bval_path.exists():
             return False, "Bval file missing"
-        
+
         expected_bvec_path = expected_preproc_path.with_suffix("").with_suffix(".bvec")
         if not expected_bvec_path.exists():
             return False, "Bvec file missing"
-        
+
         # Size validation (catch corrupted/truncated files)
         try:
             if expected_preproc_path.stat().st_size < 1_000_000:  # < 1MB
                 return False, "DWI file too small (possibly corrupted)"
-            
+
             if expected_bval_path.stat().st_size < 10:
                 return False, "Bval file too small"
-            
+
             if expected_bvec_path.stat().st_size < 10:
                 return False, "Bvec file too small"
         except Exception as e:
             return False, f"Error checking file sizes: {e}"
-        
+
         # Optional: Mask validation
         mask_cfg = config.get('dmri', {}).get('preprocessing', {}).get('brain_masking', {})
         if mask_cfg.get('enabled', False):
             expected_mask_path = Path(
                 str(expected_preproc_path).replace('_dwi.nii.gz', '_mask.nii.gz')
             )
-            
+
             if not expected_mask_path.exists():
                 return False, "Brain mask missing (required by config)"
-            
+
             try:
                 if expected_mask_path.stat().st_size < 100_000:  # < 100KB
                     return False, "Mask file too small"
             except Exception:
                 return False, "Error validating mask"
-        
+
         return True, "All outputs valid"

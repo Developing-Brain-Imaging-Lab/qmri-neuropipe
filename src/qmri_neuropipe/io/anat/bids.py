@@ -1,11 +1,12 @@
 from __future__ import annotations
-from pathlib import Path
-from typing import Optional
+
 import json
 import logging
+from pathlib import Path
 
 from qmri_neuropipe.core.types import ImageFile
-from ..bids import bids_find, _sidecar  # already in your skeleton
+
+from ..bids import _sidecar, bids_find, bids_sort_key
 
 
 def _normalized_selector_value(value):
@@ -24,7 +25,7 @@ def _selector_values_match(found, expected) -> bool:
     return _normalized_selector_value(found) == _normalized_selector_value(expected)
 
 
-def _load_sidecar_payload(path: Optional[Path]) -> dict:
+def _load_sidecar_payload(path: Path | None) -> dict:
     if not path or not Path(path).exists():
         return {}
     with Path(path).open() as f:
@@ -58,9 +59,9 @@ def _anat_match(image: ImageFile, selector: dict) -> bool:
 
 def select_anatomical_candidates(
     candidates: list[ImageFile],
-    selector: Optional[dict],
+    selector: dict | None,
     modality: str,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[ImageFile]:
     if not selector:
         return candidates
@@ -96,7 +97,7 @@ def bids_find_t1w(root) -> list[ImageFile]:
     unit1_ents = bids_find(root, suffix="UNIT1", extension=".nii.gz")
     results: list[ImageFile] = []
 
-    for ent in sorted(t1w_ents + unit1_ents, key=lambda item: str(item["path"])):
+    for ent in sorted(t1w_ents + unit1_ents, key=bids_sort_key):
         ent = dict(ent)
         img = ent["path"]
         json_path = _sidecar(img, ".json")
@@ -109,7 +110,7 @@ def bids_find_t1w(root) -> list[ImageFile]:
         results.append(t1w)
 
     return results
-    
+
 def bids_find_t2w(root) -> list[ImageFile]:
     """
     Find Anatomical T1w NIfTI images and their associated JSON files.
@@ -151,5 +152,5 @@ def bids_find_other_anat(root) -> list[ImageFile]:
                 json=json_path if json_path.exists() else None,
             )
         )
-    return sorted(results, key=lambda image: str(image.img))
-    
+    return sorted(results, key=lambda image: bids_sort_key({**image.entities, "path": image.img}))
+

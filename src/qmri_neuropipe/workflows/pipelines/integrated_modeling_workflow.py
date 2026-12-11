@@ -5,29 +5,42 @@ This module contains the ModelingWorkflow class with integrated
 batch validation and ExecutionEngine support.
 """
 
+from __future__ import annotations
+
 import os
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
-from qmri_neuropipe.io.bids import build_bids_name, get_entities_from_path
+from qmri_neuropipe.core.step_control import (
+    any_step_matches,
+    get_rerun_from_step,
+    step_force_active,
+)
+from qmri_neuropipe.core.tracking import flush_tracker, update_step_status
+from qmri_neuropipe.core.utils import publish_file
+from qmri_neuropipe.io.bids import (
+    build_bids_name,
+    ensure_model_map_description,
+    get_entities_from_path,
+)
 from qmri_neuropipe.lib.dmri.fitting import (
-    DTIFittingStep,
+    CSDFittingStep,
     DKIFittingStep,
+    DmipyModelFittingStep,
+    DTIFittingStep,
+    FWDTIFittingStep,
+    MAPMRIFittingStep,
+    MicrogliaFittingStep,
+    NEXIFittingStep,
     NODDIFittingStep,
     SANDIFittingStep,
-    NEXIFittingStep,
-    MAPMRIFittingStep,
-    CSDFittingStep,
-    FWDTIFittingStep,
-    MicrogliaFittingStep,
-    DmipyModelFittingStep,
-    collect_model_derivatives,
-    _normalize_mapmri_metrics,
     _mapmri_metric_suffix,
+    _normalize_mapmri_metrics,
+    collect_model_derivatives,
+    model_derivative_matches_dwis,
 )
+from qmri_neuropipe.lib.dmri.grad_nonlin import create_gnl_map
 from qmri_neuropipe.lib.dmri.tractography import (
     MRtrixAnatomicalConstraintsStep,
     MRtrixTractographyStep,
@@ -35,9 +48,6 @@ from qmri_neuropipe.lib.dmri.tractography import (
     TractSegStep,
     TractSpecificAnalysisStep,
 )
-from qmri_neuropipe.lib.dmri.grad_nonlin import create_gnl_map
-from qmri_neuropipe.core.step_control import get_rerun_from_step, any_step_matches, step_force_active
-from qmri_neuropipe.core.tracking import flush_tracker, update_step_status
 from qmri_neuropipe.utils.reporting import report_modeling_step
 
 
@@ -83,7 +93,9 @@ def _sync_tree_without_metadata(
                 ignored_names=ignored_names,
             )
         else:
-            shutil.copyfile(source_entry, destination_entry)
+            publish_file(source_entry, destination_entry)
+            if destination_entry.name.endswith((".nii", ".nii.gz")):
+                ensure_model_map_description(destination_entry)
 
     return destination
 
@@ -145,23 +157,23 @@ class ModelingWorkflow(BaseWorkflow):
     def _initialize_steps(self):
         self.modality = "Diffusion"
         self.steps = []
-        
+
     def build_pipeline(self, context: dict):
         """Build the modeling pipeline based on configuration."""
         self.steps = []
-        
+
         modeling_cfg = self.config.get('dmri', {}).get('modeling') or {}
         self.logger.info(f"Building modeling pipeline...")
-        
+
         # Auto-enable dependencies
         self._check_dependencies(modeling_cfg)
-        
+
         # Add model fitting steps
         self._add_model_steps(modeling_cfg)
-        
+
         # Add tractography steps
         self._add_tractography_steps(modeling_cfg)
-        
+
         self.logger.info(f"Modeling pipeline built with {len(self.steps)} steps")
 
     def _check_dependencies(self, modeling_cfg: dict):
@@ -169,7 +181,7 @@ class ModelingWorkflow(BaseWorkflow):
         tract_cfg = modeling_cfg.get('tractography', {})
         if not tract_cfg:
             tract_cfg = self.config.get('dmri', {}).get('tractography', {})
-             
+
         mrtrix_cfg = tract_cfg.get('mrtrix', {})
         # Backward compatibility for the formerly documented flat schema.
         if tract_cfg.get('enabled', False) and not mrtrix_cfg:
@@ -394,7 +406,7 @@ class ModelingWorkflow(BaseWorkflow):
                 config=self.config, logger=self.logger, provenance=self.provenance,
                 nthreads=self.config.n_cpus, **mrtrix_cfg,
             ))
-             
+
         if tract_cfg.get('tractseg', {}).get('enabled', False):
             self.logger.info("Adding TractSegStep")
             self.add_step(TractSegStep(
@@ -429,11 +441,11 @@ class ModelingWorkflow(BaseWorkflow):
         work_dir: Path,
         context: dict,
         reporter=None,
-        final_output_dir: Optional[Path] = None
+        final_output_dir: Path | None = None
     ) -> PipelineContext:
         """
         Run the modeling workflow with batch validation.
-        
+
         Parameters
         ----------
         work_dir : Path
@@ -444,7 +456,7 @@ class ModelingWorkflow(BaseWorkflow):
             Reporter instance
         final_output_dir : Path, optional
             Final output directory for model results
-            
+
         Returns
         -------
         dict
@@ -452,27 +464,27 @@ class ModelingWorkflow(BaseWorkflow):
         """
         context = PipelineContext.ensure(context)
         self.logger.info("Starting Modeling Workflow")
-        
+
         staging_dir = work_dir / "modeling"
         staging_dir.mkdir(parents=True, exist_ok=True)
-        
+
         final_dest = final_output_dir if final_output_dir else staging_dir
         if final_output_dir:
             final_output_dir.mkdir(parents=True, exist_ok=True)
 
         preprocessed_dwis = context.get('preprocessed_dwis', [])
         preprocessed_masks = context.get('preprocessed_masks', [])
-        
+
         if not preprocessed_dwis:
             self.logger.warning("No preprocessed DWIs for modeling")
             return context
-        
+
         # Pad masks
         if len(preprocessed_masks) < len(preprocessed_dwis):
             preprocessed_masks.extend(
                 [None] * (len(preprocessed_dwis) - len(preprocessed_masks))
             )
-        
+
         # === FAST-PATH: Batch validation ===
         rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
         rerun_hits_modeling = any_step_matches(self.steps, rerun_from_step)
@@ -492,14 +504,14 @@ class ModelingWorkflow(BaseWorkflow):
                 preprocessed_dwis,
                 final_dest
             )
-            
+
             if all_exist:
                 self.logger.info("⚡ FAST SKIP: All modeling outputs exist")
-                
+
                 # Update tracker
                 self._update_tracker_for_cache(context)
                 self._populate_modeling_results_from_cache(preprocessed_dwis, final_dest, context)
-                
+
                 # Report all
                 if reporter:
                     for step in self.steps:
@@ -510,7 +522,7 @@ class ModelingWorkflow(BaseWorkflow):
                                 )
                             except Exception as e:
                                 self.logger.warning(f"Reporting failed: {e}")
-                
+
                 return context
 
         # Published modeling outputs are also the durable cache.  Rehydrate any
@@ -524,20 +536,24 @@ class ModelingWorkflow(BaseWorkflow):
                     len(recovered),
                     final_dest,
                 )
-        
+
         # === Execute modeling ===
         try:
-            from qmri_neuropipe.core.ui import console
             from rich.progress import (
-                Progress, SpinnerColumn, TextColumn,
-                BarColumn, TimeRemainingColumn
+                BarColumn,
+                Progress,
+                SpinnerColumn,
+                TextColumn,
+                TimeRemainingColumn,
             )
+
+            from qmri_neuropipe.core.ui import console
             has_rich = True
         except ImportError:
             has_rich = False
-            
+
         total_steps = len(preprocessed_dwis) * len(self.steps)
-        
+
         if has_rich and getattr(console, "is_terminal", True):
             with Progress(
                 SpinnerColumn(),
@@ -548,7 +564,7 @@ class ModelingWorkflow(BaseWorkflow):
                 console=console
             ) as progress:
                 task_id = progress.add_task("Fitting models...", total=total_steps)
-                
+
                 self._execute_modeling(
                     preprocessed_dwis,
                     preprocessed_masks,
@@ -568,10 +584,10 @@ class ModelingWorkflow(BaseWorkflow):
                 final_output_dir,
                 reporter
             )
-        
+
         self.logger.info("Modeling Workflow complete")
         return PipelineContext.ensure(context)
-    
+
     def _execute_modeling(
         self,
         dwis, masks, context,
@@ -579,15 +595,16 @@ class ModelingWorkflow(BaseWorkflow):
         reporter, progress=None, task_id=None
     ):
         """Execute modeling steps with progress tracking."""
-        for i, (dwi, mask) in enumerate(zip(dwis, masks)):
+        dmri_cfg = self.config.get('dmri', {})
+        modeling_gnl_cfg = (dmri_cfg.get('modeling') or {}).get('grad_nonlin', {})
+        preproc_gnl_cfg = (dmri_cfg.get('preprocessing') or {}).get('grad_nonlin', {})
+        gnl_enabled = modeling_gnl_cfg.get('enabled', False) or preproc_gnl_cfg.get('enabled', False)
+        rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
+        for dwi, mask in zip(dwis, masks, strict=True):
             img_name = dwi.img.name
             context['current_image'] = dwi
             staging_changed = False
-            
-            # Optional GNL map usage (enabled in preprocessing or modeling config).
-            modeling_gnl_cfg = (self.config.get('dmri', {}).get('modeling') or {}).get('grad_nonlin', {})
-            preproc_gnl_cfg = (self.config.get('dmri', {}).get('preprocessing') or {}).get('grad_nonlin', {})
-            gnl_enabled = modeling_gnl_cfg.get('enabled', False) or preproc_gnl_cfg.get('enabled', False)
+
             if gnl_enabled:
                 gnl_map_path = (
                     modeling_gnl_cfg.get('map_path')
@@ -636,7 +653,7 @@ class ModelingWorkflow(BaseWorkflow):
                 if not gnl_map and output_map.exists() and not force_gnl:
                     gnl_map = output_map
 
-                if not gnl_map:
+                if not gnl_map and len(dwis) == 1:
                     existing_gnl = context.get('gnl_map')
                     if existing_gnl and not force_gnl:
                         existing_gnl = Path(existing_gnl)
@@ -682,20 +699,19 @@ class ModelingWorkflow(BaseWorkflow):
                         gnl_maps.append(gnl_map)
                 else:
                     context.pop('gnl_map', None)
-            
-            rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
+
             force_from_step_active = bool(context.get("preprocessing_rerun_from_step"))
             for step in self.steps:
                 step_name = step.__class__.__name__
                 force_from_step_active = step_force_active(force_from_step_active, step, rerun_from_step)
-                
+
                 # Check skip
                 skipping = (
                     not force_from_step_active and
                     hasattr(step, 'should_skip') and
                     step.should_skip(context, final_dir or staging_dir)
                 )
-                
+
                 if skipping:
                     if progress:
                         progress.update(
@@ -703,9 +719,9 @@ class ModelingWorkflow(BaseWorkflow):
                             description=f"Skipping {step_name} (Exists)"
                         )
                         progress.advance(task_id)
-                    
+
                     self._update_tracker_step(context, step, "completed (cached)")
-                    
+
                     if reporter:
                         try:
                             report_modeling_step(
@@ -715,22 +731,22 @@ class ModelingWorkflow(BaseWorkflow):
                         except Exception as e:
                             self.logger.warning(f"Reporting failed: {e}")
                     continue
-                
+
                 if progress:
                     progress.update(
                         task_id,
                         description=f"Processing {img_name} - {step_name}"
                     )
-                
+
                 try:
                     if force_from_step_active:
                         self.logger.info(f"Forcing {step_name} because rerun_from_step has been reached.")
                     step(context, output_dir=staging_dir, mask=mask, force=force_from_step_active)
                     staging_changed = True
-                    
+
                     if progress:
                         progress.advance(task_id)
-                    
+
                 except Exception as e:
                     if self.config.stop_on_error:
                         # Preserve outputs from models that completed before a
@@ -745,7 +761,7 @@ class ModelingWorkflow(BaseWorkflow):
                             staging_changed = False
                         raise
                     self.logger.error(f"{step_name} failed: {e}")
-                
+
                 if reporter:
                     try:
                         report_modeling_step(
@@ -761,13 +777,13 @@ class ModelingWorkflow(BaseWorkflow):
                     staging_dir, final_dir,
                     ignored_names=frozenset({"figures"}),
                 )
-    
+
     def _check_all_outputs_exist(self, dwis, output_dir):
         """Check if all modeling outputs exist."""
         for dwi in dwis:
             for step in self.steps:
                 step_name = step.__class__.__name__
-                
+
                 if 'FWDTI' in step_name:
                     model_dir = output_dir / 'FWE_DTI'
                     required = ['F', 'FA']
@@ -803,7 +819,10 @@ class ModelingWorkflow(BaseWorkflow):
                     return False
                 elif 'CSD' in step_name:
                     model_dir = output_dir / 'CSD'
-                    if not model_dir.exists() or not any(model_dir.glob('*FOD.nii.gz')):
+                    if not any(
+                        path.is_file() and model_derivative_matches_dwis(path, (dwi,))
+                        for path in model_dir.glob('*FOD.nii.gz')
+                    ):
                         return False
                     continue
                 elif step_name == 'MRtrixAnatomicalConstraintsStep':
@@ -834,22 +853,33 @@ class ModelingWorkflow(BaseWorkflow):
                         return False
                     continue
                 elif step_name == 'TractSpecificAnalysisStep':
+                    options = step.kwargs
+                    if (options.get("profiles") or {}).get("enabled") and any(
+                        isinstance(bundle, dict) and "profile_endpoints" in bundle
+                        for bundle in options.get("bundles", [])
+                    ):
+                        # The legacy directory check cannot establish alignment
+                        # or detect edits to the endpoint masks.
+                        return False
                     if not (output_dir / 'MRtrix' / 'tract_specific').exists():
                         return False
                     continue
                 else:
                     continue
-                
+
                 if not model_dir.exists():
                     return False
-                
+
                 all_found = all(
-                    any(model_dir.glob(f"*_{metric}.nii.gz"))
+                    any(
+                        path.is_file() and model_derivative_matches_dwis(path, (dwi,))
+                        for path in model_dir.glob(f"*_{metric}.nii.gz")
+                    )
                     for metric in required
                 )
                 if not all_found:
                     return False
-        
+
         return True
 
     @staticmethod
@@ -896,7 +926,7 @@ class ModelingWorkflow(BaseWorkflow):
         if not dwis:
             return
         self.discover_cached_metrics(dwis, output_dir, context)
-        modeling_results = context.setdefault("modeling_results", {})
+        context.setdefault("modeling_results", {})
 
         tract_root = output_dir / "MRtrix"
         tract_dir = tract_root / "tractography"
@@ -934,7 +964,7 @@ class ModelingWorkflow(BaseWorkflow):
                     for p in bundle_dir.glob("*_tractography.tck")
                     if "resampled" not in p.name.lower()
                 }
-    
+
     def _update_tracker_for_cache(self, context):
         """Update tracker for all cached steps."""
         updated = False
@@ -947,7 +977,7 @@ class ModelingWorkflow(BaseWorkflow):
             ) or updated
         if updated:
             flush_tracker(self.config)
-    
+
     def _update_tracker_step(self, context, step, status):
         """Update tracker for single step."""
         update_step_status(self.config, context, step, status)

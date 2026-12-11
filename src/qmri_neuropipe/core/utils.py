@@ -1,6 +1,33 @@
+from __future__ import annotations
+
+import gzip
+import shutil
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional, Union
+from tempfile import TemporaryDirectory
+
 from .types import ImageLike
+
+
+@contextmanager
+def staged_output(destination: Path):
+    """Publish a complete file with a rename on the destination filesystem."""
+    with TemporaryDirectory(prefix=".publish-", dir=destination.parent) as directory:
+        staged = Path(directory) / destination.name
+        yield staged
+        staged.replace(destination)
+
+
+def publish_file(source: Path, destination: Path) -> None:
+    """Copy a derivative atomically and gzip uncompressed NIfTI when requested."""
+    if source.resolve() == destination.resolve():
+        return
+    with staged_output(destination) as staged:
+        if source.suffix == ".nii" and destination.name.endswith(".nii.gz"):
+            with source.open("rb") as infile, gzip.open(staged, "wb") as outfile:
+                shutil.copyfileobj(infile, outfile)
+        else:
+            shutil.copyfile(source, staged)
 
 
 def resolve_freesurfer_subjects_dir(config, explicit=None) -> Path:
@@ -26,13 +53,13 @@ def resolve_freesurfer_subjects_dir(config, explicit=None) -> Path:
         "anat.preprocessing.recon_all.subjects_dir or output_dir."
     )
 
-def ensure_path(path_like: Union[str, Path, None]) -> Union[Path, None]:
+def ensure_path(path_like: str | Path | None) -> Path | None:
     """
     Ensure the input is a Path object or None.
-    
+
     Args:
         path_like: String or Path object.
-        
+
     Returns:
         Path object or None.
     """
@@ -40,7 +67,7 @@ def ensure_path(path_like: Union[str, Path, None]) -> Union[Path, None]:
         return None
     return Path(path_like)
 
-def ensure_dir(path_like: Union[str, Path], is_file: Optional[bool] = None) -> Path:
+def ensure_dir(path_like: str | Path, is_file: bool | None = None) -> Path:
     """
     Ensure the directory for the given file path exists.
 
@@ -64,10 +91,10 @@ def ensure_dir(path_like: Union[str, Path], is_file: Optional[bool] = None) -> P
 def extract_image_path(curr: ImageLike) -> Path:
     """
     Robustly extract the image path from various types.
-    
+
     args:
         curr: DWIFile, ImageFile, Path, or str.
-        
+
     Returns:
         Path to the image file.
     """
@@ -78,18 +105,18 @@ def extract_image_path(curr: ImageLike) -> Path:
          return Path(curr.path)
     return Path(curr)
 
-def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
+def check_nifti_integrity(file_path: str | Path) -> bool:
     """
     Check if a NIfTI file is valid and not corrupt.
-    
+
     Checks:
     1. File exists and is not empty.
     2. If .gz, checks GZIP integrity (using gzip -t).
     3. If .nii/.gz, checks nibabel header parsing.
-    
+
     Args:
         file_path: Path to file.
-        
+
     Returns:
         True if valid, False if corrupt/missing.
     """
@@ -114,20 +141,20 @@ def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
         _ = img.shape # Force header read
     except Exception:
         return False
-        
+
     return True
 
-def get_nifti_stem(file_path: Union[str, Path]) -> str:
+def get_nifti_stem(file_path: str | Path) -> str:
     """
     Get the stem of a NIfTI file, handling both .nii and .nii.gz.
-    
+
     Example:
         'sub-01_T1w.nii.gz' -> 'sub-01_T1w'
         'sub-01_T1w.nii' -> 'sub-01_T1w'
-        
+
     Args:
         file_path: Path to NIfTI file.
-        
+
     Returns:
         Clean stem without .nii or .nii.gz.
     """

@@ -10,37 +10,56 @@ This module provides:
 """
 
 from __future__ import annotations
-import os
+
 import json
-import warnings
+import logging
+import os
 from pathlib import Path
-from typing import List, Optional
+
 import typer
 from rich.table import Table
 
-# Global Warning Silencing
-# 1. Suppress resource_tracker warnings (benign semaphore "leaks" at shutdown in some envs)
-warnings.filterwarnings("ignore", category=UserWarning, module="multiprocessing.resource_tracker")
-warnings.filterwarnings("ignore", message=".*resource_tracker: There appear to be.*", category=UserWarning)
-warnings.filterwarnings("ignore", message=".*resource_tracker: '/loky-.*", category=UserWarning)
-
-# 2. Suppress solution inaccuracy warnings (e.g. from CVXPY used in MAPMRI)
-warnings.filterwarnings("ignore", message=".*Solution may be inaccurate.*", category=UserWarning)
-# 3. Suppress DIPY DKI overflow warnings
-warnings.filterwarnings("ignore", message=".*overflow encountered in exp.*", category=RuntimeWarning)
-warnings.filterwarnings("ignore", message=".*invalid value encountered in log.*", category=RuntimeWarning)
-
-
-from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe import __version__
+from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe.core.exceptions import ConfigurationError
 from qmri_neuropipe.core.parallel import run_parallel as run_parallel_tasks
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    EXTRA_MATH_THREAD_VARS,
+    ITK_THREAD_VARS,
+    set_thread_env,
+)
 from qmri_neuropipe.core.ui import console
 from qmri_neuropipe.io import DataLoader
 from qmri_neuropipe.workflows.pipelines.import_workflow import ImportWorkflow
 
-
 app = typer.Typer(add_completion=False, help="qmri-neuropipe: Robust BIDS MRI processing pipeline")
+
+
+_PIPELINE_NAMES = ("anat", "dmri", "relaxometry", "fmri", "gratio")
+_PIPELINE_ALIASES = {"anatomical": "anat", "diffusion": "dmri"}
+
+
+def _resolve_pipeline_plan(config: PipelineConfig, pipeline: str | None) -> list[str]:
+    selected = config.get("pipelines")
+    single = pipeline or (config.get("pipeline") if selected is None else None)
+    if single:
+        selected = [single]
+    elif selected is None:
+        selected = ["relaxometry" if config.get("relaxometry") and not config.get("dmri") else "dmri"]
+    if not isinstance(selected, list) or not selected:
+        raise ConfigurationError("'pipelines' must be a nonempty list in execution order.")
+    if not all(isinstance(name, str) for name in selected):
+        raise ConfigurationError("Every item in 'pipelines' must be a pipeline name.")
+    names = [name.strip().lower() for name in selected]
+    names = [_PIPELINE_ALIASES.get(name, name) for name in names]
+    for name in names:
+        if name not in _PIPELINE_NAMES:
+            raise ConfigurationError(f"Unsupported pipeline: {name}", details=", ".join(_PIPELINE_NAMES))
+    if len(set(names)) != len(names):
+        raise ConfigurationError("The pipeline plan contains duplicate workflows.")
+    return names
+
 
 
 def _version_callback(value: bool) -> None:
@@ -272,7 +291,7 @@ def _print_inventory(inventory, *, details: bool = False) -> None:
 @app.command("inspect")
 def inspect_command(
     bids_dir: Path = typer.Argument(..., help="BIDS dataset directory.", exists=True, file_okay=False),
-    rawdata_dir: Optional[Path] = typer.Option(
+    rawdata_dir: Path | None = typer.Option(
         None,
         "--rawdata-dir",
         help="Raw BIDS data directory, absolute or relative to BIDS_DIR (for example: rawdata).",
@@ -289,10 +308,10 @@ def inspect_command(
         help="Break raw and derivative coverage counts out by session label.",
     ),
     details: bool = typer.Option(False, "--details", help="Show per-model derivative coverage."),
-    participant_label: Optional[List[str]] = typer.Option(None, "--participant-label", "-p", help="Participant label to include; repeat for multiple labels."),
-    session_label: Optional[List[str]] = typer.Option(None, "--session-label", "-s", help="Session label to include; repeat for multiple labels."),
+    participant_label: list[str] | None = typer.Option(None, "--participant-label", "-p", help="Participant label to include; repeat for multiple labels."),
+    session_label: list[str] | None = typer.Option(None, "--session-label", "-s", help="Session label to include; repeat for multiple labels."),
     output_format: str = typer.Option("text", "--format", help="Output format: text or json."),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write the report to a file."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Write the report to a file."),
 ):
     """Inspect raw BIDS contents and available derivative datasets."""
     from qmri_neuropipe.io.bids_inventory import inspect_bids_dataset
@@ -317,7 +336,7 @@ def inspect_command(
         )
     except Exception as exc:
         console.print(f"[bold red]Inspection failed:[/bold red] {exc}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from exc
 
     if normalized_format == "json":
         rendered = json.dumps(inventory.to_dict(), indent=2, sort_keys=True)
@@ -352,7 +371,7 @@ def container_run(ctx: typer.Context):
 def _print_args(config: PipelineConfig, **extra_kwargs):
     """
     Display pipeline arguments in a formatted table.
-    
+
     Args:
         config: Pipeline configuration object
         **extra_kwargs: Additional arguments to display
@@ -360,59 +379,59 @@ def _print_args(config: PipelineConfig, **extra_kwargs):
     table = Table(title="qmri-neuropipe Configuration")
     table.add_column("Parameter", style="bold")
     table.add_column("Value", style="cyan")
-    
+
     # Core paths
     table.add_row("bids_dir", str(config.bids_dir) if config.bids_dir else "Not set")
     table.add_row("output_dir", str(config.output_dir) if config.output_dir else "Not set")
     table.add_row("models_dir", str(config.models_dir) if config.models_dir else "Not set")
     table.add_row("work_dir", str(config.work_dir) if config.work_dir else "Not set")
-    
+
     # Subject/session selection
     if config.participant_label:
         table.add_row("participant_label", str(config.participant_label))
     if config.session_label:
         table.add_row("session_label", str(config.session_label))
-    
+
     # Computational resources
     table.add_row("n_cpus", str(config.n_cpus))
     table.add_row("memory_gb", str(config.memory_gb))
     table.add_row("use_gpu", str(config.use_gpu))
-    
+
     # Execution control
     table.add_row("skip_existing", str(config.skip_existing))
     table.add_row("stop_on_error", str(config.stop_on_error))
-    
+
     # Logging
     table.add_row("log_level", config.log_level)
     table.add_row("verbose", str(config.verbose))
     table.add_row("debug", str(config.debug))
-    
+
     # Extra arguments
     for k, v in extra_kwargs.items():
         table.add_row(k, str(v))
-    
+
     console.print(table)
 
 
 def merge_cli_and_config(
-    config_file: Optional[Path],
+    config_file: Path | None,
     cli_args: dict
 ) -> PipelineConfig:
     """
     Merge configuration from file and CLI arguments.
-    
+
     Priority (highest to lowest):
     1. CLI arguments (explicitly provided by user)
     2. Config file values
     3. Default values
-    
+
     Args:
         config_file: Path to config file (if provided)
         cli_args: Dictionary of CLI arguments (only non-None values)
-    
+
     Returns:
         Merged PipelineConfig object
-    
+
     Raises:
         ConfigurationError: If config file is invalid or required fields missing
     """
@@ -433,36 +452,36 @@ def merge_cli_and_config(
         try:
             console.print(f"[blue]Loading configuration from:[/blue] {config_file}")
             config = PipelineConfig.from_file(config_file, overrides=normalized_cli_args)
-        except FileNotFoundError:
+        except FileNotFoundError as err:
             raise ConfigurationError(
                 f"Configuration file not found: {config_file}",
                 details="Please check the path and try again."
-            )
+            ) from err
         except Exception as e:
             raise ConfigurationError(
                 f"Failed to load configuration file: {config_file}",
                 details=str(e)
-            )
+            ) from e
     else:
         # Start with empty config
         config = PipelineConfig()
-    
+
     # Override with CLI arguments (only if explicitly provided)
     # We only merge non-None values to distinguish between "not provided" and "provided as None"
     for key, value in normalized_cli_args.items():
-        if value is not None:
+        if config_file is None or "." in key:
             config.set(key, value)
-    
+
     return config
 
 
 def validate_required_arguments(config: PipelineConfig) -> None:
     """
     Validate that all required arguments are provided.
-    
+
     Args:
         config: Pipeline configuration to validate
-    
+
     Raises:
         ConfigurationError: If required arguments are missing
     """
@@ -473,13 +492,13 @@ def validate_required_arguments(config: PipelineConfig) -> None:
         'bids_dir': 'Input BIDS dataset directory',
         'output_dir': 'Output directory for derivatives',
     }
-    
+
     missing = []
     for field, description in required_fields.items():
         value = getattr(config, field, None)
         if value is None:
             missing.append(f"  --{field.replace('_', '-')} : {description}")
-    
+
     if missing:
         error_msg = (
             "Missing required arguments. Please provide them via config file or command line:\n\n"
@@ -493,21 +512,21 @@ def validate_required_arguments(config: PipelineConfig) -> None:
             "     qmri-neuropipe --config config.yaml --n-cpus 16"
         )
         raise ConfigurationError(error_msg)
-    
+
     # Validate paths exist
     if not config.bids_dir.exists() and not auto_import:
         raise ConfigurationError(
             f"BIDS directory does not exist: {config.bids_dir}",
             details="Please check the path and ensure it's accessible."
         )
-    
+
     if config.bids_dir.exists() and not config.bids_dir.is_dir():
         raise ConfigurationError(
             f"BIDS directory path is not a directory: {config.bids_dir}"
         )
 
 
-def _normalize_optional_bids_label(value: Optional[str], prefix: str) -> Optional[str]:
+def _normalize_optional_bids_label(value: str | None, prefix: str) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
@@ -518,17 +537,17 @@ def _normalize_optional_bids_label(value: Optional[str], prefix: str) -> Optiona
     return text.removeprefix(prefix)
 
 
-def _parse_csv_int_option(value: Optional[str], option_name: str) -> Optional[list[int]]:
+def _parse_csv_int_option(value: str | None, option_name: str) -> list[int] | None:
     if value is None:
         return None
     parts = [part.strip() for part in str(value).split(",") if part.strip()]
     try:
         parsed = sorted({int(part) for part in parts})
-    except ValueError:
+    except ValueError as err:
         console.print(
             f"[bold red]Error:[/bold red] Invalid {option_name} format: {value}. Expected comma-separated integers."
         )
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from err
     if any(idx < 0 for idx in parsed):
         console.print(
             f"[bold red]Error:[/bold red] Invalid {option_name} format: {value}. Indices must be non-negative."
@@ -537,7 +556,7 @@ def _parse_csv_int_option(value: Optional[str], option_name: str) -> Optional[li
     return parsed
 
 
-def _resolve_auto_import_subject_session(config: PipelineConfig) -> tuple[Optional[str], Optional[str]]:
+def _resolve_auto_import_subject_session(config: PipelineConfig) -> tuple[str | None, str | None]:
     import_subject = config.get("import.subject")
     import_session = config.get("import.session")
 
@@ -613,7 +632,7 @@ def import_command(
         dir_okay=True,
         writable=True,
     ),
-    config_file: Optional[Path] = typer.Option(
+    config_file: Path | None = typer.Option(
         None,
         "--config",
         "-c",
@@ -623,18 +642,18 @@ def import_command(
         dir_okay=False,
         readable=True,
     ),
-    work_dir: Optional[Path] = typer.Option(
+    work_dir: Path | None = typer.Option(
         None,
         "--work-dir",
         help="Optional working directory",
     ),
-    subject: Optional[str] = typer.Option(
+    subject: str | None = typer.Option(
         None,
         "--subject",
         "-p",
         help="Subject ID for import workflows that require it, such as dcm2bids",
     ),
-    session: Optional[str] = typer.Option(
+    session: str | None = typer.Option(
         None,
         "--session",
         "-s",
@@ -695,16 +714,166 @@ def import_command(
         console.print(f"\n[bold green]Import complete.[/bold green] Output written to: {output_dir}")
     except ConfigurationError as e:
         console.print(f"[bold red]Configuration error:[/bold red] {e}")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from e
     except Exception as e:
         console.print(f"[bold red]Import failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
+
+
+
+def _load_tasks(config: PipelineConfig) -> list[tuple[str, str | None]]:
+    console.print(f"\n[blue]Loading BIDS dataset from:[/blue] {config.bids_dir}")
+    loader = DataLoader(config.bids_dir)
+
+    # Determine subjects/sessions to process
+    if config.participant_label:
+        console.print(f"Using participant label(s): {config.participant_label}")
+        data = loader.load_multiple_subjects(subjects=config.participant_label, sessions=config.session_label)
+    elif config.subjects_file:
+        console.print(f"Using subjects from file: {config.subjects_file}")
+        data = loader.load_from_subjects_file(config.subjects_file)
+    else:
+        console.print("Discovering subjects and sessions...")
+        data = loader.load_multiple_subjects(sessions=config.session_label)
+
+    tasks = [t for t in data if t[0] and str(t[0]).lower() != "none"]
+    if len(tasks) < len(data):
+         console.print(f"[yellow]Skipped {len(data) - len(tasks)} invalid tasks with no valid subject ID.[/yellow]")
+    console.print(f"Total tasks to process: {len(tasks)}")
+
+    return tasks
+
+
+def _prepare_infqc_review(config, path, participant_label, session_label, jobs):
+    from .io.dmri.bids import bids_find_dwi
+    from .lib.dmri.infqc import InfQCStep
+    from .lib.dmri.qc_review import load_review
+    from .workflows.pipelines.dmri import _select_dwi_inputs
+
+    try:
+        review = load_review(path)
+    except (KeyError, IndexError, OSError, TypeError, ValueError) as exc:
+        raise ConfigurationError(f"Cannot load infQC decisions: {exc}") from exc
+
+    subject, session = review["subject"], review["session"]
+    if (
+        (participant_label and participant_label.strip().removeprefix("sub-") != subject)
+        or (session_label and session_label.strip().removeprefix("ses-") != session)
+        or jobs != 1 or config.get("submit")
+    ):
+        raise ConfigurationError("An infQC review requires its recorded participant/session and one local job.")
+    dmri = config.get("dmri") or {}
+    outliers = config.get("dmri.preprocessing.outliers") or {}
+    if not outliers.get("enabled") or outliers.get("method") not in {"infqc", "deep_learning"}:
+        raise ConfigurationError("Enable infQC in the original diffusion YAML to run this review.")
+    if str(dmri.get("modeling_only", False)).strip().lower() not in {"false", "auto"}:
+        raise ConfigurationError("An infQC review requires diffusion preprocessing.")
+
+    directory = config.bids_dir / f"sub-{subject}"
+    if session:
+        directory /= f"ses-{session}"
+    source = Path(review["baseline"]["inputs"]["img"][0])
+    inputs = _select_dwi_inputs(bids_find_dwi(directory / "dwi", derive_timing_sidecars=False), dmri)
+    target = next((dwi for dwi in inputs if dwi.img.resolve() == source), None)
+    if target is None:
+        raise ConfigurationError("The reviewed acquisition is absent from the selected diffusion inputs.")
+    step = InfQCStep(
+        config, logging.getLogger(__name__), None,
+        model_path=outliers.get("model_path"), threshold=outliers.get("threshold", 0.5),
+        remove=outliers.get("remove", False), batch_size=outliers.get("batch_size", 1),
+    )
+    step.validate_review(target, review)
+
+    output = config.output_dir.resolve()
+    reviewed_output = output.with_name(f"{output.name}-qcreview-{review['id']}")
+    for key in ("work_dir", "models_dir"):
+        if root := getattr(config, key):
+            root = root.resolve()
+            if root.is_relative_to(output):
+                reviewed_root = reviewed_output / root.relative_to(output)
+            else:
+                reviewed_root = root.with_name(f"{root.name}-qcreview-{review['id']}")
+            setattr(config, key, reviewed_root)
+    config.output_dir = reviewed_output
+    config.participant_label = [subject]
+    config.session_label = [session] if session else None
+    config.set("import", {**(config.get("import") or {}), "auto_run": False})
+    config.set("stop_on_error", True)
+    config.set("tracker", {**(config.get("tracker") or {}), "enabled": False})
+    config.set("_infqc_review", review)
+    console.print(f"infQC review for {source.name} ({len(review['decisions'])} decisions)")
+    indices = ", ".join(map(str, review["excluded"])) or "none"
+    console.print(f"Exclude original indices: {indices}")
+    console.print(f"Reviewed derivatives: {reviewed_output}")
+    return [(subject, session)]
+
+
+def _execute_pipeline(pipeline_name, config, tasks, jobs, submit):
+    console.print(f"\n[blue]Initializing {pipeline_name} pipeline...[/blue]")
+    if pipeline_name == "dmri":
+        from .workflows.pipelines.dmri import DMRIPipeline
+
+        pipeline_obj = DMRIPipeline(config)
+    elif pipeline_name == "anat":
+        from .workflows.pipelines.anat import AnatPipeline
+
+        pipeline_obj = AnatPipeline(config)
+    elif pipeline_name == "relaxometry":
+        from .workflows.pipelines.relaxometry import RelaxometryPipeline
+
+        pipeline_obj = RelaxometryPipeline(config)
+    elif pipeline_name == "gratio":
+        from .workflows.pipelines.gratio import AggregateGRatioPipeline
+
+        pipeline_obj = AggregateGRatioPipeline(config)
+    elif pipeline_name == "fmri":
+        from .workflows.pipelines.fmri_workflow import FmriWorkflow
+
+        pipeline_obj = FmriWorkflow(config)
+        tasks = list(dict.fromkeys((subject, None) for subject, _ in tasks))
+    else:
+        raise ConfigurationError(
+            f"Unsupported pipeline: {pipeline_name}",
+            details="Available pipelines: dmri, anat, relaxometry, gratio, fmri",
+        )
+
+    console.print("\n[bold green]Starting pipeline execution...[/bold green]\n")
+    if jobs > 1 and not submit and not isinstance(pipeline_obj, BasePipeline):
+        stats = run_parallel_tasks(
+            pipeline_obj.__class__,
+            config,
+            tasks,
+            jobs,
+            logger=pipeline_obj.logger,
+        )
+    else:
+        stats = pipeline_obj.run(pairs=tasks)
+    failures = stats.get("failures", [])
+
+    if stats:
+        if stats.get('n_failed', 0) > 0:
+             console.print(f"\n[bold red]Pipeline completed with errors![/bold red]")
+
+             # Print detailed summary of failed subjects
+             if failures:
+                  console.print("\n[bold red]Failed Subjects Summary:[/bold red]")
+                  for f in failures:
+                       sub_info = f"sub-{f.get('subject')}"
+                       if f.get('session'): sub_info += f" ses-{f.get('session')}"
+                       err = f.get('error', 'Unknown error')
+                       console.print(f"  ❌ [bold]{sub_info}[/bold]: {err}")
+
+             console.print(f"\n[bold yellow]Totals:[/bold yellow] Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}")
+             raise typer.Exit(code=1)
+
+        console.print("\n[bold green]Pipeline completed successfully![/bold green]")
+        console.print(f"Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}\n")
 
 
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
-    version: Optional[bool] = typer.Option(
+    version: bool | None = typer.Option(
         None,
         "--version",
         callback=_version_callback,
@@ -712,7 +881,7 @@ def main(
         help="Show the installed qmri-neuropipe version and exit.",
     ),
     # Core paths (can be provided via CLI or config)
-    dicom_dir: Optional[Path] = typer.Option(
+    dicom_dir: Path | None = typer.Option(
         None,
         "--dicom-dir",
         help="Optional DICOM source directory or archive for automatic import before processing",
@@ -721,24 +890,24 @@ def main(
         dir_okay=True,
         readable=True,
     ),
-    bids_dir: Optional[Path] = typer.Option(
-        None, 
+    bids_dir: Path | None = typer.Option(
+        None,
         "--bids-dir",
         help="Path to BIDS dataset directory",
         exists=False,  # We'll validate manually for better error messages
-        file_okay=False, 
-        dir_okay=True, 
+        file_okay=False,
+        dir_okay=True,
         readable=True
     ),
-    output_dir: Optional[Path] = typer.Option(
+    output_dir: Path | None = typer.Option(
         None,
         "--output-dir",
         help="Path to output directory for derivatives",
-        file_okay=False, 
+        file_okay=False,
         dir_okay=True,
         writable=True
     ),
-    models_dir: Optional[Path] = typer.Option(
+    models_dir: Path | None = typer.Option(
         None,
         "--models-dir",
         help="Optional separate output root for diffusion model derivatives",
@@ -746,15 +915,15 @@ def main(
         dir_okay=True,
         writable=True,
     ),
-    work_dir: Optional[Path] = typer.Option(
-        None, 
+    work_dir: Path | None = typer.Option(
+        None,
         "--work-dir",
         help="Path to working directory for temporary files"
     ),
-    
+
     # Config file
-    config_file: Optional[Path] = typer.Option(
-        None, 
+    config_file: Path | None = typer.Option(
+        None,
         "--config", "-c",
         help="Path to YAML/JSON configuration file",
         exists=True,
@@ -762,105 +931,105 @@ def main(
         dir_okay=False,
         readable=True
     ),
-    
+
     # Pipeline selection
-    pipeline: Optional[str] = typer.Option(
-        None, 
+    pipeline: str | None = typer.Option(
+        None,
         "--pipeline",
         help="Pipeline to run (e.g., dmri, fmri, anat)"
     ),
-    level: Optional[str] = typer.Option(
+    level: str | None = typer.Option(
         None,
         "--level",
         help="BIDS App analysis level: participant, group (default: participant)"
     ),
-    
+
     # Subject/session selection
-    participant_label: Optional[str] = typer.Option(
-        None, 
+    participant_label: str | None = typer.Option(
+        None,
         "--participant-label", "-p",
         help="Participant ID(s) to process, optionally comma-separated (e.g., 01,02)"
     ),
-    session_label: Optional[str] = typer.Option(
-        None, 
+    session_label: str | None = typer.Option(
+        None,
         "--session-label", "-s",
         help="Session ID(s) to process, optionally comma-separated (e.g., 01,02,03)"
     ),
-    
+
     # Computational resources
-    n_cpus: Optional[int] = typer.Option(
-        None, 
+    n_cpus: int | None = typer.Option(
+        None,
         "--n-cpus",
         help="Number of CPUs to use"
     ),
-    memory_gb: Optional[float] = typer.Option(
+    memory_gb: float | None = typer.Option(
         None,
         "--memory-gb",
         help="Memory limit in GB"
     ),
-    use_gpu: Optional[bool] = typer.Option(
+    use_gpu: bool | None = typer.Option(
         None,
         "--use-gpu/--no-gpu",
         help="Enable GPU acceleration (if available)"
     ),
-    omp_nthreads: Optional[int] = typer.Option(
+    omp_nthreads: int | None = typer.Option(
         None,
         "--omp-nthreads",
         help="Number of OpenMP threads"
     ),
-    gpu_ids: Optional[str] = typer.Option(
+    gpu_ids: str | None = typer.Option(
         None,
         "--gpu-ids",
         help="GPU IDs to use (e.g. '0' or '0,1')"
     ),
-    
+
     # Execution control
-    skip_existing: Optional[bool] = typer.Option(
+    skip_existing: bool | None = typer.Option(
         None,
         "--skip-existing/--no-skip-existing",
         help="Skip already processed subjects"
     ),
-    stop_on_error: Optional[bool] = typer.Option(
+    stop_on_error: bool | None = typer.Option(
         None,
         "--stop-on-error/--continue-on-error",
         help="Stop pipeline on first error"
     ),
-    output_resolution: Optional[str] = typer.Option(
+    output_resolution: str | None = typer.Option(
         None,
         "--output-resolution",
         help="DWI coregistration grid: isotropic voxel size in mm, dwi-spacing, native, or anatomical.",
     ),
-    rerun_from_step: Optional[str] = typer.Option(
+    rerun_from_step: str | None = typer.Option(
         None,
         "--rerun-from-step",
         help="Rerun the selected pipeline from this processing step onward (e.g., normalization)",
     ),
     skip_bids_validation: bool = typer.Option(
-        False, 
+        False,
         "--skip-bids-validation",
         help="Skip BIDS dataset validation"
     ),
-    
+
     # Logging
-    log_level: Optional[str] = typer.Option(
+    log_level: str | None = typer.Option(
         None,
         "--log-level",
         help="Logging level (DEBUG, INFO, WARNING, ERROR)"
     ),
     verbose: bool = typer.Option(
-        False, 
+        False,
         "--verbose", "-v",
         help="Enable verbose output"
     ),
-    debug: Optional[bool] = typer.Option(
+    debug: bool | None = typer.Option(
         None,
         "--debug",
         help="Enable debug mode"
     ),
-    
+
     # Other options
     dry_run: bool = typer.Option(
-        False, 
+        False,
         "--dry-run",
         help="Perform a dry run without executing the pipeline"
     ),
@@ -869,22 +1038,25 @@ def main(
         "--jobs", "-j",
         help="Number of parallel jobs (subjects) to run locally"
     ),
-    outlier_indices: Optional[str] = typer.Option(
+    outlier_indices: str | None = typer.Option(
         None,
         "--outlier-indices",
         help="Comma-separated list of volume indices to remove (e.g., '0,1,2')"
     ),
-    spgr_exclude: Optional[str] = typer.Option(
+    infqc_review: Path | None = typer.Option(
+        None, "--infqc-review", help="Apply saved Workbench QC decisions to one diffusion session."
+    ),
+    spgr_exclude: str | None = typer.Option(
         None,
         "--spgr-exclude",
         help="Comma-separated list of logical SPGR acquisition indices to exclude (e.g., '0,1,3')"
     ),
-    ssfp_exclude: Optional[str] = typer.Option(
+    ssfp_exclude: str | None = typer.Option(
         None,
         "--ssfp-exclude",
         help="Comma-separated list of logical SSFP acquisition indices to exclude (e.g., '5,10')"
     ),
-    subjects_file: Optional[Path] = typer.Option(
+    subjects_file: Path | None = typer.Option(
         None,
         "--subjects-file",
         help="Path to text file containing 'subject,session' list (for HTCondor submission)",
@@ -898,7 +1070,7 @@ def main(
         "--submit",
         help="Generate HTCondor submit file (saves to default location 'job.sub')"
     ),
-    submit_file: Optional[Path] = typer.Option(
+    submit_file: Path | None = typer.Option(
         None,
         "--submit-file",
         help="Generate HTCondor submit file at a specific path. Implies --submit.",
@@ -909,30 +1081,30 @@ def main(
 ):
     """
     qmri-neuropipe: Robust neuroimaging pipeline for BIDS datasets.
-    
+
     This command processes MRI data using configurable pipelines. Configuration
     can be provided via a YAML/JSON file and/or command line arguments.
     Command line arguments take precedence over config file values.
-    
+
     REQUIRED ARGUMENTS (via CLI or config file):
-    
+
         --bids-dir: Path to BIDS dataset directory
         --output-dir: Path to output directory
-    
+
     EXAMPLES:
-    
+
         # Using config file only:
         qmri-neuropipe --config config.yaml
-        
+
         # Using CLI arguments only:
         qmri-neuropipe --bids-dir /data/bids --output-dir /data/derivatives
-        
+
         # Mixed (CLI overrides config):
         qmri-neuropipe --config config.yaml --n-cpus 16 --participant-label sub-01
-        
+
         # Process specific subjects:
         qmri-neuropipe --config config.yaml -p sub-01 -s ses-01
-        
+
         # Dry run to check configuration:
         qmri-neuropipe --config config.yaml --dry-run --verbose
     """
@@ -949,13 +1121,13 @@ def main(
         if gpu_ids is not None:
             try:
                 gpu_ids_list = [int(x.strip()) for x in gpu_ids.split(',')]
-            except ValueError:
+            except ValueError as err:
                 console.print(f"[bold red]Error:[/bold red] Invalid gpu_ids format: {gpu_ids}. Expected comma-separated integers.")
-                raise typer.Exit(code=1)
+                raise typer.Exit(code=1) from err
 
         if output_resolution is not None:
-            from .lib.common.registration import parse_coregistration_resolution
             from .core import ValidationError
+            from .lib.common.registration import parse_coregistration_resolution
 
             try:
                 output_resolution = parse_coregistration_resolution(output_resolution)
@@ -1004,7 +1176,7 @@ def main(
             # If submit is True but no file, pass True (or "DEFAULT")
             # We'll normalize this logic here
         }
-        
+
         # Normalize 'submit' argument for config
         if submit_file:
              cli_args['submit'] = str(submit_file)
@@ -1015,51 +1187,20 @@ def main(
 
         # Remove None values to distinguish "not provided" from "explicitly None"
         cli_args = {k: v for k, v in cli_args.items() if v is not None}
-        
+
         # Merge config file and CLI arguments
         config = merge_cli_and_config(config_file, cli_args)
-        
-        # Handle pipeline and level (can come from config file or CLI).
-        # Priority: CLI > Config File > Defaults.
-        pipeline_name = pipeline
-        analysis_level = level
 
-        if pipeline_name is None:
-            pipeline_name = config.get("pipeline")
-        
-        if analysis_level is None:
-            analysis_level = config.get("level")
-        
-
-        # Set defaults if still not specified
-        if pipeline_name is None:
-            # Smart default: If relaxometry explicitly configured and dmri not, use relaxometry
-            if config.get("relaxometry") and not config.get("dmri"):
-                pipeline_name = 'relaxometry'
-            else:
-                pipeline_name = 'dmri'
-
-        if analysis_level is None:
-            analysis_level = 'participant'
-        if output_resolution is not None and str(pipeline_name).lower() != "dmri":
+        pipeline_plan = _resolve_pipeline_plan(config, pipeline)
+        analysis_level = level or config.get("level") or "participant"
+        if len(pipeline_plan) > 1 and config.get("submit"):
+            raise ConfigurationError("HTCondor submit file generation requires a single pipeline.")
+        if output_resolution is not None and "dmri" not in pipeline_plan:
             raise typer.BadParameter("requires the dmri pipeline", param_hint="--output-resolution")
-        
+
         # Validate required arguments
         validate_required_arguments(config)
-        
-        # Create output directories
-        config.output_dir.mkdir(parents=True, exist_ok=True)
-        # derivatives/qmri-neuropipe no longer created automatically
-        # Outputs go directly to config.output_dir
-        
-        # Set work_dir if not specified
-        if config.work_dir is None:
-            config.work_dir = config.output_dir / "work"
-        config.work_dir.mkdir(parents=True, exist_ok=True)
 
-        maybe_run_auto_import(config, verbose=verbose)
-        
-        
         # --- Configure Environment for Threading (ANTs, OpenMP, etc.) ---
         # This MUST be done before importing pipeline modules that might initialize libraries (like ANTs)
         # Determine effective CPU count
@@ -1067,34 +1208,36 @@ def main(
         if not effective_cpus:
             # Fallback or default
             effective_cpus = 1
-            
+
         str_cpus = str(effective_cpus)
-        
-        # ANTs / ITK
-        os.environ["ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS"] = str_cpus
-        
-        # OpenMP (used by many C modules)
-        # If omp_nthreads is explicitly set via CLI, use it. Otherwise default to n_cpus or system default.
+
+        # ANTs/ITK, BLAS and numexpr follow n_cpus.
+        set_thread_env(str_cpus, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + ITK_THREAD_VARS)
+        # OpenMP: --omp-nthreads overrides n_cpus.
         if omp_nthreads:
-            os.environ["OMP_NUM_THREADS"] = str(omp_nthreads)
-        else:
-            # It is often safer to set OMP_NUM_THREADS to n_cpus to avoid oversubscription 
-            # if the underlying libraries default to all cores.
-            os.environ["OMP_NUM_THREADS"] = str_cpus
-            
-        # MKL / BLAS
-        os.environ["MKL_NUM_THREADS"] = str_cpus
-        os.environ["OPENBLAS_NUM_THREADS"] = str_cpus
-        os.environ["VECLIB_MAXIMUM_THREADS"] = str_cpus
-        os.environ["NUMEXPR_NUM_THREADS"] = str_cpus
-        
+            set_thread_env(omp_nthreads, ("OMP_NUM_THREADS",))
+
         if config.verbose or verbose:
              console.print(f"[blue]Setting threading environment variables:[/blue] ITK={str_cpus}, OMP={os.environ['OMP_NUM_THREADS']}")
+
+        review_tasks = None
+        config.set("_infqc_review", None)
+        if infqc_review is not None:
+            if pipeline_plan != ["dmri"] or analysis_level != "participant":
+                raise ConfigurationError("An infQC review requires the participant-level diffusion pipeline.")
+            review_tasks = _prepare_infqc_review(config, infqc_review, participant_label, session_label, jobs)
+
+        if config.work_dir is None:
+            config.work_dir = config.output_dir / "work"
+        if not dry_run:
+            config.output_dir.mkdir(parents=True, exist_ok=True)
+            config.work_dir.mkdir(parents=True, exist_ok=True)
+            maybe_run_auto_import(config, verbose=verbose)
 
         # Print configuration if verbose
         if config.verbose or verbose or dry_run:
             extra_args = {
-                "pipeline": pipeline_name,
+                "pipeline": " → ".join(pipeline_plan),
                 "level": analysis_level,
                 "dry_run": dry_run,
                 "skip_bids_validation": skip_bids_validation,
@@ -1113,31 +1256,18 @@ def main(
                 })
             console.print("\n[bold green]Configuration validated successfully![/bold green]\n")
             _print_args(config, **extra_args)
-        
-        # Dry run - just validate and print config
+
         if dry_run:
+            if extra_args.get("auto_import"):
+                console.print("Participants and sessions will be discovered after import.")
+            else:
+                tasks = review_tasks or _load_tasks(config)
+                for subject, session in tasks:
+                    console.print(f"  sub-{subject}" + (f"/ses-{session}" if session else ""))
             console.print("\n[bold yellow]Dry run complete. No processing performed.[/bold yellow]")
             return
-        
-        # Load data
-        console.print(f"\n[blue]Loading BIDS dataset from:[/blue] {config.bids_dir}")
-        loader = DataLoader(config.bids_dir)
-        
-        # Determine subjects/sessions to process
-        if config.participant_label:
-            console.print(f"Using participant label(s): {config.participant_label}")
-            data = loader.load_multiple_subjects(subjects=config.participant_label, sessions=config.session_label)
-        elif config.subjects_file:
-            console.print(f"Using subjects from file: {config.subjects_file}")
-            data = loader.load_from_subjects_file(config.subjects_file)
-        else:
-            console.print("No subject selection provided. Discovering all subjects...")
-            data = loader.load_multiple_subjects()
-        
-        tasks = [t for t in data.keys() if t[0] and str(t[0]).lower() != "none"]
-        if len(tasks) < len(data):
-             console.print(f"[yellow]Skipped {len(data) - len(tasks)} invalid tasks with no valid subject ID.[/yellow]")
-        console.print(f"Total tasks to process: {len(tasks)}")
+
+        tasks = review_tasks or _load_tasks(config)
 
         if not tasks and (config.participant_label or config.session_label):
             requested_parts = []
@@ -1167,77 +1297,21 @@ def main(
                 f"\n[bold blue]Running locally in PARALLEL mode with {jobs} workers.[/bold blue]"
             )
 
-        console.print(f"\n[blue]Initializing {pipeline_name} pipeline...[/blue]")
-        if pipeline_name == "dmri":
-            from .workflows.pipelines.dmri import DMRIPipeline
+        for pipeline_name in pipeline_plan:
+            _execute_pipeline(pipeline_name, config, tasks, jobs, submit)
 
-            pipeline_obj = DMRIPipeline(config)
-        elif pipeline_name == "anat":
-            from .workflows.pipelines.anat import AnatPipeline
-
-            pipeline_obj = AnatPipeline(config)
-        elif pipeline_name == "relaxometry":
-            from .workflows.pipelines.relaxometry import RelaxometryPipeline
-
-            pipeline_obj = RelaxometryPipeline(config)
-        elif pipeline_name == "gratio":
-            from .workflows.pipelines.gratio import AggregateGRatioPipeline
-
-            pipeline_obj = AggregateGRatioPipeline(config)
-        elif pipeline_name == "fmri":
-            from .workflows.pipelines.fmri_workflow import FmriWorkflow
-
-            pipeline_obj = FmriWorkflow(config)
-        else:
-            raise ConfigurationError(
-                f"Unsupported pipeline: {pipeline_name}",
-                details="Available pipelines: dmri, anat, relaxometry, gratio, fmri",
-            )
-
-        console.print("\n[bold green]Starting pipeline execution...[/bold green]\n")
-        if jobs > 1 and not submit and not isinstance(pipeline_obj, BasePipeline):
-            stats = run_parallel_tasks(
-                pipeline_obj.__class__,
-                config,
-                tasks,
-                jobs,
-                logger=pipeline_obj.logger,
-            )
-        else:
-            stats = pipeline_obj.run(pairs=tasks)
-        failures = stats.get("failures", [])
-
-        if stats:
-            if stats.get('n_failed', 0) > 0:
-                 console.print(f"\n[bold red]Pipeline completed with errors![/bold red]")
-                 
-                 # Print detailed summary of failed subjects
-                 if failures:
-                      console.print("\n[bold red]Failed Subjects Summary:[/bold red]")
-                      for f in failures:
-                           sub_info = f"sub-{f.get('subject')}"
-                           if f.get('session'): sub_info += f" ses-{f.get('session')}"
-                           err = f.get('error', 'Unknown error')
-                           console.print(f"  ❌ [bold]{sub_info}[/bold]: {err}")
-                 
-                 console.print(f"\n[bold yellow]Totals:[/bold yellow] Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}")
-                 raise typer.Exit(code=1)
-            
-            console.print("\n[bold green]Pipeline completed successfully![/bold green]")
-            console.print(f"Success: {stats['n_success']}, Failed: {stats['n_failed']}, Skipped: {stats['n_skipped']}\n")
-        
     except ConfigurationError as e:
         console.print(f"\n[bold red]Configuration Error:[/bold red] {e.message}")
         if e.details:
             console.print(f"[red]Details:[/red] {e.details}")
         console.print("\n[yellow]Use --help for usage information.[/yellow]\n")
-        raise typer.Exit(code=1)
-    
+        raise typer.Exit(code=1) from e
+
     except Exception as e:
         console.print(f"\n[bold red]Error:[/bold red] {str(e)}")
         if config.debug:
             console.print_exception()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 # Preserve the historical no-subcommand invocation while also providing the

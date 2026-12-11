@@ -1,7 +1,8 @@
 
-from pathlib import Path
 import json
 from datetime import datetime
+from pathlib import Path
+
 
 def write_sidecar(target: Path, meta: dict):
     sc = target.with_suffix(target.suffix + ".json")

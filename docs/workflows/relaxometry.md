@@ -17,7 +17,7 @@ See [Tool Reference](../tool_reference.md) for the full list of tools and config
 | Gibbs unringing | `relaxometry.preprocessing.degibbs` | `mrtrix`, `dipy` |
 | Motion correction | `relaxometry.preprocessing.motion_correction` | `ants`, `fsl` |
 | B1 mapping | `relaxometry.preprocessing.b1` | `afi`, `external`, `hifi` |
-| Brain masking | `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` |
+| Brain masking | `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
 | DESPOT1 fitting | `relaxometry.modeling.despot1` | `lsq` |
 | DESPOT2 fitting | `relaxometry.modeling.despot2` | `lsq` |
 | DESPOT2FM fitting | `relaxometry.modeling.despot2fm` | `src` |
@@ -239,7 +239,7 @@ relaxometry:
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `relaxometry.preprocessing.brain_masking.enabled` | bool | false | Enable brain masking |
-| `relaxometry.preprocessing.brain_masking.method` | str | `fsl` | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, `hd-bet` |
+| `relaxometry.preprocessing.brain_masking.method` | str | `fsl` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
 
 ### 3. Model Fitting
 

@@ -1,12 +1,12 @@
+from __future__ import annotations
 
-from pathlib import Path
 import json
+import logging
 import shlex
 from datetime import datetime
-import logging
-from typing import Optional, Union
+from pathlib import Path
 
-from ..core.run import run_cmd
+from ..core.run import quote_arg, run_cmd
 from ..core.types import ImageLike
 from ..core.utils import extract_image_path
 
@@ -14,8 +14,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def synthmorph_transform_extension(
-    model: Optional[str] = None,
-    requested: Optional[str] = None,
+    model: str | None = None,
+    requested: str | None = None,
 ) -> str:
     """Resolve a SynthMorph transform extension compatible with its model."""
     model_name = str(model or "joint").strip().lower()
@@ -55,13 +55,13 @@ def mri_convert(in_file: ImageLike | Path, out_file: Path):
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     from ..core.utils import check_nifti_integrity
     if out_p.exists() and check_nifti_integrity(out_p):
         return
-        
+
     if out_p.exists(): out_p.unlink() # Clean up bad file
-    run_cmd(f"mri_convert {in_p} {out_file}")
+    run_cmd(f"mri_convert {quote_arg(in_p)} {quote_arg(out_file)}")
 
 def mri_nu_correct(in_file: ImageLike | Path, out_file: Path):
     """
@@ -71,7 +71,7 @@ def mri_nu_correct(in_file: ImageLike | Path, out_file: Path):
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
     if out_p.exists():
         return
-    run_cmd(f"mri_nu_correct.mni --i {in_p} --o {out_file} --n 2")
+    run_cmd(f"mri_nu_correct.mni --i {quote_arg(in_p)} --o {quote_arg(out_file)} --n 2")
 
 def mri_normalize(in_file: ImageLike | Path, out_file: Path):
     """
@@ -81,13 +81,13 @@ def mri_normalize(in_file: ImageLike | Path, out_file: Path):
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
     if out_p.exists():
         return
-    run_cmd(f"mri_normalize -g 1 -mprage {in_p} {out_file}")
+    run_cmd(f"mri_normalize -g 1 -mprage {quote_arg(in_p)} {quote_arg(out_file)}")
 
 
-def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional[int] = None, mask_out: Optional[Path] = None, gpu: bool = False):
+def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: int | None = None, mask_out: Path | None = None, gpu: bool = False):
     """
     Run FreeSurfer mri_synthstrip (SynthStrip).
-    
+
     Args:
         in_file: path to input image
         out_file: path to output brain image
@@ -97,15 +97,15 @@ def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists() and (not mask_out or Path(mask_out).exists()):
         return out_p, mask_out
-    
+
     thread_arg = f"-t {nthreads}" if nthreads else ""
-    mask_arg = f"-m {mask_out}" if mask_out else ""
+    mask_arg = f"-m {quote_arg(mask_out)}" if mask_out else ""
     gpu_arg = "--gpu" if gpu else ""
-    
-    cmd = f"mri_synthstrip -i {in_p} -o {out_file} {thread_arg} {mask_arg} {gpu_arg}"
+
+    cmd = f"mri_synthstrip -i {quote_arg(in_p)} -o {quote_arg(out_file)} {thread_arg} {mask_arg} {gpu_arg}"
     try:
         run_cmd(cmd)
     except RuntimeError as exc:
@@ -116,7 +116,7 @@ def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional
         for path in (out_p, Path(mask_out) if mask_out else None):
             if path and path.exists():
                 path.unlink()
-        cpu_cmd = f"mri_synthstrip -i {in_p} -o {out_file} {thread_arg} {mask_arg}"
+        cpu_cmd = f"mri_synthstrip -i {quote_arg(in_p)} -o {quote_arg(out_file)} {thread_arg} {mask_arg}"
         run_cmd(cpu_cmd)
     return out_file, mask_out
 
@@ -125,9 +125,9 @@ def mri_synthmorph_register(
     moving: ImageLike | Path,
     target: ImageLike | Path,
     transform_out: Path,
-    output_image: Optional[Path] = None,
-    inverse_transform_out: Optional[Path] = None,
-    model: Optional[str] = None,
+    output_image: Path | None = None,
+    inverse_transform_out: Path | None = None,
+    model: str | None = None,
     extra_args: str = "",
     overwrite: bool = False
 ):
@@ -225,7 +225,7 @@ def mri_concatenate_lta(
         out_p.unlink()
 
     run_cmd(
-        f"mri_concatenate_lta {first_p} {second_p} {out_p}",
+        shlex.join(["mri_concatenate_lta", str(first_p), str(second_p), str(out_p)]),
         label="mri_concatenate_lta",
     )
     return out_p
@@ -234,10 +234,10 @@ def mri_concatenate_lta(
 def mri_warp_convert_to_itk(
     in_transform: Path,
     out_file: Path,
-    src_geom: Optional[ImageLike | Path] = None,
-    lta1: Optional[Path] = None,
+    src_geom: ImageLike | Path | None = None,
+    lta1: Path | None = None,
     lta1_inv: bool = False,
-    lta2: Optional[Path] = None,
+    lta2: Path | None = None,
     lta2_inv: bool = False,
 ):
     tx_p = Path(in_transform)
@@ -249,23 +249,23 @@ def mri_warp_convert_to_itk(
 
     suffixes = "".join(tx_p.suffixes).lower()
     if suffixes.endswith(".m3z"):
-        in_arg = f"--inm3z {tx_p}"
+        in_arg = f"--inm3z {quote_arg(tx_p)}"
     elif suffixes.endswith(".mgz"):
-        in_arg = f"--inmgzwarp {tx_p}"
+        in_arg = f"--inmgzwarp {quote_arg(tx_p)}"
     elif suffixes.endswith(".nii.gz") or suffixes.endswith(".nii"):
-        in_arg = f"--inlps {tx_p}"
+        in_arg = f"--inlps {quote_arg(tx_p)}"
     else:
         raise ValueError(f"Unsupported warp format for mri_warp_convert: {tx_p}")
 
     extra = []
     if src_geom:
-        extra.append(f"--insrcgeom {extract_image_path(src_geom)}")
+        extra.append(f"--insrcgeom {quote_arg(extract_image_path(src_geom))}")
     if lta1:
-        extra.append(f"{'--lta1-inv' if lta1_inv else '--lta1'} {Path(lta1)}")
+        extra.append(f"{'--lta1-inv' if lta1_inv else '--lta1'} {quote_arg(Path(lta1))}")
     if lta2:
-        extra.append(f"{'--lta2-inv' if lta2_inv else '--lta2'} {Path(lta2)}")
+        extra.append(f"{'--lta2-inv' if lta2_inv else '--lta2'} {quote_arg(Path(lta2))}")
 
-    cmd = f"mri_warp_convert {in_arg} --outitk {out_p} {' '.join(extra)}".strip()
+    cmd = f"mri_warp_convert {in_arg} --outitk {quote_arg(out_p)} {' '.join(extra)}".strip()
     run_cmd(cmd, label="mri_warp_convert")
     return out_p
 
@@ -281,7 +281,7 @@ def lta_to_itk(in_lta: Path, out_file: Path, src: ImageLike | Path, trg: ImageLi
     invert_arg = "--invert" if invert else ""
     src_p = extract_image_path(src)
     trg_p = extract_image_path(trg)
-    cmd = f"lta_convert --inlta {in_p} --outitk {out_p} --src {src_p} --trg {trg_p} {invert_arg}".strip()
+    cmd = f"lta_convert --inlta {quote_arg(in_p)} --outitk {quote_arg(out_p)} --src {quote_arg(src_p)} --trg {quote_arg(trg_p)} {invert_arg}".strip()
     run_cmd(cmd, label="lta_convert")
     return out_p
 
@@ -344,10 +344,10 @@ def mri_coreg(
 def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg_file: Path, contrast_type: str = "t1", fsl_mat_out: Path = None, subjects_dir: Path = None):
     """
     Run FreeSurfer bbregister.
-    
+
     Args:
         in_file: Moving volume (e.g. b0 image)
-        target_file: FreeSurfer Subject ID (as string) or Path? 
+        target_file: FreeSurfer Subject ID (as string) or Path?
                      Standard bbregister expects a subject ID.
         out_reg_file: Output registration file.
         contrast_type: Moving-image contrast type ('t1', 't2', 'bold', 'dti')
@@ -373,7 +373,7 @@ def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg
         if fsl_mat.exists():
             fsl_mat.unlink()
         out_reg.unlink()
-    
+
     # bbregister expects a FreeSurfer subject ID via --s, not a structural
     # image path. Accept a subject directory path as a convenience, but reject
     # image paths because they make bbregister look in the wrong place.
@@ -387,19 +387,19 @@ def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg
             "bbregister target_file must be a FreeSurfer subject ID, not a file path. "
             f"Received: {target_file}"
         )
-    
-    cmd = f"bbregister --s {subject_id} --mov {in_p} --reg {out_reg} --{contrast_type}"
-    
+
+    cmd = f"bbregister --s {quote_arg(subject_id)} --mov {quote_arg(in_p)} --reg {quote_arg(out_reg)} --{contrast_type}"
+
     if fsl_mat:
         fsl_mat.parent.mkdir(parents=True, exist_ok=True)
-        cmd += f" --fslmat {fsl_mat}"
-        
+        cmd += f" --fslmat {quote_arg(fsl_mat)}"
+
     env = {}
     if subjects_dir:
         env['SUBJECTS_DIR'] = str(subjects_dir)
-        
+
     run_cmd(cmd, label="bbregister", env=env)
-    
+
     return out_reg
 
 
@@ -440,9 +440,9 @@ def recon_all(in_file: ImageLike | Path, subject_id: str, subjects_dir: Path, op
 
     omp_arg = f"-openmp {openmp}" if openmp else ""
     if subj_dir.exists():
-        cmd = f"recon-all -s {subject_id} -sd {sd_path} {extra_args} {omp_arg}"
+        cmd = f"recon-all -s {quote_arg(subject_id)} -sd {quote_arg(sd_path)} {extra_args} {omp_arg}"
     else:
-        cmd = f"recon-all -i {in_p} -s {subject_id} -sd {sd_path} {extra_args} {omp_arg}"
+        cmd = f"recon-all -i {quote_arg(in_p)} -s {quote_arg(subject_id)} -sd {quote_arg(sd_path)} {extra_args} {omp_arg}"
     run_cmd(cmd, label="recon-all")
 
 
@@ -502,19 +502,19 @@ def recon_all_longitudinal(
 def recon_all_clinical(in_file: ImageLike | Path, subject_id: str, subjects_dir: Path, nthreads: int = 1):
     """
     Wrapper for FreeSurfer recon-all-clinical.sh.
-    
+
     Syntax: recon-all-clinical.sh <INPUT_SCAN> <SUBJECT_ID> <THREADS> [SUBJECT_DIR]
     """
     in_p = extract_image_path(in_file)
     sd_path = Path(subjects_dir)
     sd_path.mkdir(parents=True, exist_ok=True)
 
-    cmd = f"recon-all-clinical.sh {in_p} {subject_id} {nthreads} {sd_path}"
+    cmd = shlex.join(["recon-all-clinical.sh", str(in_p), str(subject_id), str(nthreads), str(sd_path)])
     run_cmd(cmd, label="recon-all-clinical")
-    
+
 
 def mri_synthseg(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
     nthreads: int = 1,
     robust: bool = True,
@@ -524,46 +524,46 @@ def mri_synthseg(
 ):
     """
     Wrapper for FreeSurfer mri_synthseg.
-    
+
     Args:
         in_file: Input image.
         out_file: Output segmentation (main).
         nthreads: Number of threads.
         robust: Use robust (less sensitive to artifacts) mode (default True).
-        parc: Output parcellation instead of just segmentation? 
+        parc: Output parcellation instead of just segmentation?
         extra_args: Additional arguments for mri_synthseg.
         gpu: Use GPU for processing. If False, adds --cpu flag.
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists():
         return
-        
-    cmd = ["mri_synthseg", f"--i {in_p}", f"--o {out_p}"]
-    
+
+    cmd = ["mri_synthseg", f"--i {quote_arg(in_p)}", f"--o {quote_arg(out_p)}"]
+
     if nthreads > 1:
         cmd.append(f"--threads {nthreads}")
-        
+
     if robust:
         cmd.append("--robust")
-        
+
     if not gpu:
         cmd.append("--cpu")
-        
+
     if extra_args:
         cmd.append(extra_args)
-        
+
     run_cmd(" ".join(cmd), label="mri_synthseg")
 
 
 def mri_super_synth(
-    in_file: Union[Path, ImageLike, str],
+    in_file: Path | ImageLike | str,
     out_dir: Path,
     mode: str = "invivo",
     threads: int = -1,
-    device: Optional[str] = None,
+    device: str | None = None,
     sharpen_synths: bool = False,
     overwrite: bool = False,
 ) -> Path:
@@ -601,7 +601,7 @@ def mri_super_synth(
         csv_p = Path(in_file)
         if not csv_p.exists():
             raise FileNotFoundError(f"mri_super_synth CSV not found: {csv_p}")
-        cmd = f"mri_super_synth --i {csv_p} --threads {threads}"
+        cmd = f"mri_super_synth --i {quote_arg(csv_p)} --threads {threads}"
         if device:
             cmd += f" --device {device}"
         if sharpen_synths:
@@ -635,7 +635,7 @@ def mri_super_synth(
     ):
         return out_p
 
-    cmd = f"mri_super_synth --i {in_p} --o {out_p} --mode {mode} --threads {threads}"
+    cmd = f"mri_super_synth --i {quote_arg(in_p)} --o {quote_arg(out_p)} --mode {mode} --threads {threads}"
     if device:
         cmd += f" --device {device}"
     if sharpen_synths:
@@ -645,19 +645,19 @@ def mri_super_synth(
     return out_p
 
 
-def mri_binarize(in_file: Union[Path, ImageLike], out_file: Path, min_val: float = 1, match: Optional[list] = None):
+def mri_binarize(in_file: Path | ImageLike, out_file: Path, min_val: float = 1, match: list | None = None):
     """
     Run FreeSurfer mri_binarize.
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists():
         return
 
-    cmd = ["mri_binarize", f"--i {in_p}", f"--o {out_p}"]
-    
+    cmd = ["mri_binarize", f"--i {quote_arg(in_p)}", f"--o {quote_arg(out_p)}"]
+
     if match:
         # Match specific values
         vals = " ".join(map(str, match))
@@ -665,5 +665,5 @@ def mri_binarize(in_file: Union[Path, ImageLike], out_file: Path, min_val: float
     else:
         # Default threshold
         cmd.append(f"--min {min_val}")
-        
+
     run_cmd(" ".join(cmd), label="mri_binarize")

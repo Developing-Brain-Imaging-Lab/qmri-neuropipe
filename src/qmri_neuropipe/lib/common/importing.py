@@ -1,17 +1,18 @@
+from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional, Any
 import json
 import shutil
+from pathlib import Path
+from typing import Any
 
 import nibabel as nib
 import numpy as np
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...interfaces import dcm2niix, dcm2bids
-from .gnl_metadata import GEGnlMetadataEnrichmentStep
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.utils import get_nifti_stem
+from ...interfaces import dcm2bids, dcm2niix
 from ...io.bids import get_entities_from_path
+from .gnl_metadata import GEGnlMetadataEnrichmentStep
 
 
 def _load_json_payload(json_path: Path) -> dict[str, Any]:
@@ -26,7 +27,7 @@ def _entity_source_path(json_path: Path) -> Path:
     return _sidecar_nifti_path(json_path) or json_path
 
 
-def _normalize_context_label(value: Any, prefix: str) -> Optional[str]:
+def _normalize_context_label(value: Any, prefix: str) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
@@ -95,7 +96,7 @@ def _rule_match_cfg(rule: dict[str, Any]) -> dict[str, Any]:
     return match_cfg
 
 
-def _metadata_override_updates(rule: dict[str, Any], logger=None, json_path: Optional[Path] = None) -> Optional[dict[str, Any]]:
+def _metadata_override_updates(rule: dict[str, Any], logger=None, json_path: Path | None = None) -> dict[str, Any] | None:
     updates = rule.get("metadata") or rule.get("updates")
     if isinstance(updates, dict) and updates:
         return updates
@@ -156,7 +157,7 @@ def _infer_bids_modality(json_path: Path) -> list[str]:
     return list(dict.fromkeys(candidates))
 
 
-def _extract_image_resolution_mm(json_path: Path) -> Optional[tuple[float, float, float]]:
+def _extract_image_resolution_mm(json_path: Path) -> tuple[float, float, float] | None:
     nifti_path = _sidecar_nifti_path(json_path)
     if nifti_path and nifti_path.exists():
         zooms = nib.load(str(nifti_path)).header.get_zooms()[:3]
@@ -181,7 +182,7 @@ def _extract_image_resolution_mm(json_path: Path) -> Optional[tuple[float, float
 def _normalize_resolution_spec(
     spec: Any,
     default_tolerance: float = 0.05,
-) -> Optional[tuple[tuple[float, float, float], float]]:
+) -> tuple[tuple[float, float, float], float] | None:
     tolerance = default_tolerance
     value = spec
     if isinstance(spec, dict):
@@ -273,7 +274,7 @@ def _resolve_import_rule(
     json_path: Path,
     rules: list[dict[str, Any]],
     label: str,
-) -> Optional[dict[str, Any]]:
+) -> dict[str, Any] | None:
     matches = [rule for rule in rules if _match_import_rule(json_path, rule)]
     if not matches:
         return None
@@ -282,7 +283,7 @@ def _resolve_import_rule(
     return matches[0]
 
 
-def _sidecar_nifti_path(json_path: Path) -> Optional[Path]:
+def _sidecar_nifti_path(json_path: Path) -> Path | None:
     nifti_path = json_path.with_suffix(".nii.gz")
     if nifti_path.exists():
         return nifti_path
@@ -311,16 +312,16 @@ class Dcm2NiixStep(BaseProcessingStep):
     """
     def run(self, dicom_dir: Path, output_dir: Path, **kwargs) -> Path:
         self.logger.info(f"Converting DICOMs in {dicom_dir} to NIfTI...")
-        
+
         # Get options from config
         cfg = self.config.get("import", {}).get("dcm2niix", {})
         filename = cfg.get("filename", "%p_%s_%t")
         compress = cfg.get("compress", True)
         bids = cfg.get("bids", True)
-        
+
         # Override with kwargs if provided
         filename = kwargs.get("filename", filename)
-        
+
         try:
             dcm2niix.dcm2niix(
                 in_dir=dicom_dir,
@@ -334,7 +335,7 @@ class Dcm2NiixStep(BaseProcessingStep):
         except Exception as e:
             self.logger.error(f"dcm2niix conversion failed: {e}")
             if self.config.stop_on_error:
-                raise ProcessingError(f"dcm2niix failed: {e}")
+                raise ProcessingError(f"dcm2niix failed: {e}") from e
             return dicom_dir
 
 class Dcm2BidsStep(BaseProcessingStep):
@@ -342,14 +343,14 @@ class Dcm2BidsStep(BaseProcessingStep):
     Step to convert DICOMs to BIDS structure using dcm2bids.
     """
     @staticmethod
-    def _subject_output_root(bids_dir: Path, subject: str, session: Optional[str]) -> Path:
+    def _subject_output_root(bids_dir: Path, subject: str, session: str | None) -> Path:
         root = Path(bids_dir) / f"sub-{str(subject).removeprefix('sub-')}"
         if session:
             root = root / f"ses-{str(session).removeprefix('ses-')}"
         return root
 
     @staticmethod
-    def _tmp_dcm2bids_root(bids_dir: Path, subject: str, session: Optional[str]) -> Path:
+    def _tmp_dcm2bids_root(bids_dir: Path, subject: str, session: str | None) -> Path:
         name = f"sub-{str(subject).removeprefix('sub-')}"
         if session:
             name += f"_ses-{str(session).removeprefix('ses-')}"
@@ -357,7 +358,7 @@ class Dcm2BidsStep(BaseProcessingStep):
 
     def run(self, dicom_dir: Path, bids_dir: Path, **kwargs) -> Path:
         self.logger.info(f"Running dcm2bids on {dicom_dir}...")
-        
+
         # Subject and Session from context or kwargs
         sub = _normalize_context_label(kwargs.get("subject"), "sub-")
         if sub is None:
@@ -366,7 +367,7 @@ class Dcm2BidsStep(BaseProcessingStep):
         ses = _normalize_context_label(kwargs.get("session"), "ses-")
         if ses is None:
             ses = _normalize_context_label(self.config.get("import.session"), "ses-")
-        
+
         if not sub:
             raise ValidationError("Subject ID required for dcm2bids.")
 
@@ -380,7 +381,7 @@ class Dcm2BidsStep(BaseProcessingStep):
                 config_file = default_config
             else:
                 raise ValidationError("dcm2bids config_file not specified in configuration.")
-        
+
         config_file = Path(config_file)
         if not config_file.exists():
             raise ValidationError(f"dcm2bids config file not found: {config_file}")
@@ -413,7 +414,7 @@ class Dcm2BidsStep(BaseProcessingStep):
         except Exception as e:
             self.logger.error(f"dcm2bids failed: {e}")
             if self.config.stop_on_error:
-                raise ProcessingError(f"dcm2bids failed: {e}")
+                raise ProcessingError(f"dcm2bids failed: {e}") from e
             return bids_dir
 
 
@@ -453,7 +454,7 @@ class ImportGradientOverrideStep(BaseProcessingStep):
     def _match_rule(self, json_path: Path, rule: dict[str, Any]) -> bool:
         return _match_import_rule(json_path, rule)
 
-    def _resolve_rule(self, json_path: Path, rules: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    def _resolve_rule(self, json_path: Path, rules: list[dict[str, Any]]) -> dict[str, Any] | None:
         return _resolve_import_rule(json_path, rules, label="gradient override")
 
     def _load_bvals(self, path: Path) -> np.ndarray:
@@ -475,8 +476,8 @@ class ImportGradientOverrideStep(BaseProcessingStep):
     def _validate_gradients(
         self,
         nifti_path: Path,
-        bval_path: Optional[Path],
-        bvec_path: Optional[Path],
+        bval_path: Path | None,
+        bvec_path: Path | None,
         require_both: bool,
     ) -> None:
         shape = nib.load(str(nifti_path)).shape
@@ -496,7 +497,7 @@ class ImportGradientOverrideStep(BaseProcessingStep):
         if require_both and not (bval_path and bvec_path):
             raise ProcessingError(f"Gradient override for {nifti_path.name} requires both bval and bvec")
 
-    def _update_sidecar(self, json_path: Path, rule: dict[str, Any], bval_path: Optional[Path], bvec_path: Optional[Path]) -> None:
+    def _update_sidecar(self, json_path: Path, rule: dict[str, Any], bval_path: Path | None, bvec_path: Path | None) -> None:
         payload = _load_json_payload(json_path)
         payload["GradientTableOverride"] = {
             "Applied": True,
@@ -610,7 +611,7 @@ class ImportMetadataOverrideStep(BaseProcessingStep):
             if self._resolve_rule(path, rules) is not None
         )
 
-    def _resolve_rule(self, json_path: Path, rules: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    def _resolve_rule(self, json_path: Path, rules: list[dict[str, Any]]) -> dict[str, Any] | None:
         return _resolve_import_rule(json_path, rules, label="metadata override")
 
     def _nifti_nvols(self, nifti_path: Path) -> int:
@@ -633,7 +634,7 @@ class ImportMetadataOverrideStep(BaseProcessingStep):
         self,
         rule: dict[str, Any],
         updates: dict[str, Any],
-    ) -> tuple[dict[str, Any], Optional[tuple[float, float, float]]]:
+    ) -> tuple[dict[str, Any], tuple[float, float, float] | None]:
         updates = dict(updates or {})
         resample_spec = (
             rule.get("resample_resolution")
@@ -681,12 +682,12 @@ class ImportMetadataOverrideStep(BaseProcessingStep):
                 "Use the diffusion preprocessing resample step instead."
             )
 
-        from ...core.run import run_cmd
+        from ...core.run import quote_arg, run_cmd
 
         suffix = "".join(nifti_path.suffixes)
         tmp_path = nifti_path.parent / f"{get_nifti_stem(nifti_path)}_resample_tmp{suffix}"
         res_args = " ".join(str(v) for v in target_resolution)
-        run_cmd(f"mri_convert {nifti_path} {tmp_path} -vs {res_args}", label="import_resample")
+        run_cmd(f"mri_convert {quote_arg(nifti_path)} {quote_arg(tmp_path)} -vs {res_args}", label="import_resample")
         shutil.move(tmp_path, nifti_path)
         return True
 
@@ -695,7 +696,7 @@ class ImportMetadataOverrideStep(BaseProcessingStep):
         json_path: Path,
         rule: dict[str, Any],
         updates: dict[str, Any],
-        resampled_resolution: Optional[tuple[float, float, float]] = None,
+        resampled_resolution: tuple[float, float, float] | None = None,
     ) -> None:
         payload = _load_json_payload(json_path)
         payload.update(updates)

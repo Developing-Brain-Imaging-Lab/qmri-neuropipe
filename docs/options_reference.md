@@ -36,6 +36,7 @@ Command-line flags are documented separately in [CLI usage](CLI_USAGE_GUIDE.md).
 | `save_intermediates` | boolean | `false` | Publish intermediate derivatives. Legacy alias: `save_intermediate`. |
 | `stop_on_error` | boolean | `false` | Abort the subject batch after the first error. |
 | `log_level` | string | `INFO` | `DEBUG`, `INFO`, `WARNING`, or `ERROR`. |
+| `level` | string | `participant` | Analysis level; a `--level` command-line value wins. |
 | `debug` / `verbose` | boolean | `false` | Increase diagnostic output. |
 | `study_name` | string | null | Name recorded by the study tracker and reports. |
 | `force` | boolean | `false` | Force execution despite reusable outputs. |
@@ -58,6 +59,7 @@ workflows. Prefix the key with the workflow path shown in its workflow section.
 | `resample.enabled` | boolean | `false` | Enable voxel-size resampling with FreeSurfer `mri_convert`. |
 | `resample.resolution` | number/list | null | Isotropic millimetres as one number, or three target voxel sizes. |
 | `reorient.enabled` | boolean | `false` | Reorient to a standard orientation. dMRI also rotates/preserves gradient sidecars. |
+| `reorient.orientation` | string | `RAS` | dMRI target orientation. Alias: `target_orientation`. |
 
 ### Denoising
 
@@ -70,9 +72,10 @@ workflows. Prefix the key with the workflow path shown in its workflow section.
 | `denoising.mask_dilation` | integer | `2` | Number of temporary-mask dilation passes. |
 | `denoising.pca_method` | string | `eig` | MP-PCA decomposition: `eig` or `svd`. May also appear under `parameters`. |
 | `denoising.model` | string | `ridge` | Patch2Self regression model. |
-| `denoising.sigma` | number/null | estimated | NLMeans noise standard deviation. |
+| `denoising.sigma` | number/null | estimated (NLMeans), `1.0` (Gaussian) | NLMeans noise standard deviation, or the Gaussian kernel width in voxels. |
 | `denoising.wavelet` | string | `db4` | PyWavelets wavelet family. |
-| `denoising.threshold_method` | string | `BayesShrink` | Wavelet threshold rule. |
+| `denoising.threshold_method` | string | `BayesShrink` | `BayesShrink`, or `fixed` to use `threshold` (wavelets). |
+| `denoising.threshold` | number | `1.0` | Fixed wavelet threshold when `threshold_method` is not `BayesShrink`. |
 
 MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 `method` to `ants`; dMRI and relaxometry default it to `mrtrix`.
@@ -93,7 +96,7 @@ MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `brain_masking.enabled` | boolean | `false` | Enable mask generation. |
-| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `ants`, `freesurfer`, `synthstrip`, or `hd-bet`. |
+| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
 | `brain_masking.mask_input` | string | `b0` | For 4D/DWI input, build the mask from `b0` or `average`. |
 | `brain_masking.apply_mask` | boolean | `true` | Also write a skull-stripped image, not only the binary mask. |
 | `brain_masking.use_gpu` | boolean/null | global setting | GPU selection for a GPU-capable backend. |
@@ -135,6 +138,11 @@ Direct keys and `coregistration.options` are merged; direct keys win.
 | `coregistration.skull_strip_moving` / `skull_strip_fixed` | boolean | `true` | Select which side(s) to strip. |
 | `coregistration.skull_strip_use_gpu` | boolean | `false` | GPU preference for registration-input masking. |
 | `coregistration.skull_strip_mask_input` | string | `b0` | `b0` or `average` for a 4D registration input. |
+| `coregistration.skull_strip.enabled` | boolean | `true` when the object is given | Object form of `skull_strip`. |
+| `coregistration.skull_strip.method` | string | `fsl` | Mask backend, for example `synthstrip`, `fsl`, or `hd-bet`. |
+| `coregistration.skull_strip.strip_moving` / `strip_fixed` | boolean | `true` | Strip the moving and/or fixed image. |
+| `coregistration.skull_strip.use_gpu` | boolean | `false` | GPU preference for the mask backend. |
+| `coregistration.skull_strip.mask_input` | string | `b0` | `b0` or `average` for a 4D input. |
 
 (anatomical-processing)=
 ## Anatomical processing
@@ -144,6 +152,8 @@ Direct keys and `coregistration.options` are merged; direct keys win.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `anat.input.primary_modality` | string | `auto` | `auto`, `T1w`, or `T2w`; controls the primary structural image. |
+| `anat.input.t1w_path` / `t2w_path` | path | null | Use this exact image instead of searching BIDS (no placeholders; suits single-subject runs). |
+| `anat.input.t1w_search_pattern` / `t2w_search_pattern` | glob | null | Search outside the BIDS folder, for example a derivatives folder; `{subject}` and `{session}` are filled in. |
 | `anat.input.t1w_match` / `t2w_match` | object | null | Strict selector; must resolve to exactly one image. |
 | `...match.entities` | object | null | Match BIDS entities such as `acq`, `run`, `rec`, `ce`, or `dir`. |
 | `...match.json_fields` | object | null | Match exact JSON sidecar values. |
@@ -166,6 +176,14 @@ Shared steps live under `anat.preprocessing`. Additional anatomical controls:
 | `anat.super_synth.sharpen_synths` | boolean | `false` | Sharpen generated contrasts. |
 | `anat.super_synth.device` | string/null | null | FreeSurfer-selected device if omitted; otherwise `cpu` or `cuda`. |
 | `anat.super_synth.compute_volumes` | boolean | `false` | Export per-label volumes from the synthetic segmentation. |
+| `anat.fastsurfer.enabled` / `anat.deepprep.enabled` | boolean | `false` | Run FastSurfer or DeepPrep. |
+| `anat.fastsurfer.mode` | string | `full` | `full` (surfaces) or `segmentation` only. |
+| `anat.fastsurfer.runtime` / `anat.deepprep.runtime` | string | `native` | `native`, `docker`, `apptainer`, or `singularity`. |
+| `anat.fastsurfer.image` / `anat.deepprep.image` | string | required for containers | Container image. |
+| `anat.fastsurfer.input` / `anat.deepprep.input` | string | `raw` | `raw` or `preprocessed` T1w. |
+| `anat.fastsurfer.device` / `anat.deepprep.device` | string | `auto` with GPU, else `cpu` | Compute device. |
+| `anat.fastsurfer.fs_license` / `anat.deepprep.fs_license` | path | null | FreeSurfer license file. |
+| `anat.fastsurfer.output_dir` / `anat.deepprep.output_dir` | path | `<output_dir>/<backend>` | Output root. |
 
 ### Anatomical normalization
 
@@ -194,20 +212,39 @@ All keys below are under `dmri.preprocessing`.
 | `distcorr.fallback` | boolean | `false` | Use Synb0 when TOPUP was requested but reverse-PE data are unavailable. |
 | `distcorr.config` | path | FSL default | TOPUP configuration file. |
 | `distcorr.coregister_inputs` | boolean | `false` | Coregister reverse-PE inputs before TOPUP. |
-| `motion_correction.method` | string | `none` | `none`, `eddy`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`. |
+| `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. |
+| `motion_correction.ants.transform_type` | string | `Rigid` | ANTs volume-to-volume transform for `ants`. |
+| `motion_correction.ants.interpolator` | string | `linear` | Resampling interpolator for `ants`. |
+| `motion_correction.ants.slice_to_volume` | boolean | `false` | Slice-to-volume correction for `ants`. |
+| `motion_correction.ants.registration_options` | object | `{}` | Extra ANTsPy registration arguments for `ants`. |
+| `motion_correction.native.transform_type` | string | `Affine` | Motion and eddy-current transform for `ants_native`. |
+| `motion_correction.native.interpolator` | string | `linear` | Resampling interpolator for `ants_native`. |
+| `motion_correction.native.slice_to_volume` | boolean | `true` | Slice-to-volume correction for `ants_native`. |
+| `motion_correction.native.registration_options` | object | `{}` | Extra ANTsPy registration arguments for `ants_native`. |
+| `motion_correction.reference_selection` | object | disabled | Automatic b0 reference, as `eddy.reference_selection`. |
 | `eddy.enabled` | boolean | `false` | Legacy switch for Eddy motion correction. |
 | `eddy.method` | string | `eddy` | `eddy`, `eddy-correct`, or `two-pass`. |
 | `eddy.mask_dilation` | integer | `3` | Dilation passes for the temporary Eddy mask. |
-| `eddy.options` | object | `{}` | FSL Eddy options. Keys become `--key=value`; booleans become flags. Pipeline-generated `acqp`, `index`, `mask`, `bvecs`, and `bvals` take precedence. |
-| `eddy.optimize_memory` | boolean | `false` | Enable the wrapper's memory-optimized Eddy mode. |
+| `eddy.options` | object | `{}` | FSL Eddy options. Keys become `--key=value`; `true` becomes a bare flag and `false` omits it. Pipeline-generated `imain`, `mask`, `index`, `acqp`, `bvecs`, `bvals`, `out`, `topup`, and `field` are set by the pipeline. `json: true` passes the DWI JSON sidecar. See [Eddy options](#eddy-options). |
+| `eddy.optimize_memory` | boolean | `false` | Convert the input to int16 before Eddy to reduce memory use. |
+| `eddy.reference_selection.enabled` | boolean | `false` | Choose the Eddy reference b0 automatically (sets `ref_scan_no`). Also read from `motion_correction.reference_selection`. |
+| `eddy.reference_selection.b0_threshold` | number | `50` | b-value at or below which a volume counts as b0. |
+| `eddy.reference_selection.local_radius` | integer | `3` | Neighbourhood radius used when scoring b0 pairs. |
 | `outliers.enabled` | boolean | `false` | Enable volume/slice outlier removal. |
-| `outliers.method` | string | `threshold` | `manual`, `threshold`, or `eddy_qc`; `deep_learning` is reserved/experimental. |
+| `outliers.method` | string | `threshold` | `manual`, `threshold`, `eddy_qc`, or `infqc` (alias `deep_learning`). |
 | `outliers.manual_indices` | integer list | null | Zero-based volumes removed by `manual`. |
 | `outliers.volumes_file` | path | null | File containing indices or an Eddy outlier map, depending on method. |
-| `outliers.threshold` | number | `0.05` | Low-signal threshold fraction used by `threshold`. |
+| `outliers.threshold` | number | `0.05` (`threshold`), `0.5` (`infqc`) | Low-signal fraction for `threshold`; infQC probability above which a volume is flagged. |
+| `outliers.model_path` | path | required for `infqc` | infQC TensorFlow SavedModel directory. |
+| `outliers.batch_size` | integer | `1` | infQC scoring batch size. |
+| `outliers.remove` | boolean | `false` | infQC: exclude flagged volumes; otherwise only record the scores and flags. |
 | `bias_correction.*` | shared block | disabled | See shared steps. |
 | `brain_masking.*` | shared block | disabled | dMRI method default is `mrtrix`. |
 | `coregistration.*` | shared block | disabled | See the complete coregistration table. |
+
+Eddy runs on the GPU (`eddy_cuda`) when the global `use_gpu` is true or
+`gpu_ids` is set; the first listed GPU is used. There is no Eddy-specific GPU
+key.
 
 ### NiiFreeze
 
@@ -232,7 +269,8 @@ keys from the top-level configuration for compatibility:
 | `distcorr.synb0.anatomical_input` | string | `auto` | Preferred acquired anatomical contrast. |
 | `distcorr.synb0.anatomical_series_mode` | string | `mean` | How multiple volumes in the anatomical input are reduced. |
 | `distcorr.synb0.anatomical_series_index` | integer | `0` | Volume used by index-based selection. |
-| `distcorr.synb0.registration_method` | string | `direct` | Synthetic/anatomical input registration strategy. |
+| `distcorr.skull_strip` | object | null | Skull-strip the Synb0 registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` is not set. |
+| `distcorr.synb0.registration_method` | string | `direct` | `direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`. |
 | `distcorr.synb0.registration_tool` | string | `fsl` | Registration backend. Alias: `registration_backend`. |
 | `distcorr.synb0.skull_strip_registration_inputs` | boolean | `false` | Mask inputs before Synb0 registration. |
 | `distcorr.synb0.registration_skull_strip_method` | string | `synthstrip` | Masking backend for those inputs. |
@@ -252,6 +290,81 @@ keys from the top-level configuration for compatibility:
 | `tortoise_v4.synthetic_reverse_pe.repol_policy` | string | `disable` | `disable`, `error`, or `allow`; protects b0-only synthetic down processing. |
 | `tortoise_v4.synthetic_reverse_pe.effective_echo_spacing` | number/null | BIDS metadata | Explicit FUGUE dwell-time override in seconds. |
 | `tortoise_v4.synthetic_reverse_pe.total_readout_time` | number/null | BIDS metadata | Readout-time override used to derive echo spacing and write synthetic metadata. |
+
+### TORTOISE v4
+
+The integrated TORTOISE workflow is configured under
+`dmri.preprocessing.tortoise_v4`. When the block is present it is enabled unless
+`enabled: false`. Values marked *TORTOISEProcess* are passed to that program.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tortoise_v4.enabled` | boolean | `true` when the block exists | Run the integrated TORTOISE v4 workflow. Legacy: `motion_correction.method: tortoise_v4`. |
+| `tortoise_v4.use_gpu` | boolean | global `use_gpu` | Use the CUDA build of TORTOISE. |
+| `tortoise_v4.denoising` | string | `off` | *TORTOISEProcess*: `off`, `for_reg` (registration only), or `for_final`. |
+| `tortoise_v4.gibbs` | boolean | `false` | Gibbs-ringing correction. |
+| `tortoise_v4.drift` | string | `off` | *TORTOISEProcess* signal-drift correction: `off`, `linear`, or `quadratic`. |
+| `tortoise_v4.correction_mode` | string | `quadratic` | *TORTOISEProcess* motion/eddy model, for example `motion`, `quadratic`, or `cubic`. |
+| `tortoise_v4.slice_to_volume` | boolean | `false` | Slice-to-volume motion correction. |
+| `tortoise_v4.repol` | boolean | `false` | Outlier replacement. With synthetic reverse-PE data see `synthetic_reverse_pe.repol_policy`. |
+| `tortoise_v4.niter` | integer | `3` | Motion/eddy iterations. |
+| `tortoise_v4.epi` | string | `off` | Susceptibility correction: `off`, `T2Wreg`, or `DRBUDDI`. An unquoted YAML `off` is accepted. `DRBUDDI` is the default when synthetic reverse-PE is enabled. |
+| `tortoise_v4.use_reverse_pe` | boolean | `false` | Use acquired reverse-PE DWIs for DRBUDDI. |
+| `tortoise_v4.up_phase_encoding` | string | null | Which acquired phase-encoding direction is the "up" series. |
+| `tortoise_v4.synb0` | object | null | Synb0 undistorted b0 as the structural target; accepts `enabled` (default `true`) and the `distcorr.synb0` keys. |
+| `tortoise_v4.synthetic_reverse_pe` | object | null | Forward-warped synthetic reverse-PE series for DRBUDDI (experimental); see the `synthetic_reverse_pe` rows above. |
+| `tortoise_v4.synthetic_reverse_pe.series_mode` | string | `b0_duplicates` | `b0_duplicates` or `full_dwi` (aliases `b0`, `full`, `dwi`). |
+| `tortoise_v4.synthetic_reverse_pe.topup_config` | path | FSL default | TOPUP configuration used to estimate the Synb0 field. |
+| `tortoise_v4.synthetic_reverse_pe.fallback_only` | boolean | `false` | Use acquired reverse-PE data when present and synthesize only when it is missing. |
+| `tortoise_v4.output_res` | number list | native | Output voxel size in mm. |
+| `tortoise_v4.output_voxels` | integer list | derived | Output matrix size. |
+| `tortoise_v4.output_orientation` | string | reorientation target | Output orientation code. |
+| `tortoise_v4.output_data_combination` | string | TORTOISE default | How up/down series are combined. |
+| `tortoise_v4.output_signal_redist_method` | string | TORTOISE default | Signal redistribution method. |
+| `tortoise_v4.reference_selection` | object | disabled | Automatic b0 reference (`enabled`, `b0_threshold`, `local_radius`), as for Eddy. |
+| `tortoise_v4.b0_id` | integer | `-1` | Fixed b0 reference volume; `-1` lets TORTOISE choose. |
+| `tortoise_v4.center_of_mass` | boolean | TORTOISE default | Centre the image on its centre of mass. |
+| `tortoise_v4.do_qc` | boolean | `true` | Run TORTOISE QC outputs. |
+| `tortoise_v4.executable` | path | `TORTOISEProcess` (`TORTOISEProcess_cuda` with GPU) | TORTOISE binary to run. |
+| `tortoise_v4.options` | object | `{}` | Extra *TORTOISEProcess* options passed through as `--key value`. |
+
+(eddy-options)=
+### Eddy options
+
+`dmri.preprocessing.eddy.options` accepts any FSL Eddy option, written without
+the leading `--`. Commonly used options (see the FSL Eddy documentation for the
+full list and the version installed):
+
+| Option | Value | Purpose |
+| --- | --- | --- |
+| `repol` | flag | Detect and replace outlier slices. |
+| `ol_nstd` | number | Outlier threshold in standard deviations (FSL default 4). |
+| `ol_nvox` | integer | Minimum brain voxels in a slice for outlier detection. |
+| `ol_type` | `sw`, `gw`, or `both` | Outliers per slice, per multiband group, or both. |
+| `cnr_maps` | flag | Write contrast-to-noise maps. |
+| `residuals` | flag | Write residual maps. |
+| `data_is_shelled` | flag | Skip Eddy's shell check (multi-shell data). |
+| `mporder` | integer | Slice-to-volume temporal order; needs `slspec` or `json`. |
+| `s2v_niter` | integer | Slice-to-volume iterations. |
+| `s2v_lambda` | number | Slice-to-volume regularisation. |
+| `s2v_interp` | `trilinear` or `spline` | Slice-to-volume interpolation. |
+| `slspec` | path | Slice acquisition order file. |
+| `json` | flag | Pass the DWI JSON sidecar (slice timing) to Eddy. |
+| `estimate_move_by_susceptibility` | flag | Model susceptibility-by-movement interactions. |
+| `mbs_niter` | integer | Iterations for the susceptibility-by-movement model. |
+| `mbs_lambda` | number | Regularisation for the susceptibility-by-movement model. |
+| `mbs_ksp` | number | Knot spacing (mm) for the susceptibility-by-movement model. |
+| `niter` | integer | Eddy iterations. |
+| `fwhm` | number or list | Smoothing (mm) per iteration. |
+| `flm` | `linear`, `quadratic`, or `cubic` | Eddy-current field model. |
+| `slm` | `none`, `linear`, or `quadratic` | Second-level model for the eddy-current parameters. |
+| `interp` | `spline` or `trilinear` | Final interpolation. |
+| `resamp` | `jac` or `lsr` | Final resampling method. |
+| `nvoxhp` | integer | Voxels used to estimate hyperparameters. |
+| `ff` | number | Fudge factor for hyperparameter error variance. |
+| `b0_only` | flag | Use only b0 volumes. |
+| `dont_sep_offs_move` | flag | Do not separate field offset from subject movement. |
+| `dont_peas` | flag | Do not align shells with post-Eddy alignment. |
 
 ### Gradient nonlinearity (GNL)
 
@@ -278,17 +391,17 @@ noted and flattened into the model call.
 | Block/key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `dti` / `tensor` | block | disabled | DTI. Methods: `dipy`, `fsl`, `mrtrix`. |
-| `dti.fit_method` | string | `WLLS` | DIPY `WLLS`, `OLS`, `NLLS`, or `RESTORE`; passed to the chosen backend where supported. |
+| `dti.fit_method` | string | `WLLS` | `WLLS`, `OLS`, `NLLS`, or `RESTORE`. DIPY backend only; FSL and MRtrix use their own fits. |
 | `dti.metrics` | list | `fa, md, ad, rd, color_fa, evals, evecs` | Requested DTI derivatives. |
 | `dti.b0_threshold` | number | `50` | DIPY b0 threshold. |
 | `dti.smoothing_fwhm` | number/null | null | Optional spatial smoothing before fitting. |
 | `dti.Delta_file` / `delta_file` | path | DWI sidecars | Big-/small-delta timing overrides. |
-| `dki.fit_method` | string | `WLLS` | DIPY fit method; aliases are normalized to DIPY-supported names. |
+| `dki.fit_method` | string | `WLLS` | `WLLS`, `OLS`, `NLLS`, `IRLS`, `CLS`, or `CWLS` (DIPY; `IRLS` uses robust weights). |
 | `dki.metrics` | list | `mk, ak, rk, fa, md` | Requested DKI derivatives. |
 | `dki.mean_signal` | boolean | `false` | Use the mean-signal DKI variant. |
 | `dki.b0_threshold`, `smoothing_fwhm`, `Delta_file`, `delta_file` | mixed | as DTI | Same meanings as DTI. |
 | `fwe_dti` / `fwdti` | block | disabled | DIPY free-water DTI. Only `method: dipy`. |
-| `fwe_dti.fit_method` | string | `NLLS` | DIPY free-water tensor fit method. |
+| `fwe_dti.fit_method` | string | `NLLS` | `NLLS` or `WLLS` (DIPY free-water tensor fit). |
 | `fwe_dti.metrics` | list | `fa, md, ad, rd, f` | Requested tensor/free-water derivatives. |
 | `mapmri.laplacian` | boolean | `true` | Enable Laplacian regularization. |
 | `mapmri.positivity` | boolean | `true` | Enforce propagator positivity. |
@@ -299,7 +412,7 @@ noted and flattened into the model call.
 | `mapmri.peak_min_separation_angle` | number | `25` | Minimum peak separation in degrees. |
 | `mapmri.b0_threshold`, `smoothing_fwhm`, `Delta_file`, `delta_file` | mixed | as DTI | Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`. |
 | `csd.method` | string | `msmt_csd` | `msmt_csd` or single-tissue `csd`. |
-| `csd.response_algorithm` | string | `dhollander` | MRtrix `dwi2response` algorithm. |
+| `csd.response_algorithm` | string | `dhollander` | `dhollander`, `tournier`, `tax`, or `fa` (MRtrix `dwi2response`); multi-tissue CSD needs `dhollander`. |
 | `csd.lmax` | integer/list/null | MRtrix default | Spherical-harmonic order(s). |
 
 ### NODDI, SANDI, Microglia, and NEXI
@@ -309,7 +422,7 @@ noted and flattened into the model call.
 | `noddi.method` | string | `dmipy` | `dmipy` or `amico`. |
 | `noddi.metrics` | list | `odi, ficvf, fiso` | Requested maps. AMICO exports ICVF, ODI, and FISO. |
 | `noddi.model_type` | string | `standard` | `standard` or spherical-mean `smt`. |
-| `noddi.distribution` | string | `Watson` | Orientation distribution for standard dmipy NODDI. |
+| `noddi.distribution` | string | `Watson` | `Watson` or `Bingham` orientation distribution (standard dmipy NODDI). |
 | `noddi.parallel_diffusivity` | number | `1.7e-9` | Fixed intra-neurite axial diffusivity in m2/s. |
 | `noddi.iso_diffusivity` | number | `3.0e-9` | Fixed isotropic diffusivity in m2/s. |
 | `noddi.fiso_file` | path | null | External isotropic-fraction constraint. |
@@ -351,7 +464,7 @@ dmipy legacy blocks (`noddi`, dmipy `sandi`, and `microglia`) share:
 ### Registry-driven dmipy models
 
 `dmri.modeling.dmipy.models` is a list of objects or a mapping keyed by model
-name. Available names and capability details come from `qmri-tools dmipy-models`.
+name. Available names and capability details come from `qneuro dmipy-models`.
 
 | Entry key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -380,7 +493,11 @@ All keys are under `dmri.modeling.tractography`.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mrtrix.enabled` | boolean | `false` | Generate a whole-brain MRtrix tractogram. |
-| `mrtrix.algorithm` | string | `iFOD2` | `iFOD2`, `SD_STREAM`, `Tensor_Det`, `Tensor_Prob`, or another supported `tckgen` algorithm. |
+| `tractseg.enabled` | boolean | `false` | Segment bundles with TractSeg (needs CSD FODs). |
+| `tractseg.options` | object | `{}` | TractSeg settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq). |
+| `pyafq.enabled` | boolean | `false` | Run pyAFQ tractometry. |
+| `pyafq.options` | object | `{}` | pyAFQ settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq). |
+| `mrtrix.algorithm` | string | `iFOD2` | `iFOD2`, `iFOD1`, `SD_STREAM`, `FACT`, `Tensor_Det`, or `Tensor_Prob` (`tckgen -algorithm`). |
 | `mrtrix.select` | integer | `10000000` | Output streamline count. Legacy name: flat `n_streamlines`. |
 | `mrtrix.cutoff` | number | MRtrix default | FOD amplitude cutoff. |
 | `mrtrix.minlength` / `maxlength` | number | MRtrix default | Streamline length limits in mm. |
@@ -389,18 +506,24 @@ All keys are under `dmri.modeling.tractography`.
 | `mrtrix.options` | object | `{}` | Additional `tckgen` options; booleans become flags. |
 | `mrtrix.act.enabled` | boolean | `false` | Anatomically constrained tractography. |
 | `mrtrix.act.five_tt` / `5tt` | path | generated | Existing 5TT image. |
-| `mrtrix.act.algorithm` | string | `fsl` | `5ttgen` algorithm. |
+| `mrtrix.act.algorithm` | string | `fsl` | `5ttgen` algorithm used on the T1w image, normally `fsl`. |
 | `mrtrix.act.validate` | boolean | `true` | Run `5ttcheck`. |
 | `mrtrix.act.seed_gmwmi` | boolean | `true` | Generate/use a GMWMI seed. |
 | `mrtrix.act.backtrack` | boolean | `true` | Allow ACT backtracking. |
 | `mrtrix.act.crop_at_gmwmi` | boolean | `true` | Crop streamline endpoints at GMWMI. |
 | `mrtrix.act.input` | string | `auto` | Anatomical input selection. |
+| `mrtrix.act.anatomical_source` | string | `t1w` | `t1w`, or `supersynth` to build the 5TT image from a synthetic T1w. Alias: `t1w_source`. |
 | `mrtrix.act.mode`, `device`, `sharpen_synths` | mixed | anatomical settings | SuperSynth controls when a synthetic anatomical input is required. |
 | `mrtrix.act.b0_threshold` | number | `50` | b0 threshold for DWI-derived anatomical handling. |
 | `mrtrix.filtering.method` | string | `none` | `none`, `sift`, or `sift2`. |
 | `mrtrix.filtering.term_number` | integer | backend default | Target streamline count for SIFT. |
 | `mrtrix.filtering.options` | object | `{}` | Extra SIFT/SIFT2 backend arguments. |
+| `mrtrix.tdi.enabled` | boolean | `false` | Write a whole-brain track density image (`tckmap`). `tdi: true` is shorthand. |
+| `mrtrix.tdi.use_sift2_weights` | boolean | `true` | Weight streamlines by SIFT2 weights when available. |
+| `mrtrix.tdi.normalize` | boolean | `false` | Also write a map divided by the sum of weights (or the streamline count). |
+| `mrtrix.tdi.options` | object | `{}` | Extra `tckmap` options; booleans become flags. `contrast` defaults to `tdi`. |
 
+(tractseg-and-pyafq)=
 ### TractSeg and pyAFQ
 
 The following keys live inside `tractseg.options` or `pyafq.options`.
@@ -429,7 +552,7 @@ The following keys live inside `tractseg.options` or `pyafq.options`.
 | `tract_specific.enabled` | boolean | `false` | Enable bundle extraction and optional tractometry. Auto-enables MRtrix tractography. |
 | `tract_specific.bundles` | list | `[]` | Bundle definitions. Each may name a TractSeg bundle or provide `name`, `include`, `exclude`, `source`, and `ends_only`. |
 | `tract_specific.metrics` | list/object | `[]` | Metric images or `MODEL.METRIC` references sampled along tracts. |
-| `tract_specific.streamline_statistic` | string | `mean` | Per-streamline `tcksample` statistic. |
+| `tract_specific.streamline_statistic` | string | `mean` | `mean`, `median`, `min`, or `max` per streamline (`tcksample`). |
 | `tract_specific.profiles.enabled` | boolean | `false` | Generate along-tract profiles. |
 | `tract_specific.profiles.nodes` | integer | `100` | Resampling points per streamline. |
 | `tract_specific.track_density.enabled` | boolean | `false` | Generate a TDI for each extracted bundle. |
@@ -438,7 +561,7 @@ The following keys live inside `tractseg.options` or `pyafq.options`.
 | `tract_specific.connectome.enabled` | boolean | `false` | Generate a node-by-node connectome. |
 | `tract_specific.connectome.nodes` | path | required | DWI-space integer node/parcellation image. |
 | `tract_specific.connectome.use_sift2` | boolean | `true` | Weight edges with SIFT2 weights when available. |
-| `tract_specific.connectome.statistic` | string | `sum` | Edge aggregation statistic. |
+| `tract_specific.connectome.statistic` | string | `sum` | `sum`, `mean`, `min`, or `max` edge statistic (`tck2connectome`). |
 | `tract_specific.connectome.symmetric` | boolean | `true` | Symmetrize the matrix. |
 | `tract_specific.connectome.zero_diagonal` | boolean | `true` | Set self-connections to zero. |
 | `tract_specific.connectome.options` | object | `{}` | Extra `tck2connectome` options. |
@@ -496,6 +619,7 @@ at `relaxometry.masking` or `relaxometry.preprocessing.brain_masking`.
 | `...motion_correction.nthreads` | integer | `n_cpus` | Thread budget. Alias: `threads`. |
 | `...motion_correction.dof` | integer | `6` | FSL degrees of freedom. |
 | `...motion_correction.extra_args` | string | empty | Extra backend arguments. Alias: `args`. |
+| `...motion_correction.reference_volume` | integer | null | SPGR volume (0-based) used as the motion and processing reference; overrides `spgr_reference`. |
 | `preprocessing.exclude_indices` | object | `{}` | Per-series zero-based volume indices excluded before stacking/fitting. |
 | `preprocessing.spgr_reference.mode` | string | `mean` | SPGR reference selection/reduction mode. |
 | `preprocessing.spgr_reference.volume_index` | integer | null | Explicit reference volume when the mode requires one. |
@@ -546,6 +670,7 @@ Use `dmri.analysis`, `relaxometry.analysis`, or `anat.segmentation`.
 | `morphology` | string/null | null | Optional label-mask morphology operation. |
 | `morphology_iterations` | integer | `1` | Number of morphology iterations. |
 | `threshold` | number | `0.1` | Probabilistic mask threshold used during statistics extraction. |
+| `atlas_file` / `atlas_labels` | path | null | Legacy single atlas: label image and lookup file, used as an atlas named `Default`. |
 
 Each named `atlases.<name>` object accepts:
 
@@ -559,7 +684,7 @@ Each named `atlases.<name>` object accepts:
 | `include_zero_label` | boolean | analysis setting | Per-atlas override. |
 | `background_label` | integer | analysis setting | Per-atlas override. |
 
-Legacy `atlas_file` and `atlas_labels` create one atlas named `Default`.
+Legacy `atlas_file` (label image) and `atlas_labels` (lookup file) create one atlas named `Default`; for example `anat.segmentation.atlas_file`.
 Statistics include mean, median, and standard deviation; probabilistic atlases
 use probability weighting.
 

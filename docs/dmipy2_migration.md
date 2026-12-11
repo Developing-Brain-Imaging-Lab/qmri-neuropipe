@@ -43,9 +43,9 @@ dmipy 2.x exposes its analytical API through the `dmipy_fit` namespace.
 The model-specific commands remain available:
 
 ```text
-qmri-tools fit-noddi
-qmri-tools fit-sandi
-qmri-tools fit-microglia
+qneuro fit noddi
+qneuro fit sandi
+qneuro fit microglia
 ```
 
 They retain their model-specific options but now use the shared dmipy 2.x
@@ -61,10 +61,10 @@ model configuration, solver, resolved device, dmipy-fit version, and units.
 Use `fit-dmipy` for an allow-listed reference model:
 
 ```bash
-qmri-tools dmipy-models
-qmri-tools dmipy-model-info --model sandi
+qneuro dmipy-models
+qneuro dmipy-model-info --model sandi
 
-qmri-tools fit-dmipy \
+qneuro fit dmipy \
   --model sandi \
   --input sub-01_dwi.nii.gz \
   --bval sub-01_dwi.bval \
@@ -116,7 +116,7 @@ JAX CPU and GPU use the same solver interface. Use an explicit GPU request when
 silent CPU fallback would be undesirable:
 
 ```bash
-qmri-tools fit-noddi \
+qneuro fit noddi \
   --input sub-01_dwi.nii.gz \
   --bval sub-01_dwi.bval \
   --bvec sub-01_dwi.bvec \

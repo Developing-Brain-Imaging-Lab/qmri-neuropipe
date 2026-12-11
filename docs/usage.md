@@ -1,13 +1,31 @@
 # Usage
 
-`qmri-neuropipe` can be run from the command line using the `qmri-neuropipe` command.
+`qmri-neuropipe` is run from the command line with the `qneuro` command.
+
+```{note}
+The older `qmri-neuropipe` and `qmri-tools` commands still work with the same
+options and will be retired in a future release. At a terminal they print a
+one-line note naming the matching `qneuro` command:
+
+| Older command | Use instead |
+| --- | --- |
+| `qmri-neuropipe --config …` or `qmri-neuropipe run …` | `qneuro run …` |
+| `qmri-neuropipe inspect` | `qneuro inspect` |
+| `qmri-neuropipe import` | `qneuro convert dicom-to-bids` |
+| `qmri-neuropipe container` | `qneuro container` |
+| `qmri-tools fit-<model>` | `qneuro fit <model>` |
+| `qmri-tools <command>` (all others) | `qneuro <command>` |
+
+Set `QNEURO_NO_DEPRECATION_NOTE=1` to hide the note. It is never printed when
+output goes to a file or pipe, or inside a container started by `qneuro container`.
+```
 
 ## Basic Usage
 
 The minimal command requires the BIDS input directory and an output directory:
 
 ```bash
-qmri-neuropipe --bids-dir /path/to/bids --output-dir /path/to/derivatives
+qneuro run --bids-dir /path/to/bids --output-dir /path/to/derivatives
 ```
 
 By default, this runs the **Diffusion MRI (`dmri`)** pipeline on all subjects.
@@ -17,7 +35,7 @@ By default, this runs the **Diffusion MRI (`dmri`)** pipeline on all subjects.
 To run the Anatomical pipeline explicitly:
 
 ```bash
-qmri-neuropipe --bids-dir /path/to/bids --output-dir /path/to/derivatives --pipeline anat
+qneuro run --bids-dir /path/to/bids --output-dir /path/to/derivatives --pipeline anat
 ```
 
 ### Available Pipelines
@@ -100,13 +118,13 @@ Process specific subjects or sessions:
 
 ```bash
 # Process only sub-01
-qmri-neuropipe ... --participant-label 01
+qneuro run ... --participant-label 01
 
 # Process sub-01 and sub-02
-qmri-neuropipe ... --participant-label 01 02
+qneuro run ... --participant-label 01 02
 
 # Process specific session
-qmri-neuropipe ... --participant-label 01 --session-label 01
+qneuro run ... --participant-label 01 --session-label 01
 ```
 
 ## Configuration
@@ -114,7 +132,7 @@ qmri-neuropipe ... --participant-label 01 --session-label 01
 You can provide a configuration file (YAML or JSON) to control pipeline parameters. CLI arguments override config file settings.
 
 ```bash
-qmri-neuropipe --config config.yaml
+qneuro run --config config.yaml
 ```
 
 ### Example `config.yaml`
@@ -219,7 +237,7 @@ Matching is strict:
 
 For a full list, run:
 ```bash
-qmri-neuropipe --help
+qneuro --help
 ```
 
 ## Workflow Step Parameters (Quick Reference)
@@ -232,7 +250,7 @@ The pipeline records command-line calls executed through the shared command runn
 Commands are:
 
 - written to the log at DEBUG level
-- stored per step in `provenance.json`
+- stored per step in `sub-*/[ses-*]/logs/<log name>_provenance.json` (see [Reproducibility and Provenance](reproducibility.md))
 - included in the HTML/PDF report command appendix
 - included in individual dMRI step sections when the step is reported by the execution engine
 

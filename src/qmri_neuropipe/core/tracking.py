@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 from qmri_neuropipe.core.config import PipelineConfig
 
@@ -11,17 +12,17 @@ def mark_tracker_dirty(config: PipelineConfig) -> bool:
     """Mark a configured tracker as having pending in-memory changes."""
     if config.tracker is None:
         return False
-    setattr(config, "_tracker_dirty", True)
+    config._tracker_dirty = True
     return True
 
 
 def update_step_status(
     config: PipelineConfig,
-    context: Optional[Mapping[str, Any]],
+    context: Mapping[str, Any] | None,
     step: Any,
     status: str,
     *,
-    modality: Optional[str] = None,
+    modality: str | None = None,
 ) -> bool:
     """Update one tracker status row without writing the workbook."""
     tracker = config.tracker
@@ -59,5 +60,5 @@ def flush_tracker(config: PipelineConfig, *, force: bool = False) -> bool:
     if tracker is None or not getattr(config, "_tracker_dirty", False):
         return False
     tracker.save(force=force)
-    setattr(config, "_tracker_dirty", False)
+    config._tracker_dirty = False
     return True

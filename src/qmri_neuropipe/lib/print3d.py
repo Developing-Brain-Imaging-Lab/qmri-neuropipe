@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import nibabel as nib
 import numpy as np
@@ -170,7 +170,7 @@ def tube_mesh_from_streamline(
     faces: list[list[int]] = []
 
     normal = _initial_normal(tangents[0])
-    for idx, (point, tangent) in enumerate(zip(points, tangents)):
+    for idx, (point, tangent) in enumerate(zip(points, tangents, strict=True)):
         projected = normal - np.dot(normal, tangent) * tangent
         if np.linalg.norm(projected) < 1e-6:
             projected = _initial_normal(tangent)

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/_static/qneuro_logo.svg" alt="qNeuro logo" width="120"></p>
+
 # qmri-neuropipe
 
 Robust neuroimaging pipeline for BIDS datasets.
@@ -37,7 +39,7 @@ pip install -e ".[dmipy-legacy]"
 
 ```bash
 # Run the full pipeline on your BIDS dataset
-qmri-neuropipe run \
+qneuro run \
   --bids-dir /data/bids \
   --output-dir /data/derivatives \
   --config config.yaml \
@@ -50,7 +52,7 @@ Run the pipeline through an Apptainer/Singularity image with the same pipeline
 options used by the native command:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /path/to/qmri-neuropipe.sif \
   --config config.yaml \
   --participant-label 001 \
@@ -115,13 +117,31 @@ pip install -e .[tracker]
 pip install -e .[reporting]
 ```
 
+To install the exact dependency versions the test suite last passed with, add
+the constraints file:
+
+```bash
+pip install -e ".[dev,viewer]" -c constraints.txt
+```
+
+CI installs with these constraints, and a separate `Dependency audit` workflow
+runs `pip-audit` on them on every push and weekly.
+
 The development extra installs the test and lint tools. Run the project checks
 with:
 
 ```bash
-pytest
-ruff check src/qmri_neuropipe
+pytest                              # runs tests/
+ruff check src/qmri_neuropipe tests
 ```
+
+Ruff checks unused and undefined names, whitespace, import order, modern
+Python 3.10 syntax, and likely bugs (`B`, `SIM`); the rule list and the few
+rules left off are in `pyproject.toml`.
+
+Tests live in the top-level `tests/` folder (golden files in `tests/data/`),
+so they are not shipped in the installed package. HTCondor helpers live in
+`qmri_neuropipe.hpc.condor` (the `qneuro-condor` command).
 
 The project version has a single source of truth in
 `qmri_neuropipe.__version__`. Package metadata, the CLI, and the documentation

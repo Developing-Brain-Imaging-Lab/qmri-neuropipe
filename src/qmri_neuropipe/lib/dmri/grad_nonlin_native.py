@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -14,7 +13,6 @@ from ...core.types import ImageLike
 from ...core.utils import extract_image_path
 from ...interfaces import ants
 from ...interfaces.mrtrix import dwiextract, mrmath
-
 
 LOGGER = logging.getLogger(__name__)
 R0_MM = 250.0
@@ -87,11 +85,7 @@ def _read_ge_coefficients(coeffs_path: Path, r0: float = R0_MM, rge: float = RGE
                 continue
             axis, tempind, temp = match.group(1), int(match.group(2)), float(match.group(3))
             if temp == 0.0:
-                if axis == "SCALEX" and len(xcoef) == 0:
-                    temp += 1.0
-                elif axis == "SCALEY" and len(ycoef) == 0:
-                    temp += 1.0
-                elif axis == "SCALEZ" and len(zcoef) == 0:
+                if axis == "SCALEX" and len(xcoef) == 0 or axis == "SCALEY" and len(ycoef) == 0 or axis == "SCALEZ" and len(zcoef) == 0:
                     temp += 1.0
                 else:
                     continue
@@ -369,11 +363,11 @@ def create_native_ge_gnl_map(
     input_image: ImageLike,
     output_path: Path,
     grad_coeffs: Path,
-    native_reference: Optional[ImageLike] = None,
-    spatial_transform: Optional[dict] = None,
+    native_reference: ImageLike | None = None,
+    spatial_transform: dict | None = None,
     nthreads: int = 1,
     force: bool = False,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> Path:
     logger = logger or LOGGER
     if nb is None:

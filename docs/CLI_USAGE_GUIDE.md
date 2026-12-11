@@ -13,7 +13,7 @@ The improved CLI system provides flexible configuration through:
 ### 1. Using a Config File Only
 
 ```bash
-qmri-neuropipe --config config.yaml
+qneuro run --config config.yaml
 ```
 
 ### 2. Using CLI Arguments Only
@@ -82,7 +82,7 @@ participant_label: sub-01
 
 **Command:**
 ```bash
-qmri-neuropipe --config config.yaml --n-cpus 16 --participant-label sub-02
+qneuro run --config config.yaml --n-cpus 16 --participant-label sub-02
 ```
 
 **Result:**
@@ -146,7 +146,7 @@ qmri-neuropipe --config config.yaml --n-cpus 16 --participant-label sub-02
 ### Example 1: Process All Subjects with Config File
 
 ```bash
-qmri-neuropipe --config config.yaml
+qneuro run --config config.yaml
 ```
 
 **config.yaml:**
@@ -182,7 +182,7 @@ qmri-neuropipe \
 
 ```bash
 # Dry run to validate configuration
-qmri-neuropipe --config config.yaml --dry-run --verbose
+qneuro run --config config.yaml --dry-run --verbose
 
 # Process one subject with debug output
 qmri-neuropipe \
@@ -252,7 +252,7 @@ The new system provides clear error messages for common issues:
 ### Missing Required Arguments
 
 ```bash
-$ qmri-neuropipe --n-cpus 8
+$ qneuro run --n-cpus 8
 
 Configuration Error: Missing required arguments. Please provide them via config file or command line:
 
@@ -261,19 +261,19 @@ Configuration Error: Missing required arguments. Please provide them via config 
 
 Examples:
   1. Via command line:
-     qmri-neuropipe --bids-dir /data/bids --output-dir /data/derivatives
+     qneuro run --bids-dir /data/bids --output-dir /data/derivatives
 
   2. Via config file:
-     qmri-neuropipe --config config.yaml
+     qneuro run --config config.yaml
 
   3. Mixed (CLI overrides config):
-     qmri-neuropipe --config config.yaml --n-cpus 16
+     qneuro run --config config.yaml --n-cpus 16
 ```
 
 ### Invalid Config File
 
 ```bash
-$ qmri-neuropipe --config nonexistent.yaml
+$ qneuro run --config nonexistent.yaml
 
 Configuration Error: Configuration file not found: nonexistent.yaml
 Details: Please check the path and try again.
@@ -281,8 +281,8 @@ Details: Please check the path and try again.
 
 ### Invalid BIDS Directory
 
-```bash
-$ qmri-neuropipe --bids-dir /invalid/path --output-dir /data/out
+```console
+$ qneuro run --bids-dir /invalid/path --output-dir /data/out
 
 Configuration Error: BIDS directory does not exist: /invalid/path
 Details: Please check the path and ensure it's accessible.
@@ -303,7 +303,7 @@ work_dir: ${SCRATCH_DIR}/work
 ```bash
 export DATA_DIR=/mnt/storage/study01
 export SCRATCH_DIR=/scratch/user
-qmri-neuropipe --config config.yaml
+qneuro run --config config.yaml
 ```
 
 ## Best Practices
@@ -333,7 +333,7 @@ The improved CLI is **backward compatible** with existing code:
 A: Use `--dry-run --verbose`:
 
 ```bash
-qmri-neuropipe --config config.yaml --n-cpus 16 --dry-run --verbose
+qneuro run --config config.yaml --n-cpus 16 --dry-run --verbose
 ```
 
 This displays the merged configuration without running the pipeline.
@@ -361,7 +361,7 @@ If you're upgrading from an older version:
 
 2. **New style** (named arguments):
    ```bash
-   qmri-neuropipe --bids-dir /data/bids --output-dir /data/derivatives
+   qneuro run --bids-dir /data/bids --output-dir /data/derivatives
    ```
 
 The new style is more explicit and allows flexible ordering and config file integration.
@@ -370,10 +370,10 @@ The new style is more explicit and allows flexible ordering and config file inte
 
 ```bash
 # Show all available options
-qmri-neuropipe --help
+qneuro --help
 
 # Show version
-qmri-neuropipe --version
+qneuro --version
 ```
 
 ## Contributing

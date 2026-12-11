@@ -6,7 +6,6 @@ import csv
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -55,7 +54,7 @@ class AggregateGRatioWorkflow:
     generic inputs usable when they already share world coordinates.
     """
 
-    def __init__(self, config, logger: Optional[logging.Logger] = None):
+    def __init__(self, config, logger: logging.Logger | None = None):
         self.config = config
         self.logger = logger or logging.getLogger(self.__class__.__name__)
         self.cfg = dict(config.get("gratio", {}) or {})

@@ -1,20 +1,21 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Optional, Dict, Union
 
 from ..core import ProcessingError
+from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
-from ..core.types import ImageLike, DWIFile
 
 
 def fit_nexi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    td_file: Optional[Path] = None,
-    lowb_noisemap_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    td_file: Path | None = None,
+    lowb_noisemap_file: Path | None = None,
+    mask_file: Path | None = None,
     debug: bool = False,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit the NEXI model using the nexi package.
 
@@ -78,7 +79,7 @@ def fit_nexi(
         debug=debug,
     )
 
-    outputs: Dict[str, Path] = {}
+    outputs: dict[str, Path] = {}
     for path in out_dir.glob("nexi_rice_mean_*.nii.gz"):
         key = path.name.replace("nexi_rice_mean_", "").replace(".nii.gz", "")
         outputs[key] = path

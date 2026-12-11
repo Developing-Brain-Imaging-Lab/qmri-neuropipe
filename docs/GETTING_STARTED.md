@@ -30,7 +30,7 @@ conda create -n qmri python=3.10
 conda activate qmri
 pip install -e .
 
-qmri-neuropipe --version
+qneuro --version
 ```
 
 Install only the extras needed for the planned workflow, for example:
@@ -92,13 +92,13 @@ At minimum, a diffusion study normally contains:
 Inspect the dataset before processing:
 
 ```bash
-qmri-neuropipe inspect /study/rawdata --by-session
+qneuro inspect /study/rawdata --by-session
 ```
 
 To examine raw data and existing derivatives together:
 
 ```bash
-qmri-neuropipe inspect /study --rawdata-dir rawdata \
+qneuro inspect /study --rawdata-dir rawdata \
   --derivatives --processing-gaps --by-session
 ```
 
@@ -235,7 +235,7 @@ For a container run, support paths must be container-visible. Atlas/template pat
 ### Local validation
 
 ```bash
-qmri-neuropipe run \
+qneuro run \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
   --session-label ses-01 \
@@ -249,7 +249,7 @@ The dry run loads and merges the configuration, validates required paths, and pr
 This prints the Apptainer/Singularity command but does not start the container:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -260,7 +260,7 @@ qmri-neuropipe container \
 Then validate the pipeline YAML inside the container:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -276,7 +276,7 @@ On a CPU-only host, add `--no-nv --no-gpu`. The wrapper enables NVIDIA passthrou
 ### Local
 
 ```bash
-qmri-neuropipe run \
+qneuro run \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
   --session-label ses-01
@@ -285,7 +285,7 @@ qmri-neuropipe run \
 ### Container
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -314,7 +314,7 @@ Confirm all of the following:
 
 - the terminal reports success for the requested participant/session;
 - expected derivative NIfTI files and sidecars exist under the output directory;
-- `provenance.json` and logs identify the commands and settings used;
+- `logs/<log name>_provenance.json` and the logs identify the commands, settings, code version and container used (see [Reproducibility and Provenance](reproducibility.md));
 - the HTML/PDF report, when enabled, opens successfully;
 - brain masks, registrations, distortion correction, motion correction, gradients, and model maps pass visual QC;
 - available disk space is still sufficient for the cohort and the work directory.
@@ -322,7 +322,7 @@ Confirm all of the following:
 Re-run the dataset inventory to find processing gaps:
 
 ```bash
-qmri-neuropipe inspect /study --rawdata-dir rawdata \
+qneuro inspect /study --rawdata-dir rawdata \
   --derivatives --processing-gaps --by-session
 ```
 
@@ -333,7 +333,7 @@ Only after the pilot passes QC should you process multiple participants. For a l
 With `skip_existing: true`, existing completed outputs are reused. To force one step and all later steps while retaining earlier cached work:
 
 ```bash
-qmri-neuropipe run --config /study/code/qmri_dmri.yaml \
+qneuro run --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 --rerun-from-step eddy
 ```
 
@@ -362,12 +362,18 @@ container:
   n_cpus: 8
   memory_gb: 32
   nv: false
+  cleanenv: true      # default; host environment variables stay out
+  contain_all: true   # default; host $HOME and /tmp stay out
 ```
+
+Leave `cleanenv` and `contain_all` on for production runs. Set either to `false`
+(or pass `--no-cleanenv` / `--no-contain-all`) only to debug. See
+[Container isolation](reproducibility.md#container-isolation).
 
 Run it with:
 
 ```bash
-qmri-neuropipe container --settings /study/code/qmri_container.yaml
+qneuro container --settings /study/code/qmri_container.yaml
 ```
 
 Command-line flags override settings-file values, while pipeline behavior still comes from the file passed as `config`.
@@ -383,7 +389,7 @@ Command-line flags override settings-file values, while pipeline behavior still 
 | `libcuda.so.1` or GPU runtime error | Ensure an NVIDIA host/runtime is available; otherwise use `--no-nv --no-gpu`. |
 | Out of disk space | Check both output and work locations; the work directory can be much larger than final derivatives. |
 | Existing output was unexpectedly skipped | Review `skip_existing`; use a scoped `rerun_from_step` when regeneration is intentional. |
-| Processing fails after a tool update | Record `qmri-neuropipe --version`, image name/digest, YAML commit, and failing command from provenance. |
+| Processing fails after a tool update | Record `qneuro --version`, image name/digest, YAML commit, and failing command from provenance. |
 
 ## Detailed processing manuals
 
@@ -405,4 +411,5 @@ Continue in the full SOP/manual for the processing branches enabled by the study
 - `docs/options_reference.md`: field-by-field options and accepted values
 - `docs/tool_reference.md`: external tools used by each step
 - `docs/data_organization.md`: expected BIDS inputs and derivative structure
+- `docs/reproducibility.md`: provenance files, `dataset_description.json` and container isolation
 - `examples/configs/example_config.yaml`: comprehensive example configuration

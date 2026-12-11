@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Brain masking / skull‑stripping utilities.
 
@@ -17,17 +16,19 @@ The step validates inputs, runs the chosen tool, and returns an ``ImageFile``
 containing the brain‑masked image.
 """
 
-from pathlib import Path
-from typing import Literal, Optional, Tuple
+from __future__ import annotations
+
 import logging
+from pathlib import Path
+from typing import Any, Literal
+
 import nibabel as nib
 import numpy as np
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.types import ImageFile, ImageLike, DWIFile
-from ...interfaces import fsl, ants, freesurfer, hdbet
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.types import DWIFile, ImageFile, ImageLike
 from ...core.utils import get_nifti_stem
-from typing import Any
+from ...interfaces import ants, freesurfer, fsl, hdbet
 
 
 class BrainMaskingStep(BaseProcessingStep):
@@ -48,13 +49,13 @@ class BrainMaskingStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
         method: Literal["fsl", "mrtrix", "ants", "freesurfer", "synthstrip", "hd-bet"] = "fsl",
         nthreads: int = 1,
         mask_input: Literal["b0", "average"] = "b0",
         apply_mask: bool = True,
-        use_gpu: Optional[bool] = None,
+        use_gpu: bool | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.method = method
@@ -66,7 +67,7 @@ class BrainMaskingStep(BaseProcessingStep):
              self.nthreads = self.config.n_cpus
         elif isinstance(self.config, dict):
              self.nthreads = self.config.get('n_cpus', nthreads)
-        
+
         self._check_dependencies()
         self.logger.info(f"BrainMaskingStep initialized with method: {method}")
 
@@ -83,15 +84,7 @@ class BrainMaskingStep(BaseProcessingStep):
         if self.method == "fsl":
             # ``fsl.bet`` will raise if FSL is not installed; we trust the wrapper.
             pass
-        elif self.method == "mrtrix":
-            pass
-        elif self.method == "ants":
-            pass
-        elif self.method == "freesurfer":
-            pass
-        elif self.method == "synthstrip":
-            pass
-        elif self.method == "hd-bet":
+        elif self.method == "mrtrix" or self.method == "ants" or self.method == "freesurfer" or self.method == "synthstrip" or self.method == "hd-bet":
             pass
         else:
             raise ProcessingError(f"Unsupported brain‑masking method: {self.method}")
@@ -102,7 +95,7 @@ class BrainMaskingStep(BaseProcessingStep):
     # ---------------------------------------------------------------------
     # Core execution
     # ---------------------------------------------------------------------
-    def run(self, first_arg, output_dir: Path, return_mask: bool = False, structural_mask: Optional[ImageLike | Path] = None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, return_mask: bool = False, structural_mask: ImageLike | Path | None = None, **kwargs) -> Any:
         """Run the selected brain‑extraction tool.
 
         Parameters
@@ -124,7 +117,7 @@ class BrainMaskingStep(BaseProcessingStep):
         """
         # Unpack input
         context, input_image = self.unpack_input(first_arg)
-        
+
         if input_image is None:
              raise ValidationError("No input image provided for masking.")
 
@@ -138,15 +131,15 @@ class BrainMaskingStep(BaseProcessingStep):
 
         if not in_path or not in_path.exists():
             raise ValidationError(f"Input image not found: {in_path}")
-        
+
         output_dir = self.get_step_output_dir(output_dir)
-        
+
         # Handle .nii.gz stem correctly
         stem = get_nifti_stem(in_path)
-            
+
         masked_path = output_dir / f"{stem}_brainmask.nii.gz"
         mask_out_path = output_dir / f"{stem}_mask.nii.gz"
-        
+
         # Skip if outputs exist AND input is not newer
         should_skip = False
         target_output = masked_path if self.apply_mask else mask_out_path
@@ -160,10 +153,10 @@ class BrainMaskingStep(BaseProcessingStep):
                  should_skip = False
              else:
                  should_skip = True
-        
+
         # Standardized threading resolution
         nthreads = kwargs.get('nthreads') or getattr(self, 'nthreads', None) or self.config.get('n_cpus', 1)
-        
+
         if should_skip:
              self.logger.info(f"Skipping brain masking (outputs exist): {target_output}")
              # Fix any existing 4D mask on disk before returning it.
@@ -175,7 +168,7 @@ class BrainMaskingStep(BaseProcessingStep):
                  )
                  nib.save(_existing_mask.slicer[..., 0], str(mask_out_path))
              mask_obj = ImageFile(img=mask_out_path, entities=dict(entities, suffix="mask"))
-             
+
              if self.apply_mask:
                  brain_obj = ImageFile(img=masked_path, entities=entities)
              else:
@@ -185,32 +178,32 @@ class BrainMaskingStep(BaseProcessingStep):
                  context["current_image"] = brain_obj
                  context["current_mask"] = mask_obj
                  return context
-                 
+
              if return_mask:
                  return brain_obj, mask_obj
              return brain_obj
-        
-        
+
+
         # Prepare reference image for masking
         # If DWI (4D), we extract an average b0 to improve SNR for masking.
         temp_ref = None
         mask_generated_path = output_dir / f"{stem}_mask_generated.nii.gz"
         tool_brain_out = output_dir / f"{stem}_tool_brain.nii.gz"
-        
+
         # Cleanup Pre-Run to ensure fresh generation (avoids wrappers skipping if output exists)
         if mask_generated_path.exists(): mask_generated_path.unlink()
         if tool_brain_out.exists(): tool_brain_out.unlink()
-        
+
         # Determine what file to pass to the tool
         if is_dwi:
              # Extract and average b0 volumes for a more robust mask
              temp_avg_b0 = output_dir / f"{stem}_avg_b0.nii.gz"
-             
+
              try:
                  # Prefer MRTrix for robust b0/average extraction and averaging
                  from ...interfaces import mrtrix
                  mask_input_type = kwargs.get('mask_input', self.mask_input)
-                 
+
                  if mask_input_type == "average":
                      self.logger.info(f"Averaging entire diffusion series for robust masking: {in_path.name}")
                      mrtrix.mrmath(input_image, "mean", temp_avg_b0, axis=3, nthreads=nthreads, force=True)
@@ -219,7 +212,7 @@ class BrainMaskingStep(BaseProcessingStep):
                      # Ensure temp_avg_b0 is not a directory from some previous failed attempt (unlikely but safe)
                      mrtrix.dwiextract(input_image, temp_avg_b0, bzero=True, nthreads=nthreads, force=True)
                      mrtrix.mrmath(temp_avg_b0, "mean", temp_avg_b0, axis=3, nthreads=nthreads, force=True)
-                 
+
                  tool_input = temp_avg_b0
                  temp_ref = temp_avg_b0
              except Exception as e:
@@ -250,7 +243,7 @@ class BrainMaskingStep(BaseProcessingStep):
                  s_mask_path = Path(structural_mask)
              else:
                  s_mask_path = None
-                 
+
              if s_mask_path and s_mask_path.exists():
                  # Check geometry compatibility
                  try:
@@ -258,10 +251,10 @@ class BrainMaskingStep(BaseProcessingStep):
                      # For 4D input, structural mask (3D) should match spatial dims
                      s_img = nib.load(str(s_mask_path))
                      i_img = nib.load(str(in_path))
-                     
+
                      s_shape = s_img.shape
                      i_shape = i_img.shape[:3]
-                     
+
                      # Simple shape check
                      if s_shape == i_shape:
                           # Copy to mask_generated_path
@@ -280,9 +273,9 @@ class BrainMaskingStep(BaseProcessingStep):
             # Dispatch to the chosen tool to generate MASK
             # We focus on generating the mask file ('mask_generated_path') first.
             # Some tools output a brain image; we discard it if it's based on b0 and we want 4D output.
-            
+
             tool_brain_out = output_dir / f"{stem}_tool_brain.nii.gz"
-            
+
             if self.method == "fsl":
                  # bet <in> <out> -m (produces out.nii.gz and out_mask.nii.gz)
                  # We want the mask.
@@ -291,9 +284,9 @@ class BrainMaskingStep(BaseProcessingStep):
                      gen_mask.rename(mask_generated_path)
                  else:
                      raise ProcessingError("FSL BET failed to generate mask.")
-                     
+
             elif self.method == "mrtrix":
-                 # dwi2mask usually works on 4D. 
+                 # dwi2mask usually works on 4D.
                  # If user insists on first volume, dwi2mask on b0 might behave differently (just threshold).
                  # But 'dwi2mask' expects DWI.
                  # If we pass b0 (3D) to dwi2mask, it might assume it's a T2 and work?
@@ -302,12 +295,12 @@ class BrainMaskingStep(BaseProcessingStep):
                  # But let's try dwi2mask on the extracted b0 if possible, or fallback to dwi2mask on full input if that's what makes sense.
                  # "ensure ... using the first volume" -> I will use tool_input (b0).
                  mrtrix.dwi2mask(in_file=tool_input, out_file=mask_generated_path, nthreads=nthreads)
-    
+
             elif self.method == "ants":
                  # antsBrainExtraction.sh -d 3 ...
                  # expects 3D input. tool_input is correct.
                  ants.ants_brain_extraction(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads, mask_out=mask_generated_path)
-    
+
             elif self.method == "freesurfer":
                  if hasattr(freesurfer, 'mri_watershed'):
                      freesurfer.mri_watershed(tool_input, tool_brain_out)
@@ -317,20 +310,20 @@ class BrainMaskingStep(BaseProcessingStep):
                          bm_data = brain.get_fdata()
                          mask = (np.abs(bm_data) > 1e-6).astype(np.int16)
                          nib.save(nib.Nifti1Image(mask, brain.affine, brain.header), mask_generated_path)
-                     except Exception:
-                         pass
+                     except Exception as exc:
+                         self.logger.warning(f"Could not derive a mask from {tool_brain_out}: {exc}")
                  else:
                      pass
-    
+
             elif self.method == "synthstrip":
                  use_gpu = self.use_gpu if self.use_gpu is not None else getattr(self.config, 'use_gpu', False)
                  freesurfer.mri_synthstrip(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads, mask_out=mask_generated_path, gpu=use_gpu)
-            
+
             elif self.method == "hd-bet":
                  # HD-BET
                  use_gpu = self.use_gpu if self.use_gpu is not None else getattr(self.config, 'use_gpu', False)
                  gpu_ids = self.config.get('gpu_ids') if hasattr(self.config, 'get') else getattr(self.config, 'gpu_ids', None)
-                 
+
                  import platform
                  is_mac = platform.system() == "Darwin"
 
@@ -340,16 +333,16 @@ class BrainMaskingStep(BaseProcessingStep):
                      device = 'mps' if is_mac else 'cuda'
                  else:
                      device = 'cpu'
-                 
+
                  hdbet.hd_bet(in_file=tool_input, out_file=tool_brain_out, device=device, verbose=True)
-                 # HD-BET produced out_file and potentially out_file_mask.nii.gz 
+                 # HD-BET produced out_file and potentially out_file_mask.nii.gz
                  # Or sometimes it appends '_bet' to the filename anyway.
-                 
+
                  hdbet_mask = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_mask.nii.gz"))
                  hdbet_mask_alt = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet_mask.nii.gz"))
                  hdbet_mask_alt2 = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet.nii.gz")) # Seen on some systems for mask
                  hdbet_brain_alt = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet.nii.gz"))
-                 
+
                  # Handle unexpected '_bet' suffix for the brain image vs mask detection
                  # If _bet exists, we need to know if it's the brain or the mask.
                  if hdbet_mask_alt2.exists() and not hdbet_mask.exists() and not hdbet_mask_alt.exists():
@@ -367,13 +360,13 @@ class BrainMaskingStep(BaseProcessingStep):
                  elif hdbet_mask_alt.exists():
                       hdbet_mask_alt.rename(mask_generated_path)
                  elif hdbet_mask_alt2.exists():
-                      # If tool_brain_out exists and has content, and _bet exists, 
+                      # If tool_brain_out exists and has content, and _bet exists,
                       # _bet is likely the mask.
                       self.logger.info(f"Using {hdbet_mask_alt2.name} as the mask.")
                       hdbet_mask_alt2.rename(mask_generated_path)
                  else:
                       raise ProcessingError(f"HD-BET failed to generate mask output (checked {hdbet_mask.name}, {hdbet_mask_alt.name} and {hdbet_mask_alt2.name})")
-            
+
             else:
                  raise ProcessingError(f"Unsupported method: {self.method}")
 
@@ -399,28 +392,28 @@ class BrainMaskingStep(BaseProcessingStep):
             # Load mask
             mask_img = nib.load(str(mask_generated_path))
             mask_data = mask_img.get_fdata() > 0.5 # binary
-            
+
             # Load original input
             orig_img = nib.load(str(in_path))
             orig_data = orig_img.get_fdata()
-            
+
             # Broadcast mask if needed
             # If orig is 4D (x,y,z,t) and mask is 3D (x,y,z)
             if orig_data.ndim == 4 and mask_data.ndim == 3:
                  mask_data = mask_data[..., np.newaxis]
-                 
+
             # Apply
             masked_data = orig_data * mask_data
-            
+
             # Save final masked image
             nib.save(nib.Nifti1Image(masked_data, orig_img.affine, orig_img.header), masked_path)
-            
+
             if is_dwi:
                  brain_obj = DWIFile(
-                     img=Path(masked_path), 
-                     entities=entities, 
-                     json=input_image.json, 
-                     bval=input_image.bval, 
+                     img=Path(masked_path),
+                     entities=entities,
+                     json=input_image.json,
+                     bval=input_image.bval,
                      bvec=input_image.bvec,
                      Delta=getattr(input_image, "Delta", None),
                      delta=getattr(input_image, "delta", None),
@@ -430,20 +423,22 @@ class BrainMaskingStep(BaseProcessingStep):
         else:
             brain_obj = input_image
             self.logger.info(f"Skipping application of brain mask to image as requested.")
-        
+
         # Cleanup temps
-        if temp_ref and temp_ref.exists(): 
+        if temp_ref and temp_ref.exists():
              try:
                  temp_ref.unlink()
-             except Exception: pass
+             except Exception as exc:
+                 self.logger.debug(f"Could not remove temporary file {temp_ref}: {exc}")
         if tool_brain_out.exists(): tool_brain_out.unlink()
-        if mask_generated_path.exists() and mask_generated_path != mask_out_path: 
+        if mask_generated_path.exists() and mask_generated_path != mask_out_path:
              try:
                  mask_generated_path.unlink()
-             except Exception: pass
-            
+             except Exception as exc:
+                 self.logger.debug(f"Could not remove temporary mask {mask_generated_path}: {exc}")
+
         mask_obj = ImageFile(img=Path(mask_out_path), entities=dict(entities, suffix="mask"))
-        
+
         self.logger.info(f"Brain mask created: {mask_out_path}")
 
         # Return standardized context or result
@@ -451,12 +446,12 @@ class BrainMaskingStep(BaseProcessingStep):
              context["current_image"] = brain_obj
              if mask_obj:
                  context["current_mask"] = mask_obj # Store mask in context?
-             
+
              # Optionally maintain preprocessed list if it's DWI?
              # But masking changes the image content (skulls stripped).
              # Usually we want to keep the "current" valid image.
              return context
-        
+
         # Standalone
         if return_mask:
              return brain_obj, mask_obj
@@ -472,9 +467,9 @@ def mask_brain(
     method: Literal["fsl", "mrtrix", "ants", "freesurfer", "synthstrip", "hd-bet"] = "fsl",
     nthreads: int = 1,
     return_mask: bool = False,
-    structural_mask: Optional[ImageLike | Path] = None,
+    structural_mask: ImageLike | Path | None = None,
     use_gpu: bool = False,
-) -> ImageFile | Tuple[ImageFile, ImageFile]:
+) -> ImageFile | tuple[ImageFile, ImageFile]:
     """Quick brain‑masking without building a full pipeline.
 
     This mirrors the pattern used by ``denoise_image`` and ``gibbs_unring`` –
@@ -483,6 +478,6 @@ def mask_brain(
     """
     # Create a minimal config dictionary
     config = {'n_cpus': nthreads, 'use_gpu': use_gpu}
-    
+
     step = BrainMaskingStep(config=config, method=method, nthreads=nthreads)
     return step.run(first_arg=input_image, output_dir=output_dir, return_mask=return_mask, structural_mask=structural_mask)

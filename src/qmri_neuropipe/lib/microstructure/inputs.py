@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
 
 from ...io.bids import get_entities_from_path
-
 
 IDENTITY_ENTITIES = ("sub", "ses", "acq", "rec", "run", "dir", "task")
 
@@ -17,13 +16,13 @@ class GRatioInputs:
     myelin: Path
     spgr_reference: Path
     intracellular: Path
-    isotropic: Optional[Path]
+    isotropic: Path | None
     diffusion_reference: Path
     entities: dict[str, str]
     axonal_input_is_avf: bool = False
-    axon_diameter: Optional[Path] = None
-    recommended_mask: Optional[Path] = None
-    registration_metadata: Optional[dict[str, Any]] = None
+    axon_diameter: Path | None = None
+    recommended_mask: Path | None = None
+    registration_metadata: dict[str, Any] | None = None
 
 
 def _entities(path: Path) -> dict[str, str]:
@@ -48,7 +47,7 @@ def _single(paths: list[Path], label: str) -> Path:
     return unique[0]
 
 
-def _metric_files(root: Path, metric: str, model: Optional[str] = None) -> list[Path]:
+def _metric_files(root: Path, metric: str, model: str | None = None) -> list[Path]:
     matches = []
     for path in Path(root).glob("**/*.nii.gz"):
         entities = _entities(path)
@@ -90,5 +89,5 @@ def discover_spgr_reference(anat_root: Path) -> Path:
     return _single(candidates, "SPGR reference")
 
 
-def expand_subject_path(value: str | Path, subject: str, session: Optional[str]) -> Path:
+def expand_subject_path(value: str | Path, subject: str, session: str | None) -> Path:
     return Path(str(value).format(subject=subject, session=session or ""))

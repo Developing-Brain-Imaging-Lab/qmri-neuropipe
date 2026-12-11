@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 from qmri_neuropipe.io.bids import parse_bids_filename, select_participants_sessions
-
 
 PRIMARY_EXTENSIONS = {
     ".nii",
@@ -97,7 +97,7 @@ class DerivativeInventory:
     name: str
     path: str
     generated_by: list[dict[str, Any]] = field(default_factory=list)
-    bids_version: Optional[str] = None
+    bids_version: str | None = None
     n_subjects: int = 0
     n_observations: int = 0
     data: DataInventory = field(default_factory=DataInventory)
@@ -110,8 +110,8 @@ class BIDSDatasetInventory:
 
     path: str
     rawdata_path: str
-    name: Optional[str]
-    bids_version: Optional[str]
+    name: str | None
+    bids_version: str | None
     n_subjects: int
     n_sessions: int
     n_observations: int
@@ -128,7 +128,7 @@ class BIDSDatasetInventory:
         return asdict(self)
 
 
-def _read_json(path: Path) -> tuple[dict[str, Any], Optional[str]]:
+def _read_json(path: Path) -> tuple[dict[str, Any], str | None]:
     if not path.is_file():
         return {}, f"Missing {path.name}: {path}"
     try:
@@ -203,9 +203,9 @@ def _inventory_data(root: Path) -> DataInventory:
 
 def _filtered_pairs(
     root: Path,
-    participants: Optional[list[str]],
-    sessions: Optional[list[str]],
-) -> list[tuple[str, Optional[str]]]:
+    participants: list[str] | None,
+    sessions: list[str] | None,
+) -> list[tuple[str, str | None]]:
     pairs = select_participants_sessions(root, participants, sessions)
     if sessions:
         normalized_sessions = {str(value).removeprefix("ses-") for value in sessions}
@@ -213,7 +213,7 @@ def _filtered_pairs(
     return pairs
 
 
-def _observation_roots(root: Path, pairs: Iterable[tuple[str, Optional[str]]]) -> list[Path]:
+def _observation_roots(root: Path, pairs: Iterable[tuple[str, str | None]]) -> list[Path]:
     paths = []
     for subject, session in pairs:
         subject_root = root / f"sub-{subject}"
@@ -223,10 +223,10 @@ def _observation_roots(root: Path, pairs: Iterable[tuple[str, Optional[str]]]) -
 
 def _modality_coverage(
     root: Path,
-    pairs: Iterable[tuple[str, Optional[str]]],
+    pairs: Iterable[tuple[str, str | None]],
 ) -> dict[str, ModalityCoverage]:
     subjects: dict[str, set[str]] = {}
-    observations: dict[str, set[tuple[str, Optional[str]]]] = {}
+    observations: dict[str, set[tuple[str, str | None]]] = {}
     files: Counter[str] = Counter()
     suffixes: dict[str, set[str]] = {}
 
@@ -285,7 +285,7 @@ _RELAXOMETRY_RAW_SUFFIXES = {
 _GAP_FAMILIES = {"anat", "dwi", "func", "relaxometry"}
 
 
-def _canonical_model(value: object) -> Optional[str]:
+def _canonical_model(value: object) -> str | None:
     token = str(value or "").strip()
     if not token:
         return None
@@ -294,7 +294,7 @@ def _canonical_model(value: object) -> Optional[str]:
     return _MODEL_ALIASES.get(normalized) or _MODEL_ALIASES.get(compact) or token
 
 
-def _model_from_path(path: Path, parsed: dict[str, Any]) -> Optional[str]:
+def _model_from_path(path: Path, parsed: dict[str, Any]) -> str | None:
     model = _canonical_model(parsed.get("model"))
     if model:
         return model
@@ -305,7 +305,7 @@ def _model_from_path(path: Path, parsed: dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _processing_family(datatype: str, model: Optional[str]) -> str:
+def _processing_family(datatype: str, model: str | None) -> str:
     if model in _DWI_MODELS:
         return "dwi"
     if model in _RELAX_MODELS:
@@ -315,14 +315,14 @@ def _processing_family(datatype: str, model: Optional[str]) -> str:
 
 def _derivative_product_coverage(
     root: Path,
-    pairs: Iterable[tuple[str, Optional[str]]],
+    pairs: Iterable[tuple[str, str | None]],
 ) -> dict[str, DerivativeProductCoverage]:
-    family_observations: dict[str, set[tuple[str, Optional[str]]]] = {}
+    family_observations: dict[str, set[tuple[str, str | None]]] = {}
     family_subjects: dict[str, set[str]] = {}
-    model_observations: dict[str, dict[str, set[tuple[str, Optional[str]]]]] = {}
+    model_observations: dict[str, dict[str, set[tuple[str, str | None]]]] = {}
     model_subjects: dict[str, dict[str, set[str]]] = {}
-    roi_observations: dict[str, set[tuple[str, Optional[str]]]] = {}
-    normalized_observations: dict[str, set[tuple[str, Optional[str]]]] = {}
+    roi_observations: dict[str, set[tuple[str, str | None]]] = {}
+    normalized_observations: dict[str, set[tuple[str, str | None]]] = {}
     spaces: dict[str, set[str]] = {}
 
     for pair in pairs:
@@ -330,7 +330,7 @@ def _derivative_product_coverage(
         observation_root = root / f"sub-{subject}"
         if session:
             observation_root /= f"ses-{session}"
-        records: list[tuple[Path, str, Optional[str], Optional[str]]] = []
+        records: list[tuple[Path, str, str | None, str | None]] = []
         model_families: set[str] = set()
         for path in _iter_primary_files(observation_root):
             parsed = parse_bids_filename(path)
@@ -380,7 +380,7 @@ def _derivative_product_coverage(
     return products
 
 
-def _raw_observation_families(root: Path, pair: tuple[str, Optional[str]]) -> set[str]:
+def _raw_observation_families(root: Path, pair: tuple[str, str | None]) -> set[str]:
     subject, session = pair
     observation_root = root / f"sub-{subject}"
     if session:
@@ -396,7 +396,7 @@ def _raw_observation_families(root: Path, pair: tuple[str, Optional[str]]) -> se
     return families
 
 
-def _derivative_observation_families(root: Path, pair: tuple[str, Optional[str]]) -> set[str]:
+def _derivative_observation_families(root: Path, pair: tuple[str, str | None]) -> set[str]:
     subject, session = pair
     observation_root = root / f"sub-{subject}"
     if session:
@@ -413,15 +413,15 @@ def _derivative_observation_families(root: Path, pair: tuple[str, Optional[str]]
 
 def _processing_gap_coverage(
     raw_root: Path,
-    raw_pairs: list[tuple[str, Optional[str]]],
+    raw_pairs: list[tuple[str, str | None]],
     derivative_roots: list[Path],
 ) -> dict[str, ProcessingGapCoverage]:
-    raw_by_family: dict[str, set[tuple[str, Optional[str]]]] = {}
+    raw_by_family: dict[str, set[tuple[str, str | None]]] = {}
     for pair in raw_pairs:
         for family in _raw_observation_families(raw_root, pair):
             raw_by_family.setdefault(family, set()).add(pair)
 
-    processed_by_family: dict[str, set[tuple[str, Optional[str]]]] = {}
+    processed_by_family: dict[str, set[tuple[str, str | None]]] = {}
     for derivative_root in derivative_roots:
         for pair in raw_pairs:
             for family in _derivative_observation_families(derivative_root, pair):
@@ -458,8 +458,8 @@ def inspect_bids_dataset(
     bids_dir: str | Path,
     *,
     rawdata_dir: str | Path | None = None,
-    participants: Optional[list[str]] = None,
-    sessions: Optional[list[str]] = None,
+    participants: list[str] | None = None,
+    sessions: list[str] | None = None,
     include_derivatives: bool = False,
     include_processing_gaps: bool = False,
     include_session_breakdown: bool = False,
@@ -528,14 +528,14 @@ def inspect_bids_dataset(
 
     session_breakdown: dict[str, SessionBreakdown] = {}
     if include_session_breakdown:
-        session_groups: dict[str, list[tuple[str, Optional[str]]]] = {}
+        session_groups: dict[str, list[tuple[str, str | None]]] = {}
         for pair in pairs:
             label = f"ses-{pair[1]}" if pair[1] else "sessionless"
             session_groups.setdefault(label, []).append(pair)
         for label, session_pairs in sorted(session_groups.items()):
             derivative_products: dict[str, dict[str, DerivativeProductCoverage]] = {}
             if include_derivatives or include_processing_gaps:
-                for derivative, derivative_root in zip(derivatives, derivative_roots):
+                for derivative, derivative_root in zip(derivatives, derivative_roots, strict=True):
                     products = _derivative_product_coverage(derivative_root, session_pairs)
                     if products:
                         derivative_products[derivative.name] = products

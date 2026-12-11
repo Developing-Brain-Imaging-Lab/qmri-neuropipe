@@ -2,22 +2,27 @@
 FreeSurfer Recon-all step.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any
+
+import pandas as pd
 
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import ImageFile
 from ...core.utils import resolve_freesurfer_subjects_dir
 from ...interfaces import freesurfer
-from ...io.bids import build_bids_name
 from ...io.anat.bids import bids_find_t1w
-import pandas as pd
+from ...io.bids import build_bids_name
+from ...io.derivative_tables import roi_stats_path, write_roi_stats
+
 
 class ReconAllStep(BaseProcessingStep):
     """
     Run FreeSurfer recon-all.
     """
-    
+
     def __init__(self, config, logger=None, provenance=None):
         super().__init__(config, logger, provenance)
         # Look up config in anat.preprocessing.recon_all
@@ -25,7 +30,7 @@ class ReconAllStep(BaseProcessingStep):
         self.recon_config = anat_cfg.get("recon_all", {})
         self.enabled = self.recon_config.get("enabled", False)
         self.method = self.recon_config.get("method", "standard") # Default to standard
-        
+
         base_args = self.recon_config.get("args", "-all")
         extra_args = self.recon_config.get("extra_args", "")
         self.args = f"{base_args} {extra_args}".strip()
@@ -35,7 +40,7 @@ class ReconAllStep(BaseProcessingStep):
             longitudinal = {"enabled": longitudinal}
         self.longitudinal_config = longitudinal
         self.longitudinal = bool(longitudinal.get("enabled", False))
-        
+
         # Check global use_freesurfer flag (or nested in generic options)
         # Checking: anat.use_freesurfer OR anat.preprocessing.use_freesurfer
         self.use_freesurfer = config.get("anat", {}).get("use_freesurfer", False) or \
@@ -57,7 +62,7 @@ class ReconAllStep(BaseProcessingStep):
         return "_t2w" in name
 
     @staticmethod
-    def _select_recon_input(context: Optional[dict], input_image: Any) -> Any:
+    def _select_recon_input(context: dict | None, input_image: Any) -> Any:
         if not context:
             return input_image
         pre_t1 = context.get("preprocessed_t1w")
@@ -93,7 +98,7 @@ class ReconAllStep(BaseProcessingStep):
         ]
 
     @classmethod
-    def has_complete_recon(cls, subj_dir: Path, method: Optional[str] = None) -> bool:
+    def has_complete_recon(cls, subj_dir: Path, method: str | None = None) -> bool:
         method = str(method or "").lower()
         standard_complete = all(path.exists() for path in cls.critical_outputs(subj_dir))
         clinical_complete = (
@@ -111,7 +116,7 @@ class ReconAllStep(BaseProcessingStep):
         return f"{timepoint_id}.long.{base_id}"
 
     @staticmethod
-    def longitudinal_base_id(subject: str, configured: Optional[str] = None) -> str:
+    def longitudinal_base_id(subject: str, configured: str | None = None) -> str:
         value = str(configured or "sub-{subject}_base")
         try:
             return value.format(subject=subject)
@@ -128,7 +133,7 @@ class ReconAllStep(BaseProcessingStep):
     def _timepoint_specs(
         self,
         subject: str,
-        current_session: Optional[str],
+        current_session: str | None,
         current_input: Any,
     ) -> list[dict[str, Any]]:
         """Resolve configured or BIDS-discovered longitudinal timepoints."""
@@ -215,7 +220,7 @@ class ReconAllStep(BaseProcessingStep):
         self,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         current_input: Any,
         subjects_dir: Path,
         n_threads: int,
@@ -313,7 +318,7 @@ class ReconAllStep(BaseProcessingStep):
         self,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         current_input: Any,
         subjects_dir: Path,
         n_threads: int,
@@ -350,18 +355,18 @@ class ReconAllStep(BaseProcessingStep):
 
         context, input_image = self.unpack_input(first_arg)
         recon_input = self._select_recon_input(context, input_image)
-        
+
         # Subject ID logic
         sub = context.get('subject') if context else None
         if not sub and hasattr(input_image, 'entities'):
              sub = input_image.entities.get('sub')
-        
+
         if not sub:
              self.logger.warning("Could not determine subject ID for recon-all. Using 'subject'.")
              sub = "subject"
-             
+
         ses = context.get('session') if context else getattr(input_image, 'entities', {}).get('ses')
-        
+
         fs_sub_id = f"sub-{sub}"
         if ses:
              fs_sub_id += f"_ses-{ses}"
@@ -374,7 +379,7 @@ class ReconAllStep(BaseProcessingStep):
                 str(sub), self.longitudinal_config.get("base_id")
             )
             subj_dir = fs_dir / self.longitudinal_subject_id(fs_sub_id, base_id)
-        
+
         # === FAST PATH: Check if we can skip everything ===
         # Define expected output files
         out_name = build_bids_name({
@@ -384,23 +389,23 @@ class ReconAllStep(BaseProcessingStep):
         mask_nii = output_dir / out_name.replace('T1w', 'mask')
         aparc_aseg = self._aparc_aseg_path(subj_dir)
         fs_complete = self.has_complete_recon(subj_dir, method=self.method)
-        
+
         # If skip_existing enabled and final outputs exist, skip entirely
         if self.config.skip_existing and not kwargs.get('force', False):
             if subj_dir.exists() and fs_complete and t1w_nii.exists() and mask_nii.exists():
                 # Quick validation
-                if (t1w_nii.stat().st_size > 1000 and 
+                if (t1w_nii.stat().st_size > 1000 and
                     mask_nii.stat().st_size > 1000):
-                    
+
                     self.logger.info(f"Skipping ReconAll - outputs already exist for {fs_sub_id}")
-                    
+
                     # Return properly structured output without doing any work
                     entities = {'sub': sub, 'ses': ses, 'desc': 'preproc', 'suffix': 'T1w'}
                     new_img = ImageFile(img=t1w_nii, entities=entities)
-                    
+
                     mask_entities = {'sub': sub, 'ses': ses, 'desc': 'preproc', 'suffix': 'mask'}
                     new_mask = ImageFile(img=mask_nii, entities=mask_entities)
-                    
+
                     if context:
                         context['current_image'] = new_img
                         context['brain_mask'] = new_mask
@@ -408,9 +413,9 @@ class ReconAllStep(BaseProcessingStep):
                         return context
                     else:
                         return new_img
-        
+
         # === END FAST PATH ===
-        
+
         # Check force run
         if not self.longitudinal and kwargs.get('force', False) and subj_dir.exists():
              self.logger.info(f"Recon-all force run: Removing existing subject dir {subj_dir}")
@@ -423,12 +428,12 @@ class ReconAllStep(BaseProcessingStep):
              )
              import shutil
              shutil.rmtree(subj_dir)
-             
+
         fs_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Check integrity of key FS outputs, including aparc+aseg.mgz as a completion sentinel.
         fs_complete = self.has_complete_recon(subj_dir, method=self.method)
-        
+
         if self.longitudinal:
              if not recon_input:
                  raise ValidationError("No T1w input image was provided for longitudinal recon-all.")
@@ -454,9 +459,9 @@ class ReconAllStep(BaseProcessingStep):
                  raise ValidationError(
                      "Recon-all input resolved to a T2w image. FreeSurfer recon-all requires T1w input."
                  )
-                 
+
              n_threads = kwargs.get("nthreads") or self.config.get("n_cpus") or 8
-             
+
              if self.method == "clinical":
                  self.logger.info(f"Running FreeSurfer recon-all-clinical for {fs_sub_id}...")
                  freesurfer.recon_all_clinical(
@@ -486,18 +491,18 @@ class ReconAllStep(BaseProcessingStep):
         # Post-Processing / Injection
         if context:
              context["freesurfer_dir"] = subj_dir
-             
+
         if self.use_freesurfer:
              # Convert brain.mgz -> NIfTI
              fs_out_dir = output_dir
-             
+
              out_name = build_bids_name({
                  'sub': sub, 'ses': ses, 'desc': 'preproc', 'suffix': 'T1w'
              })
-             
+
              t1w_nii = fs_out_dir / out_name
              mask_nii = fs_out_dir / out_name.replace('T1w', 'mask')
-             
+
              # OPTIMIZATION: Skip conversion if outputs already exist and valid
              skip_conversion = False
              if self.config.skip_existing:
@@ -506,28 +511,28 @@ class ReconAllStep(BaseProcessingStep):
                      if t1w_nii.stat().st_size > 1000 and mask_nii.stat().st_size > 1000:
                          self.logger.info(f"Skipping FS conversion - outputs already exist: {t1w_nii.name}")
                          skip_conversion = True
-             
+
              if not skip_conversion:
                  # Convert brain.mgz
                  self.logger.info(f"Converting FS brain.mgz to {t1w_nii.name}")
-                 
+
                  brain_mgz = subj_dir / "mri" / "brain.mgz"
                  if not brain_mgz.exists() and self.method == "clinical":
                      native_mgz = subj_dir / "mri" / "native.mgz"
                      if native_mgz.exists():
                          self.logger.info("FreeSurfer brain.mgz not found; using recon-all-clinical native.mgz.")
                          brain_mgz = native_mgz
-                 
+
                  freesurfer.mri_convert(brain_mgz, t1w_nii)
-                 
+
                  # Create mask
                  self.logger.info(f"Creating brain mask from FS output...")
                  freesurfer.mri_binarize(brain_mgz, mask_nii, min_val=1)
-             
+
              # Define new image objects
              entities = {'sub': sub, 'ses': ses, 'desc': 'preproc', 'suffix': 'T1w'}
              new_img = ImageFile(img=t1w_nii, entities=entities)
-             
+
              mask_entities = {'sub': sub, 'ses': ses, 'desc': 'preproc', 'suffix': 'mask'}
              new_mask = ImageFile(img=mask_nii, entities=mask_entities)
 
@@ -535,35 +540,35 @@ class ReconAllStep(BaseProcessingStep):
              if context:
                  context['current_image'] = new_img
                  context['brain_mask'] = new_mask
-                 
+
                  self.logger.info("Updated pipeline context to use FreeSurfer-derived structural images.")
                  return context
              else:
                  # Standalone mode: return the new image directly
                  return new_img
-                  
+
         # Fallback if not using FS as primary but just running it
         return context if context else input_image
 
 def parse_freesurfer_stats(stats_file: Path) -> pd.DataFrame:
     """Parse FreeSurfer .stats file into a pandas DataFrame.
-    
+
     Optimized version with faster parsing and better error handling.
     """
     if not stats_file.exists():
         return pd.DataFrame()
-    
+
     try:
         # Read entire file at once (faster than line-by-line)
-        with open(stats_file, 'r') as f:
+        with open(stats_file) as f:
             content = f.read()
-            
+
         lines = content.splitlines()
-        
+
         # Pre-allocate lists for better performance
         column_names = []
         data_lines = []
-        
+
         # Single pass through lines
         for line in lines:
             if line.startswith('# ColName'):
@@ -574,27 +579,27 @@ def parse_freesurfer_stats(stats_file: Path) -> pd.DataFrame:
             elif line and not line.startswith('#'):
                 # Only split non-empty, non-comment lines
                 data_lines.append(line.split())
-        
+
         if not column_names or not data_lines:
             return pd.DataFrame()
-        
+
         # Create DataFrame efficiently
         # Handle variable column counts
         max_cols = max(len(row) for row in data_lines)
         min_cols = min(len(column_names), max_cols)
-        
+
         # Pad rows if needed
-        padded_data = [row[:min_cols] if len(row) >= min_cols else row + [None]*(min_cols - len(row)) 
+        padded_data = [row[:min_cols] if len(row) >= min_cols else row + [None]*(min_cols - len(row))
                        for row in data_lines]
-        
+
         df = pd.DataFrame(padded_data, columns=column_names[:min_cols])
-        
+
         # Vectorized numeric conversion (much faster than iterating)
         for col in df.columns:
             df[col] = pd.to_numeric(df[col], errors='ignore')
-        
+
         return df
-        
+
     except Exception as e:
         # Log error but don't crash
         import logging
@@ -610,28 +615,30 @@ class FreeSurferStatsStep(BaseProcessingStep):
         if not fs_dir or not Path(fs_dir).exists():
              self.logger.warning("FreeSurfer directory missing. Skipping FS stats extraction.")
              return context
-             
+
         fs_dir = Path(fs_dir)
         stats_dir = fs_dir / "stats"
-        
+
         # Early exit if stats dir doesn't exist
         if not stats_dir.exists():
             self.logger.warning(f"FreeSurfer stats directory missing: {stats_dir}")
             return context
-        
+
         subject = context.get("subject")
         session = context.get("session")
         study = context.get("study_name")
-        
+
         # Check if we should skip (outputs already exist)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        entities = {"sub": subject, "ses": session}
         expected_outputs = [
-            output_dir / f"sub-{subject}_ses-{session}_desc-aseg_stats.tsv",
-            output_dir / f"sub-{subject}_ses-{session}_desc-lh_aparc_stats.tsv",
-            output_dir / f"sub-{subject}_ses-{session}_desc-rh_aparc_stats.tsv"
+            roi_stats_path(output_dir, entities, label)
+            for label in ("aseg", "lhAparc", "rhAparc")
         ]
-        
+
         if self.config.skip_existing:
-            if all(f.exists() and f.stat().st_size > 0 for f in expected_outputs):
+            if all(f.is_file() and f.stat().st_size > 0 and f.with_suffix(".json").is_file()
+                   for f in expected_outputs):
                 self.logger.info("Skipping FS stats - outputs already exist")
                 # Populate context with existing files
                 context.setdefault('roi_stats_files', {})
@@ -639,10 +646,10 @@ class FreeSurferStatsStep(BaseProcessingStep):
                 context['roi_stats_files']['lh_aparc'] = expected_outputs[1]
                 context['roi_stats_files']['rh_aparc'] = expected_outputs[2]
                 return context
-        
+
         # Initialize context dict once
         context.setdefault('roi_stats_files', {})
-        
+
         # 1. Parse Aseg (Subcortical)
         aseg_stats = stats_dir / "aseg.stats"
         if aseg_stats.exists():
@@ -653,7 +660,7 @@ class FreeSurferStatsStep(BaseProcessingStep):
                 valid_mask = df.get("StructName").notna() & df.get("Volume_mm3").notna()
                 if valid_mask.any():
                     df_valid = df[valid_mask]
-                    
+
                     # Build stats list efficiently
                     stats_list = [
                         {
@@ -666,10 +673,10 @@ class FreeSurferStatsStep(BaseProcessingStep):
                         }
                         for _, row in df_valid.iterrows()
                     ]
-                    
+
                     if stats_list:
                         out_tsv = expected_outputs[0]
-                        pd.DataFrame(stats_list).to_csv(out_tsv, sep='\t', index=False)
+                        write_roi_stats(pd.DataFrame(stats_list), out_tsv, "FreeSurfer aseg regional volumes.")
                         context['roi_stats_files']['aseg'] = out_tsv
 
         # 2. Parse Aparc (Cortical) - Process both hemispheres efficiently
@@ -682,14 +689,14 @@ class FreeSurferStatsStep(BaseProcessingStep):
                     valid_mask = df.get("StructName").notna()
                     if not valid_mask.any():
                         continue
-                        
+
                     df_valid = df[valid_mask]
-                    
+
                     # Build stats list with list comprehension (faster)
                     stats_list = []
                     for _, row in df_valid.iterrows():
                         roi = row["StructName"]
-                        
+
                         # Process multiple metrics efficiently
                         for metric_name, col_name in [
                             ("Volume", "Volume_mm3"),
@@ -706,10 +713,13 @@ class FreeSurferStatsStep(BaseProcessingStep):
                                     "median": metric_val,
                                     "std": 0
                                 })
-                    
+
                     if stats_list:
                         out_tsv = expected_outputs[hemi_idx]
-                        pd.DataFrame(stats_list).to_csv(out_tsv, sep='\t', index=False)
+                        write_roi_stats(
+                            pd.DataFrame(stats_list), out_tsv,
+                            f"FreeSurfer {hemi} cortical parcellation measurements.",
+                        )
                         context['roi_stats_files'][f"{hemi}_aparc"] = out_tsv
 
         return context

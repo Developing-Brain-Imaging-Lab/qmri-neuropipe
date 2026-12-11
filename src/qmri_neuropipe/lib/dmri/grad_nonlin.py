@@ -1,21 +1,22 @@
-from pathlib import Path
-from typing import Optional, Any
+from __future__ import annotations
+
 import logging
-import numpy as np
+from pathlib import Path
+from typing import Any
+
 import nibabel as nib
+import numpy as np
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import ImageLike
-from ...interfaces import tortoise
-from ...interfaces import ants
-from ...io.bids import build_bids_name, get_entities_from_path
-from ...interfaces.mrtrix import dwiextract, mrmath
 from ...core.utils import check_nifti_integrity, extract_image_path
-from .grad_nonlin_native import create_native_ge_gnl_map
-from .grad_nonlin_native import _same_grid
+from ...interfaces import ants, tortoise
+from ...interfaces.mrtrix import dwiextract, mrmath
+from ...io.bids import build_bids_name, get_entities_from_path
+from .grad_nonlin_native import _same_grid, create_native_ge_gnl_map
 
 
-def _normalize_gnl_method(method: Optional[str]) -> str:
+def _normalize_gnl_method(method: str | None) -> str:
     normalized = str(method or "tortoise").strip().lower().replace("-", "_")
     aliases = {
         "tortoise": "tortoise",
@@ -33,16 +34,16 @@ def create_gnl_map(
     input_image: ImageLike,
     output_path: Path,
     grad_coeffs: Path,
-    native_reference: Optional[ImageLike] = None,
+    native_reference: ImageLike | None = None,
     method: str = "tortoise",
-    spatial_transform: Optional[dict] = None,
+    spatial_transform: dict | None = None,
     nthreads: int = 1,
     force: bool = False,
-    logger: Optional[logging.Logger] = None
+    logger: logging.Logger | None = None
 ) -> Path:
     """
     Standalone function to calculate the Gradient Nonlinearity tensor map.
-    
+
     Args:
         input_image: The target image (defining the grid for GNL correction).
         output_path: Where to save the final .nii.gz tensor map.
@@ -51,7 +52,7 @@ def create_gnl_map(
         nthreads: Number of threads to use.
         force: Force re-calculation even if output exists.
         logger: Logger instance.
-        
+
     Returns:
         Path to the generated GNL tensor map file.
     """
@@ -87,24 +88,24 @@ def create_gnl_map(
             force=force,
             logger=logger,
         )
-    
+
     try:
         # Prepare 3D mean b0 images for initial and final spaces
         initial_image_path = None
-        
+
         # 1. Native Space 3D Reference (Initial Image) - Only if native_reference provided
         if native_reference:
             native_img_path = extract_image_path(native_reference)
             native_b0 = output_dir / "native_b0_mean.nii.gz"
-            
+
             if not native_b0.exists() or force:
                  # Extract b0s and mean
                  temp_b0s = output_dir / "native_b0s.mif"
-                 
+
                  # Explicitly pass grads if available
                  nbvec = getattr(native_reference, 'bvec', None)
                  nbval = getattr(native_reference, 'bval', None)
-                 
+
                  dwiextract(native_img_path, temp_b0s, bzero=True, in_bvec=nbvec, in_bval=nbval, force=True)
                  mrmath(temp_b0s, "mean", native_b0, axis=3, force=True)
                  temp_b0s.unlink(missing_ok=True)
@@ -115,17 +116,17 @@ def create_gnl_map(
         final_b0_path = output_dir / "final_b0_mean.nii.gz"
         if not final_b0_path.exists() or force:
              temp_b0s_final = output_dir / "final_b0_final.mif"
-             
+
              # Explicitly pass grads if available
              fbvec = getattr(input_image, 'bvec', None)
              fbval = getattr(input_image, 'bval', None)
-             
+
              dwiextract(extract_image_path(input_image), temp_b0s_final, bzero=True, in_bvec=fbvec, in_bval=fbval, force=True)
              mrmath(temp_b0s_final, "mean", final_b0_path, axis=3, force=True)
              temp_b0s_final.unlink(missing_ok=True)
-        
+
         final_image_path = final_b0_path
-        
+
         # Run GNL.
         tortoise.apply_grad_nonlin(
             initial_image=initial_image_path,
@@ -135,12 +136,12 @@ def create_gnl_map(
             force=force,
             cwd=output_dir
         )
-        
+
         # TORTOISE typically outputs *graddev_c.nii
         candidates = list(output_dir.glob("*graddev_c.nii"))
         if not candidates:
             candidates = list(output_dir.glob("*graddev_c.nii.gz"))
-        
+
         if candidates:
              actual_output = candidates[0]
              # Gzip if needed and rename to standardized proper output_path
@@ -155,13 +156,13 @@ def create_gnl_map(
              else:
                  logger.info(f"Renaming GNL output: {actual_output.name} -> {output_path.name}")
                  actual_output.rename(output_path)
-        
+
     except Exception as e:
         raise ProcessingError(f"TORTOISE GNL calculation failed: {e}") from e
-        
+
     if not output_path.exists():
          logger.warning(f"Expected GNL output {output_path} not found.")
-         
+
     return output_path
 
 
@@ -173,9 +174,9 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
-        grad_coeffs: Optional[Path] = None,
+        grad_coeffs: Path | None = None,
         is_resampled: bool = False
     ):
         super().__init__(config, logger, provenance)
@@ -204,7 +205,7 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
         return first_arg
 
     def run(self, first_arg, output_dir: Path, **kwargs) -> Any:
-        
+
         is_context = isinstance(first_arg, dict)
         if is_context:
             context = dict(first_arg)
@@ -225,14 +226,14 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
 
         output_dir = Path(output_dir) / "grad_nonlin"
         output_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # During preprocessing we write an internal native-space tensor first and
         # canonicalize to the final desc-gnl_tensor output in the last alignment step.
         if is_context:
             output_map = output_dir / build_bids_name({**input_img.entities, 'desc': 'gnl_tensor_native_tmp'})
         else:
             output_map = output_dir / build_bids_name({**input_img.entities, "desc": "gnl_tensor"})
-        
+
         # Determine Gradient Cofficients
         coeffs = self.grad_coeffs
         if not coeffs: coeffs = kwargs.get('grad_coeffs')
@@ -240,14 +241,14 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
              dmri_cfg = self.config.get('dmri', {}).get('preprocessing', {}).get('grad_nonlin', {})
              c_path = dmri_cfg.get('coeff_file')
              if c_path: coeffs = Path(c_path)
-        
+
         if not coeffs or not coeffs.exists():
             raise ProcessingError(f"Gradient nonlinearity coefficients file not found/provided.")
 
         # Call the standalone function
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
         force = kwargs.get('force', False)
-        
+
         # For the native GE backend we must preserve the original acquisition
         # geometry whenever it is available, even if the current image has only
         # been header-reoriented. Other backends keep the previous behavior.
@@ -255,7 +256,7 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
             passing_native = native_ref if native_ref is not None else input_img
         else:
             passing_native = native_ref if self.is_resampled else None
-        
+
         result_map = create_gnl_map(
             input_image=input_img,
             output_path=output_map,
@@ -295,7 +296,7 @@ class AlignFinalGNLTensorStep(BaseProcessingStep):
     preprocessed DWI space using a rigid-only transform.
     """
 
-    def __init__(self, config, logger: Optional[logging.Logger] = None, provenance = None):
+    def __init__(self, config, logger: logging.Logger | None = None, provenance = None):
         super().__init__(config, logger, provenance)
         self.logger.info("Initialized AlignFinalGNLTensorStep")
 

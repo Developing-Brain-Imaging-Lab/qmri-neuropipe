@@ -2,10 +2,12 @@
 FreeSurfer SuperSynth (mri_super_synth) processing step.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -14,7 +16,8 @@ import pandas as pd
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import DWIFile, ImageFile, ImageLike
 from ...interfaces import freesurfer
-
+from ...io.bids import build_bids_name
+from ...io.derivative_tables import write_derivative_table
 
 # SuperSynth output filenames vary across FreeSurfer builds. Prefer the current
 # mri_super_synth names first, but keep the older expected names as aliases.
@@ -98,7 +101,7 @@ def extract_mean_b0_for_supersynth(
     return output_path
 
 
-def _load_freesurfer_lut() -> Dict[int, str]:
+def _load_freesurfer_lut() -> dict[int, str]:
     """Load FreeSurferColorLUT.txt from $FREESURFER_HOME.
 
     Returns a dict mapping integer label IDs to region name strings.
@@ -110,7 +113,7 @@ def _load_freesurfer_lut() -> Dict[int, str]:
     lut_path = Path(fs_home) / "FreeSurferColorLUT.txt"
     if not lut_path.exists():
         return {}
-    lut: Dict[int, str] = {}
+    lut: dict[int, str] = {}
     with open(lut_path) as f:
         for line in f:
             line = line.strip()
@@ -125,7 +128,7 @@ def _load_freesurfer_lut() -> Dict[int, str]:
     return lut
 
 
-def _compute_volumes(seg_path: Path) -> Dict[int, Tuple[str, float, int]]:
+def _compute_volumes(seg_path: Path) -> dict[int, tuple[str, float, int]]:
     """Compute per-region volumes from a segmentation NIfTI.
 
     Returns a dict keyed by integer label ID:
@@ -141,9 +144,9 @@ def _compute_volumes(seg_path: Path) -> Dict[int, Tuple[str, float, int]]:
 
     lut = _load_freesurfer_lut()
 
-    result: Dict[int, Tuple[str, float, int]] = {}
+    result: dict[int, tuple[str, float, int]] = {}
     labels, counts = np.unique(data, return_counts=True)
-    for label, count in zip(labels.tolist(), counts.tolist()):
+    for label, count in zip(labels.tolist(), counts.tolist(), strict=True):
         if label == 0:
             continue
         name = lut.get(label, f"ROI_{label}")
@@ -156,6 +159,7 @@ class SuperSynthStep(BaseProcessingStep):
     Run FreeSurfer mri_super_synth (SuperSynth) on an anatomical image.
 
     SuperSynth is a U-Net trained on synthetic data that produces:
+
     - Brain region segmentation
     - MNI atlas registration
     - Synthetic 1 mm isotropic T1w, T2w, and FLAIR images
@@ -167,13 +171,14 @@ class SuperSynthStep(BaseProcessingStep):
     Requires a FreeSurfer development build newer than October 2025.
 
     Configuration (``anat.super_synth``):
-        enabled (bool): Whether to run this step. Default False.
-        mode (str): Input type — ``invivo``, ``exvivo``, ``cerebrum``,
-            ``left-hemi``, or ``right-hemi``. Default ``"invivo"``.
-        sharpen_synths (bool): Sharpen synthetic predictions. Default False.
-        device (str|None): ``"cpu"`` or ``"cuda"``. Omit to use tool default.
-        compute_volumes (bool): Extract and save per-region anatomical volumes
-            from the segmentation output. Default False.
+
+    - ``enabled`` (bool): Whether to run this step. Default False.
+    - ``mode`` (str): ``invivo``, ``exvivo``, ``cerebrum``, ``left-hemi``,
+      or ``right-hemi``. Default ``invivo``.
+    - ``sharpen_synths`` (bool): Sharpen synthetic predictions. Default False.
+    - ``device`` (str or None): ``cpu`` or ``cuda``. Omit to use the tool default.
+    - ``compute_volumes`` (bool): Extract regional volumes from the segmentation.
+      Default False.
     """
 
     def __init__(self, config, logger=None, provenance=None):
@@ -182,7 +187,7 @@ class SuperSynthStep(BaseProcessingStep):
         self.enabled = ss_cfg.get("enabled", False)
         self.mode = ss_cfg.get("mode", "invivo")
         self.sharpen_synths = ss_cfg.get("sharpen_synths", False)
-        self.device: Optional[str] = ss_cfg.get("device", None)
+        self.device: str | None = ss_cfg.get("device", None)
         self.compute_volumes: bool = bool(ss_cfg.get("compute_volumes", False))
 
     # ------------------------------------------------------------------
@@ -268,17 +273,17 @@ class SuperSynthStep(BaseProcessingStep):
         # Optional: compute and save anatomical volumes from segmentation
         # ----------------------------------------------------------------
         compute_vols = kwargs.get("compute_volumes", self.compute_volumes)
-        volumes_csv: Optional[Path] = None
-        volumes_dict: Dict[str, float] = {}
+        volumes_tsv: Path | None = None
+        volumes_dict: dict[str, float] = {}
 
         if compute_vols and "seg" in outputs:
             try:
                 vol_data = _compute_volumes(outputs["seg"])
 
-                prefix = f"sub-{sub}" if sub else "subject"
-                if ses:
-                    prefix += f"_ses-{ses}"
-                volumes_csv = step_dir / f"{prefix}_desc-supersynth_volumes.csv"
+                volumes_tsv = step_dir / build_bids_name(
+                    {"sub": sub, "ses": ses, "desc": "supersynth"},
+                    suffix="volumes", extension=".tsv",
+                )
 
                 rows = [
                     {
@@ -289,11 +294,19 @@ class SuperSynthStep(BaseProcessingStep):
                     }
                     for lid, (name, vol_mm3, n_vox) in sorted(vol_data.items())
                 ]
-                pd.DataFrame(rows).to_csv(volumes_csv, index=False)
+                write_derivative_table(
+                    pd.DataFrame(rows, columns=["label_id", "label_name", "n_voxels", "volume_mm3"]),
+                    volumes_tsv, "Volumes estimated from the SuperSynth segmentation.", {
+                        "label_id": "Integer segmentation label.",
+                        "label_name": "Anatomical region name.",
+                        "n_voxels": "Number of voxels assigned to the region.",
+                        "volume_mm3": "Regional volume in cubic millimeters.",
+                    },
+                )
 
                 volumes_dict = {name: vol_mm3 for _, (name, vol_mm3, _) in vol_data.items()}
                 self.logger.info(
-                    f"Saved SuperSynth volumes ({len(rows)} regions) → {volumes_csv.name}"
+                    f"Saved SuperSynth volumes ({len(rows)} regions) → {volumes_tsv.name}"
                 )
             except Exception as e:
                 self.logger.warning(f"SuperSynth volume computation failed: {e}")
@@ -307,8 +320,8 @@ class SuperSynthStep(BaseProcessingStep):
 
             if volumes_dict:
                 context["super_synth_volumes"] = volumes_dict
-            if volumes_csv and volumes_csv.exists():
-                context["super_synth_volumes_csv"] = volumes_csv
+            if volumes_tsv and volumes_tsv.exists():
+                context["super_synth_volumes_tsv"] = volumes_tsv
 
             # If a synthetic T1w was produced and no preprocessed T1w is set
             # yet, inject it so downstream steps can use it.
@@ -335,14 +348,14 @@ def ensure_supersynth_t1w(
     logger: logging.Logger,
     *,
     input_preference: str = "auto",
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     b0_threshold: float = 50.0,
     reuse_context_outputs: bool = True,
     force: bool = False,
     subdir: str = "supersynth",
-) -> Optional[ImageFile]:
+) -> ImageFile | None:
     """
     Generate or reuse a SuperSynth synthetic T1w image for downstream steps.
 
@@ -449,11 +462,11 @@ def ensure_supersynth_outputs_for_image(
     config,
     logger: logging.Logger,
     *,
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     force: bool = False,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Run SuperSynth for a specific image and return recognized outputs."""
     in_path = Path(input_image.img if hasattr(input_image, "img") else input_image)
     out_dir = Path(output_dir)
@@ -490,11 +503,11 @@ def ensure_matched_supersynth_registration_inputs(
     required_contrasts: tuple[str, ...] = ("synth_t1w",),
     fixed_subdir: str = "fixed",
     moving_subdir: str = "moving",
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     force: bool = False,
-) -> tuple[Dict[str, Path], Dict[str, Path]]:
+) -> tuple[dict[str, Path], dict[str, Path]]:
     """
     Create contrast-matched synthetic images for registration estimation.
 

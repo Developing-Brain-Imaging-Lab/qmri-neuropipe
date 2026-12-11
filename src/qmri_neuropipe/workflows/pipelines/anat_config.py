@@ -1,7 +1,10 @@
 """Typed configuration parsing for the anatomical pipeline."""
 
+from __future__ import annotations
+
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Optional, Union
+from typing import Any
 
 
 @dataclass
@@ -25,7 +28,7 @@ class PreprocessingConfig:
 @dataclass
 class NormalizationConfig:
     enabled: bool = False
-    template: Optional[str] = None
+    template: str | None = None
     method: str = "ants"
     options: dict[str, Any] = field(default_factory=dict)
     save_transforms: bool = True
@@ -35,16 +38,16 @@ class NormalizationConfig:
 @dataclass
 class SegmentationConfig:
     enabled: bool = False
-    atlas_file: Optional[str] = None
-    atlas_labels: Optional[Union[list[str], str]] = None
-    metrics: Optional[list[str]] = None
-    atlas_threshold: Optional[float] = None
+    atlas_file: str | None = None
+    atlas_labels: list[str] | str | None = None
+    metrics: list[str] | None = None
+    atlas_threshold: float | None = None
 
 
 @dataclass
 class QCConfig:
     enabled: bool = False
-    modalities: Optional[list[str]] = None
+    modalities: list[str] | None = None
 
 
 @dataclass
@@ -57,7 +60,7 @@ class SuperSynthConfig:
     enabled: bool = False
     mode: str = "invivo"
     sharpen_synths: bool = False
-    device: Optional[str] = None
+    device: str | None = None
     compute_volumes: bool = False
 
 

@@ -1,14 +1,15 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Union
+
 
 @dataclass
 class ImageFile:
     """Generic BIDS-like image + sidecar."""
     entities: dict[str, str]     # e.g. {'sub': '01', 'ses': '01', 'modality': 'dwi'}
     img: Path                    # NIfTI file
-    json: Optional[Path] = None  # sidecar JSON (if any)
+    json: Path | None = None  # sidecar JSON (if any)
 
     def __repr__(self) -> str:
         ents = ",".join(f"{k}-{v}" for k, v in self.entities.items())
@@ -17,10 +18,10 @@ class ImageFile:
 
 @dataclass
 class DWIFile(ImageFile):
-    bval: Optional[Path] = None
-    bvec: Optional[Path] = None
-    Delta: Optional[Path] = None
-    delta: Optional[Path] = None
+    bval: Path | None = None
+    bvec: Path | None = None
+    Delta: Path | None = None
+    delta: Path | None = None
 
     def __repr__(self) -> str:
         ents = ",".join(f"{k}-{v}" for k, v in self.entities.items())
@@ -31,6 +32,6 @@ class DWIFile(ImageFile):
             f"Delta={self.Delta.name if self.Delta else None}, "
             f"delta={self.delta.name if self.delta else None})"
         )
-    
 
-ImageLike = Union[ImageFile, DWIFile]
+
+ImageLike = ImageFile | DWIFile

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+import logging
+from collections.abc import Iterable
+from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 _ALIASES = {
@@ -65,7 +69,7 @@ def _config_get(config: Any, key: str, default: Any = None) -> Any:
     return default
 
 
-def get_rerun_from_step(config: Any, *scopes: str) -> Optional[str]:
+def get_rerun_from_step(config: Any, *scopes: str) -> str | None:
     keys = ("rerun_from_step", "force_from_step", "start_at_step", "resume_from_step")
     for scope in scopes:
         if not scope:
@@ -91,8 +95,8 @@ def _candidate_names(step: Any) -> set[str]:
     if callable(normalize_tracker_module):
         try:
             names.add(normalize_step_name(normalize_tracker_module(str(class_name))))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("normalize_tracker_module(%s) failed: %s", class_name, exc)
     expanded = set(names)
     for name in names:
         expanded.update(_ALIASES.get(name, set()))

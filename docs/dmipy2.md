@@ -75,7 +75,7 @@ JAX compilation can be reused between runs by selecting a private cache
 directory:
 
 ```bash
-qmri-tools fit-noddi \
+qneuro fit noddi \
   --input dwi.nii.gz \
   --bval dwi.bval \
   --bvec dwi.bvec \
@@ -146,7 +146,7 @@ fitted parameter through the shared derivative writer. Models based on PGSE
 timing receive small-delta and big-Delta from separate files:
 
 ```bash
-qmri-tools fit-dmipy \
+qneuro fit dmipy \
   --model nexi \
   --input sub-01_dwi.nii.gz \
   --bval sub-01_dwi.bval \
@@ -185,7 +185,7 @@ Garcia-Hernandez et al. (2022). It combines:
 Run the default registered model through the generic interface:
 
 ```bash
-qmri-tools fit-dmipy \
+qneuro fit dmipy \
   --model microglia \
   --input sub-01_dwi.nii.gz \
   --bval sub-01_dwi.bval \
@@ -233,7 +233,7 @@ an approximate objective.
 Example:
 
 ```bash
-qmri-tools fit-dmipy \
+qneuro fit dmipy \
   --model sandi \
   --input sub-01_dwi.nii.gz \
   --bval sub-01_dwi.bval \
@@ -250,7 +250,7 @@ qmri-tools fit-dmipy \
 
 ## Model registry
 
-`qmri_neuropipe.interfaces.dmipy_backend.MODEL_REGISTRY` provides stable,
+`qmri_neuropipe.interfaces.dmipy.backend.MODEL_REGISTRY` provides stable,
 allow-listed identifiers for the published dmipy-fit 2.3 reference factories
 and project-maintained models such as `microglia`. It includes
 Gaussian/tensor, NODDI/SMT, axon-diameter, soma, exchange, time-dependent, and
@@ -259,9 +259,9 @@ multi-TE model families.
 Inspect the registry without running a fit:
 
 ```bash
-qmri-tools dmipy-models
-qmri-tools dmipy-models --format json
-qmri-tools dmipy-model-info --model nexi
+qneuro dmipy-models
+qneuro dmipy-models --format json
+qneuro dmipy-model-info --model nexi
 ```
 
 `dmipy-model-info` resolves the factory and reports parameter names,
@@ -270,8 +270,8 @@ references. Add `--probe` to either command to construct the selected models
 and simulate deterministic signals using an in-range validation parameter set:
 
 ```bash
-qmri-tools dmipy-models --probe
-qmri-tools dmipy-model-info --model microglia --probe
+qneuro dmipy-models --probe
+qneuro dmipy-model-info --model microglia --probe
 ```
 
 The solver list in this report describes the shared dmipy fitting interfaces;
