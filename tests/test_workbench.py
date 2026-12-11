@@ -217,12 +217,23 @@ def test_guided_yaml_preserves_advanced_fields_and_hands_off_plan(tmp_path):
     spec = app.callback_map[callback]
     saved_path = tmp_path / "new.yaml"
 
+    def expand(entry, value=None):
+        """A wildcard (ALL) dependency becomes one entry per form setting, as the browser sends it."""
+        if not isinstance(entry["id"], dict):
+            return {**entry, "value": value}
+        ids = [{"type": "yaml-control", "index": key} for key in keys]
+        if value is None:
+            return [{"id": item, "property": entry["property"]} for item in ids]
+        return [{"id": item, "property": entry["property"], "value": item_value}
+                for item, item_value in zip(ids, value, strict=True)]
+
+    outputs = [{"id": output.component_id, "property": output.component_property} for output in spec["output"]]
     request = {
         "output": callback,
-        "outputs": [{"id": output.component_id, "property": output.component_property} for output in spec["output"]],
+        "outputs": [expand(entry) if isinstance(entry["id"], dict) else entry for entry in outputs],
         "inputs": [{**entry, "value": int(entry["id"] == "yaml-save")} for entry in spec["inputs"]],
-        "state": [{**entry, "value": value} for entry, value in zip(
-            spec["state"], [str(source), str(saved_path), document, before, *current, None, None, None], strict=True
+        "state": [expand(entry, value) for entry, value in zip(
+            spec["state"], [str(source), str(saved_path), document, before, current, None, None, None], strict=True
         )],
         "changedPropIds": ["yaml-save.n_clicks"],
     }
@@ -241,6 +252,8 @@ def test_guided_yaml_preserves_advanced_fields_and_hands_off_plan(tmp_path):
 
     request["changedPropIds"] = ["yaml-step-apply.n_clicks"]
     for item in request["state"]:
+        if isinstance(item, list):
+            continue
         if item["id"] == "yaml-step":
             item["value"] = "dmri.preprocessing.denoising"
         elif item["id"] == "yaml-step-editor":
@@ -253,7 +266,8 @@ def test_guided_yaml_preserves_advanced_fields_and_hands_off_plan(tmp_path):
         "enabled": True, "method": "wavelets", "parameters": {"patch_radius": 4},
     }
     assert staged["pipelines"] == ["anat", "dmri"]
-    assert response["yaml-dmri-preprocessing-denoising-parameters-patch_radius"]["value"] == 4
+    patch_radius = '{"index":"dmri.preprocessing.denoising.parameters.patch_radius","type":"yaml-control"}'
+    assert response[patch_radius]["value"] == 4
 
 
 def test_yaml_builder_exposes_brain_masking_and_merges_advanced_steps(monkeypatch):

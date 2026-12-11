@@ -58,6 +58,27 @@ All notable changes to qmri-neuropipe are documented here.
   reference does not list (for example `eddy.use_gpu`, which is not read).
   The list is generated from `docs/options_reference.md`
   (`lib/assets/options_reference.json`; a test keeps them in step).
+- YAML Builder: every documented scalar setting of each step is now in the
+  form, in a collapsed "More … settings" section per step (DTI, DKI,
+  free-water DTI, MAP-MRI, CSD, NODDI, SANDI, microglia, NEXI, denoising,
+  motion correction, Eddy, TOPUP/Synb0/DR-BUDDI, alignment, tractography and
+  anatomical steps), with documented choice lists for solvers, fit methods and
+  algorithms. Method-specific settings show only for that method. New curated
+  choices: DKI fit method, SANDI backend, microglia, NEXI and pyAFQ switches,
+  FreeSurfer alignment, MRtrix `iFOD1` and `FACT`.
+- YAML Builder: Open and Validate now check setting values (documented
+  choices, numbers, ranges, true/false, lists) and settings that conflict
+  (Eddy `mporder` without slice timing, multi-tissue CSD without `dhollander`,
+  a connectome without `nodes`, header-only alignment onto the anatomical grid,
+  a distortion fallback without TOPUP). Notes only; the YAML is not changed.
+- YAML Builder: form controls use one pattern-matching id each and visibility
+  is one class list on the form, so the browser handles hundreds of settings
+  quickly (page load about 2 s and Open about 0.5 s, instead of over a minute).
+  Only changed form values are sent back. Placeholder text is easier to read.
+- Option reference: verified choice lists for DTI/DKI/free-water DTI fit
+  methods, CSD response algorithms, NODDI distributions, denoising thresholds,
+  MRtrix algorithms, streamline and connectome statistics, and every motion
+  correction method with its ANTs and native settings.
 - Option reference: new TORTOISE v4 and Eddy option tables; infQC keys;
   `reorient.orientation`; Synb0 `registration` and `registration_backend`
   aliases; `skull_strip` object keys; `distcorr.skull_strip`; MRtrix `tdi` and

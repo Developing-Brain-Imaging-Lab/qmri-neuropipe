@@ -59,7 +59,7 @@ from .viewer_volumes import (
     volume_signature,
 )
 from .workbench_analysis import analysis_layout, register_analysis
-from .workbench_config import builder_layout, register_builder
+from .workbench_config import builder_css, builder_layout, register_builder
 from .workbench_desktop import add_native_pickers
 from .workbench_discovery import session_file_options
 from .workbench_group import group_layout, register_group
@@ -390,6 +390,8 @@ padding-bottom:6px;border-bottom:1px solid #2a323d}
 .viewer-region-chip{display:inline-block;width:14px;height:14px;flex:none;border-radius:3px;border:1px solid #8695a5}
 .yaml-diff{max-height:340px}.diff-add{color:#9ee7b8}.diff-remove{color:#ffb3ac}
 .yaml-sub{margin-left:12px;padding-left:10px;border-left:2px solid #2b3a4d}
+.yaml-more{margin:4px 0 8px 12px}.yaml-more>summary{font-size:12px;color:#9fb3c8;cursor:pointer}
+.yaml-more[open]>summary{margin-bottom:4px}
 .yaml-reference{max-height:280px;overflow:auto;margin:6px 0}
 .yaml-reference table{width:100%;border-collapse:collapse;font-size:12px}
 .yaml-reference th{position:sticky;top:0;background:#151d29;text-align:left}
@@ -413,6 +415,7 @@ color:#edf5fc!important}
 .dash-dropdown-content .dash-dropdown-option:hover,.dash-dropdown-content .dash-dropdown-option:focus-within{
 background:#30445b;color:#fff}
 .dash-dropdown-content .dash-dropdown-option.selected{background:#254c47;color:#e8fff9}
+.dash-dropdown .dash-dropdown-placeholder,input::placeholder{color:#8a9bb0!important;opacity:1}
 .dash-slider-container .dash-slider-mark{color:#bfcedd}
 .dash-slider-container .dash-slider-track{background:#43536a}
 .dash-slider-container .dash-slider-range,.dash-slider-container .dash-slider-thumb{background:#84e1d0}
@@ -577,7 +580,7 @@ header{align-items:flex-start;flex-wrap:wrap;gap:12px}.nav{flex-wrap:wrap}}
 
 def _index_string():
     index = _INDEX_TEMPLATE.replace("</head>", f"{VIEWER_INTERACTION}</head>")
-    return index.replace("</style>", icon_css() + "</style>", 1)
+    return index.replace("</style>", icon_css() + builder_css() + "</style>", 1)
 
 
 def _field(label, key, placeholder):

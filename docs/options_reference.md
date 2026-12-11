@@ -72,9 +72,10 @@ workflows. Prefix the key with the workflow path shown in its workflow section.
 | `denoising.mask_dilation` | integer | `2` | Number of temporary-mask dilation passes. |
 | `denoising.pca_method` | string | `eig` | MP-PCA decomposition: `eig` or `svd`. May also appear under `parameters`. |
 | `denoising.model` | string | `ridge` | Patch2Self regression model. |
-| `denoising.sigma` | number/null | estimated | NLMeans noise standard deviation. |
+| `denoising.sigma` | number/null | estimated (NLMeans), `1.0` (Gaussian) | NLMeans noise standard deviation, or the Gaussian kernel width in voxels. |
 | `denoising.wavelet` | string | `db4` | PyWavelets wavelet family. |
-| `denoising.threshold_method` | string | `BayesShrink` | Wavelet threshold rule. |
+| `denoising.threshold_method` | string | `BayesShrink` | `BayesShrink`, or `fixed` to use `threshold` (wavelets). |
+| `denoising.threshold` | number | `1.0` | Fixed wavelet threshold when `threshold_method` is not `BayesShrink`. |
 
 MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 `method` to `ants`; dMRI and relaxometry default it to `mrtrix`.
@@ -211,7 +212,16 @@ All keys below are under `dmri.preprocessing`.
 | `distcorr.fallback` | boolean | `false` | Use Synb0 when TOPUP was requested but reverse-PE data are unavailable. |
 | `distcorr.config` | path | FSL default | TOPUP configuration file. |
 | `distcorr.coregister_inputs` | boolean | `false` | Coregister reverse-PE inputs before TOPUP. |
-| `motion_correction.method` | string | `none` | `none`, `eddy`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`. |
+| `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. |
+| `motion_correction.ants.transform_type` | string | `Rigid` | ANTs volume-to-volume transform for `ants`. |
+| `motion_correction.ants.interpolator` | string | `linear` | Resampling interpolator for `ants`. |
+| `motion_correction.ants.slice_to_volume` | boolean | `false` | Slice-to-volume correction for `ants`. |
+| `motion_correction.ants.registration_options` | object | `{}` | Extra ANTsPy registration arguments for `ants`. |
+| `motion_correction.native.transform_type` | string | `Affine` | Motion and eddy-current transform for `ants_native`. |
+| `motion_correction.native.interpolator` | string | `linear` | Resampling interpolator for `ants_native`. |
+| `motion_correction.native.slice_to_volume` | boolean | `true` | Slice-to-volume correction for `ants_native`. |
+| `motion_correction.native.registration_options` | object | `{}` | Extra ANTsPy registration arguments for `ants_native`. |
+| `motion_correction.reference_selection` | object | disabled | Automatic b0 reference, as `eddy.reference_selection`. |
 | `eddy.enabled` | boolean | `false` | Legacy switch for Eddy motion correction. |
 | `eddy.method` | string | `eddy` | `eddy`, `eddy-correct`, or `two-pass`. |
 | `eddy.mask_dilation` | integer | `3` | Dilation passes for the temporary Eddy mask. |
@@ -381,17 +391,17 @@ noted and flattened into the model call.
 | Block/key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `dti` / `tensor` | block | disabled | DTI. Methods: `dipy`, `fsl`, `mrtrix`. |
-| `dti.fit_method` | string | `WLLS` | DIPY `WLLS`, `OLS`, `NLLS`, or `RESTORE`; passed to the chosen backend where supported. |
+| `dti.fit_method` | string | `WLLS` | `WLLS`, `OLS`, `NLLS`, or `RESTORE`. DIPY backend only; FSL and MRtrix use their own fits. |
 | `dti.metrics` | list | `fa, md, ad, rd, color_fa, evals, evecs` | Requested DTI derivatives. |
 | `dti.b0_threshold` | number | `50` | DIPY b0 threshold. |
 | `dti.smoothing_fwhm` | number/null | null | Optional spatial smoothing before fitting. |
 | `dti.Delta_file` / `delta_file` | path | DWI sidecars | Big-/small-delta timing overrides. |
-| `dki.fit_method` | string | `WLLS` | DIPY fit method; aliases are normalized to DIPY-supported names. |
+| `dki.fit_method` | string | `WLLS` | `WLLS`, `OLS`, `NLLS`, `IRLS`, `CLS`, or `CWLS` (DIPY; `IRLS` uses robust weights). |
 | `dki.metrics` | list | `mk, ak, rk, fa, md` | Requested DKI derivatives. |
 | `dki.mean_signal` | boolean | `false` | Use the mean-signal DKI variant. |
 | `dki.b0_threshold`, `smoothing_fwhm`, `Delta_file`, `delta_file` | mixed | as DTI | Same meanings as DTI. |
 | `fwe_dti` / `fwdti` | block | disabled | DIPY free-water DTI. Only `method: dipy`. |
-| `fwe_dti.fit_method` | string | `NLLS` | DIPY free-water tensor fit method. |
+| `fwe_dti.fit_method` | string | `NLLS` | `NLLS` or `WLLS` (DIPY free-water tensor fit). |
 | `fwe_dti.metrics` | list | `fa, md, ad, rd, f` | Requested tensor/free-water derivatives. |
 | `mapmri.laplacian` | boolean | `true` | Enable Laplacian regularization. |
 | `mapmri.positivity` | boolean | `true` | Enforce propagator positivity. |
@@ -402,7 +412,7 @@ noted and flattened into the model call.
 | `mapmri.peak_min_separation_angle` | number | `25` | Minimum peak separation in degrees. |
 | `mapmri.b0_threshold`, `smoothing_fwhm`, `Delta_file`, `delta_file` | mixed | as DTI | Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`. |
 | `csd.method` | string | `msmt_csd` | `msmt_csd` or single-tissue `csd`. |
-| `csd.response_algorithm` | string | `dhollander` | MRtrix `dwi2response` algorithm. |
+| `csd.response_algorithm` | string | `dhollander` | `dhollander`, `tournier`, `tax`, or `fa` (MRtrix `dwi2response`); multi-tissue CSD needs `dhollander`. |
 | `csd.lmax` | integer/list/null | MRtrix default | Spherical-harmonic order(s). |
 
 ### NODDI, SANDI, Microglia, and NEXI
@@ -412,7 +422,7 @@ noted and flattened into the model call.
 | `noddi.method` | string | `dmipy` | `dmipy` or `amico`. |
 | `noddi.metrics` | list | `odi, ficvf, fiso` | Requested maps. AMICO exports ICVF, ODI, and FISO. |
 | `noddi.model_type` | string | `standard` | `standard` or spherical-mean `smt`. |
-| `noddi.distribution` | string | `Watson` | Orientation distribution for standard dmipy NODDI. |
+| `noddi.distribution` | string | `Watson` | `Watson` or `Bingham` orientation distribution (standard dmipy NODDI). |
 | `noddi.parallel_diffusivity` | number | `1.7e-9` | Fixed intra-neurite axial diffusivity in m2/s. |
 | `noddi.iso_diffusivity` | number | `3.0e-9` | Fixed isotropic diffusivity in m2/s. |
 | `noddi.fiso_file` | path | null | External isotropic-fraction constraint. |
@@ -487,7 +497,7 @@ All keys are under `dmri.modeling.tractography`.
 | `tractseg.options` | object | `{}` | TractSeg settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq). |
 | `pyafq.enabled` | boolean | `false` | Run pyAFQ tractometry. |
 | `pyafq.options` | object | `{}` | pyAFQ settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq). |
-| `mrtrix.algorithm` | string | `iFOD2` | `iFOD2`, `SD_STREAM`, `Tensor_Det`, `Tensor_Prob`, or another supported `tckgen` algorithm. |
+| `mrtrix.algorithm` | string | `iFOD2` | `iFOD2`, `iFOD1`, `SD_STREAM`, `FACT`, `Tensor_Det`, or `Tensor_Prob` (`tckgen -algorithm`). |
 | `mrtrix.select` | integer | `10000000` | Output streamline count. Legacy name: flat `n_streamlines`. |
 | `mrtrix.cutoff` | number | MRtrix default | FOD amplitude cutoff. |
 | `mrtrix.minlength` / `maxlength` | number | MRtrix default | Streamline length limits in mm. |
@@ -496,7 +506,7 @@ All keys are under `dmri.modeling.tractography`.
 | `mrtrix.options` | object | `{}` | Additional `tckgen` options; booleans become flags. |
 | `mrtrix.act.enabled` | boolean | `false` | Anatomically constrained tractography. |
 | `mrtrix.act.five_tt` / `5tt` | path | generated | Existing 5TT image. |
-| `mrtrix.act.algorithm` | string | `fsl` | `5ttgen` algorithm. |
+| `mrtrix.act.algorithm` | string | `fsl` | `5ttgen` algorithm used on the T1w image, normally `fsl`. |
 | `mrtrix.act.validate` | boolean | `true` | Run `5ttcheck`. |
 | `mrtrix.act.seed_gmwmi` | boolean | `true` | Generate/use a GMWMI seed. |
 | `mrtrix.act.backtrack` | boolean | `true` | Allow ACT backtracking. |
@@ -542,7 +552,7 @@ The following keys live inside `tractseg.options` or `pyafq.options`.
 | `tract_specific.enabled` | boolean | `false` | Enable bundle extraction and optional tractometry. Auto-enables MRtrix tractography. |
 | `tract_specific.bundles` | list | `[]` | Bundle definitions. Each may name a TractSeg bundle or provide `name`, `include`, `exclude`, `source`, and `ends_only`. |
 | `tract_specific.metrics` | list/object | `[]` | Metric images or `MODEL.METRIC` references sampled along tracts. |
-| `tract_specific.streamline_statistic` | string | `mean` | Per-streamline `tcksample` statistic. |
+| `tract_specific.streamline_statistic` | string | `mean` | `mean`, `median`, `min`, or `max` per streamline (`tcksample`). |
 | `tract_specific.profiles.enabled` | boolean | `false` | Generate along-tract profiles. |
 | `tract_specific.profiles.nodes` | integer | `100` | Resampling points per streamline. |
 | `tract_specific.track_density.enabled` | boolean | `false` | Generate a TDI for each extracted bundle. |
@@ -551,7 +561,7 @@ The following keys live inside `tractseg.options` or `pyafq.options`.
 | `tract_specific.connectome.enabled` | boolean | `false` | Generate a node-by-node connectome. |
 | `tract_specific.connectome.nodes` | path | required | DWI-space integer node/parcellation image. |
 | `tract_specific.connectome.use_sift2` | boolean | `true` | Weight edges with SIFT2 weights when available. |
-| `tract_specific.connectome.statistic` | string | `sum` | Edge aggregation statistic. |
+| `tract_specific.connectome.statistic` | string | `sum` | `sum`, `mean`, `min`, or `max` edge statistic (`tck2connectome`). |
 | `tract_specific.connectome.symmetric` | boolean | `true` | Symmetrize the matrix. |
 | `tract_specific.connectome.zero_diagonal` | boolean | `true` | Set self-connections to zero. |
 | `tract_specific.connectome.options` | object | `{}` | Extra `tck2connectome` options. |

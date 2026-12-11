@@ -12,7 +12,14 @@ import yaml
 
 from ..core.config import ConfigLoader, PipelineConfig, UniqueKeyYamlLoader
 from ..core.exceptions import ConfigurationError
-from .workbench_options import plain, step_options, step_template, unknown_keys
+from .workbench_options import (
+    PASSTHROUGH,
+    plain,
+    reference,
+    step_options,
+    step_template,
+    unknown_keys,
+)
 
 
 @dataclass(frozen=True)
@@ -25,6 +32,17 @@ class Control:
     minimum: int | float | None = None
     maximum: int | float | None = None
     fallback_by_value: bool = False
+    aliases: tuple = ()      # other spellings read (and updated) when the canonical key is absent
+    placeholder: str = ""
+    description: str = ""
+
+
+@dataclass(frozen=True)
+class MoreSettings:
+    """A collapsible "More … settings" section generated from the option reference."""
+    step: str
+    label: str
+    controls: tuple
 
 
 PIPELINES = {
@@ -35,7 +53,7 @@ TRACTOGRAPHY = "dmri.modeling.tractography"
 DWI = "dmri.preprocessing"
 ANAT = "anat.preprocessing"
 RELAX = "relaxometry.preprocessing"
-STRUCTURAL_MASK_METHODS = ("ants", "fsl", "synthstrip", "hd-bet", "freesurfer")
+STRUCTURAL_MASK_METHODS = ("fsl", "synthstrip", "hd-bet", "freesurfer")  # "ants" is not implemented
 GIBBS_METHODS = ("mrtrix", "dipy")
 VOLUME_DENOISERS = ("ants", "mrtrix", "mppca", "patch2self", "nlmeans", "wavelets", "gaussian")
 
@@ -108,7 +126,7 @@ GROUPS = {
         Control(f"{DWI}.bias_correction.method", "Bias correction method", "select", ("ants", "mrtrix"), fallback="bias_method"),
         Control(f"{DWI}.coregistration.enabled", "Align to anatomy", fallback="do_coregistration"),
         Control(f"{DWI}.coregistration.method", "Anatomical alignment method", "select",
-                ("ants", "fsl", "synthmorph"), fallback="coreg_method"),
+                ("ants", "fsl", "freesurfer", "synthmorph"), fallback="coreg_method"),
         Control(f"{DWI}.coregistration.reference_image", "Alignment target", "select", ("T1w", "T2w", "supersynth")),
         Control(f"{DWI}.coregistration.output_resolution", "Aligned output grid", "select", ("anatomical", "dwi", "native")),
     ),
@@ -120,11 +138,15 @@ GROUPS = {
         Control("dmri.modeling.dti.metrics", "DTI maps (e.g. fa, md, ad, rd, color_fa)", "list"),
         Control("dmri.modeling.fwe_dti.enabled", "Fit free-water DTI", fallback="dmri.modeling.fwdti.enabled"),
         Control("dmri.modeling.dki.enabled", "Fit diffusion kurtosis (DKI)"),
+        Control("dmri.modeling.dki.fit_method", "DKI fit method", "select", ("WLLS", "OLS", "NLLS", "IRLS", "CLS", "CWLS")),
         Control("dmri.modeling.noddi.enabled", "Fit NODDI"),
         Control("dmri.modeling.noddi.method", "NODDI backend", "select", ("dmipy", "amico")),
         Control("dmri.modeling.noddi.solver", "NODDI dmipy solver", "select", ("brute2fine", "mix", "jax")),
         Control("dmri.modeling.noddi.device", "NODDI dmipy device", "select", ("auto", "cpu", "gpu")),
         Control("dmri.modeling.sandi.enabled", "Fit SANDI"),
+        Control("dmri.modeling.sandi.method", "SANDI backend", "select", ("amico", "dmipy")),
+        Control("dmri.modeling.microglia.enabled", "Fit the microglia model (dmipy)"),
+        Control("dmri.modeling.nexi.enabled", "Fit NEXI"),
         Control("dmri.modeling.mapmri.enabled", "Fit MAP-MRI"),
         Control("dmri.modeling.csd.enabled", "Fit constrained spherical deconvolution (CSD)"),
         Control("dmri.modeling.csd.method", "CSD method", "select", ("msmt_csd", "csd")),
@@ -142,9 +164,10 @@ GROUPS = {
     ),
     "Tractography and tractometry": (
         Control(f"{TRACTOGRAPHY}.tractseg.enabled", "Segment bundles with TractSeg"),
+        Control(f"{TRACTOGRAPHY}.pyafq.enabled", "Run pyAFQ tractometry"),
         Control(f"{TRACTOGRAPHY}.mrtrix.enabled", "Generate a whole-brain tractogram"),
         Control(f"{TRACTOGRAPHY}.mrtrix.algorithm", "Tracking algorithm", "select",
-                ("iFOD2", "SD_STREAM", "Tensor_Det", "Tensor_Prob")),
+                ("iFOD2", "iFOD1", "SD_STREAM", "FACT", "Tensor_Det", "Tensor_Prob")),
         Control(f"{TRACTOGRAPHY}.mrtrix.select", "Number of streamlines", "integer"),
         Control(f"{TRACTOGRAPHY}.mrtrix.cutoff", "FOD amplitude cutoff", "number", minimum=0),
         Control(f"{TRACTOGRAPHY}.mrtrix.minlength", "Minimum streamline length (mm)", "number", minimum=0),
@@ -211,7 +234,142 @@ GROUPS = {
         Control("fmriprep.fs_license_file", "FreeSurfer license file", "text"),
     ),
 }
-CONTROLS = tuple(item for group in GROUPS.values() for item in group)
+# ---------------------------------------------------------------------------
+# "More … settings": every other documented setting of a step, generated from
+# the option reference (docs/options_reference.md) so the form stays complete.
+STEP_FORMS = {
+    "Brain masking": ((f"{DWI}.brain_masking", "diffusion masking"), (f"{ANAT}.brain_masking", "anatomical masking"),
+                      (f"{RELAX}.brain_masking", "relaxometry masking")),
+    "Diffusion": tuple((f"{DWI}.{step}", label) for step, label in (
+        ("reorient", "reorientation"), ("resample", "resampling"), ("grad_nonlin", "gradient nonlinearity"),
+        ("denoising", "denoising"), ("degibbs", "Gibbs"), ("tortoise_v4", "TORTOISE"),
+        ("motion_correction", "motion correction"), ("eddy", "Eddy"), ("distcorr", "susceptibility correction"),
+        ("bias_correction", "bias correction"), ("coregistration", "alignment"))),
+    "Diffusion models": tuple((f"dmri.modeling.{model}", label) for model, label in (
+        ("dti", "DTI"), ("dki", "DKI"), ("fwe_dti", "free-water DTI"), ("mapmri", "MAP-MRI"), ("csd", "CSD"),
+        ("noddi", "NODDI"), ("sandi", "SANDI"), ("microglia", "microglia model"), ("nexi", "NEXI"))),
+    "Diffusion QC": ((f"{DWI}.outliers", "outlier"),),
+    "Tractography and tractometry": tuple((f"{TRACTOGRAPHY}.{block}", label) for block, label in (
+        ("mrtrix", "tractography"), ("tract_specific", "bundle analysis"))),
+    "Anatomical": (("anat.input", "anatomical input"),) + tuple((f"{ANAT}.{step}", label) for step, label in (
+        ("reorient", "reorientation"), ("resample", "resampling"), ("denoising", "denoising"),
+        ("degibbs", "Gibbs"), ("bias_correction", "bias correction"), ("sharpen", "sharpening"),
+        ("coregistration", "alignment"), ("normalization", "normalization"))),
+    "Relaxometry": tuple((f"{RELAX}.{step}", label) for step, label in (
+        ("denoising", "denoising"), ("degibbs", "Gibbs"), ("motion_correction", "motion correction"),
+        ("b1", "B1 correction"))),
+}
+_CURATED = {control.path for group in GROUPS.values() for control in group}
+# Choices for settings whose reference description does not start with the list.
+CHOICES = {
+    "brain_masking.method": ("fsl", "mrtrix", "synthstrip", "hd-bet", "freesurfer"),
+    "coregistration.method": ("ants", "fsl", "freesurfer", "synthmorph"),
+    "coregistration.transform_type": ("Rigid", "Affine", "SyN", "SyNOnly"),
+    "coregistration.interpolation": ("linear", "nearestNeighbor", "bSpline", "genericLabel", "sinc"),
+    "denoising.method": ("mrtrix", "ants", "mppca", "patch2self", "nlmeans", "wavelets", "gaussian"),
+    "noddi.solver": ("brute2fine", "mix", "jax"), "sandi.solver": ("brute2fine", "mix", "jax"),
+    "microglia.solver": ("brute2fine", "mix", "jax"),
+    "denoising.pca_method": ("eig", "svd"), "denoising.model": ("ridge", "ols", "lasso"),
+    "bias_correction.method": ("ants", "mrtrix"), "sharpen.method": ("ants",),
+    "normalization.method": ("ants", "fsl"), "brain_masking.mask_input": ("b0", "average"),
+    "synb0.registration_method": ("direct", "supersynth"), "synb0.registration_tool": ("fsl", "ants", "synthmorph"),
+    "coregistration.application_mode": ("resample", "header"),
+    "coregistration.output_resolution": ("anatomical", "dwi", "native"),
+    "coregistration.reference_image": ("T1w", "T2w", "supersynth", "supersynth_multivariate"),
+    "coregistration.supersynth_registration": ("single", "multivariate"),
+    "supersynth_mode": ("invivo", "exvivo", "cerebrum", "left-hemi", "right-hemi"),
+    "coregistration.cost": ("normmi", "mutualinfo", "corratio", "normcorr", "leastsq"),
+    "coregistration.skull_strip_mask_input": ("b0", "average"),
+}
+# Settings that apply to one method of their step: (relative key prefix, controlling key, values).
+METHOD_GATES = {
+    f"{DWI}.motion_correction": (("ants.", "method", ("ants",)), ("native.", "method", ("ants_native",))),
+    f"{DWI}.distcorr": (("synb0.", "method", ("synb0",)), ("drbuddi.", "method", ("drbuddi", "topup+drbuddi")),
+                        ("coregister_inputs", "method", ("topup", "topup+drbuddi"))),
+    **{f"{workflow}.denoising": (("patch_radius", "method", ("mppca", "nlmeans")),
+                                 ("block_radius", "method", ("nlmeans",)), ("pca_method", "method", ("mppca",)),
+                                 ("model", "method", ("patch2self",)), ("sigma", "method", ("nlmeans", "gaussian")),
+                                 ("wavelet", "method", ("wavelets",)), ("threshold", "method", ("wavelets",)))
+       for workflow in (DWI, ANAT, RELAX)},
+    "dmri.modeling.dti": (("fit_method", "method", ("dipy", None)), ("b0_threshold", "method", ("dipy", None))),
+    "dmri.modeling.noddi": tuple((key, "method", ("dmipy", None)) for key in (
+        "model_type", "distribution", "parallel_diffusivity", "iso_diffusivity", "fiso_file", "solver", "device",
+        "gpu_device", "jax_cache_dir", "jax_log_compiles", "heartbeat_interval")),
+    "dmri.modeling.sandi": tuple((key, "method", ("amico", None)) for key in (
+        "soma_radii", "neurite_diffusivities", "extra_diffusivities", "l1_regularization", "l2_regularization")) + tuple(
+        (key, "method", ("dmipy",)) for key in ("solver", "device", "gpu_device", "jax_cache_dir", "jax_log_compiles",
+                                                "heartbeat_interval", "Delta_file", "delta_file")),
+}
+_OBJECT_TYPES = {"object", "block", "boolean/object", "list/object"}
+
+
+def _choices(path, option):
+    for suffix, values in CHOICES.items():
+        if path.endswith("." + suffix):
+            return values
+    lead = re.match(r"((?:`[^`]+`(?:, | or |, or ))+`[^`]+`)(?=[ .;(]|$)", option.description)
+    values = tuple(re.findall(r"`([^`]+)`", lead.group(1))) if lead else ()
+    default = plain(option.default).strip()
+    return values if values and (default in values or default in {"", "null"}) else ()
+
+
+def _kind(option, choices):
+    kind = option.type.lower()
+    if kind in {"boolean", "boolean/null"}:
+        return "boolean"
+    if kind == "integer":
+        return "integer"
+    if kind in {"number", "seconds", "number/null"}:
+        return "number"
+    if kind in {"string", "path", "glob", "string/null"}:
+        return "select" if choices else "text"
+    return "yaml"  # lists, pairs and mixed values are typed as YAML
+
+
+# Names whose plain spelling would read wrongly (Delta_file and delta_file differ only in case).
+LABEL_WORDS = {"Delta_file": "big delta (Δ) file", "delta_file": "small delta (δ) file", "TE_file": "TE file",
+               "fwhm": "FWHM", "b0": "b0", "gpu": "GPU", "ids": "IDs", "lmax": "lmax", "fa": "FA", "ants": "ANTs"}
+
+
+def _label(key):
+    parts = [" ".join(LABEL_WORDS.get(word, word) for word in LABEL_WORDS.get(part, part).replace("_", " ").split(" "))
+             for part in key.split(".")]
+    text = " › ".join(parts)
+    return text[:1].upper() + text[1:]
+
+
+def _generated(step, label):
+    rows = [(key, option) for key, option in step_options(step)
+            if not option.alias_of and "*" not in key and not (set(key.split(".")) & PASSTHROUGH)]
+    # Each block's settings together, its enabled switch first (later settings depend on it).
+    rows.sort(key=lambda row: (row[0].rsplit(".", 1)[0] if "." in row[0] else "",
+                               not row[0].endswith("enabled"), row[0]))
+    parents = {key.rsplit(".", 1)[0] for key, _ in rows if "." in key}
+    controls = []
+    for key, option in rows:
+        path = f"{step}.{key}"
+        if option.type == "mixed" and "as DTI" in option.default:  # DKI/MAP-MRI rows that reuse the DTI keys
+            option = next((other for other in reference() if other.path == f"dmri.modeling.dti.{key}"), option)
+        if (path in _CURATED or key in parents or option.type.lower() in _OBJECT_TYPES
+                or path in {control.path for control in controls}):
+            continue
+        choices = _choices(path, option)
+        kind = _kind(option, choices)
+        aliases = tuple(other.path for other in reference() if other.alias_of == path)
+        default = plain(option.default)
+        controls.append(Control(
+            path, _label(key), kind, choices, aliases=aliases, placeholder=f"Default: {default}" if default else "",
+            description=plain(option.description), minimum=-1 if default.startswith("-") else 0 if kind == "integer" else None,
+        ))
+    return MoreSettings(step, f"More {label} settings", tuple(controls)) if controls else None
+
+
+FORM = {
+    title: (*controls, *(more for step, label in STEP_FORMS.get(title, ()) if (more := _generated(step, label))))
+    for title, controls in GROUPS.items()
+}
+CONTROLS = tuple(control for items in FORM.values() for item in items
+                 for control in (item.controls if isinstance(item, MoreSettings) else (item,)))
 
 # Branching: a control is shown only when the controls it depends on are set.
 # Each entry is a list of clauses that must all hold; a clause is a tuple of
@@ -255,6 +413,8 @@ SHOW_WHEN = {
        for key in ("method", "reference_image", "output_resolution")},
     **{f"dmri.modeling.dti.{key}": _when(_on("dmri.modeling.dti.enabled")) for key in ("method", "fit_method", "metrics")},
     "dmri.modeling.noddi.method": _when(_on("dmri.modeling.noddi.enabled")),
+    "dmri.modeling.dki.fit_method": _when(_on("dmri.modeling.dki.enabled")),
+    "dmri.modeling.sandi.method": _when(_on("dmri.modeling.sandi.enabled")),
     **{f"dmri.modeling.noddi.{key}": _when(_on("dmri.modeling.noddi.enabled"),
                                            ("dmri.modeling.noddi.method", ("dmipy", None)))
        for key in ("solver", "device")},
@@ -292,12 +452,51 @@ SHOW_WHEN = {
     "relaxometry.modeling.despot1.use_hifi": _when(_on("relaxometry.modeling.despot1.enabled")),
     **{f"fmriprep.{key}": _when(_on("fmriprep.enabled")) for key in ("container_path", "docker_image", "fs_license_file")},
 }
+CONTROL_BY_PATH = {control.path: control for control in CONTROLS}
+STEP_SWITCH = {
+    f"{DWI}.motion_correction": _when((f"{DWI}.tortoise_v4.enabled", ((),))),
+    f"{DWI}.eddy": _when((f"{DWI}.tortoise_v4.enabled", ((),)), (f"{DWI}.motion_correction.method", ("eddy",))),
+    f"{DWI}.distcorr": _when((f"{DWI}.distcorr.method", ("topup", "synb0", "drbuddi", "topup+drbuddi"))),
+}
+
+
+def _switch(path):
+    """Clause that a block's enabled switch is on."""
+    control = CONTROL_BY_PATH[path]
+    if control.kind == "check":
+        return (path, ON)
+    default_on = any(item.path == path and "true" in item.default for item in reference())
+    return (path, ("true", None) if default_on else ("true",))
+
+
+for _items in FORM.values():
+    for _more in (item for item in _items if isinstance(item, MoreSettings)):
+        _gates = METHOD_GATES.get(_more.step, ())
+        for _control in _more.controls:
+            _rules = list(STEP_SWITCH.get(_more.step, ()))
+            if not _rules and f"{_more.step}.enabled" in CONTROL_BY_PATH and _control.path != f"{_more.step}.enabled":
+                _rules.append((_switch(f"{_more.step}.enabled"),))
+            _key = _control.path[len(_more.step) + 1:]
+            for _prefix, _field, _values in _gates:
+                if _key.startswith(_prefix) and f"{_more.step}.{_field}" in CONTROL_BY_PATH:
+                    _rules.append(((f"{_more.step}.{_field}", _values),))
+            _parts = _key.split(".")
+            for _depth in range(1, len(_parts)):  # nested blocks with their own switch
+                _block = ".".join([_more.step, *_parts[:_depth]])
+                if f"{_block}.enabled" in CONTROL_BY_PATH and f"{_block}.enabled" != _control.path:
+                    _rules.append((_switch(f"{_block}.enabled"),))
+            if _rules:
+                SHOW_WHEN[_control.path] = _rules
+
 # Settings appear only when a workflow that reads them is in the pipeline plan
 # (all of them while no pipeline is chosen). The first matching prefix wins.
 PIPELINE_OF = (
     ("qc.", ("anat", "dmri")), ("dmri.", ("dmri",)), ("anat.", ("anat", "dmri")),  # dMRI runs anatomical preprocessing
     ("relaxometry.", ("relaxometry",)), ("fmriprep.", ("fmri",)),
 )
+
+
+ROW_INDEX = {control.path: index for index, control in enumerate(CONTROLS)}
 
 
 def visibility_rules():
@@ -425,6 +624,8 @@ def control_values(text):
     values = []
     for control in CONTROLS:
         value = _get(data, control.path)
+        if value is None:
+            value = next((_get(data, alias) for alias in control.aliases if _get(data, alias) is not None), None)
         if _fallback_applies(data, control):
             value = _get(data, control.fallback)
         if control.path == f"{DWI}.motion_correction.method" and value is None and _get(data, f"{DWI}.eddy.enabled") is True:
@@ -439,8 +640,12 @@ def control_values(text):
             value = {True: "true", False: "false"}.get(value) if isinstance(value, bool) else None
         elif control.kind == "plan":
             value = _resolve_pipeline_plan(config, None)
+        elif control.kind == "select" and value is False and "off" in control.options:
+            value = "off"  # YAML 1.1 reads an unquoted off as false
         elif control.kind == "select" and value not in control.options:
             value = None
+        elif control.kind == "yaml":
+            value = None if value is None else yaml.safe_dump(value, default_flow_style=True).strip().removesuffix("...").strip()
         elif control.kind == "list":
             value = ", ".join(value) if isinstance(value, list) and all(isinstance(item, str) for item in value) else None
         elif control.kind in {"integer", "number"} and (not isinstance(value, (int, float)) or isinstance(value, bool)) or control.kind == "text" and value is not None and not isinstance(value, str):
@@ -476,6 +681,8 @@ def apply_controls(text, previous, current):
             continue
         changed = True
         path = control.path
+        if _get(data, path) is None:  # update an alternative spelling already in the file
+            path = next((alias for alias in control.aliases if _get(data, alias) is not None), path)
         if not control.fallback_by_value and _fallback_applies(data, control):
             legacy_parent, separator, _ = control.fallback.rpartition(".")
             if separator and _get(data, legacy_parent):
@@ -491,6 +698,14 @@ def apply_controls(text, previous, current):
             _patch(data, path, after == "true", clear=after is None)
         elif control.kind == "list":
             _patch(data, path, [item.strip() for item in re.split(r"[,\n]", after or "") if item.strip()])
+        elif control.kind == "yaml":
+            if not (after or "").strip():
+                _patch(data, path, None, clear=True)
+            else:
+                try:
+                    _patch(data, path, yaml.safe_load(after))
+                except yaml.YAMLError as exc:
+                    raise ValueError(f"{control.label}: enter a YAML value, for example [1.5, 1.5, 1.5].") from exc
         else:
             if control.kind in {"integer", "number"} and after is not None:
                 minimum = control.minimum if control.minimum is not None else (1 if control.kind == "integer" else None)
@@ -649,19 +864,94 @@ def save_document(text, destination):
 
 
 def _control_id(control):
-    return "yaml-" + control.path.replace(".", "-")
+    """Pattern-matching id: one wildcard dependency keeps the browser fast with hundreds of settings."""
+    return {"type": "yaml-control", "index": control.path}
+
+
+def _dom_id(component_id):
+    """The DOM id Dash renders for a dictionary id (sorted, compact JSON), for label targets."""
+    return json.dumps(component_id, sort_keys=True, separators=(",", ":"))
+
+
+def _value_problem(control, value):
+    """Why a configured value does not fit its setting, or None."""
+    if control.kind == "select":
+        if value is False and "off" in control.options:
+            return None
+        if not isinstance(value, str) or value.lower() not in {item.lower() for item in control.options}:
+            return f"{value!r} is not one of {', '.join(control.options)}"
+    elif control.kind in {"check", "boolean"} and not isinstance(value, bool):
+        return f"{value!r} should be true or false"
+    elif control.kind == "integer" and (isinstance(value, bool) or not isinstance(value, int)):
+        return f"{value!r} should be a whole number"
+    elif control.kind == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        try:  # PyYAML reads 3e-9 (no decimal point) as text; the pipeline converts such values
+            float(value)
+        except (TypeError, ValueError):
+            return f"{value!r} should be a number"
+    elif control.kind in {"integer", "number"} and isinstance(value, (int, float)):
+        if control.minimum is not None and value < control.minimum:
+            return f"{value} is below {control.minimum}"
+        if control.maximum is not None and value > control.maximum:
+            return f"{value} is above {control.maximum}"
+    elif control.kind == "text" and not isinstance(value, str):
+        return f"{value!r} should be text"
+    elif control.kind == "list" and not (isinstance(value, list) and all(
+            isinstance(item, str) or isinstance(item, dict) and item.get("name") for item in value)):
+        return f"{value!r} should be a list of names"
+    return None
+
+
+def _combination_problems(data):
+    """Settings that are individually valid but do not work together (from the option reference)."""
+    problems = []
+    eddy = _get(data, f"{DWI}.eddy.options") or {}
+    if isinstance(eddy, dict) and eddy.get("mporder") and not (eddy.get("slspec") or eddy.get("json")):
+        problems.append(f"{DWI}.eddy.options.mporder: FSL Eddy needs slspec or json: true (slice timing) for mporder")
+    if _get(data, "dmri.modeling.csd.enabled") and _get(data, "dmri.modeling.csd.method") in {None, "msmt_csd"}:
+        algorithm = _get(data, "dmri.modeling.csd.response_algorithm")
+        if algorithm not in {None, "dhollander"}:
+            problems.append(f"dmri.modeling.csd.response_algorithm: multi-tissue CSD needs dhollander, not {algorithm}")
+    connectome = _get(data, f"{TRACTOGRAPHY}.tract_specific.connectome") or {}
+    if isinstance(connectome, dict) and connectome.get("enabled") and not connectome.get("nodes"):
+        problems.append(f"{TRACTOGRAPHY}.tract_specific.connectome.nodes is required for a connectome")
+    for workflow in (DWI, ANAT):
+        coreg = _get(data, f"{workflow}.coregistration") or {}
+        merged = {**(coreg.get("options") or {}), **coreg} if isinstance(coreg, dict) else {}
+        if merged.get("application_mode") == "header" and merged.get("output_resolution", "anatomical") == "anatomical":
+            problems.append(f"{workflow}.coregistration: application_mode header needs output_resolution native or dwi")
+    if _get(data, f"{DWI}.distcorr.fallback") and _get(data, f"{DWI}.distcorr.method") not in {"topup", "topup+drbuddi"}:
+        problems.append(f"{DWI}.distcorr.fallback only applies when the method is topup or topup+drbuddi")
+    return problems
+
+
+def value_problems(data):
+    """Configured values that do not fit their documented type or choices, and conflicting settings."""
+    problems = []
+    for control in CONTROLS:
+        if control.kind == "plan":
+            continue
+        for path in (control.path, *control.aliases):
+            value = _get(data, path)
+            if value is not None and (problem := _value_problem(control, value)):
+                problems.append(f"{path}: {problem}")
+    return problems + _combination_problems(data)
 
 
 def unknown_note(text):
-    """A note naming keys the option reference does not list, or an empty string."""
+    """Notes on keys the option reference does not list and on values to check, or an empty string."""
     try:
-        unknown = unknown_keys(parse_document(text))
-    except (ValueError, TypeError, yaml.YAMLError):
+        data = parse_document(text)
+        unknown, problems = unknown_keys(data), value_problems(data)
+    except (ValueError, TypeError, AttributeError, yaml.YAMLError):
         return ""
-    if not unknown:
-        return ""
-    return (" Not in the option reference, so the pipeline may ignore them (check the spelling): "
-            + ", ".join(unknown) + ".")
+    note = ""
+    if problems:
+        note += " Check these values: " + "; ".join(problems) + "."
+    if unknown:
+        note += (" Not in the option reference, so the pipeline may ignore them (check the spelling): "
+                 + ", ".join(unknown) + ".")
+    return note
 
 
 def builder_layout():
@@ -673,19 +963,21 @@ def builder_layout():
         if field.kind == "check":
             return html.Div(dcc.Checklist([{"label": field.label, "value": "enabled"}], [], id=component_id,
                                           className="choices"),
-                            id=f"{component_id}-row", className=f"yaml-field{nested}")
+                            className=f"yaml-field{nested} yr-{ROW_INDEX[field.path]}")
         if field.kind in {"plan", "select", "boolean"}:
             options = {
                 "plan": PIPELINES, "select": list(field.options), "boolean": {"true": "Yes", "false": "No"},
             }[field.kind]
-            component = dcc.Dropdown(options, id=component_id, multi=field.kind == "plan",
-                                     placeholder="Select pipelines" if field.kind == "plan" else "Use pipeline default")
+            placeholder = "Select pipelines" if field.kind == "plan" else (field.placeholder or "Use pipeline default")
+            component = dcc.Dropdown(options, id=component_id, multi=field.kind == "plan", placeholder=placeholder)
         else:
             numeric = field.kind in {"integer", "number"}
             minimum = field.minimum if field.minimum is not None else (1 if field.kind == "integer" else None)
+            hint = field.placeholder or ("YAML value, e.g. [1.5, 1.5, 1.5]" if field.kind == "yaml" else None)
             component = dcc.Input(id=component_id, debounce=True, type="number" if numeric else "text",
-                                  min=minimum, max=field.maximum, step=1 if field.kind == "integer" else "any" if numeric else None)
-        children = [html.Label(field.label, htmlFor=component_id), component]
+                                  min=minimum, max=field.maximum, placeholder=hint,
+                                  step=1 if field.kind == "integer" else "any" if numeric else None)
+        children = [html.Label(field.label, htmlFor=_dom_id(component_id), title=field.description or None), component]
         if field.kind == "plan":
             children.extend([
                 html.Label("Reorder workflow", htmlFor="yaml-order-item"),
@@ -693,8 +985,15 @@ def builder_layout():
                 html.Button("Move up", id="yaml-move-up", disabled=True),
                 html.Button("Move down", id="yaml-move-down", disabled=True),
             ])
-        return html.Div(children, id=f"{component_id}-row", className=f"yaml-field{nested}")
+        return html.Div(children, className=f"yaml-field{nested} yr-{ROW_INDEX[field.path]}")
 
+    def item(entry, number):
+        if not isinstance(entry, MoreSettings):
+            return widget(entry)
+        return html.Details([html.Summary(entry.label), *(widget(control) for control in entry.controls)],
+                            id=f"yaml-more-{number}", className=f"yaml-more ym-{number}")
+
+    more_number = iter(range(10_000))
     return [
         html.Section([
             html.H2("Build a pipeline YAML"),
@@ -702,11 +1001,13 @@ def builder_layout():
             html.Button("Open YAML", id="yaml-open"),
             html.Button("Read settings from editor", id="yaml-read"),
             *[html.Details([html.Summary(title), html.P(GUIDANCE[title]) if title in GUIDANCE else None,
-                           *(widget(item) for item in fields)], open=title in {"Study and resources", "Brain masking"},
-                           id=f"yaml-group-{number}")
-              for number, (title, fields) in enumerate(GROUPS.items())],
+                           *(item(entry, next(more_number)) if isinstance(entry, MoreSettings) else item(entry, None)
+                             for entry in entries)],
+                           open=title in {"Study and resources", "Brain masking"},
+                           id=f"yaml-group-{number}", className=f"yg-{number}")
+              for number, (title, entries) in enumerate(FORM.items())],
             html.Button("Apply selections", id="yaml-apply", className="primary"),
-        ]),
+        ], id="yaml-form", className="yaml-form"),
         html.Section([
             html.H2("YAML editor"),
             html.P("Edit any supported settings here. Applying form selections rewrites YAML formatting and comments; "
@@ -748,22 +1049,45 @@ def builder_layout():
     ]
 
 
+def _changes(current, values):
+    """Only the form values that differ: each update costs the browser time, so skip the unchanged ones."""
+    from dash import no_update
+
+    return [no_update if old == new and type(old) is type(new) else new
+            for old, new in zip(current, values, strict=True)]
+
+
+def builder_css():
+    """Rules that hide a form row, section or "More" block when the form carries its hide class."""
+    rules = [f".hyr-{index} .yr-{index}" for index in range(len(CONTROLS))]
+    rules += [f".hyg-{index} .yg-{index}" for index in range(len(FORM))]
+    rules += [f".hym-{index} .ym-{index}" for index in range(sum(
+        isinstance(entry, MoreSettings) for entries in FORM.values() for entry in entries))]
+    return ",".join(rules) + "{display:none}\n"
+
+
 def register_builder(app, parse_selection):
-    from dash import Input, Output, State, ctx, dcc, html, no_update
+    from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
     from nibabel.filebasedimages import ImageFileError
 
-    controls = [_control_id(item) for item in CONTROLS]
+    values_in = {"type": "yaml-control", "index": ALL}
     actions = ["yaml-open", "yaml-read", "yaml-apply", "yaml-validate", "yaml-download", "yaml-save"]
     actions += ["yaml-move-up", "yaml-move-down", "yaml-step-apply"]
     plan_index = next(index for index, item in enumerate(CONTROLS) if item.kind == "plan")
-    group_members, start = [], 0
-    for fields in GROUPS.values():
-        group_members.append(list(range(start, start + len(fields))))
-        start += len(fields)
+    group_members, more_members, start = [], [], 0
+    for entries in FORM.values():
+        members = []
+        for entry in entries:
+            size = len(entry.controls) if isinstance(entry, MoreSettings) else 1
+            if isinstance(entry, MoreSettings):
+                more_members.append(list(range(start, start + size)))
+            members.extend(range(start, start + size))
+            start += size
+        group_members.append(members)
 
     # Show only the settings that apply to the current choices (runs in the browser).
     app.clientside_callback(
-        """function(...values) {
+        """function(values) {
             const rules = RULES, groups = GROUPS;
             const plan = values[PLAN] || [];
             const shown = [];
@@ -782,20 +1106,22 @@ def register_builder(app, parse_selection):
                 }
                 shown.push(visible);
             });
-            const rows = shown.map(visible => visible ? {} : {display: "none"});
-            const sections = groups.map(members => members.some(index => shown[index]) ? {} : {display: "none"});
-            return [...rows, ...sections];
+            // One class list on the form hides rows (see builder_css): a single update keeps the browser fast.
+            const hidden = ["yaml-form"];
+            shown.forEach((visible, index) => visible || hidden.push(`hyr-${index}`));
+            groups.forEach((members, index) => members.some(item => shown[item]) || hidden.push(`hyg-${index}`));
+            MORE.forEach((members, index) => members.some(item => shown[item]) || hidden.push(`hym-${index}`));
+            return hidden.join(" ");
         }""".replace("RULES", json.dumps(visibility_rules())).replace("GROUPS", json.dumps(group_members))
-           .replace("PLAN", str(plan_index)),
-        *(Output(f"{component}-row", "style") for component in controls),
-        *(Output(f"yaml-group-{number}", "style") for number in range(len(GROUPS))),
-        *(Input(component, "value") for component in controls),
+           .replace("MORE", json.dumps(more_members)).replace("PLAN", str(plan_index)),
+        Output("yaml-form", "className"),
+        Input(values_in, "value"),
     )
 
     @app.callback(Output("yaml-session-info", "children"), Input("yaml-check-session", "n_clicks"),
                   State("selection", "value"), State("yaml-editor", "value"), State("yaml-snapshot", "data"),
-                  *(State(component, "value") for component in controls), prevent_initial_call=True)
-    def check_session(_, selection, document, snapshot, *current):
+                  State(values_in, "value"), prevent_initial_call=True)
+    def check_session(_, selection, document, snapshot, current):
         try:
             subject, session = parse_selection(selection)
             draft = apply_controls(document, snapshot or current, current)
@@ -806,7 +1132,7 @@ def register_builder(app, parse_selection):
         return html.Ul([html.Li(message) for message in messages])
 
     @app.callback(Output("yaml-order-item", "options"), Output("yaml-move-up", "disabled"),
-                  Output("yaml-move-down", "disabled"), Input(controls[plan_index], "value"),
+                  Output("yaml-move-down", "disabled"), Input(_control_id(CONTROLS[plan_index]), "value"),
                   Input("yaml-order-item", "value"))
     def order_controls(plan, item):
         plan = plan or []
@@ -816,8 +1142,8 @@ def register_builder(app, parse_selection):
     @app.callback(Output("yaml-diff-status", "children"), Output("yaml-diff", "children"),
                   Output("yaml-diff", "hidden"), Input("yaml-original", "data"),
                   Input("yaml-editor", "value"), Input("yaml-snapshot", "data"),
-                  *(Input(component, "value") for component in controls))
-    def review(original, document, snapshot, *current):
+                  Input(values_in, "value"))
+    def review(original, document, snapshot, current):
         try:
             draft = apply_controls(document, snapshot or current, current)
             lines = settings_diff(original, draft)
@@ -851,8 +1177,8 @@ def register_builder(app, parse_selection):
                   Input("yaml-step-load", "n_clicks"), Input("yaml-step", "value"),
                   Input("yaml-step-template", "n_clicks"), State("yaml-step-editor", "value"),
                   State("yaml-editor", "value"), State("yaml-snapshot", "data"),
-                  *(State(component, "value") for component in controls), prevent_initial_call=True)
-    def load_step(_, path, _template, fragment, document, snapshot, *current):
+                  State(values_in, "value"), prevent_initial_call=True)
+    def load_step(_, path, _template, fragment, document, snapshot, current):
         example = STEP_EXAMPLES.get(path, "Enter a YAML mapping for this step.")
         if ctx.triggered_id == "yaml-step":
             return "", example, ""
@@ -872,22 +1198,23 @@ def register_builder(app, parse_selection):
     @app.callback(
         Output("yaml-editor", "value"), Output("yaml-snapshot", "data"), Output("yaml-info", "children"),
         Output("yaml-file", "data"), Output("yaml-saved-run", "data"),
-        *(Output(component, "value") for component in controls),
+        Output(values_in, "value"),
         Output("yaml-original", "data"),
         *(Input(action, "n_clicks") for action in actions),
         State("yaml-source", "value"), State("yaml-destination", "value"), State("yaml-editor", "value"),
-        State("yaml-snapshot", "data"), *(State(component, "value") for component in controls),
+        State("yaml-snapshot", "data"), State(values_in, "value"),
         State("yaml-order-item", "value"), State("yaml-step", "value"), State("yaml-step-editor", "value"),
     )
     def edit(*args):
-        source, destination, document, snapshot, *current, order_item, step, fragment = args[len(actions):]
+        source, destination, document, snapshot, current, order_item, step, fragment = args[len(actions):]
         action = ctx.triggered_id
-        unchanged = [no_update] * len(controls)
+        unchanged = [no_update] * len(CONTROLS)  # a wildcard output needs one entry per setting
         try:
             if action in {"yaml-move-up", "yaml-move-down"}:
                 direction = -1 if action == "yaml-move-up" else 1
-                unchanged[plan_index] = move_pipeline(current[plan_index], order_item, direction)
-                return no_update, no_update, "Workflow order updated in the form.", no_update, no_update, *unchanged, no_update
+                moved = list(unchanged)
+                moved[plan_index] = move_pipeline(current[plan_index], order_item, direction)
+                return no_update, no_update, "Workflow order updated in the form.", no_update, no_update, moved, no_update
             if action in {None, "yaml-open", "yaml-read"}:
                 if action == "yaml-open":
                     if not source:
@@ -896,26 +1223,28 @@ def register_builder(app, parse_selection):
                 try:
                     values = control_values(document)
                 except (ValueError, TypeError, yaml.YAMLError, ConfigurationError) as exc:
-                    return document, no_update, f"Edit the YAML before loading form settings. {exc}", no_update, no_update, *unchanged, no_update
+                    return document, no_update, f"Edit the YAML before loading form settings. {exc}", no_update, no_update, unchanged, no_update
                 original = document if action == "yaml-open" else no_update
                 message = "Form selections loaded from YAML." + unknown_note(document)
-                return document, values, message, no_update, no_update, *values, original
+                return document, values, message, no_update, no_update, _changes(current, values), original
             document = apply_controls(document, snapshot or current, current)
             if action == "yaml-step-apply":
                 document = apply_step_settings(document, step, fragment)
                 values = control_values(document)
-                return document, values, f"Applied {STEP_SETTINGS[step]} settings.", no_update, no_update, *values, no_update
+                return (document, values, f"Applied {STEP_SETTINGS[step]} settings.", no_update, no_update,
+                        _changes(current, values), no_update)
             if action == "yaml-apply":
-                return document, current, "Selections applied to the editor.", no_update, no_update, *unchanged, no_update
+                return document, current, "Selections applied to the editor.", no_update, no_update, unchanged, no_update
             config, plan = validate_document(document)
             message = ("Configuration checks passed. Pipeline order: " + " → ".join(PIPELINES[item] for item in plan)
                        + unknown_note(document))
             if action == "yaml-download":
-                return document, current, message, dcc.send_string(document, "qneuro-pipeline.yaml"), no_update, *unchanged, no_update
+                return document, current, message, dcc.send_string(document, "qneuro-pipeline.yaml"), no_update, unchanged, no_update
             if action == "yaml-save":
                 saved = save_document(document, destination)
                 paths = {key: str(config.get(key) or "") for key in ("bids_dir", "output_dir", "work_dir", "models_dir")}
-                return document, current, f"Saved {saved}.", no_update, {"path": str(saved), **paths}, *unchanged, no_update
-            return document, current, message, no_update, no_update, *unchanged, no_update
+                return document, current, f"Saved {saved}.", no_update, {"path": str(saved), **paths}, unchanged, no_update
+            return document, current, message, no_update, no_update, unchanged, no_update
         except (OSError, ValueError, TypeError, AttributeError, yaml.YAMLError, ConfigurationError) as exc:
-            return no_update, no_update, str(exc), no_update, no_update, *unchanged, no_update
+            notes = unknown_note(document) if action == "yaml-validate" else ""
+            return no_update, no_update, str(exc) + notes, no_update, no_update, unchanged, no_update

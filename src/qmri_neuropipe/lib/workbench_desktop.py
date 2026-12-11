@@ -73,7 +73,8 @@ def add_native_pickers(app):
     def decorate(component):
         if isinstance(component, (list, tuple)):
             return [decorate(child) for child in component]
-        if isinstance(component, (dcc.Input, dcc.Textarea)) and getattr(component, "id", None) in _PICKERS:
+        component_id = getattr(component, "id", None)
+        if isinstance(component, (dcc.Input, dcc.Textarea)) and isinstance(component_id, str) and component_id in _PICKERS:
             key = component.id
             button = f"pick-{key}"
             app.clientside_callback(

@@ -87,6 +87,9 @@ SAME_KEYS = {
     "dmri.modeling.tensor": "dmri.modeling.dti",
     "dmri.modeling.fwdti": "dmri.modeling.fwe_dti",
 }
+# In "`a` / `b`" key cells these second names are alternative spellings of the first
+# (most "/" pairs are two different settings, such as minlength / maxlength).
+SECOND_NAME_ALIASES = {"tensor", "fwdti", "5tt", "map_file", "td_path", "lowb_noisemap_file", "bundle_names", "file"}
 # Unknown-key checks cover these parts of a file, where the reference is complete.
 CHECKED_ROOTS = ("dmri.preprocessing", "dmri.modeling", "anat.input", "anat.preprocessing")
 
@@ -98,6 +101,7 @@ class Option:
     default: str
     description: str
     section: str
+    alias_of: str = ""  # set for an alternative spelling of another key
 
 
 def _clean(cell):
@@ -153,23 +157,33 @@ def parse_reference(markdown):
         names = [name for name in _expand(_names(cells[0]), previous) if not name.endswith(".*")]
         if not names:
             continue
+        canonical = {name: "" for name in names}
+        for name in names[1:]:
+            if name.rsplit(".", 1)[-1] in SECOND_NAME_ALIASES:
+                canonical[name] = names[0]
         # "Alias: `x`" / "Aliases: `a`, `b`" in the description name accepted spellings.
         aliases = re.search(r"Alias(?:es)?: ((?:`[^`]+`(?:,? (?:or |and )?)?)+)", cells[-1])
         if aliases:
             parent = names[0].rsplit(".", 1)[0] if "." in names[0] else ""
             for alias in re.findall(r"`([A-Za-z0-9_]+)`", aliases.group(1)):
-                names.append(f"{parent}.{alias}" if parent else alias)
+                full_alias = f"{parent}.{alias}" if parent else alias
+                names.append(full_alias)
+                canonical[full_alias] = names[0]
         previous = names[-1]
         kind, default = (cells[1], cells[2]) if len(cells) >= 4 else ("", cells[1])
         description = cells[-1]
         for name in names:
             for prefix in prefixes:
                 full = name if (not prefix or name.split(".")[0] in ROOTS) else f"{prefix}.{name}"
+                alias_of = canonical[name]
+                if alias_of:
+                    alias_of = alias_of if (not prefix or alias_of.split(".")[0] in ROOTS) else f"{prefix}.{alias_of}"
                 if key == "DESPOT-family fitting" and "." not in name:
                     for block in DESPOT_BLOCKS:
-                        options.append(Option(f"{block}.{name}", kind, default, description, section))
+                        options.append(Option(f"{block}.{name}", kind, default, description, section,
+                                              f"{block}.{canonical[name]}" if canonical[name] else ""))
                     continue
-                options.append(Option(full, kind, default, description, section))
+                options.append(Option(full, kind, default, description, section, alias_of))
     unique = {}
     for option in options:
         unique.setdefault(option.path, option)

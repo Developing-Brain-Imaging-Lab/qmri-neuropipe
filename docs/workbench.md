@@ -54,6 +54,15 @@ anatomical settings stay visible for diffusion plans because the diffusion
 workflow runs anatomical preprocessing. Hiding a setting never removes it from
 the YAML.
 
+Each step also has a collapsed **More … settings** section (for example
+**More DTI settings** or **More Eddy settings**) with every other documented
+setting for that step: solvers, fit methods, algorithms, thresholds and
+backend-specific options. Choices come from the option reference, and a
+method's own settings appear only for that method (for example the DIPY-only
+DTI settings, the dmipy-only NODDI settings, or the ANTs settings for ANTs
+motion correction). Leave a field empty to keep the pipeline default shown in
+it.
+
 Under **All settings for a step**, choose a step to see every documented
 setting with its type, default and description. **Insert all settings as
 comments** writes them into the step editor as commented YAML, nested the way
@@ -67,6 +76,20 @@ reference does not list, for example a misspelt key or
 `gpu_ids`). The pipeline may ignore such keys. Keys inside pass-through blocks
 such as `eddy.options` or `solver_kwargs` are not checked, because the backend
 defines them.
+
+Open and **Validate** also check the values of the settings that are set:
+
+- a choice that is not one of the documented options (for example an unknown
+  DKI fit method or tracking algorithm);
+- a number, whole number, true/false or list in the wrong form, or a number
+  outside its documented range;
+- settings that do not work together, for example Eddy `mporder` without
+  `slspec` or `json: true`, multi-tissue CSD with a response algorithm other
+  than `dhollander`, a connectome without `nodes`, header-only alignment onto
+  the anatomical grid, or a distortion `fallback` with a method other than
+  TOPUP.
+
+These notes appear under **Check these values** and do not change the YAML.
 
 ## QC tab: infQC decisions
 
