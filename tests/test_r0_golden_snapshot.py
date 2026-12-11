@@ -18,7 +18,7 @@ Usage
 
 2. Record the golden BEFORE refactoring:
 
-       QMRI_R0_RECORD=1 pytest src/qmri_neuropipe/tests/test_r0_golden_snapshot.py
+       QMRI_R0_RECORD=1 pytest tests/test_r0_golden_snapshot.py
 
    This writes <repo>/tests/golden/<pipeline>_<subject>.json and commits the
    snapshot of: relative output file paths, sizes, header/affine checksums, and
@@ -26,7 +26,7 @@ Usage
 
 3. After each refactor commit, run WITHOUT QMRI_R0_RECORD to diff against golden:
 
-       pytest src/qmri_neuropipe/tests/test_r0_golden_snapshot.py
+       pytest tests/test_r0_golden_snapshot.py
 
    A non-empty diff = behavior changed = stop and re-scope.
 
@@ -49,7 +49,7 @@ SUBJECT = os.environ.get("QMRI_R0_SUBJECT", "01")
 SESSION = os.environ.get("QMRI_R0_SESSION") or None
 PIPELINE = os.environ.get("QMRI_R0_PIPELINE", "dmri")
 
-GOLDEN_DIR = Path(__file__).resolve().parents[3] / "tests" / "golden"
+GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 
 
 pytestmark = pytest.mark.skipif(

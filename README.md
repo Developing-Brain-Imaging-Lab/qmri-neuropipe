@@ -121,9 +121,13 @@ The development extra installs the test and lint tools. Run the project checks
 with:
 
 ```bash
-pytest
-ruff check src/qmri_neuropipe
+pytest                              # runs tests/
+ruff check src/qmri_neuropipe tests
 ```
+
+Tests live in the top-level `tests/` folder (golden files in `tests/data/`),
+so they are not shipped in the installed package. HTCondor helpers live in
+`qmri_neuropipe.hpc.condor` (the `qneuro-condor` command).
 
 The project version has a single source of truth in
 `qmri_neuropipe.__version__`. Package metadata, the CLI, and the documentation

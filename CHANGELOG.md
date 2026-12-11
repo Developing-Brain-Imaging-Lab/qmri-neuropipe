@@ -4,6 +4,19 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Repository layout (roadmap Phase 4)
+
+- Tests moved from `src/qmri_neuropipe/tests/` to a top-level `tests/` folder,
+  so they are no longer installed with the package. `pytest` now collects
+  `tests/` only; the golden-file regeneration commands use the new paths.
+- HTCondor helpers moved from `qmri_neuropipe.examples.condor` to
+  `qmri_neuropipe.hpc.condor`. The `qneuro-condor` command is unchanged
+  (re-run `pip install -e .` to refresh it). The old module paths still work
+  for imports and `python -m`.
+- Removed stray build and cache files from `src/` (an image in
+  `generated_images/`, `.ruff_cache/`, `qmri_neuropipe.egg-info/`); none were
+  tracked. CI lint now also checks `tests/`.
+
 ### Workbench and viewer (roadmap Phase 3)
 
 - `create_workbench` (978 lines, 32 inner callbacks) split into a 39-line

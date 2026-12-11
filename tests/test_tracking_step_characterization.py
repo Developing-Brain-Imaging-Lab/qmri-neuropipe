@@ -6,7 +6,7 @@ recorded calls must match ``tests/data/tracking_step_golden.json``.
 
 Regenerate the golden file only when a behavior change is intended:
 
-    QMRI_REGEN_TRACKING_GOLDEN=1 pytest src/qmri_neuropipe/tests/test_tracking_step_characterization.py
+    QMRI_REGEN_TRACKING_GOLDEN=1 pytest tests/test_tracking_step_characterization.py
 """
 
 from __future__ import annotations

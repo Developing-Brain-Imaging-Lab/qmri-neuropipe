@@ -4,7 +4,7 @@ import tarfile
 from pathlib import Path
 from unittest.mock import patch
 
-from qmri_neuropipe.examples.condor import qneuro_condor
+from qmri_neuropipe.hpc.condor import qneuro_condor
 
 
 def _write_archive(archive: Path, members: dict[str, str]) -> None:

@@ -7,7 +7,7 @@ Flask routes. Refactoring ``create_workbench`` must leave all of it unchanged.
 
 Regenerate only when a change is intended:
 
-    QMRI_REGEN_WORKBENCH_GOLDEN=1 pytest src/qmri_neuropipe/tests/test_workbench_structure.py
+    QMRI_REGEN_WORKBENCH_GOLDEN=1 pytest tests/test_workbench_structure.py
 """
 
 from __future__ import annotations

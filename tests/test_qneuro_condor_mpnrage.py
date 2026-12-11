@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-from qmri_neuropipe.examples.condor import qneuro_condor
+from qmri_neuropipe.hpc.condor import qneuro_condor
 
 
 def test_create_bids_archive_overlays_anatomical_derivatives(tmp_path: Path):

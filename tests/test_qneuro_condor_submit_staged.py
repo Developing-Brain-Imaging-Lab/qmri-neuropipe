@@ -3,7 +3,7 @@ import csv
 
 import pytest
 
-from qmri_neuropipe.examples.condor import qneuro_condor
+from qmri_neuropipe.hpc.condor import qneuro_condor
 
 
 def _submit_staged_args(tmp_path, staging_dir, submit_dir, **overrides):
