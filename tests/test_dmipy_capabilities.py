@@ -5,8 +5,8 @@ import numpy as np
 from typer.testing import CliRunner
 
 from qmri_neuropipe import tools
-from qmri_neuropipe.interfaces import dmipy_capabilities
-from qmri_neuropipe.interfaces.dmipy_backend import MODEL_REGISTRY
+from qmri_neuropipe.interfaces.dmipy import capabilities as dmipy_capabilities
+from qmri_neuropipe.interfaces.dmipy.backend import MODEL_REGISTRY
 
 
 def test_registry_summary_covers_every_model_without_importing_dmipy():

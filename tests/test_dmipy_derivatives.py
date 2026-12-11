@@ -5,8 +5,8 @@ import nibabel as nib
 import numpy as np
 import pytest
 
-from qmri_neuropipe.interfaces.dmipy_backend import MODEL_REGISTRY, DmipyRuntime
-from qmri_neuropipe.interfaces.dmipy_derivatives import (
+from qmri_neuropipe.interfaces.dmipy.backend import MODEL_REGISTRY, DmipyRuntime
+from qmri_neuropipe.interfaces.dmipy.derivatives import (
     bids_safe_label,
     dmipy_model_label,
     write_dmipy_derivatives,

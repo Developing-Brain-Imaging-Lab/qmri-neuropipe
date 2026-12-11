@@ -11,8 +11,8 @@ from qmri_neuropipe.interfaces.dmipy import (
     _validate_sandi_fit_results,
     fit_sandi,
 )
-from qmri_neuropipe.interfaces.dmipy_backend import DmipyRuntime
-from qmri_neuropipe.interfaces.dmipy_sandi_jax import (
+from qmri_neuropipe.interfaces.dmipy.backend import DmipyRuntime
+from qmri_neuropipe.interfaces.dmipy.sandi_jax import (
     _build_forward,
     _nominal_scheme_arrays,
     _parameter_grid,

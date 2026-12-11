@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 
 from qmri_neuropipe import tools
 from qmri_neuropipe.interfaces import dmipy
-from qmri_neuropipe.interfaces.dmipy_backend import (
+from qmri_neuropipe.interfaces.dmipy.backend import (
     DmipyFitExecution,
     DmipyRuntime,
 )
@@ -77,15 +77,16 @@ def test_jax_chunk_fixes_voxelwise_fiso_before_fitting(monkeypatch):
             used_gradient_nonlinearity=False,
         )
 
-    monkeypatch.setattr(dmipy, "_build_noddi_model", fake_build)
-    monkeypatch.setattr(dmipy, "execute_dmipy_fit", fake_execute)
+    # Patch where fit_noddi looks these up (the fitting module), not the package re-exports.
+    monkeypatch.setattr(dmipy.fitting, "_build_noddi_model", fake_build)
+    monkeypatch.setattr(dmipy.fitting, "execute_dmipy_fit", fake_execute)
     monkeypatch.setattr(
         dmipy.DmipyRuntime,
         "resolve",
         classmethod(lambda cls, *args, **kwargs: runtime),
     )
     monkeypatch.setattr(
-        dmipy, "install_dmipy_jax_postprocessing_workaround", lambda: False
+        dmipy.fitting, "install_dmipy_jax_postprocessing_workaround", lambda: False
     )
 
     result = dmipy._fit_chunk(

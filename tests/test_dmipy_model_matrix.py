@@ -3,8 +3,8 @@ import pytest
 
 pytest.importorskip("dmipy_fit")
 
-from qmri_neuropipe.interfaces.dmipy_backend import MODEL_REGISTRY
-from qmri_neuropipe.interfaces.dmipy_capabilities import (
+from qmri_neuropipe.interfaces.dmipy.backend import MODEL_REGISTRY
+from qmri_neuropipe.interfaces.dmipy.capabilities import (
     RECOVERY_CASES,
     parameter_recovery_probe,
     probe_model,

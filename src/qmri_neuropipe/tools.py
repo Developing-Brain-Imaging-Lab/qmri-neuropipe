@@ -598,7 +598,7 @@ def fit_microglia_cli(
 
     console.print("[bold blue]Running Microglia Fit[/bold blue]")
 
-    from qmri_neuropipe.interfaces.dmipy_microglia import fit_microglia
+    from qmri_neuropipe.interfaces.dmipy.microglia import fit_microglia
 
     try:
         fit_microglia(
@@ -654,7 +654,7 @@ def dmipy_models_cli(
     """List registered dmipy models and their declared capabilities."""
     import json
 
-    from qmri_neuropipe.interfaces.dmipy_capabilities import (
+    from qmri_neuropipe.interfaces.dmipy.capabilities import (
         probe_registry,
         registry_summary,
     )
@@ -720,7 +720,7 @@ def dmipy_model_info_cli(
     """Inspect a resolved dmipy model parameter contract."""
     import json
 
-    from qmri_neuropipe.interfaces.dmipy_capabilities import (
+    from qmri_neuropipe.interfaces.dmipy.capabilities import (
         model_details,
         probe_model,
     )
@@ -867,7 +867,7 @@ def fit_dmipy_cli(
     output_dir.mkdir(parents=True, exist_ok=True)
     console.print(f"[bold blue]Running generic dmipy fit ({model})[/bold blue]")
 
-    from qmri_neuropipe.interfaces.dmipy_generic import fit_dmipy_reference
+    from qmri_neuropipe.interfaces.dmipy.generic import fit_dmipy_reference
 
     try:
         fit_dmipy_reference(

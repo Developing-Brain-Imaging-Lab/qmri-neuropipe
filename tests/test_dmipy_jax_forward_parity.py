@@ -8,14 +8,14 @@ pytest.importorskip("jaxopt")
 from dmipy_fit.jax.jax_compat import scheme_to_jax
 from dmipy_fit.jax.multicompartment_jax import build_mc_forward_fn
 
-from qmri_neuropipe.interfaces.dmipy_backend import build_reference_model
-from qmri_neuropipe.interfaces.dmipy_capabilities import (
+from qmri_neuropipe.interfaces.dmipy.backend import build_reference_model
+from qmri_neuropipe.interfaces.dmipy.capabilities import (
     RECOVERY_CASES,
     parameter_recovery_probe,
     representative_parameters,
     validation_acquisition_scheme,
 )
-from qmri_neuropipe.interfaces.dmipy_jax_gnl import (
+from qmri_neuropipe.interfaces.dmipy.jax_gnl import (
     _build_scheme_argument_forward,
 )
 

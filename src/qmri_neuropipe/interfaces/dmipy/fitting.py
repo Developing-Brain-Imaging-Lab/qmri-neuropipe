@@ -17,10 +17,10 @@ from qmri_neuropipe.core.threads import (
     set_thread_env,
 )
 
-from ..core import ProcessingError
-from ..core.types import DWIFile, ImageLike
-from ..core.utils import ensure_dir, extract_image_path
-from .dmipy_backend import (
+from ...core import ProcessingError
+from ...core.types import DWIFile, ImageLike
+from ...core.utils import ensure_dir, extract_image_path
+from .backend import (
     DmipyFitRequest,
     DmipyRuntime,
     acquisition_scheme_from_bvalues,
@@ -30,7 +30,7 @@ from .dmipy_backend import (
     install_dmipy_jax_postprocessing_workaround,
     jax_run_summary,
 )
-from .dmipy_derivatives import write_dmipy_derivatives
+from .derivatives import write_dmipy_derivatives
 
 
 def _reshape_gnl_tensor(vox_gnl):
@@ -206,7 +206,7 @@ def _safe_rotate_gradients_for_gnl(bvals, bvecs, vox_gnl):
 
 
 def _build_noddi_model(model_config, fixed_params: dict[str, Any] | None = None):
-    from .dmipy_models import noddi_variant
+    from .models import noddi_variant
 
     return noddi_variant(
         parallel_diffusivity=float(
@@ -220,7 +220,7 @@ def _build_noddi_model(model_config, fixed_params: dict[str, Any] | None = None)
 
 
 def _build_sandi_model(model_config):
-    from .dmipy_models import sandi_spherical_mean
+    from .models import sandi_spherical_mean
 
     return sandi_spherical_mean(
         soma_diffusivity=float(model_config.get("soma_diffusivity", 3.0e-9))
@@ -575,7 +575,7 @@ def _fit_sandi_chunk(args):
             print(f"[Worker {chunk_id}] SANDI skipped {len(data_chunk)} invalid voxels.")
             return merged
         if solver == "jax":
-            from .dmipy_sandi_jax import fit_sandi_jax
+            from .sandi_jax import fit_sandi_jax
 
             fitted = fit_sandi_jax(
                 sandi,
@@ -638,7 +638,7 @@ def _fit_sandi_chunk_gnl(args):
         n_voxels = data_chunk.shape[0]
         sandi = _build_sandi_model(model_config)
         if solver == "jax":
-            from .dmipy_sandi_jax import fit_sandi_jax
+            from .sandi_jax import fit_sandi_jax
 
             scheme = _build_dmipy_scheme(
                 bvals,

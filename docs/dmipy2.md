@@ -250,7 +250,7 @@ qneuro fit dmipy \
 
 ## Model registry
 
-`qmri_neuropipe.interfaces.dmipy_backend.MODEL_REGISTRY` provides stable,
+`qmri_neuropipe.interfaces.dmipy.backend.MODEL_REGISTRY` provides stable,
 allow-listed identifiers for the published dmipy-fit 2.3 reference factories
 and project-maintained models such as `microglia`. It includes
 Gaussian/tensor, NODDI/SMT, axon-diameter, soma, exchange, time-dependent, and

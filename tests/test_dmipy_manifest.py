@@ -7,9 +7,9 @@ import numpy as np
 
 from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.types import DWIFile
-from qmri_neuropipe.interfaces.dmipy_backend import DmipyRuntime
-from qmri_neuropipe.interfaces.dmipy_generic import dmipy_run_spec_for_fit
-from qmri_neuropipe.interfaces.dmipy_manifest import (
+from qmri_neuropipe.interfaces.dmipy.backend import DmipyRuntime
+from qmri_neuropipe.interfaces.dmipy.generic import dmipy_run_spec_for_fit
+from qmri_neuropipe.interfaces.dmipy.manifest import (
     MANIFEST_FILENAME,
     build_dmipy_run_spec,
     completed_outputs,
@@ -174,7 +174,7 @@ def test_pipeline_skips_only_matching_completed_request(tmp_path, monkeypatch):
         runtime=runtime,
     )
 
-    from qmri_neuropipe.interfaces import dmipy_generic
+    from qmri_neuropipe.interfaces.dmipy import generic as dmipy_generic
 
     called = []
     monkeypatch.setattr(

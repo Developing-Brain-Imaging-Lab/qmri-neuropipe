@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from qmri_neuropipe.interfaces import dmipy_backend
+from qmri_neuropipe.interfaces.dmipy import backend as dmipy_backend
 
 
 def test_model_registry_exposes_released_model_families():
@@ -306,7 +306,7 @@ def test_shared_execution_routes_native_fit_and_records_request(monkeypatch):
 
 
 def test_shared_execution_routes_jax_gradient_tensors(monkeypatch):
-    from qmri_neuropipe.interfaces import dmipy_jax_gnl
+    from qmri_neuropipe.interfaces.dmipy import jax_gnl as dmipy_jax_gnl
 
     runtime = dmipy_backend.DmipyRuntime(
         version="2.1.0",

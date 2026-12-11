@@ -4,7 +4,7 @@ import nibabel as nib
 import numpy as np
 
 from qmri_neuropipe.interfaces.dmipy import _save_noddi_outputs
-from qmri_neuropipe.interfaces.dmipy_backend import DmipyRuntime
+from qmri_neuropipe.interfaces.dmipy.backend import DmipyRuntime
 
 
 def test_noddi_outputs_use_bids_derivative_names_and_sidecars(tmp_path):

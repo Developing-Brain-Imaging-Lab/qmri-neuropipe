@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from qmri_neuropipe.core import ProcessingError
-from qmri_neuropipe.interfaces.dmipy_microglia import (
+from qmri_neuropipe.interfaces.dmipy.microglia import (
     _add_paper_microglia_maps,
     _build_microglia_model,
     _load_microglia_gradients,
@@ -185,7 +185,7 @@ def test_paper_maps_are_derived_from_nested_dmipy_parameters():
 
 def test_registered_microglia_model_simulates_finite_signal():
     pytest.importorskip("dmipy_fit")
-    from qmri_neuropipe.interfaces.dmipy_backend import (
+    from qmri_neuropipe.interfaces.dmipy.backend import (
         acquisition_scheme_from_bvalues,
         build_reference_model,
         get_model_spec,
@@ -237,7 +237,7 @@ def test_registered_microglia_model_simulates_finite_signal():
 
 def test_microglia_sphere_signal_uses_finite_pulse_timing():
     pytest.importorskip("dmipy_fit")
-    from qmri_neuropipe.interfaces.dmipy_backend import (
+    from qmri_neuropipe.interfaces.dmipy.backend import (
         acquisition_scheme_from_bvalues,
         build_reference_model,
     )

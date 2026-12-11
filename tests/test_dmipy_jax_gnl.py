@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from qmri_neuropipe.interfaces.dmipy_jax_gnl import (
+from qmri_neuropipe.interfaces.dmipy.jax_gnl import (
     corrected_scheme_arrays,
     fit_model_jax_gnl,
 )

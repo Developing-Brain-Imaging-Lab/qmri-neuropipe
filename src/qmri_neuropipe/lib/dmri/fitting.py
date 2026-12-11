@@ -695,7 +695,7 @@ class NODDIFittingStep(BaseProcessingStep):
         gnl_map = _resolve_context_gnl_map(context, dwi)
         if self.method == 'dmipy':
              from ...interfaces.dmipy import fit_noddi
-             from ...interfaces.dmipy_backend import DmipyRuntime
+             from ...interfaces.dmipy.backend import DmipyRuntime
 
              # Extract config options
              # Priority: kwargs > config > default
@@ -954,7 +954,7 @@ class MicrogliaFittingStep(BaseProcessingStep):
 
         gnl_map = _resolve_context_gnl_map(context, dwi)
         if self.method == 'dmipy':
-             from ...interfaces.dmipy_microglia import fit_microglia
+             from ...interfaces.dmipy.microglia import fit_microglia
 
              # Extract config from kwargs or self.config
              fit_kwargs = self.kwargs.copy()
@@ -1027,7 +1027,7 @@ class DmipyModelFittingStep(BaseProcessingStep):
         **kwargs,
     ):
         super().__init__(config, logger, provenance)
-        from ...interfaces.dmipy_backend import get_model_spec
+        from ...interfaces.dmipy.backend import get_model_spec
 
         self.model_name = get_model_spec(model_name).name
         self.nthreads = int(nthreads)
@@ -1046,11 +1046,11 @@ class DmipyModelFittingStep(BaseProcessingStep):
         mask=None,
         **kwargs,
     ) -> dict | object:
-        from ...interfaces.dmipy_generic import (
+        from ...interfaces.dmipy.generic import (
             dmipy_run_spec_for_fit,
             fit_dmipy_reference,
         )
-        from ...interfaces.dmipy_manifest import completed_outputs
+        from ...interfaces.dmipy.manifest import completed_outputs
 
         dwi = context if not isinstance(context, dict) else context.get(
             "current_image"

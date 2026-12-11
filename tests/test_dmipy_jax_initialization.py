@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from qmri_neuropipe.interfaces.dmipy_jax_initialization import (
+from qmri_neuropipe.interfaces.dmipy.jax_initialization import (
     batch_dmipy_brute_search,
     initialize_in_batches,
 )

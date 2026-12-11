@@ -7,8 +7,8 @@ import pytest
 import typer
 
 from qmri_neuropipe import tools
-from qmri_neuropipe.interfaces import dmipy_generic
-from qmri_neuropipe.interfaces.dmipy_backend import (
+from qmri_neuropipe.interfaces.dmipy import generic as dmipy_generic
+from qmri_neuropipe.interfaces.dmipy.backend import (
     MODEL_REGISTRY,
     DmipyFitExecution,
     DmipyRuntime,

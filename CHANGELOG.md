@@ -39,6 +39,16 @@ All notable changes to qmri-neuropipe are documented here.
   the extra items. Zips that are meant to differ in length (neighbour pairs,
   fixed key lists, DWI lists before and after a merge step) keep the old
   behaviour (`strict=False`).
+- `interfaces/dipy.py` (2,066 lines) is now the package `interfaces/dipy/`, split
+  by job: `preprocessing` (Patch2Self, MP-PCA, NLMeans, Gibbs, Synb0),
+  `parallel` (fit drivers), `gnl`, `tensors`, `dti`, `dki`, `mapmri`,
+  `mapmri_metrics` and `fwe_dti`. Function bodies are unchanged and every name
+  is still importable from `qmri_neuropipe.interfaces.dipy`.
+- The dmipy modules are now the package `interfaces/dmipy/`: `dmipy.py` became
+  `dmipy/fitting.py` (re-exported by the package) and `dmipy_<name>.py` became
+  `dmipy/<name>.py`. The old `qmri_neuropipe.interfaces.dmipy_<name>` paths are
+  aliases of the new modules. The SANDI reference model's factory is now
+  reported as `qmri_neuropipe.interfaces.dmipy.models` (`qneuro dmipy-model-info`).
 - `constraints.txt` records the tested dependency versions; CI installs with
   it, and a new `Dependency audit` workflow runs `pip-audit` on push and weekly.
 
