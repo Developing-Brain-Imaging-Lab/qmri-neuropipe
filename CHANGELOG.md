@@ -42,6 +42,8 @@ All notable changes to qmri-neuropipe are documented here.
 - macOS: the Workbench and Viewer windows now keep the qNeuro Dock icon. macOS
   replaced the icon with Python's as the app finished launching; it is now set
   again once the window appears.
+- Logo: the brain fills more of the icon tile (about 1.3x larger) in the Dock
+  icon, browser tab icon, Workbench/Viewer header and docs.
 - `interfaces/dipy.py` (2,066 lines) is now the package `interfaces/dipy/`, split
   by job: `preprocessing` (Patch2Self, MP-PCA, NLMeans, Gibbs, Synb0),
   `parallel` (fit drivers), `gnl`, `tensors`, `dti`, `dki`, `mapmri`,
