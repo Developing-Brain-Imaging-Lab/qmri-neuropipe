@@ -202,6 +202,7 @@ def test_builder_form_includes_every_documented_setting_of_its_steps():
 
 def test_builder_keeps_browser_updates_small():
     """Hundreds of settings must not become hundreds of callback outputs: the browser slows to a crawl."""
+    pytest.importorskip("dash")
     from qmri_neuropipe.lib.workbench import create_workbench
     from qmri_neuropipe.lib.workbench_config import ROW_INDEX, builder_css
 

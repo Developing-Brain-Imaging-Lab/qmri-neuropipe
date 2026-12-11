@@ -22,7 +22,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install project
-        run: python -m pip install -e ".[dev]" -c constraints.txt
+        # The Workbench, tracker and 3D-print tests need their optional extras.
+        run: python -m pip install -e ".[dev,viewer,tracker,print3d]" -c constraints.txt
       - name: Test
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"

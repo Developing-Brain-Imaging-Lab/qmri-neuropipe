@@ -16,6 +16,9 @@ All notable changes to qmri-neuropipe are documented here.
 - Removed stray build and cache files from `src/` (an image in
   `generated_images/`, `.ruff_cache/`, `qmri_neuropipe.egg-info/`); none were
   tracked. CI lint now also checks `tests/`.
+- CI installs the `viewer`, `tracker` and `print3d` extras so the Workbench,
+  tracker and 3D-print tests run instead of failing on missing `dash` or
+  `openpyxl`.
 - `qneuro container` runs a study through Apptainer/Singularity (same runner and
   options as `qmri-neuropipe container`), so every command is now under `qneuro`.
 - `qmri-neuropipe` and `qmri-tools` still work unchanged. Run at a terminal, they
