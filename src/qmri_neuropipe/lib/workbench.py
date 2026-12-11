@@ -601,8 +601,8 @@ def _workbench_layout(standalone, options, print_paths, synthetic_maps=None):
             html.H1([html.Img(src="assets/qneuro_logo.svg", alt="", className="app-logo"),
                      html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
             html.Div(dcc.RadioItems(
-                {"run": "Pipeline", "builder": "YAML Builder", "viewer": "Viewer", "qc": "QC",
-                 "tract": "Tractometry", "print": "3D Print", "analysis": "Analysis", "study": "Study", "group": "Group analysis",
+                {"run": "Pipeline", "builder": "YAML Builder", "viewer": "Viewer", "study": "Study", "qc": "QC",
+                 "analysis": "Analysis", "group": "Group Analysis", "tract": "Tractometry", "print": "3D Print",
                  **({} if standalone else {"synthetic": "Synthetic MRI"})},
                 "synthetic" if synthetic_maps else "viewer" if standalone or options else "print" if print_paths else "run",
                 id="workspace-view", inline=True, className="nav",
