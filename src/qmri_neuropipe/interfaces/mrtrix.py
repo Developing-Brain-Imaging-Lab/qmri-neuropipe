@@ -251,7 +251,7 @@ def fit_dti(
     bval_file: Path | None = None,
     bvec_file: Path | None = None,
     mask_file: Path | None = None,
-    metrics: list[str] = ['fa', 'adc', 'ad', 'rd'],
+    metrics: list[str] | None = None,
     nthreads: int = 1
 ) -> dict[str, Path]:
     """
@@ -260,6 +260,8 @@ def fit_dti(
     nthreads : int
         Number of threads (-nthreads).
     """
+    if metrics is None:
+        metrics = ['fa', 'adc', 'ad', 'rd']
     import json
     import shutil
 

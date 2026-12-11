@@ -732,7 +732,7 @@ def fit_noddi(
     bval_file: Path | None = None,
     bvec_file: Path | None = None,
     mask_file: Path | None = None,
-    metrics: list[str] = ["odi", "ficvf", "fiso"],
+    metrics: list[str] | None = None,
     nthreads: int = 1,
     parallel_diffusivity: float = 1.7e-9,
     iso_diffusivity: float = 3.0e-9,
@@ -756,6 +756,8 @@ def fit_noddi(
     nthreads : int
         Number of CPUs for parallel processing.
     """
+    if metrics is None:
+        metrics = ["odi", "ficvf", "fiso"]
     if not isinstance(nthreads, int) or nthreads < 1:
         raise ValueError("nthreads must be a positive integer.")
 
@@ -1293,7 +1295,7 @@ def fit_sandi(
         raise ProcessingError("SANDI fitting produced no results.")
 
     merged_params = {}
-    for key in results[0].keys():
+    for key in results[0]:
         merged_params[key] = np.concatenate([np.asarray(res[key]) for res in results], axis=0)
     fitted_voxels = _validate_sandi_fit_results(merged_params)
     failed_voxels = int(np.count_nonzero(~fitted_voxels))

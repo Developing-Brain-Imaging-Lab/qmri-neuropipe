@@ -24,8 +24,10 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
 
 # Lazy import ants inside functions to allow thread setting
 
-def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: int | None = 2, iters=[50,50,30,20], mask: Path | None=None, bias_field: Path | None=None):
+def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: int | None = 2, iters=None, mask: Path | None=None, bias_field: Path | None=None):
 
+    if iters is None:
+        iters = [50,50,30,20]
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     import numpy as np

@@ -355,8 +355,7 @@ class DTIFittingStep(BaseProcessingStep):
                 # Only fallback to sub_method if fit_method NOT explicitly provided in config
                 # (Prevents flattening of 'parameters' overwriting top-level 'fit_method')
                 has_fit_method = False
-                if isinstance(self.config, dict) and 'fit_method' in self.config: has_fit_method=True
-                elif hasattr(self.config, 'fit_method'): has_fit_method=True
+                if isinstance(self.config, dict) and 'fit_method' in self.config or hasattr(self.config, 'fit_method'): has_fit_method=True
 
                 if not has_fit_method:
                     dipy_kwargs['fit_method'] = self.kwargs['sub_method']
@@ -472,7 +471,7 @@ class DKIFittingStep(BaseProcessingStep):
             if isinstance(self.config, dict):
                 requested_metrics = self.config.get('metrics')
             elif hasattr(self.config, 'metrics'):
-                requested_metrics = getattr(self.config, 'metrics')
+                requested_metrics = self.config.metrics
 
         if not requested_metrics:
              requested_metrics = ["mk", "ak", "rk", "fa", "md", "ad", "rd"] # Default (7 metrics)
@@ -612,9 +611,7 @@ class DKIFittingStep(BaseProcessingStep):
              name_part = p.name.replace('.nii.gz', '')
              suffix = name_part.split('_')[-1]
 
-             if suffix.lower() in req_norm:
-                  results[suffix] = p
-             elif suffix.upper() in [m.upper() for m in requested_metrics]: # Fallback check?
+             if suffix.lower() in req_norm or suffix.upper() in [m.upper() for m in requested_metrics]:
                   results[suffix] = p
 
         context.setdefault('modeling_results', {})['DKI'] = results
@@ -767,10 +764,7 @@ class NODDIFittingStep(BaseProcessingStep):
         }
 
         for key, path in outputs.items():
-            if key in suffix_map:
-                suffix = suffix_map[key]
-            else:
-                suffix = key # Fallback
+            suffix = suffix_map.get(key, key)  # fall back to the output key
 
             new_name = build_bids_name({**ent_base, 'suffix': suffix})
             new_path = model_out / new_name
@@ -1179,7 +1173,7 @@ class NEXIFittingStep(BaseProcessingStep):
             if isinstance(self.config, dict):
                 requested_metrics = self.config.get('metrics', [])
             elif hasattr(self.config, 'metrics'):
-                requested_metrics = getattr(self.config, 'metrics')
+                requested_metrics = self.config.metrics
 
         if not requested_metrics:
             requested_metrics = ["t_ex", "di", "de", "f", "sigma"]
@@ -1337,7 +1331,7 @@ class MAPMRIFittingStep(BaseProcessingStep):
             if isinstance(self.config, dict):
                 requested_metrics = self.config.get('metrics')
             elif hasattr(self.config, 'metrics'):
-                requested_metrics = getattr(self.config, 'metrics')
+                requested_metrics = self.config.metrics
         requested_metrics = _normalize_mapmri_metrics(requested_metrics)
         if not requested_metrics:
             requested_metrics = ["rtop", "rtap", "rtpp", "qiv", "msd", "ng"]

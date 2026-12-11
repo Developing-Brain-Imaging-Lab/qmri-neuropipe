@@ -230,9 +230,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 if (
                     tortoise_cfg.get('use_synb0', False)
                     and not tortoise_cfg.get('use_synthetic_reverse_pe', False)
-                ):
-                    source += ' + Synb0 structural target'
-                elif tortoise_cfg.get('use_synthetic_reverse_pe', False):
+                ) or tortoise_cfg.get('use_synthetic_reverse_pe', False):
                     source += ' + Synb0 structural target'
             elif tortoise_cfg.get('use_synb0', False):
                 source = 'Synb0 structural target'

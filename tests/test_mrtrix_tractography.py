@@ -25,7 +25,7 @@ def test_tckgen_builds_act_roi_and_tracking_options(tmp_path, monkeypatch):
     )
     cmd = calls[0][0]
     assert cmd[:3] == ["tckgen", str(tmp_path / "fod.nii.gz"), str(output)]
-    assert ["-algorithm", "iFOD2"] == cmd[3:5]
+    assert cmd[3:5] == ["-algorithm", "iFOD2"]
     for flag in ("-act", "-seed_gmwmi", "-include", "-exclude", "-backtrack", "-cutoff"):
         assert flag in cmd
 

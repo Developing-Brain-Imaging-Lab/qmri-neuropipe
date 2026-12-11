@@ -152,7 +152,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
                 target_img = dwi
             self.logger.info("Using workflow reference image as registration target.")
 
-        for model_name, metrics in modeling_results.items():
+        for _model_name, metrics in modeling_results.items():
              if target_img:
                  break
              for t in target_metrics:

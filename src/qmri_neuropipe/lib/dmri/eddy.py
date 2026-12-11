@@ -454,7 +454,7 @@ class EddyCorrectionStep(BaseProcessingStep):
             }
             context["spatial_transform"] = spatial_transform
             write_transform_chain_to_sidecar(getattr(result_img, "json", None), [spatial_transform])
-            setattr(result_img, "spatial_transform", spatial_transform)
+            result_img.spatial_transform = spatial_transform
             # Ensure mask is updated in return context if we generated it
             if mask and "current_mask" not in context:
                 context["current_mask"] = ImageFile(img=Path(mask), entities=dict(result_img.entities, suffix="mask"))

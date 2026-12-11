@@ -20,7 +20,7 @@ def test_registered_model_constructs_and_simulates(model_name):
 
     assert result["construction"] == "passed", result["error"]
     assert result["simulation"] == "passed", result["error"]
-    assert 0 <= result["signal_minimum"]
+    assert result["signal_minimum"] >= 0
     assert result["signal_maximum"] <= 1.0 + 1e-6
 
 

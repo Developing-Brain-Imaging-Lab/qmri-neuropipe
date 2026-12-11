@@ -406,7 +406,7 @@ def tortoise_v4_motion_eddy(
             Delta=getattr(down_file, "Delta", None),
             delta=getattr(down_file, "delta", None),
         )
-        setattr(result, "corrected_reverse_pe", corrected_reverse_pe)
+        result.corrected_reverse_pe = corrected_reverse_pe
         actual_combination = "JacSep"
         for candidate in (
             separate_down_source,
@@ -427,7 +427,7 @@ def tortoise_v4_motion_eddy(
             actual_combination = "JacConcat"
         else:
             actual_combination = "Merge"
-    setattr(result, "output_data_combination", actual_combination)
+    result.output_data_combination = actual_combination
     return result
 
 

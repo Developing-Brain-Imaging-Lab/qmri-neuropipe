@@ -34,7 +34,7 @@ class NiiFreezeStep(BaseProcessingStep):
 
         corrected_files = []
 
-        for idx, dwi in enumerate(dwi_files):
+        for _idx, dwi in enumerate(dwi_files):
             stem = get_nifti_stem(dwi.img)
             out_prefix = f"{stem}_desc-niifreeze"
 

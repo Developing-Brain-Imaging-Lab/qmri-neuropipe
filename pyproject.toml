@@ -123,7 +123,20 @@ target-version = "py310"
 # F: undefined/unused names. W: whitespace. I: import order. UP: modern syntax
 # for Python 3.10+. B/SIM: likely bugs and simplifications (reviewed by hand).
 # E501 (line length) is left off: 5,600 long lines, mostly commands and messages.
-select = ["F401", "F811", "F821", "F822", "F823", "W", "I", "UP"]
+select = ["F401", "F811", "F821", "F822", "F823", "W", "I", "UP", "B", "SIM"]
+# Style-only SIM rules left off (nested ifs, return-bool branches, try/except/pass, nested with,
+# one-line if/else):
+# the longer forms are often clearer in this code.
+ignore = [
+    "SIM102", "SIM103", "SIM105", "SIM108", "SIM117",
+    # Pending review (they change behaviour): B904 adds `raise ... from err` (traceback
+    # chaining); B905 makes zip(...) strict about equal lengths.
+    "B904", "B905",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer declares options as default values; these calls are evaluated once on purpose.
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [project.scripts]
 qneuro = "qmri_neuropipe.qneuro:app"

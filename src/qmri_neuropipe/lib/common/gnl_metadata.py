@@ -259,7 +259,7 @@ def extract_ge_series_metadata(dicom_path: Path) -> GeDicomSeriesMetadata:
     return GeDicomSeriesMetadata(
         dicom_path=dicom_path,
         series_instance_uid=str(getattr(ds, "SeriesInstanceUID", "") or "") or None,
-        series_number=int(getattr(ds, "SeriesNumber")) if getattr(ds, "SeriesNumber", None) is not None else None,
+        series_number=int(ds.SeriesNumber) if getattr(ds, "SeriesNumber", None) is not None else None,
         series_description=str(getattr(ds, "SeriesDescription", "") or "") or None,
         protocol_name=str(getattr(ds, "ProtocolName", "") or "") or None,
         manufacturer=manufacturer or None,

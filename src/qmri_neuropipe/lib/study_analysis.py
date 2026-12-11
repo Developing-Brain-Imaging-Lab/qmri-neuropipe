@@ -37,7 +37,7 @@ def _visit_export(path):
     if not set(KEYS).issubset(frame):
         raise ValueError("The export must contain participant_id and session_id columns.")
     for key, prefix in zip(KEYS, ("sub-", "ses-")):
-        frame[key] = frame[key].map(lambda value: _label(value, prefix, optional=prefix == "ses-"))
+        frame[key] = frame[key].map(lambda value, prefix=prefix: _label(value, prefix, optional=prefix == "ses-"))
     return frame
 
 

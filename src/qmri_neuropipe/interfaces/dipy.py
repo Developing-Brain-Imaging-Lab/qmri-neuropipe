@@ -431,7 +431,7 @@ def _parallel_fit_driver(data, mask, gtab, worker_func, nthreads, worker_kwargs=
         # Use the GLOBAL wrapper defined below/above
         iterator = pool.imap(_global_driver_wrapper, chunk_args)
 
-        for i, res in enumerate(iterator):
+        for res in iterator:
             results.append(res)
 
 
@@ -1173,7 +1173,7 @@ def fit_dti(
     bvec_file: Path | None = None,
     mask_file: Path | None = None,
     fit_method: str = "WLLS",
-    metrics: list[str] = ["fa", "md", "ad", "rd", "color_fa", "evals", "evecs"],
+    metrics: list[str] | None = None,
     nthreads: int = 1,
     Delta_file: Path | None = None,
     delta_file: Path | None = None,
@@ -1205,6 +1205,8 @@ def fit_dti(
     delta_file: Path, optional
         Path to small delta timings.
     """
+    if metrics is None:
+        metrics = ["fa", "md", "ad", "rd", "color_fa", "evals", "evecs"]
     import dipy.reconst.dti as dipy_dti
     import nibabel as nib
     import numpy as np
@@ -1468,7 +1470,7 @@ def fit_dki(
     bvec_file: Path | None = None,
     mask_file: Path | None = None,
     fit_method: str = "WLLS",
-    metrics: list[str] = ["mk", "ak", "rk", "fa", "md"],
+    metrics: list[str] | None = None,
     nthreads: int = 1,
     Delta_file: Path | None = None,
     delta_file: Path | None = None,
@@ -1477,6 +1479,8 @@ def fit_dki(
     """
     Fit Diffusion Kurtosis Imaging (DKI) model.
     """
+    if metrics is None:
+        metrics = ["mk", "ak", "rk", "fa", "md"]
     import dipy.reconst.dki as dipy_dki
     from dipy.core.gradients import gradient_table
     from dipy.io.gradients import read_bvals_bvecs
@@ -1687,7 +1691,7 @@ def fit_mapmri(
     laplacian: bool = True,
     positivity: bool = True,
     global_constraints: bool = False,
-    metrics: list[str] = ["rtop", "rtap", "rtpp", "qiv", "msd", "ng"],
+    metrics: list[str] | None = None,
     nthreads: int = 1,
     Delta_file: Path | None = None,
     delta_file: Path | None = None,
@@ -1696,6 +1700,8 @@ def fit_mapmri(
     """
     Fit MAP-MRI model.
     """
+    if metrics is None:
+        metrics = ["rtop", "rtap", "rtpp", "qiv", "msd", "ng"]
     import dipy.reconst.mapmri as mapmri
     import numpy as np
     from dipy.core.gradients import gradient_table
@@ -1927,13 +1933,15 @@ def fit_fwe_dti(
     bvec_file: Path | None = None,
     mask_file: Path | None = None,
     fit_method: str = "NLLS",
-    metrics: list[str] = ["fa", "md", "ad", "rd", "f"],
+    metrics: list[str] | None = None,
     nthreads: int = 1,
     **kwargs
 ) -> dict[str, Path]:
     """
     Fit Free-Water Elimination DTI (FWE-DTI) model using DIPY.
     """
+    if metrics is None:
+        metrics = ["fa", "md", "ad", "rd", "f"]
     import dipy.reconst.fwdti as fwdti
     from dipy.core.gradients import gradient_table
     from dipy.io.gradients import read_bvals_bvecs

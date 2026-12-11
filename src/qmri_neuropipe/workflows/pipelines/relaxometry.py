@@ -510,9 +510,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         for model_name, metrics in modeling_results.items():
             allowed = set(selected_by_model.get(model_name, set()))
             for metric_name, metric_path in metrics.items():
-                if allowed and metric_name in allowed:
-                    filtered.setdefault(model_name, {})[metric_name] = metric_path
-                elif metric_name in global_metrics:
+                if allowed and metric_name in allowed or metric_name in global_metrics:
                     filtered.setdefault(model_name, {})[metric_name] = metric_path
 
         if not filtered:

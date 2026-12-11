@@ -82,7 +82,7 @@ class SegmentationStep(BaseProcessingStep):
 
         elif 'modeling_results' in context:
             # Fallback to native space results if normalization didn't run
-            for model, results in context['modeling_results'].items():
+            for _model, results in context['modeling_results'].items():
                 if isinstance(results, dict):
                     metrics_dict.update(results)
 
@@ -253,7 +253,7 @@ class SegmentationStep(BaseProcessingStep):
         import scipy.ndimage as nd
 
         # Pre-filter labels present in atlas
-        labels_list = sorted([l for l in roi_map.keys() if l in unique_labels])
+        labels_list = sorted([l for l in roi_map if l in unique_labels])
 
         if not labels_list:
              self.logger.warning("No ROIs found in atlas data.")

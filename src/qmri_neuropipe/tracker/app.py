@@ -225,7 +225,7 @@ if final_tracker_path:
                                     target_col = sub_col1 if i % 2 == 0 else sub_col2
                                     fig = px.pie(p_counts, values="Count", names="Status", title=f"{p_name} Status",
                                                  color="Status", color_discrete_map=color_map, hole=0.4)
-                                    fig.update_layout(title_x=0.5, margin=dict(t=30, b=0, l=0, r=0), showlegend=False if i > 0 else True)
+                                    fig.update_layout(title_x=0.5, margin=dict(t=30, b=0, l=0, r=0), showlegend=i <= 0)
                                     target_col.plotly_chart(fig, use_container_width=True)
                           else:
                                # Combined for slide or dropdown
@@ -287,7 +287,7 @@ if final_tracker_path:
                   else:
                        st.info("No processing status found for this subject.")
 
-             modality_sheets = [s for s in data.keys() if s.endswith("_Status") and s != "Processing_Status"]
+             modality_sheets = [s for s in data if s.endswith("_Status") and s != "Processing_Status"]
              if modality_sheets:
                   st.subheader("🔬 Modality-Specific Status (All Sessions)")
                   tabs_modality = st.tabs([s.replace("_Status", "") for s in modality_sheets])
@@ -325,7 +325,7 @@ if final_tracker_path:
 
              st.markdown("---")
              st.subheader("🧠 ROI Statistics (All Sessions)")
-             roi_sheets = [s for s in data.keys() if "Metrics" in s and s != "Quality_Metrics"]
+             roi_sheets = [s for s in data if "Metrics" in s and s != "Quality_Metrics"]
              if roi_sheets:
                   sel_roi_sheet = st.selectbox("View ROI Stats from Sheet", roi_sheets, key="roi_sheet_selector")
                   df_roi = data[sel_roi_sheet]

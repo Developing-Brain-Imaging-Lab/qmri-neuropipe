@@ -234,7 +234,7 @@ class DMRIReorientStep(BaseProcessingStep):
             "bvecs_rotated": bool(in_bvec),
         }
         write_transform_chain_to_sidecar(result.json, [spatial_transform])
-        setattr(result, "spatial_transform", spatial_transform)
+        result.spatial_transform = spatial_transform
         self._update_output_phase_encoding(input_image, result)
         return result
 
@@ -243,7 +243,7 @@ class DMRIReorientStep(BaseProcessingStep):
         source_image = nib.load(str(source.img))
         target_image = nib.load(str(target.img))
         transform = phase_encoding_transform_matrix(source_image.affine, target_image.affine)
-        setattr(target, "phase_encoding_transform", transform)
+        target.phase_encoding_transform = transform
 
         source_payload = {}
         if source.json and Path(source.json).exists():

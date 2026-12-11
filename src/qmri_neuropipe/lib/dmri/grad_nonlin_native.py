@@ -85,11 +85,7 @@ def _read_ge_coefficients(coeffs_path: Path, r0: float = R0_MM, rge: float = RGE
                 continue
             axis, tempind, temp = match.group(1), int(match.group(2)), float(match.group(3))
             if temp == 0.0:
-                if axis == "SCALEX" and len(xcoef) == 0:
-                    temp += 1.0
-                elif axis == "SCALEY" and len(ycoef) == 0:
-                    temp += 1.0
-                elif axis == "SCALEZ" and len(zcoef) == 0:
+                if axis == "SCALEX" and len(xcoef) == 0 or axis == "SCALEY" and len(ycoef) == 0 or axis == "SCALEZ" and len(zcoef) == 0:
                     temp += 1.0
                 else:
                     continue

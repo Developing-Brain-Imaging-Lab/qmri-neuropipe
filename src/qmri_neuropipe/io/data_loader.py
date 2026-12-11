@@ -326,7 +326,7 @@ class DataLoader:
             return subject_data
 
         # Scan each modality
-        for modality in self.MODALITY_SUFFIXES.keys():
+        for modality in self.MODALITY_SUFFIXES:
             modality_dir = subject_dir / modality
             if not modality_dir.exists():
                 continue
@@ -573,7 +573,7 @@ class DataLoader:
         data_dict = self.load_multiple_subjects(subjects, sessions)
 
         summary = {
-            'n_subjects': len(set(k[0] for k in data_dict.keys())),
+            'n_subjects': len(set(k[0] for k in data_dict)),
             'n_sessions': len(data_dict),
             'modalities': defaultdict(lambda: defaultdict(int))
         }

@@ -288,9 +288,7 @@ def control_values(text):
             value = None
         elif control.kind == "list":
             value = ", ".join(value) if isinstance(value, list) and all(isinstance(item, str) for item in value) else None
-        elif control.kind in {"integer", "number"} and (not isinstance(value, (int, float)) or isinstance(value, bool)):
-            value = None
-        elif control.kind == "text" and value is not None and not isinstance(value, str):
+        elif control.kind in {"integer", "number"} and (not isinstance(value, (int, float)) or isinstance(value, bool)) or control.kind == "text" and value is not None and not isinstance(value, str):
             value = None
         values.append(value)
     return values

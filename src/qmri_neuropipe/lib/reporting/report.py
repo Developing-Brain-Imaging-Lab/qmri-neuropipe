@@ -169,10 +169,7 @@ class ReportGenerator:
         modality = details.get("Modality")
         for s in self.data["anat"]["steps"]:
             if s["name"] == step_name:
-                if modality and s.get("details", {}).get("Modality") == modality:
-                     existing = s
-                     break
-                elif not modality and not s.get("details", {}).get("Modality"):
+                if modality and s.get("details", {}).get("Modality") == modality or not modality and not s.get("details", {}).get("Modality"):
                      existing = s
                      break
 

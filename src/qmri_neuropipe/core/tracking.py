@@ -12,7 +12,7 @@ def mark_tracker_dirty(config: PipelineConfig) -> bool:
     """Mark a configured tracker as having pending in-memory changes."""
     if config.tracker is None:
         return False
-    setattr(config, "_tracker_dirty", True)
+    config._tracker_dirty = True
     return True
 
 
@@ -60,5 +60,5 @@ def flush_tracker(config: PipelineConfig, *, force: bool = False) -> bool:
     if tracker is None or not getattr(config, "_tracker_dirty", False):
         return False
     tracker.save(force=force)
-    setattr(config, "_tracker_dirty", False)
+    config._tracker_dirty = False
     return True

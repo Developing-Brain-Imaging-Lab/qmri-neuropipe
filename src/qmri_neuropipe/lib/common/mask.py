@@ -84,15 +84,7 @@ class BrainMaskingStep(BaseProcessingStep):
         if self.method == "fsl":
             # ``fsl.bet`` will raise if FSL is not installed; we trust the wrapper.
             pass
-        elif self.method == "mrtrix":
-            pass
-        elif self.method == "ants":
-            pass
-        elif self.method == "freesurfer":
-            pass
-        elif self.method == "synthstrip":
-            pass
-        elif self.method == "hd-bet":
+        elif self.method == "mrtrix" or self.method == "ants" or self.method == "freesurfer" or self.method == "synthstrip" or self.method == "hd-bet":
             pass
         else:
             raise ProcessingError(f"Unsupported brain‑masking method: {self.method}")

@@ -97,8 +97,8 @@ def _collapse_constant_scalar_series(entry: dict, keys: list[str]) -> None:
 
 def generate_acq_params(
     spgr_images: list[ImageFile],
-    ssfp_images: list[ImageFile] = [],
-    irspgr_images: list[ImageFile] = [],
+    ssfp_images: list[ImageFile] | None = None,
+    irspgr_images: list[ImageFile] | None = None,
     output_path: Path | None = None
 ) -> dict:
     """
@@ -111,6 +111,10 @@ def generate_acq_params(
       "IRSPGR": [{"FlipAngle": [], "RepetitionTime": [], "EchoTime": [], "InversionTime": [], "EchoTrainLength": []}]
     }
     """
+    if ssfp_images is None:
+        ssfp_images = []
+    if irspgr_images is None:
+        irspgr_images = []
 
     params = {}
 

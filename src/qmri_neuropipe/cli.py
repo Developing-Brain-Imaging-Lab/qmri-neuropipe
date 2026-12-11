@@ -736,7 +736,7 @@ def _load_tasks(config: PipelineConfig) -> list[tuple[str, str | None]]:
         console.print("Discovering subjects and sessions...")
         data = loader.load_multiple_subjects(sessions=config.session_label)
 
-    tasks = [t for t in data.keys() if t[0] and str(t[0]).lower() != "none"]
+    tasks = [t for t in data if t[0] and str(t[0]).lower() != "none"]
     if len(tasks) < len(data):
          console.print(f"[yellow]Skipped {len(data) - len(tasks)} invalid tasks with no valid subject ID.[/yellow]")
     console.print(f"Total tasks to process: {len(tasks)}")

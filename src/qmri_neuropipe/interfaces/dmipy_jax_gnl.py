@@ -277,7 +277,7 @@ def fit_model_jax_gnl(
     else:
         s0_masked = np.ones_like(data_masked)
         for echo_time in acquisition_scheme.shell_TE:
-            te_mask = acquisition_scheme.TE == echo_time
+            te_mask = echo_time == acquisition_scheme.TE
             te_b0_mask = b0_mask & te_mask
             s0_masked[:, te_mask] = np.mean(
                 data_masked[:, te_b0_mask], axis=-1

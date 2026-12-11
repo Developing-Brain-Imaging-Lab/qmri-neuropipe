@@ -289,7 +289,7 @@ class BaseProcessingStep(ABC):
         """
         pass
 
-    def validate_inputs(self, *args, **kwargs) -> None:
+    def validate_inputs(self, *args, **kwargs) -> None:  # noqa: B027 - optional hook, not abstract
         """
         Validate inputs before processing.
 
@@ -314,7 +314,7 @@ class BaseProcessingStep(ABC):
         """
         pass
 
-    def validate_outputs(self, result: Any) -> None:
+    def validate_outputs(self, result: Any) -> None:  # noqa: B027 - optional hook, not abstract
         """
         Validate outputs after processing.
 
@@ -367,12 +367,12 @@ class BaseProcessingStep(ABC):
             inputs = {}
             for i, arg in enumerate(args):
                 if hasattr(arg, 'img'): # ImageFile / DWIFile
-                    inputs[f'arg_{i}'] = str(getattr(arg, 'img'))
+                    inputs[f'arg_{i}'] = str(arg.img)
                 elif isinstance(arg, dict):
                     # Handle context dictionary summary
                     if 'current_image' in arg:
                         img = arg['current_image']
-                        inputs[f'current_image'] = str(getattr(img, 'img')) if hasattr(img, 'img') else str(img)
+                        inputs[f'current_image'] = str(img.img) if hasattr(img, 'img') else str(img)
                     else:
                         inputs[f'arg_{i}'] = f"<dict: {list(arg.keys())[:5]}...>"
                 else:
@@ -380,10 +380,10 @@ class BaseProcessingStep(ABC):
 
             outputs = {}
             if hasattr(result, 'img'):
-                 outputs['result'] = str(getattr(result, 'img'))
+                 outputs['result'] = str(result.img)
             elif isinstance(result, dict) and 'current_image' in result:
                  img = result['current_image']
-                 outputs['result'] = str(getattr(img, 'img')) if hasattr(img, 'img') else str(img)
+                 outputs['result'] = str(img.img) if hasattr(img, 'img') else str(img)
             else:
                  outputs['result'] = str(result)
 

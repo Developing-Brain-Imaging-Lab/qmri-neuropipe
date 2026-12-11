@@ -177,7 +177,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
                 delta=getattr(input_dwi, "delta", None),
             )
             if output_slice_bvec.exists():
-                setattr(result, "slice_bvec", output_slice_bvec)
+                result.slice_bvec = output_slice_bvec
             return self._return_result(context, result)
 
         preferred_index = self.reference_selection.get("index")
@@ -287,7 +287,7 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
             delta=getattr(input_dwi, "delta", None),
         )
         if slice_bvec_file:
-            setattr(result, "slice_bvec", slice_bvec_file)
+            result.slice_bvec = slice_bvec_file
         result.json = _write_sidecar(
             input_dwi,
             result,

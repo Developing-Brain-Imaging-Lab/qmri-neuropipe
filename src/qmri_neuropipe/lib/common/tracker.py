@@ -90,7 +90,7 @@ class NeuroimagingTracker:
                 'README': 'Sheet documentation'
             }
             readme_data = []
-            for s in sheets.keys():
+            for s in sheets:
                 readme_data.append({'Sheet': s, 'Description': sheet_descriptions.get(s, 'Data sheet')})
 
             pd.DataFrame(readme_data).to_excel(writer, sheet_name='README', index=False)
@@ -336,7 +336,7 @@ class NeuroimagingTracker:
             cols = ['Subject_ID', 'Session']
             if study: cols.append('Study')
             if extra_keys:
-                for k in extra_keys.keys():
+                for k in extra_keys:
                     if k not in cols: cols.append(k)
             self._data[sheet_name] = pd.DataFrame(columns=cols)
 
@@ -378,7 +378,7 @@ class NeuroimagingTracker:
                 new_row.update(extra_keys)
 
             # Ensure any new columns from extra_keys are added to the DF
-            new_cols = [c for c in new_row.keys() if c not in df.columns]
+            new_cols = [c for c in new_row if c not in df.columns]
             if new_cols:
                 df = df.reindex(columns=list(df.columns) + new_cols)
                 for c in new_cols: df[c] = df[c].astype(object)
@@ -439,7 +439,7 @@ class NeuroimagingTracker:
         df = self._data['Quality_Metrics']
 
         # Batch add new columns to avoid fragmentation warnings
-        new_cols = [c for c in metrics.keys() if c not in df.columns]
+        new_cols = [c for c in metrics if c not in df.columns]
         if new_cols:
             df = df.reindex(columns=list(df.columns) + new_cols)
             # Ensure new columns can handle various dtypes
@@ -535,7 +535,7 @@ class NeuroimagingTracker:
         idx = self._ensure_row('Subject_Metadata', subject_id, session, study)
         df = self._data['Subject_Metadata']
 
-        new_cols = [c for c in metadata.keys() if c not in df.columns]
+        new_cols = [c for c in metadata if c not in df.columns]
         if new_cols:
             df = df.reindex(columns=list(df.columns) + new_cols)
             for c in new_cols: df[c] = df[c].astype(object)
@@ -952,7 +952,7 @@ class NeuroimagingTracker:
             # Find columns to apply DV to
             dv_added = False
             if ws.max_row >= 1:
-                for col_idx, cell in enumerate(ws[1], 1):
+                for _col_idx, cell in enumerate(ws[1], 1):
                     if cell.value and cell.value not in exclude_cols:
                         col_letter = cell.column_letter
                         # Apply to the rest of the column (up to row 1000 for convenience)

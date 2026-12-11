@@ -145,7 +145,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
                 str(output_dir / "drbuddi_before_meanb0.nii.gz"),
             )
 
-        for group_idx, group in enumerate(grouped_infos):
+        for _group_idx, group in enumerate(grouped_infos):
             pos_mean = self._mean_b0_for_infos(merged_data, merged_bvals, group["positive"])
             neg_mean = self._mean_b0_for_infos(merged_data, merged_bvals, group["negative"])
             if pos_mean is None or neg_mean is None:

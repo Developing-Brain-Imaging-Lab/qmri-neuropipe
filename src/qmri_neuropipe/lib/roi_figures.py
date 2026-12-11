@@ -140,7 +140,7 @@ def _with_ages(rows, visit_table):
         raise ValueError("The visit table needs participant_id, session_id, and age columns.")
     keys = ["participant_id", "session_id"]
     for key, prefix in zip(keys, ("sub-", "ses-")):
-        visits[key] = visits[key].map(lambda value: _identifier(value, prefix))
+        visits[key] = visits[key].map(lambda value, prefix=prefix: _identifier(value, prefix))
     visits = visits[keys + ["age"]]
     visits["x"] = pd.to_numeric(visits.pop("age"), errors="coerce")
     if visits.duplicated(keys).any():

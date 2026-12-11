@@ -520,6 +520,7 @@ def test_jax_cpu_retry_is_reported_or_blocked(monkeypatch, device):
             "solver='jax' failed on the GPU backend (RuntimeError: out of memory). "
             "Retrying on CPU -- this is much slower",
             RuntimeWarning,
+            stacklevel=2,
         )
         completed.append("cpu")
         return object()

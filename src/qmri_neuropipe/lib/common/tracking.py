@@ -469,7 +469,7 @@ class TrackingStep(BaseProcessingStep):
                 if k not in qc_metrics:
                     qc_metrics[k] = v
 
-        for img_name, record in context.get('qc_registry', {}).items():
+        for _img_name, record in context.get('qc_registry', {}).items():
             for k, v in record.items():
                 if k.startswith('QC_DWI_'):
                     qc_metrics[k.replace('QC_DWI_', 'DWI_')] = v

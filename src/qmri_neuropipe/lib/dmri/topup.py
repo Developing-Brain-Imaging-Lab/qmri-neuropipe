@@ -184,7 +184,7 @@ class TopupStep(BaseProcessingStep):
 
                                 orig_json = getattr(img_obj, 'json', None)
 
-                                for v_i, vol_idx in enumerate(b0_indices):
+                                for _v_i, vol_idx in enumerate(b0_indices):
                                     # Extract single volume
                                     if data.ndim == 4:
                                         b0_vol = data[..., vol_idx]

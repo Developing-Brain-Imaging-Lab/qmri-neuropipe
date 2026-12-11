@@ -51,11 +51,7 @@ def bids_find_relax(search_dir: Path) -> list[ImageFile]:
         suffix = entities.get('suffix', '').lower()
 
         is_relax = False
-        if 'spgr' in acq or 'ssfp' in acq or 'irspgr' in acq or 'afi' in acq:
-             is_relax = True
-        elif 'spgr' in desc or 'ssfp' in desc: # Non-standard but possible
-             is_relax = True
-        elif 'vfa' in suffix or 'vfa' in name.lower():
+        if 'spgr' in acq or 'ssfp' in acq or 'irspgr' in acq or 'afi' in acq or 'spgr' in desc or 'ssfp' in desc or 'vfa' in suffix or 'vfa' in name.lower():
              is_relax = True
 
         elif 'b1' in suffix or 'b1' in acq or 'tb1afi' in suffix.lower():
