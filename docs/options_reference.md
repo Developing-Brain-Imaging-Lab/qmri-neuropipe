@@ -351,7 +351,7 @@ dmipy legacy blocks (`noddi`, dmipy `sandi`, and `microglia`) share:
 ### Registry-driven dmipy models
 
 `dmri.modeling.dmipy.models` is a list of objects or a mapping keyed by model
-name. Available names and capability details come from `qmri-tools dmipy-models`.
+name. Available names and capability details come from `qneuro dmipy-models`.
 
 | Entry key | Type | Default | Description |
 | --- | --- | --- | --- |

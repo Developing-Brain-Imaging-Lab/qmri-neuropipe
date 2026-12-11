@@ -9,7 +9,7 @@ This guide covers advanced topics such as batch processing, cluster submission, 
 ### Basic Parallel Execution
 To process multiple subjects locally:
 ```bash
-qmri-neuropipe --config config.yaml -p sub-01 -p sub-02 --jobs 4
+qneuro run --config config.yaml -p sub-01 -p sub-02 --jobs 4
 ```
 This will run 4 subjects concurrently.
 
@@ -17,7 +17,7 @@ This will run 4 subjects concurrently.
 For large batches, use a subjects file instead of listing IDs on the command line:
 
 ```bash
-qmri-neuropipe --config config.yaml --subjects-file subjects.txt --jobs 8
+qneuro run --config config.yaml --subjects-file subjects.txt --jobs 8
 ```
 
 The `subjects.txt` file format is simple:
@@ -69,7 +69,7 @@ Notes:
 To generate submit files for an HTCondor cluster instead of running locally, use the `--submit` flag.
 
 ```bash
-qmri-neuropipe --config config.yaml --subjects-file subjects.txt --submit
+qneuro run --config config.yaml --subjects-file subjects.txt --submit
 ```
 
 This will create `submit_qmri_sub-XXX.sub` files in your output directory (or working directory). You can then submit them using `condor_submit`.

@@ -124,8 +124,8 @@ select = ["F401", "F811", "F821", "F822", "F823"]
 
 [project.scripts]
 qneuro = "qmri_neuropipe.qneuro:app"
-qmri-neuropipe = "qmri_neuropipe.cli:app"
-qmri-tools = "qmri_neuropipe.tools:app"
+qmri-neuropipe = "qmri_neuropipe.legacy_commands:qmri_neuropipe_main"
+qmri-tools = "qmri_neuropipe.legacy_commands:qmri_tools_main"
 qneuro-condor = "qmri_neuropipe.hpc.condor.qneuro_condor:console_main"
 
 [tool.setuptools.package-data]

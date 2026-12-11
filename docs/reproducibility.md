@@ -52,7 +52,7 @@ BIDS `dataset_description.json`. Its `GeneratedBy` entry records:
 
 - `Container` appears only when the run is inside an Apptainer/Singularity
   image. `Tag` appears only when the image digest is known (the
-  `qmri-neuropipe container` launcher always supplies it).
+  `qneuro container` launcher always supplies it).
 - When the file already exists, only this pipeline's `GeneratedBy` entry is
   updated, and only its `Version`, `CodeURL` and `Container`. Your own fields
   (`Name`, `Authors`, `License`, other `GeneratedBy` entries) are kept.
@@ -66,7 +66,7 @@ use the provenance file above.
 
 ## Container isolation
 
-`qmri-neuropipe container` runs the image isolated from the host by default:
+`qneuro container` runs the image isolated from the host by default:
 
 | Default flag | Effect | Opt out |
 | --- | --- | --- |

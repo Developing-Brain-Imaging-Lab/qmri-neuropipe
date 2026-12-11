@@ -26,6 +26,12 @@ class _RunCommand(TyperCommand):
 
 app.command("run", cls=_RunCommand, help="Run the configured pipelines or select one by name.")(cli.main)
 app.command("inspect")(cli.inspect_command)
+app.command(
+    "container",
+    add_help_option=False,
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+    help="Run a configured study through an Apptainer/Singularity container with automatic path binds.",
+)(cli.container_run)
 convert.command("dicom-to-bids")(cli.import_command)
 app.add_typer(convert, name="convert")
 app.add_typer(diffusion_cli.app, name="diffusion")

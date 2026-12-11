@@ -39,7 +39,7 @@ pip install -e ".[dmipy-legacy]"
 
 ```bash
 # Run the full pipeline on your BIDS dataset
-qmri-neuropipe run \
+qneuro run \
   --bids-dir /data/bids \
   --output-dir /data/derivatives \
   --config config.yaml \
@@ -52,7 +52,7 @@ Run the pipeline through an Apptainer/Singularity image with the same pipeline
 options used by the native command:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /path/to/qmri-neuropipe.sif \
   --config config.yaml \
   --participant-label 001 \

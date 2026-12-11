@@ -131,5 +131,5 @@ The version numbers above are examples; use the values from your manifest.
 
 Check that the CLI tool is available:
 ```bash
-qmri-neuropipe --version
+qneuro --version
 ```

@@ -30,7 +30,7 @@ conda create -n qmri python=3.10
 conda activate qmri
 pip install -e .
 
-qmri-neuropipe --version
+qneuro --version
 ```
 
 Install only the extras needed for the planned workflow, for example:
@@ -92,13 +92,13 @@ At minimum, a diffusion study normally contains:
 Inspect the dataset before processing:
 
 ```bash
-qmri-neuropipe inspect /study/rawdata --by-session
+qneuro inspect /study/rawdata --by-session
 ```
 
 To examine raw data and existing derivatives together:
 
 ```bash
-qmri-neuropipe inspect /study --rawdata-dir rawdata \
+qneuro inspect /study --rawdata-dir rawdata \
   --derivatives --processing-gaps --by-session
 ```
 
@@ -235,7 +235,7 @@ For a container run, support paths must be container-visible. Atlas/template pat
 ### Local validation
 
 ```bash
-qmri-neuropipe run \
+qneuro run \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
   --session-label ses-01 \
@@ -249,7 +249,7 @@ The dry run loads and merges the configuration, validates required paths, and pr
 This prints the Apptainer/Singularity command but does not start the container:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -260,7 +260,7 @@ qmri-neuropipe container \
 Then validate the pipeline YAML inside the container:
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -276,7 +276,7 @@ On a CPU-only host, add `--no-nv --no-gpu`. The wrapper enables NVIDIA passthrou
 ### Local
 
 ```bash
-qmri-neuropipe run \
+qneuro run \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
   --session-label ses-01
@@ -285,7 +285,7 @@ qmri-neuropipe run \
 ### Container
 
 ```bash
-qmri-neuropipe container \
+qneuro container \
   --container-image /containers/qmri-neuropipe.sif \
   --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 \
@@ -322,7 +322,7 @@ Confirm all of the following:
 Re-run the dataset inventory to find processing gaps:
 
 ```bash
-qmri-neuropipe inspect /study --rawdata-dir rawdata \
+qneuro inspect /study --rawdata-dir rawdata \
   --derivatives --processing-gaps --by-session
 ```
 
@@ -333,7 +333,7 @@ Only after the pilot passes QC should you process multiple participants. For a l
 With `skip_existing: true`, existing completed outputs are reused. To force one step and all later steps while retaining earlier cached work:
 
 ```bash
-qmri-neuropipe run --config /study/code/qmri_dmri.yaml \
+qneuro run --config /study/code/qmri_dmri.yaml \
   --participant-label sub-001 --rerun-from-step eddy
 ```
 
@@ -373,7 +373,7 @@ Leave `cleanenv` and `contain_all` on for production runs. Set either to `false`
 Run it with:
 
 ```bash
-qmri-neuropipe container --settings /study/code/qmri_container.yaml
+qneuro container --settings /study/code/qmri_container.yaml
 ```
 
 Command-line flags override settings-file values, while pipeline behavior still comes from the file passed as `config`.
@@ -389,7 +389,7 @@ Command-line flags override settings-file values, while pipeline behavior still 
 | `libcuda.so.1` or GPU runtime error | Ensure an NVIDIA host/runtime is available; otherwise use `--no-nv --no-gpu`. |
 | Out of disk space | Check both output and work locations; the work directory can be much larger than final derivatives. |
 | Existing output was unexpectedly skipped | Review `skip_existing`; use a scoped `rerun_from_step` when regeneration is intentional. |
-| Processing fails after a tool update | Record `qmri-neuropipe --version`, image name/digest, YAML commit, and failing command from provenance. |
+| Processing fails after a tool update | Record `qneuro --version`, image name/digest, YAML commit, and failing command from provenance. |
 
 ## Detailed processing manuals
 

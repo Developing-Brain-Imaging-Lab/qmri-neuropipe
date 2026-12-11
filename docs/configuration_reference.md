@@ -381,7 +381,7 @@ dmri:
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `name` | string | required in list form | Allow-listed name reported by `qmri-tools dmipy-models` |
+| `name` | string | required in list form | Allow-listed name reported by `qneuro dmipy-models` |
 | `enabled` | bool | true | Disable an entry without deleting it |
 | `solver` | string | `brute2fine` | `brute2fine`, `mix`, or `jax`, subject to model capability validation |
 | `device` | string | `auto` | `auto`, `cpu`, or `gpu`; GPU requires JAX |

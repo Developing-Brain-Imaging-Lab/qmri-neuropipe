@@ -2,17 +2,18 @@
 
 qmri-neuropipe provides a suite of standalone command-line tools for running specific modeling or processing steps directly on NIfTI files, without requiring a full BIDS dataset structure.
 
-These tools are accessed via the `qmri-tools` command.
+These tools are accessed via the `qneuro` command (model fitting is under `qneuro fit`). The older `qmri-tools` command still works.
 
 ## General Usage
 
 ```bash
-qmri-tools [COMMAND] [OPTIONS]
+qneuro [COMMAND] [OPTIONS]
+qneuro fit [MODEL] [OPTIONS]
 ```
 
 To see available commands:
 ```bash
-qmri-tools --help
+qneuro --help
 ```
 
 ---
@@ -25,7 +26,7 @@ Fit a Diffusion Tensor Imaging (DTI) model to a DWI dataset.
 
 **Usage:**
 ```bash
-qmri-tools fit-dti -i <dwi.nii.gz> -o <output_dir> --bval <dwi.bval> --bvec <dwi.bvec>
+qneuro fit dti -i <dwi.nii.gz> -o <output_dir> --bval <dwi.bval> --bvec <dwi.bvec>
 ```
 
 **Options:**
@@ -48,7 +49,7 @@ Fit a Diffusion Kurtosis Imaging (DKI) model.
 
 **Usage:**
 ```bash
-qmri-tools fit-dki -i <dwi.nii.gz> -o <output_dir> ...
+qneuro fit dki -i <dwi.nii.gz> -o <output_dir> ...
 ```
 
 **Options:**
@@ -65,7 +66,7 @@ Fit the Neurite Orientation Dispersion and Density Imaging (NODDI) model. This t
 
 **Usage:**
 ```bash
-qmri-tools fit-noddi -i <dwi.nii.gz> -o <output_dir> ...
+qneuro fit noddi -i <dwi.nii.gz> -o <output_dir> ...
 ```
 
 **Key Options:**
@@ -81,7 +82,7 @@ qmri-tools fit-noddi -i <dwi.nii.gz> -o <output_dir> ...
 **Example:**
 ```bash
 # Fit NODDI using Bingham distribution and SMT model
-qmri-tools fit-noddi \
+qneuro fit noddi \
     -i dwi.nii.gz \
     -o noddi_out \
     --bval dwi.bval \
@@ -99,7 +100,7 @@ Fit the Mean Apparent Propagator (MAP) MRI model.
 
 **Usage:**
 ```bash
-qmri-tools fit-mapmri -i <dwi.nii.gz> -o <output_dir> ...
+qneuro fit mapmri -i <dwi.nii.gz> -o <output_dir> ...
 ```
 
 **Options:**
