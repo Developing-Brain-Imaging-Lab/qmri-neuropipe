@@ -760,12 +760,12 @@ class TractSegStep(BaseProcessingStep):
                 imagetype=imagetype
             )
             ants.image_write(warped, str(out_path))
-        except ImportError:
+        except ImportError as err:
             self.logger.error("ANTsPy not installed. Manual warping failed.")
-            raise ProcessingError("Manual warping requires ANTsPy.")
+            raise ProcessingError("Manual warping requires ANTsPy.") from err
         except Exception as e:
             self.logger.error(f"ANTs warping failed: {e}")
-            raise ProcessingError(f"Warping failed: {e}")
+            raise ProcessingError(f"Warping failed: {e}") from e
 
 class PyAFQStep(BaseProcessingStep):
     """

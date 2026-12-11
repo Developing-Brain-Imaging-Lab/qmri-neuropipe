@@ -108,7 +108,7 @@ def series_options(frame):
     for source, roi, roi_id, model, metric, *strata in sorted(
         frame[list(SERIES)].drop_duplicates().itertuples(index=False, name=None)
     ):
-        extras = [f"{key}-{value}" for key, value in zip(STRATA, strata) if value]
+        extras = [f"{key}-{value}" for key, value in zip(STRATA, strata, strict=False) if value]
         region = f"{roi} [{roi_id}]" if roi_id else roi
         label = " · ".join([source, region, f"{model} {metric}", *extras])
         options.append(dict(label=label, value=json.dumps((source, roi, roi_id, model, metric, *strata))))
@@ -139,7 +139,7 @@ def _with_ages(rows, visit_table):
     if not {"participant_id", "session_id", "age"}.issubset(visits):
         raise ValueError("The visit table needs participant_id, session_id, and age columns.")
     keys = ["participant_id", "session_id"]
-    for key, prefix in zip(keys, ("sub-", "ses-")):
+    for key, prefix in zip(keys, ("sub-", "ses-"), strict=False):
         visits[key] = visits[key].map(lambda value, prefix=prefix: _identifier(value, prefix))
     visits = visits[keys + ["age"]]
     visits["x"] = pd.to_numeric(visits.pop("age"), errors="coerce")
@@ -161,7 +161,7 @@ def build_roi_chart(frame, series, statistic, mode, visit_table=None, age_unit="
     values = json.loads(series)
     if not isinstance(values, list) or len(values) != len(SERIES):
         raise ValueError("Select a measurement from the loaded ROI tables.")
-    selected = np.logical_and.reduce([frame[key].eq(value) for key, value in zip(SERIES, values)])
+    selected = np.logical_and.reduce([frame[key].eq(value) for key, value in zip(SERIES, values, strict=False)])
     rows = frame.loc[selected, ["participant_id", "session_id", statistic]].copy()
     if rows.duplicated(["participant_id", "session_id"]).any():
         raise ValueError("Multiple ROI rows match a participant/session. Use one derivative source or acquisition per visit.")

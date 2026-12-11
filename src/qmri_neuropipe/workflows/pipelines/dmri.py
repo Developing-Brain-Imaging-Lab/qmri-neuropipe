@@ -123,7 +123,7 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
         )
 
     partitioned = []
-    for key in sorted(groups, key=lambda k: bids_sort_key(dict(zip(separate_by, k)))):
+    for key in sorted(groups, key=lambda k: bids_sort_key(dict(zip(separate_by, k, strict=False)))):
         label = "x".join(key)
         group = groups[key]
         if preserve_as and preserve_as not in separate_by:
@@ -138,7 +138,7 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
                 entities[preserve_as] = label
                 dwi.entities = entities
         work_label = (
-            "_".join(f"{entity}-{value}" for entity, value in zip(separate_by, key))
+            "_".join(f"{entity}-{value}" for entity, value in zip(separate_by, key, strict=False))
             if "run" in separate_by else label
         )
         partitioned.append((work_label, group))

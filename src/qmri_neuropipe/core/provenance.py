@@ -513,7 +513,7 @@ class ProvenanceTracker:
             })
 
         # Compare step parameters
-        for i, (step1, step2) in enumerate(zip(prov1['steps'], prov2['steps'])):
+        for i, (step1, step2) in enumerate(zip(prov1['steps'], prov2['steps'], strict=False)):
             if step1['step'] != step2['step']:
                 comparison['identical'] = False
                 comparison['differences'].append({

@@ -24,7 +24,7 @@ def prepare_volume(volume: np.ndarray) -> np.ndarray:
     if volume.ndim != 3 or not np.isfinite(volume).all():
         raise ValueError("infQC requires a finite 3D diffusion volume")
     source, destination = [], []
-    for size, target in zip(volume.shape, _INPUT_SHAPE[:3]):
+    for size, target in zip(volume.shape, _INPUT_SHAPE[:3], strict=False):
         length = min(size, target)
         start = (size - length) // 2
         offset = (target - length) // 2
@@ -204,7 +204,7 @@ class InfQCStep(BaseProcessingStep):
             if review:
                 columns += ["review_decision", "review_reason", "excluded"]
             writer.writerow(columns)
-            for index, (bval, score, flag) in enumerate(zip(bvals, scores, flagged)):
+            for index, (bval, score, flag) in enumerate(zip(bvals, scores, flagged, strict=True)):
                 row = [index, bval, float(score), int(flag), self.threshold, self.model_path]
                 if review:
                     decision = decisions.get(index, {})

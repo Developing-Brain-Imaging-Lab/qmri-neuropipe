@@ -36,7 +36,7 @@ def _visit_export(path):
     frame = _read_table(path)
     if not set(KEYS).issubset(frame):
         raise ValueError("The export must contain participant_id and session_id columns.")
-    for key, prefix in zip(KEYS, ("sub-", "ses-")):
+    for key, prefix in zip(KEYS, ("sub-", "ses-"), strict=False):
         frame[key] = frame[key].map(lambda value, prefix=prefix: _label(value, prefix, optional=prefix == "ses-"))
     return frame
 
@@ -73,7 +73,7 @@ def visit_ages(path, column):
     keys = list(frame[KEYS].itertuples(index=False, name=None))
     ages = {}
     invalid = set()
-    for key, value, value_valid, text in zip(keys, age, valid, raw):
+    for key, value, value_valid, text in zip(keys, age, valid, raw, strict=True):
         if value_valid:
             if key in ages and ages[key] != value:
                 invalid.add(key)
@@ -158,7 +158,7 @@ def study_manifest(visits, frame, measurement, statistic, age_path=None, age_col
     values = json.loads(measurement)
     if not isinstance(values, list) or len(values) != len(SERIES):
         raise ValueError("Select a measurement from the derivative tables.")
-    subset = frame.loc[np.logical_and.reduce([frame[k].eq(v) for k, v in zip(SERIES, values)])].copy()
+    subset = frame.loc[np.logical_and.reduce([frame[k].eq(v) for k, v in zip(SERIES, values, strict=False)])].copy()
     if subset.empty:
         raise ValueError("The measurement is absent from the current derivative source. Reload measurements.")
     if statistic not in subset:
@@ -169,7 +169,7 @@ def study_manifest(visits, frame, measurement, statistic, age_path=None, age_col
     by_node = "node" in frame.columns
     comparable_profiles = set()
     if by_node:
-        valid_series = np.logical_and.reduce([frame[key].eq(value) for key, value in zip(SERIES[1:], values[1:])])
+        valid_series = np.logical_and.reduce([frame[key].eq(value) for key, value in zip(SERIES[1:], values[1:], strict=False)])
         comparable_profiles = set(frame.loc[valid_series, KEYS].itertuples(index=False, name=None))
     rows = []
     for sub, ses in visits:
@@ -193,10 +193,10 @@ def study_manifest(visits, frame, measurement, statistic, age_path=None, age_col
             "participant_id": f"sub-{sub}", "session_id": f"ses-{ses}" if ses else "n/a",
             "status": "excluded" if problems else "included", "reason": "; ".join(problems),
             "age": age, "age_unit": age_unit if age_path else "", "statistic": statistic,
-            **dict(zip(SERIES, values)), "derivative_file": "; ".join(files),
+            **dict(zip(SERIES, values, strict=False)), "derivative_file": "; ".join(files),
         }
         if by_node:
-            record.update(zip(("tract_start", "tract_end", "node_count"), json.loads(values[0])))
+            record.update(zip(("tract_start", "tract_end", "node_count"), json.loads(values[0]), strict=False))
         if matches is None or ambiguous:
             rows.append({**record, "value": None, **({"node": None} if by_node else {})})
             continue

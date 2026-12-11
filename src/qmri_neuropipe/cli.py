@@ -336,7 +336,7 @@ def inspect_command(
         )
     except Exception as exc:
         console.print(f"[bold red]Inspection failed:[/bold red] {exc}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from exc
 
     if normalized_format == "json":
         rendered = json.dumps(inventory.to_dict(), indent=2, sort_keys=True)
@@ -452,16 +452,16 @@ def merge_cli_and_config(
         try:
             console.print(f"[blue]Loading configuration from:[/blue] {config_file}")
             config = PipelineConfig.from_file(config_file, overrides=normalized_cli_args)
-        except FileNotFoundError:
+        except FileNotFoundError as err:
             raise ConfigurationError(
                 f"Configuration file not found: {config_file}",
                 details="Please check the path and try again."
-            )
+            ) from err
         except Exception as e:
             raise ConfigurationError(
                 f"Failed to load configuration file: {config_file}",
                 details=str(e)
-            )
+            ) from e
     else:
         # Start with empty config
         config = PipelineConfig()
@@ -543,11 +543,11 @@ def _parse_csv_int_option(value: str | None, option_name: str) -> list[int] | No
     parts = [part.strip() for part in str(value).split(",") if part.strip()]
     try:
         parsed = sorted({int(part) for part in parts})
-    except ValueError:
+    except ValueError as err:
         console.print(
             f"[bold red]Error:[/bold red] Invalid {option_name} format: {value}. Expected comma-separated integers."
         )
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from err
     if any(idx < 0 for idx in parsed):
         console.print(
             f"[bold red]Error:[/bold red] Invalid {option_name} format: {value}. Indices must be non-negative."
@@ -714,10 +714,10 @@ def import_command(
         console.print(f"\n[bold green]Import complete.[/bold green] Output written to: {output_dir}")
     except ConfigurationError as e:
         console.print(f"[bold red]Configuration error:[/bold red] {e}")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from e
     except Exception as e:
         console.print(f"[bold red]Import failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 
@@ -1121,9 +1121,9 @@ def main(
         if gpu_ids is not None:
             try:
                 gpu_ids_list = [int(x.strip()) for x in gpu_ids.split(',')]
-            except ValueError:
+            except ValueError as err:
                 console.print(f"[bold red]Error:[/bold red] Invalid gpu_ids format: {gpu_ids}. Expected comma-separated integers.")
-                raise typer.Exit(code=1)
+                raise typer.Exit(code=1) from err
 
         if output_resolution is not None:
             from .core import ValidationError
@@ -1305,13 +1305,13 @@ def main(
         if e.details:
             console.print(f"[red]Details:[/red] {e.details}")
         console.print("\n[yellow]Use --help for usage information.[/yellow]\n")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
     except Exception as e:
         console.print(f"\n[bold red]Error:[/bold red] {str(e)}")
         if config.debug:
             console.print_exception()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 # Preserve the historical no-subcommand invocation while also providing the

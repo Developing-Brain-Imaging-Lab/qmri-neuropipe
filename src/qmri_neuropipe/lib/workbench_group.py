@@ -108,7 +108,7 @@ def register_group(app):
             html.Thead(html.Tr([html.Th(name) for name in ("Volume", *KEYS, "Image", *plan["columns"])])),
             html.Tbody([html.Tr([html.Td(value) for value in (
                 i, *(row[key] for key in KEYS), row["image"]["path"], *(f"{cell:.6g}" for cell in design),
-            )]) for i, (row, design) in enumerate(islice(zip(plan["rows"], plan["design"]), 100))]),
+            )]) for i, (row, design) in enumerate(islice(zip(plan["rows"], plan["design"], strict=False), 100))]),
         ])
         status = f"{len(plan['rows'])} participants · {plan['contrast_name']} · TFCE {plan['tfce'].upper()}"
         if len(plan["rows"]) > 100:

@@ -51,8 +51,8 @@ def run_afq(
     try:
         import AFQ.definitions.image as afq_img
         from AFQ.api.participant import ParticipantAFQ
-    except ImportError:
-        raise ImportError("pyAFQ is not installed. Please install 'AFQ'.")
+    except ImportError as err:
+        raise ImportError("pyAFQ is not installed. Please install 'AFQ'.") from err
 
     dwi_file = Path(dwi_file)
     output_dir = Path(output_dir)

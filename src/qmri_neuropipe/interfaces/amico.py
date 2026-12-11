@@ -31,7 +31,7 @@ def _positive_grid(name: str, values: Sequence[float]) -> tuple[float, ...]:
         raise ValueError(f"{name} must be a sequence of numbers.") from exc
     if not grid or any(not math.isfinite(value) or value <= 0 for value in grid):
         raise ValueError(f"{name} must contain one or more finite positive values.")
-    if any(right <= left for left, right in zip(grid, grid[1:])):
+    if any(right <= left for left, right in zip(grid, grid[1:], strict=False)):
         raise ValueError(f"{name} must be strictly increasing.")
     return grid
 
@@ -118,8 +118,8 @@ def fit_noddi(
         import os
         os.environ["TQDM_DISABLE"] = "1"
         import amico
-    except ImportError:
-        raise ProcessingError("AMICO not installed.")
+    except ImportError as err:
+        raise ProcessingError("AMICO not installed.") from err
 
     out_dir = ensure_dir(out_dir).resolve()
     studies_path = out_dir / "AMICO_studies"
@@ -200,8 +200,8 @@ def fit_sandi(
 ) -> dict[str, Path]:
     try:
         import amico
-    except ImportError:
-        raise ProcessingError("AMICO not installed.")
+    except ImportError as err:
+        raise ProcessingError("AMICO not installed.") from err
 
     out_dir = ensure_dir(out_dir).resolve()
     studies_path = out_dir / "AMICO_studies"

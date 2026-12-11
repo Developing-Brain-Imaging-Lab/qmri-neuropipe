@@ -81,7 +81,7 @@ def _validate_nifti(path: Path, logger: logging.Logger, label: str) -> None:
             with gzip.open(path, "rb") as f:
                 _ = f.read(2)
         except Exception as e:
-            raise ProcessingError(f"{label} is not valid gzip: {path} ({e})")
+            raise ProcessingError(f"{label} is not valid gzip: {path} ({e})") from e
 
 
 def _spatial_grids_match(first: Path, second: Path) -> bool:
@@ -574,7 +574,7 @@ class Synb0EstimationStep(BaseProcessingStep):
             raise ProcessingError(
                 f"Failed to read input DWI NIfTI: {input_dwi.img} (size={size} bytes). "
                 f"Original error: {e}"
-            )
+            ) from e
 
         data = img.get_fdata()
         b0_vol = data[..., 0]
@@ -1166,7 +1166,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                     raise ProcessingError(f"Synb0 estimation subprocess failed with exit code {p.exitcode}")
 
             except Exception as e:
-                 raise ProcessingError(f"Synb0 estimation execution failed: {e}")
+                 raise ProcessingError(f"Synb0 estimation execution failed: {e}") from e
 
             #Now inverse warp the synthetic to native b0 space
             # Chain: Synthetic -> T1w -> DWI

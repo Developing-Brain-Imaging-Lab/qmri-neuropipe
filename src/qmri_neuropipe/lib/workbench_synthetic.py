@@ -235,8 +235,8 @@ def register_synthetic(app):
     map_states = [State(f"synthetic-{name}", "value") for name in MAP_NAMES]
 
     def request(values):
-        maps = dict(zip(MAP_NAMES, values[:len(MAP_NAMES)]))
-        parameters = dict(zip(PARAMETER_NAMES, values[len(MAP_NAMES):len(MAP_NAMES) + len(PARAMETER_NAMES)]))
+        maps = dict(zip(MAP_NAMES, values[:len(MAP_NAMES)], strict=False))
+        parameters = dict(zip(PARAMETER_NAMES, values[len(MAP_NAMES):len(MAP_NAMES) + len(PARAMETER_NAMES)], strict=False))
         return maps, parameters
 
     @app.callback(Output("synthetic-view", "style"), Input("workspace-view", "value"))

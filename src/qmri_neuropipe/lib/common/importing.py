@@ -335,7 +335,7 @@ class Dcm2NiixStep(BaseProcessingStep):
         except Exception as e:
             self.logger.error(f"dcm2niix conversion failed: {e}")
             if self.config.stop_on_error:
-                raise ProcessingError(f"dcm2niix failed: {e}")
+                raise ProcessingError(f"dcm2niix failed: {e}") from e
             return dicom_dir
 
 class Dcm2BidsStep(BaseProcessingStep):
@@ -414,7 +414,7 @@ class Dcm2BidsStep(BaseProcessingStep):
         except Exception as e:
             self.logger.error(f"dcm2bids failed: {e}")
             if self.config.stop_on_error:
-                raise ProcessingError(f"dcm2bids failed: {e}")
+                raise ProcessingError(f"dcm2bids failed: {e}") from e
             return bids_dir
 
 

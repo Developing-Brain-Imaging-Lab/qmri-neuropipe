@@ -248,7 +248,7 @@ class TopupStep(BaseProcessingStep):
 
                         # 4. Wrap split files as DWIFiles with original metadata
                         new_group = []
-                        for i, (split_path, original_img) in enumerate(zip(split_files, group)):
+                        for i, (split_path, original_img) in enumerate(zip(split_files, group, strict=True)):
                             # Identify original JSON from the source image
                             mov_json = getattr(original_img, 'json', None)
                             if not mov_json and hasattr(original_img, 'path'):

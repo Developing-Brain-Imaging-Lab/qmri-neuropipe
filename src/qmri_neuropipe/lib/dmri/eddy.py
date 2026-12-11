@@ -95,7 +95,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                     f"Eddy current correction requires 4D data, got shape {img.shape}"
                 )
         except Exception as e:
-            raise ValidationError(f"Invalid NIfTI file: {e}")
+            raise ValidationError(f"Invalid NIfTI file: {e}") from e
 
         if not image.img.suffix.endswith(".nii") and not "".join(image.img.suffixes).endswith(".nii.gz"):
             raise ValidationError(f"Input must be NIfTI, got {image.img}")
@@ -123,7 +123,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 f"Data range: [{data.min():.2f}, {data.max():.2f}]"
             )
         except Exception as e:
-            raise ProcessingError(f"Output validation failed: {e}")
+            raise ProcessingError(f"Output validation failed: {e}") from e
 
     def validate_inputs(self, first_arg, output_dir: Path, **kwargs) -> None:
         """
@@ -433,7 +433,7 @@ class EddyCorrectionStep(BaseProcessingStep):
                 f"Eddy current correction failed with method {self.method}",
                 step_name="eddy-current-correction",
                 details=str(e)
-            )
+            ) from e
 
         # Save denoised image
         self.logger.info(f"Eddy current corrected image saved to: {output_img}")

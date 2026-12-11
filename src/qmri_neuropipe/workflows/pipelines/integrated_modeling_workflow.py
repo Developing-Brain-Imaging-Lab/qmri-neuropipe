@@ -600,7 +600,7 @@ class ModelingWorkflow(BaseWorkflow):
         preproc_gnl_cfg = (dmri_cfg.get('preprocessing') or {}).get('grad_nonlin', {})
         gnl_enabled = modeling_gnl_cfg.get('enabled', False) or preproc_gnl_cfg.get('enabled', False)
         rerun_from_step = get_rerun_from_step(self.config, "dmri.modeling", "modeling")
-        for dwi, mask in zip(dwis, masks):
+        for dwi, mask in zip(dwis, masks, strict=True):
             img_name = dwi.img.name
             context['current_image'] = dwi
             staging_changed = False

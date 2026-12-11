@@ -178,7 +178,7 @@ def enrich_gnl_metadata_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("patch-ge-dwi-sidecars")
@@ -243,7 +243,7 @@ def patch_ge_dwi_sidecars_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-dti")
@@ -293,7 +293,7 @@ def fit_dti_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-dki")
@@ -349,7 +349,7 @@ def fit_dki_cli(
         console.print("[bold green]Success![/bold green]")
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-noddi")
@@ -450,7 +450,7 @@ def fit_noddi_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-sandi")
@@ -547,7 +547,7 @@ def fit_sandi_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-microglia")
@@ -635,7 +635,7 @@ def fit_microglia_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("dmipy-models")
@@ -735,7 +735,7 @@ def dmipy_model_info_cli(
             details["probe"] = probe_model(model)
     except Exception as exc:
         console.print(f"[bold red]Error:[/bold red] {exc}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from exc
 
     if output_format == "json":
         typer.echo(json.dumps(details, indent=2))
@@ -898,7 +898,7 @@ def fit_dmipy_cli(
         console.print("[bold green]Success![/bold green]")
     except Exception as exc:
         console.print(f"[bold red]Error:[/bold red] {exc}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from exc
 
 
 @app.command("fit-nexi")
@@ -935,7 +935,7 @@ def fit_nexi_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-fwe-dti")
@@ -977,7 +977,7 @@ def fit_fwe_dti_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-mapmri")
@@ -1019,7 +1019,7 @@ def fit_mapmri_cli(
         console.print("[bold green]Success![/bold green]")
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("fit-csd")
@@ -1125,7 +1125,7 @@ def fit_csd_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("run-relaxometry")
@@ -1193,7 +1193,7 @@ def run_relaxometry_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("create-gnl-tensor")
 @app.command("create-gnl-map")
@@ -1254,7 +1254,7 @@ def create_gnl_map_cli(
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("create-print-model")
@@ -1300,7 +1300,7 @@ def create_print_model_cli(
         console.print(f"[bold red]Error creating print model:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("create-tract-print-model")
@@ -1356,7 +1356,7 @@ def create_tract_print_model_cli(
         console.print(f"[bold red]Error creating tract print model:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("tracker-init")
@@ -1372,7 +1372,7 @@ def tracker_init_cli(
         console.print(f"[bold green]Created tracker at {output}[/bold green]")
     except Exception as e:
         console.print(f"[bold red]Error creating tracker:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("tracker-dashboard")
@@ -1489,7 +1489,7 @@ def viewer_cli(
             start_workbench(workbench, port, browser=browser, title="qNeuro Workbench")
     except ImportError as e:
         console.print(f"[bold red]Import Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
     except RuntimeError as exc:
         console.print(f"[bold red]Viewer Error:[/bold red] {exc}")
         raise typer.Exit(code=1) from exc
@@ -1497,7 +1497,7 @@ def viewer_cli(
         console.print(f"[bold red]Viewer Error:[/bold red] {e}")
         import traceback
         traceback.print_exc()
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 if __name__ == "__main__":
     app()

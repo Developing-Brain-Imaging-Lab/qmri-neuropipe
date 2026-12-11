@@ -711,7 +711,7 @@ def _match_unresolved_sidecars_by_order(
 
         ordered_sidecars = sorted(sidecar_group, key=lambda item: _sidecar_run_order_key(item[0]))
         ordered_series = sorted(candidates, key=_series_sort_key)
-        for (json_path, _sidecar), meta in zip(ordered_sidecars, ordered_series):
+        for (json_path, _sidecar), meta in zip(ordered_sidecars, ordered_series, strict=True):
             matches[json_path] = meta
             newly_used.add(_series_identity(meta))
 

@@ -155,7 +155,7 @@ class ExecutionEngine:
     def _build_image_mapping(self, old_dwis: list, new_dwis: list) -> dict[Any, Any]:
         image_mapping: dict[Any, Any] = {}
 
-        for old_dwi, new_dwi in zip(old_dwis, new_dwis):
+        for old_dwi, new_dwi in zip(old_dwis, new_dwis, strict=False):  # a merge step can change the count
             old_img = getattr(old_dwi, "img", None)
             if old_img is None or getattr(new_dwi, "img", None) is None:
                 continue
@@ -276,7 +276,7 @@ class ExecutionEngine:
 
             native_ref_map = context.setdefault("gnl_native_reference_map", {})
             transform_map = context.setdefault("gnl_transform_map", {})
-            for old_dwi, new_dwi in zip(old_dwis, current_dwis):
+            for old_dwi, new_dwi in zip(old_dwis, current_dwis, strict=False):  # a merge step can change the count
                 if getattr(new_dwi, "img", None):
                     native_ref_map[new_dwi.img] = native_ref_map.get(getattr(old_dwi, "img", None), old_dwi)
                     context.setdefault("gnl_map_by_image", {})[new_dwi.img] = context.setdefault(
@@ -321,7 +321,7 @@ class ExecutionEngine:
         new_masks = []
         topup_map = context.get("topup_map", {})
 
-        for i, (dwi, mask) in enumerate(zip(current_dwis, current_masks)):
+        for i, (dwi, mask) in enumerate(zip(current_dwis, current_masks, strict=True)):
             if progress_callback:
                 progress_callback(
                     f"[cyan]Step: {step_name} ({i+1}/{len(current_dwis)})",

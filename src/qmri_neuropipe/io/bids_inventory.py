@@ -535,7 +535,7 @@ def inspect_bids_dataset(
         for label, session_pairs in sorted(session_groups.items()):
             derivative_products: dict[str, dict[str, DerivativeProductCoverage]] = {}
             if include_derivatives or include_processing_gaps:
-                for derivative, derivative_root in zip(derivatives, derivative_roots):
+                for derivative, derivative_root in zip(derivatives, derivative_roots, strict=True):
                     products = _derivative_product_coverage(derivative_root, session_pairs)
                     if products:
                         derivative_products[derivative.name] = products

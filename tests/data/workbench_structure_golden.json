@@ -628,7 +628,7 @@
     "state": []
    },
    "..group-plan.data...group-preview.children...group-review-status.children..": {
-    "body_sha256": "51f0fa520c971eb9493753ce88b01eff9b267fa6186bea86ef3f30708042dc5d",
+    "body_sha256": "a00a8aaa54ce7b5f0b734186eb1fcddaca5097e755854371af840c8c8764e3d9",
     "function": "review",
     "inputs": [
      {
@@ -1071,7 +1071,7 @@
     ]
    },
    "..print-figure.figure...print-info.children..": {
-    "body_sha256": "7048908d035e90877bf15046e4507a3dd20744f83233bae6e232490fac3edca3",
+    "body_sha256": "aeb5252c8e99c9b772144402bfd4d4e58ea35e43f157e37447dbc8348c37b85e",
     "function": "render",
     "inputs": [
      {
@@ -2332,7 +2332,7 @@
     ]
    },
    "..tract-loaded.data...tract-series.options...tract-series.value...tract-load-info.children..": {
-    "body_sha256": "09a011a049ee2c4cb09737d6ddf057f4dcc42b8a5396bee6588c9b26a27105eb",
+    "body_sha256": "33deef0ad064db08f57c2b0c1c993b62cfa2cf64d5e249ad2879d0cf604590dc",
     "function": "load",
     "inputs": [
      {
@@ -4796,7 +4796,7 @@
     "state": []
    },
    "viewer-canvas-spec.data": {
-    "body_sha256": "c30d36060ced1c3a299af4b3ce0b6fb870104ec9c6131523f1b524ffd7ec5639",
+    "body_sha256": "81170f6ae82a71edd79d84deec6057d6333641ea0c4914da8db7289c8bba89c6",
     "function": "describe_canvas",
     "inputs": [
      {
@@ -5548,7 +5548,7 @@
  },
  "desktop": {
   "callbacks": {
-   "sha256": "0228d132c70b0e549e7ecc49a15696fce8b1cd80f29cb66dca745e98e6d311c5"
+   "sha256": "a65aeb3bf3ed49f0a835f11a56219412d22012f0421d6804bf0244a90ab79ce9"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -5666,7 +5666,7 @@
  },
  "open_images": {
   "callbacks": {
-   "sha256": "e835b833d7f266aa9ae9a313b794b0211a2dc3985b4b70610f2c1970914545d3"
+   "sha256": "9eb74d262da387bb0514cc5b007ca9d5be1da37c24cb25b1f3104563074d588d"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -5704,7 +5704,7 @@
  },
  "print_meshes": {
   "callbacks": {
-   "sha256": "e835b833d7f266aa9ae9a313b794b0211a2dc3985b4b70610f2c1970914545d3"
+   "sha256": "9eb74d262da387bb0514cc5b007ca9d5be1da37c24cb25b1f3104563074d588d"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -5742,7 +5742,7 @@
  },
  "standalone_viewer": {
   "callbacks": {
-   "sha256": "df937d1f05ebf8cdab594b27b11ba214a841abc384fa1a5a5fb96a071d150f68"
+   "sha256": "ad6aab60b93e28425748a26fb3de8387867ebea5af171722d9280f55dffc2904"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",

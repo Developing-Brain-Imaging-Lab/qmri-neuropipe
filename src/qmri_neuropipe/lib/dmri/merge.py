@@ -254,7 +254,7 @@ class MergeStep(BaseProcessingStep):
                 full_index.extend([idx] * n_vols)
 
             except Exception as e:
-                raise ProcessingError(f"Failed to parse bval/bvec/json for {d.img}: {e}")
+                raise ProcessingError(f"Failed to parse bval/bvec/json for {d.img}: {e}") from e
 
         # Save merged bval/bvec/Delta/delta
         final_bval = np.concatenate(bvals)

@@ -514,7 +514,7 @@ def _maybe_add_research_db_to_path():
     """Add research_db to sys.path if it isn't installed as a package."""
     try:
         import research_db  # noqa
-    except ImportError:
+    except ImportError as err:
         # Try common locations relative to this file
         candidates = [
             Path(__file__).parents[2] / "research_db",  # tracker/../research_db
@@ -530,7 +530,7 @@ def _maybe_add_research_db_to_path():
             "research_db package not found. Install it with:\n"
             "    pip install -e /path/to/research_db\n"
             "or set PYTHONPATH to include its parent directory."
-        )
+        ) from err
 
 
 if __name__ == "__main__":

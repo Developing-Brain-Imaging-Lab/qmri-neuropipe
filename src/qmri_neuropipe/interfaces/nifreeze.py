@@ -41,8 +41,8 @@ def run_nifreeze(
     try:
         from nifreeze.data import dmri
         from nifreeze.estimator import Estimator
-    except ImportError:
-        raise ImportError("NiiFreeze is not installed. Please install with `pip install nifreeze`.")
+    except ImportError as err:
+        raise ImportError("NiiFreeze is not installed. Please install with `pip install nifreeze`.") from err
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

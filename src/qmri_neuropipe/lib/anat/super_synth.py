@@ -146,7 +146,7 @@ def _compute_volumes(seg_path: Path) -> dict[int, tuple[str, float, int]]:
 
     result: dict[int, tuple[str, float, int]] = {}
     labels, counts = np.unique(data, return_counts=True)
-    for label, count in zip(labels.tolist(), counts.tolist()):
+    for label, count in zip(labels.tolist(), counts.tolist(), strict=True):
         if label == 0:
             continue
         name = lut.get(label, f"ROI_{label}")

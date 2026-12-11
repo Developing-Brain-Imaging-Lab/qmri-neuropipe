@@ -219,7 +219,7 @@ def register_print_view(app, parse_selection, paths=()):
         figure.add_mesh3d(x=vertices[:, 0], y=vertices[:, 1], z=vertices[:, 2],
                           i=faces[:, 0], j=faces[:, 1], k=faces[:, 2], color="#83ddcd",
                           lighting=dict(ambient=.46, diffuse=.78, specular=.18), hoverinfo="skip")
-        eye = dict(zip(("x", "y", "z"), _CAMERAS.get(camera, _CAMERAS["isometric"])))
+        eye = dict(zip(("x", "y", "z"), _CAMERAS.get(camera, _CAMERAS["isometric"]), strict=False))
         up = {"x": 0, "y": 1, "z": 0} if camera == "top" else {"x": 0, "y": 0, "z": 1}
         axes = {}
         for index, axis in enumerate("xyz"):

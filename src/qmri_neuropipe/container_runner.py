@@ -259,7 +259,7 @@ def selected_pairs(args: argparse.Namespace) -> list[tuple[str, str]]:
             "--sessions must contain either one session or the same number of "
             "comma-separated values as --subjects"
         )
-    return list(zip(subjects, sessions))
+    return list(zip(subjects, sessions, strict=True))
 
 
 def find_container_runtime(explicit: str = "") -> str:

@@ -589,7 +589,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             if self._aligned_templates_enabled():
                 aligned_volumes = []
                 for index, (volume, within_transforms) in enumerate(
-                    zip(volumes, within_transform_sets)
+                    zip(volumes, within_transform_sets, strict=True)
                 ):
                     aligned_output = split_dir / f"vol{index:04d}_within_aligned.nii.gz"
                     self._apply_backend_transform(
@@ -621,7 +621,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
 
             corrected: list[Path] = []
             for index, (volume, within_transforms) in enumerate(
-                zip(volumes, within_transform_sets)
+                zip(volumes, within_transform_sets, strict=True)
             ):
                 output = split_dir / f"vol{index:04d}_moco.nii.gz"
                 composed_transforms = self._compose_backend_transforms(

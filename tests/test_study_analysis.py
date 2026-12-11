@@ -52,7 +52,7 @@ def test_orient_bundle_and_accept_only_same_labeled_grid_of_nodes(tmp_path):
     original = tmp_path / "bundle.tck"
     nib.streamlines.save(nib.streamlines.Tractogram([forward, forward[::-1], forward[:2]], affine_to_rasmm=np.eye(4)), str(original))
     destination = tmp_path / "oriented.tck"
-    stats = orient_profile_bundle(original, destination, dict(zip(("start", "end"), masks)))
+    stats = orient_profile_bundle(original, destination, dict(zip(("start", "end"), masks, strict=False)))
     assert (stats["forward"], stats["reversed"], stats["excluded"]) == (1, 1, 1)
     assert all(np.array_equal(streamline, forward) for streamline in nib.streamlines.load(str(destination)).streamlines)
 

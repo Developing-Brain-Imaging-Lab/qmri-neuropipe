@@ -43,7 +43,7 @@ def select_profile(table, series):
         raise ValueError("The selected bundle and metric are absent from this table.")
     selected = selected.set_index("node").sort_index()
     nodes = selected.index.tolist()
-    gaps = [left + 1 for left, right in zip(nodes, nodes[1:]) if right - left > 1]
+    gaps = [left + 1 for left, right in zip(nodes, nodes[1:], strict=False) if right - left > 1]
     return tract, metric, selected.reindex(sorted([*nodes, *gaps]))
 
 
@@ -138,7 +138,7 @@ def register_tractometry(app, parse_selection):
                 raise ValueError("Select a report or enter its path.")
             table = read_tract_table(path)
             options = [{"label": f"{tract} · {metric}", "value": json.dumps([tract, metric])}
-                       for tract, metric in sorted(set(zip(table["tract"], table["metric"])))]
+                       for tract, metric in sorted(set(zip(table["tract"], table["metric"], strict=False)))]
         except (OSError, ValueError) as exc:
             return None, [], None, str(exc)
         return path, options, options[0]["value"], Path(path).name

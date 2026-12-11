@@ -408,7 +408,7 @@ def _draw_sheet(section, sheet, opacity, colorbars, crosshairs, colorbar_positio
                           interpolation="bilinear" if sheet.base_interpolation == "linear" else "nearest")
         if i == 0 and "base" in colorbars:
             bars.append((image, base_label, ()))
-        for values, layer in zip(panel.overlays, sheet.overlays):
+        for values, layer in zip(panel.overlays, sheet.overlays, strict=True):
             palette = ListedColormap([entry.color for entry in layer.categories]) if layer.categories else mpl_palette(layer.colormap)
             overlay = ax.imshow(values, cmap=palette, origin="lower", extent=extent,
                                 vmin=layer.limits[0], vmax=layer.limits[1], alpha=opacity if layer.opacity is None else layer.opacity,
@@ -427,7 +427,7 @@ def _draw_sheet(section, sheet, opacity, colorbars, crosshairs, colorbar_positio
                         bbox=dict(facecolor="#10141b", edgecolor="none", pad=1))
             if show_orientation and i == 0:
                 for x, y, marker in zip((left, right, (left + right) / 2, (left + right) / 2),
-                                        ((bottom + top) / 2, (bottom + top) / 2, bottom, top), panel.bounds):
+                                        ((bottom + top) / 2, (bottom + top) / 2, bottom, top), panel.bounds, strict=False):
                     if marker:
                         ax.text(x, y, marker, color="white", fontsize=7, ha="center", va="center",
                                 bbox=dict(facecolor="#10141b", edgecolor="none", pad=1))

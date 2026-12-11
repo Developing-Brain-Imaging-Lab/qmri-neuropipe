@@ -115,7 +115,7 @@ class DataIOManager:
             return
         cleaned = self.derivative_entities_for_dwis(dwis, context, desc="preproc", suffix="dwi")
         changed = False
-        for dwi, ents in zip(dwis, cleaned):
+        for dwi, ents in zip(dwis, cleaned, strict=True):
             old = dict(getattr(dwi, "entities", {}) or {})
             new_ents = dict(old)
             for key in self._configured_derivative_drop_entities():
@@ -344,7 +344,7 @@ class DataIOManager:
         if len(mask_list) < len(dwis):
             mask_list.extend([None] * (len(dwis) - len(mask_list)))
 
-        for dwi, mask, ents in zip(dwis, mask_list, derivative_entities):
+        for dwi, mask, ents in zip(dwis, mask_list, derivative_entities, strict=True):
             if not dwi.img.exists():
                 self.logger.warning(f"Final DWI missing: {dwi.img}")
                 continue
@@ -619,7 +619,7 @@ class DataIOManager:
             id(dwi): ents
             for dwi, ents in zip(
                 preprocessed_dwis,
-                self.derivative_entities_for_dwis(preprocessed_dwis, context, desc="gnl_tensor", suffix="dwi"),
+                self.derivative_entities_for_dwis(preprocessed_dwis, context, desc="gnl_tensor", suffix="dwi"), strict=True,
             )
         }
 

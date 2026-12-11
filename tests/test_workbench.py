@@ -69,7 +69,7 @@ def test_workbench_review_callback_renders_dwi_volume_and_blocks_misaligned_over
                 (str(base), [str(overlay)], 1, 50, 50, 50, "ortho", 2, 9,
                  ["overlay"], ["cursor", "orientation"], [15, 85],
                  "robust", None, None, "Gray", 0, 100, "nearest", "bottom", 3, "FA", "row", 0,
-                 [0, 1, 2], ["voxel", "world", "values"], "stack", None, 50, [], "cursor"),
+                 [0, 1, 2], ["voxel", "world", "values"], "stack", None, 50, [], "cursor"), strict=False,
             )
         ],
         "state": [],

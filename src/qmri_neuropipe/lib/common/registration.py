@@ -202,7 +202,7 @@ def _build_multivariate_extras(options: dict[str, Any]) -> list[tuple] | None:
     sampling = int(options.get("multivariate_sampling", 32))
     return [
         (metric, fixed, moving, weight, sampling)
-        for fixed, moving in zip(fixed_extras, moving_extras)
+        for fixed, moving in zip(fixed_extras, moving_extras, strict=True)
     ]
 
 
@@ -344,7 +344,7 @@ def prepare_multivariate_registration_images(
 
     prepared_fixed: list[Path] = []
     prepared_moving: list[Path] = []
-    for index, (fixed, moving) in enumerate(zip(fixed_images, moving_images)):
+    for index, (fixed, moving) in enumerate(zip(fixed_images, moving_images, strict=True)):
         moving_reg, fixed_reg, _ = prepare_registration_images(
             config,
             logger,

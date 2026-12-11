@@ -117,7 +117,7 @@ class GibbsUnringingStep(BaseProcessingStep):
                 )
 
         except Exception as e:
-            raise ValidationError(f"Invalid NIfTI file: {e}")
+            raise ValidationError(f"Invalid NIfTI file: {e}") from e
 
 
         if not image.img.suffix.endswith(".nii") and not "".join(image.img.suffixes).endswith(".nii.gz"):
@@ -151,7 +151,7 @@ class GibbsUnringingStep(BaseProcessingStep):
             )
 
         except Exception as e:
-            raise ProcessingError(f"Output validation failed: {e}")
+            raise ProcessingError(f"Output validation failed: {e}") from e
 
     def validate_inputs(self, first_arg, **kwargs) -> None:
         """
@@ -264,7 +264,7 @@ class GibbsUnringingStep(BaseProcessingStep):
                 f"Gibbs Unringing failed with method {self.method}",
                 step_name="gibbs_unringing",
                 details=str(e)
-            )
+            ) from e
 
         self.logger.info(f"Gibbs corrected image saved to: {output_img}")
         copy_json_with_metadata(getattr(input_img, "json", None), output_json)

@@ -1283,11 +1283,11 @@ def _register_slice_viewer(app, registry):
                   *(State(f"slice-{axis}", "value") for axis in "xyz"))
     def describe_canvas(*args):
         """Send display state to the GPU canvas. Slice moves stay in the browser (see qneuro_canvas.js)."""
-        state = dict(zip(canvas_keys, args))
+        state = dict(zip(canvas_keys, args, strict=False))
         engine, tool = args[len(canvas_keys):len(canvas_keys) + 2]
-        extra = dict(zip(canvas_options, args[len(canvas_keys) + 2:len(canvas_keys) + 2 + len(canvas_options)]))
+        extra = dict(zip(canvas_options, args[len(canvas_keys) + 2:len(canvas_keys) + 2 + len(canvas_options)], strict=False))
         meshes, mesh_settings, *position = args[len(canvas_keys) + 2 + len(canvas_options):]
-        state.update(zip(("slice-x", "slice-y", "slice-z"), position))
+        state.update(zip(("slice-x", "slice-y", "slice-z"), position, strict=False))
         base, overlays, comparison = state["base"], state["overlay"] or [], state["viewer-comparison"]
         if not base or engine != "gpu":
             return {"engine": engine or "classic", "volumes": []}

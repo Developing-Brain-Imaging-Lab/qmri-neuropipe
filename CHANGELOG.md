@@ -28,8 +28,17 @@ All notable changes to qmri-neuropipe are documented here.
   only: docstring whitespace, sorted imports, `list`/`dict`/`X | None` type
   hints (with `from __future__ import annotations` where needed), unused loop
   variables renamed, and list defaults replaced by `None` (same default values).
-  Line length and a few style-only rules stay off. `B904` (`raise ... from`)
-  and `B905` (`zip(..., strict=...)`) are parked for review.
+  Line length and a few style-only rules stay off.
+- Errors raised while handling another error now name it as the cause
+  (`raise ... from err`), so tracebacks read "direct cause" instead of
+  "during handling". Messages and exit codes are unchanged.
+- Every `zip` states whether lengths must match. Where two lists are paired
+  item by item (DWIs with masks or entities, subjects with sessions, fixed with
+  moving images, sidecars with series, volumes with transforms, overlays with
+  layers) a length mismatch now raises an error instead of silently dropping
+  the extra items. Zips that are meant to differ in length (neighbour pairs,
+  fixed key lists, DWI lists before and after a merge step) keep the old
+  behaviour (`strict=False`).
 - `constraints.txt` records the tested dependency versions; CI installs with
   it, and a new `Dependency audit` workflow runs `pip-audit` on push and weekly.
 

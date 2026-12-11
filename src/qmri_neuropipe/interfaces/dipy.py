@@ -110,8 +110,8 @@ def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: int
     try:
         from dipy.denoise.patch2self import patch2self as p2s
         from dipy.io.gradients import read_bvals_bvecs
-    except ImportError:
-         raise ImportError("DIPY is required for patch2self but not installed.")
+    except ImportError as err:
+         raise ImportError("DIPY is required for patch2self but not installed.") from err
 
     img = nib.load(in_file)
 
@@ -157,8 +157,8 @@ def mppca(
         """
         try:
              from dipy.denoise.localpca import mppca as dipy_mppca
-        except ImportError:
-             raise ImportError("DIPY is required for mppca but not installed.")
+        except ImportError as err:
+             raise ImportError("DIPY is required for mppca but not installed.") from err
 
         if out_file.exists() and (not noise_map or noise_map.exists()):
             return out_file, (noise_map if noise_map else None)
@@ -211,8 +211,8 @@ def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=
         from dipy.denoise.denspeed import determine_num_threads
         from dipy.denoise.nlmeans import nlmeans as dipy_nlmeans
         from dipy.denoise.noise_estimate import estimate_sigma
-    except ImportError:
-         raise ImportError("DIPY is required for nlmeans but not installed.")
+    except ImportError as err:
+         raise ImportError("DIPY is required for nlmeans but not installed.") from err
 
     # Optimize threads
     n_jobs = determine_num_threads(nthreads)
@@ -239,8 +239,8 @@ def gibbs_unring(in_file: Path, out_file: Path, nthreads: int = 1, **kwargs):
     """
     try:
         from dipy.denoise.gibbs import gibbs_removal
-    except ImportError:
-         raise ImportError("DIPY is required for gibbs_unring but not installed.")
+    except ImportError as err:
+         raise ImportError("DIPY is required for gibbs_unring but not installed.") from err
 
     in_path = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
@@ -305,8 +305,8 @@ def synb0_estimation(in_file: Path, t1_file: Path, out_file: Path, b0_mask_path:
         try:
              import dipy.nn.synb0 as synb0_module
              synb0 = synb0_module.synb0
-        except ImportError:
-             raise ImportError("Could not import dipy.nn.tf.synb0. Ensure DIPY and TensorFlow are installed correctly.")
+        except ImportError as err:
+             raise ImportError("Could not import dipy.nn.tf.synb0. Ensure DIPY and TensorFlow are installed correctly.") from err
 
     # Load images
     b0_img = nib.load(str(in_file))

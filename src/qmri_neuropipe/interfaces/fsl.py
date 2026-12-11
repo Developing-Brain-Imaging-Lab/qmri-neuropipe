@@ -1087,7 +1087,7 @@ def rotate_bvecs(bvecs: Path, mat: Path, out_bvecs: Path):
         np.savetxt(out_bvecs, new_bv, fmt='% .8f', delimiter=' ')
 
     except Exception as e:
-        raise RuntimeError(f"Failed to rotate bvecs: {e}")
+        raise RuntimeError(f"Failed to rotate bvecs: {e}") from e
 
 
 def fit_dti(

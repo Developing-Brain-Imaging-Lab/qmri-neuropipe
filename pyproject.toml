@@ -129,9 +129,6 @@ select = ["F401", "F811", "F821", "F822", "F823", "W", "I", "UP", "B", "SIM"]
 # the longer forms are often clearer in this code.
 ignore = [
     "SIM102", "SIM103", "SIM105", "SIM108", "SIM117",
-    # Pending review (they change behaviour): B904 adds `raise ... from err` (traceback
-    # chaining); B905 makes zip(...) strict about equal lengths.
-    "B904", "B905",
 ]
 
 [tool.ruff.lint.flake8-bugbear]
