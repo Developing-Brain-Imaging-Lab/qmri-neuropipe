@@ -23,8 +23,13 @@ _MAP_HINTS = (
 )
 _MAP_LABELS = {"t1": "T1 map", "t2": "T2 map", "m0": "M0 (proton density) map — optional", "adc": "ADC / MD map"}
 _PARAMETER_LABELS = {
-    "tr": "TR (ms)", "te": "TE (ms)", "ti": "TI (ms)", "fa": "Flip angle (deg)",
-    "esp": "Echo spacing (ms)", "nread": "Readout pulses per inversion", "bval": "b-value (s/mm²)",
+    "tr": "TR (ms)", "te": "TE (ms)", "ti": "TI (ms)", "fa": "Flip (°)",
+    "esp": "Echo sp. (ms)", "nread": "Pulses", "bval": "b (s/mm²)",
+}
+_PARAMETER_TITLES = {
+    "tr": "Repetition time", "te": "Echo time", "ti": "Inversion time", "fa": "Flip angle in degrees",
+    "esp": "Echo spacing: time between readout pulses", "nread": "Readout pulses per inversion",
+    "bval": "Diffusion weighting",
 }
 # Slider range and step per parameter; the number box accepts any value.
 _PARAMETER_RANGES = {
@@ -69,7 +74,7 @@ def _browse_layout(start):
         html.Div([html.Button(f"{_MAP_SHORT[name]} map", id=f"synthetic-use-{name}", disabled=True)
                   for name in MAP_NAMES], className="choices"),
         dcc.Store(id="synthetic-folder-current"),
-    ], id="synthetic-browser", open=True)
+    ], id="synthetic-browser", open=False)
 
 
 def _parameter_field(name):
@@ -78,14 +83,43 @@ def _parameter_field(name):
     low, high, step = _PARAMETER_RANGES[name]
     value = SEQUENCES["se"].defaults.get(name, DEFAULT_PARAMETERS[name])
     return html.Div([
-        html.Label(_PARAMETER_LABELS[name], htmlFor=f"synthetic-{name}"),
+        html.Label(_PARAMETER_LABELS[name], htmlFor=f"synthetic-{name}", title=_PARAMETER_TITLES[name]),
+        html.Div(dcc.Slider(low, high, step, value=value, id=f"synthetic-{name}-slider", marks=None,
+                            updatemode="drag", tooltip={"placement": "bottom"})),
+        dcc.Input(id=f"synthetic-{name}", type="number", value=value, debounce=True, className="synthetic-number"),
+    ], id=f"synthetic-{name}-field", className="synthetic-parameter")
+
+
+def _image_controls():
+    """Sidebar image controls, with the Viewer's icon buttons."""
+    from dash import dcc, html
+
+    from .viewer_icons import icon_options
+
+    planes = [{"label": name[0], "value": axis, "title": name} for axis, name in _PLANES.items()]
+    return html.Div([
+        html.H3("Display"),
         html.Div([
-            html.Div(dcc.Slider(low, high, step, value=value, id=f"synthetic-{name}-slider", marks=None,
-                                updatemode="drag", tooltip={"placement": "bottom"}), className="fsl-slider"),
-            dcc.Input(id=f"synthetic-{name}", type="number", value=value, debounce=True,
-                      className="synthetic-number"),
-        ], className="synthetic-parameter"),
-    ], id=f"synthetic-{name}-field")
+            dcc.RadioItems(icon_options([("ortho", "ortho", "Three planes", None),
+                                         ("single", "single", "One plane", None)]),
+                           "ortho", id="synthetic-view-mode", inline=True, className="fsl-segment"),
+            html.Div(dcc.RadioItems(planes, 2, id="synthetic-plane", inline=True, className="fsl-segment"),
+                     id="synthetic-plane-field", hidden=True, title="Plane"),
+            html.Div(dcc.RadioItems(icon_options([("row", "row", "1×3 row", None),
+                                                  ("column", "column", "3×1 column", None),
+                                                  ("grid", "grid", "2×2 grid", None)]),
+                                    "row", id="synthetic-layout", inline=True, className="fsl-segment"),
+                     id="synthetic-layout-field", title="Layout"),
+            dcc.Checklist(icon_options([("crosshairs", "crosshair", "Crosshairs", None),
+                                        ("orientation", "labels", "Orientation labels", None)]),
+                          ["crosshairs", "orientation"], id="synthetic-display", inline=True,
+                          className="fsl-segment"),
+        ], className="synthetic-tools", role="toolbar", **{"aria-label": "Image display"}),
+        *[html.Div([
+            html.Label(_PLANES[axis], htmlFor=f"synthetic-position-{axis}"),
+            dcc.Slider(0, 1, 0.005, value=0.5, id=f"synthetic-position-{axis}", marks=None, updatemode="drag"),
+        ], className="synthetic-slice") for axis in (0, 1, 2)],
+    ], className="synthetic-section")
 
 
 def synthetic_layout(maps=None):
@@ -97,50 +131,48 @@ def synthetic_layout(maps=None):
     return [
         html.Aside([
             html.H2("Synthetic MRI"),
-            html.P("Compute an image from quantitative maps. It updates as you change the settings.",
-                   className="note"),
-            _browse_layout(start),
-            *[item for name in MAP_NAMES for item in (
-                html.Label(_MAP_LABELS[name], htmlFor=f"synthetic-{name}"),
-                dcc.Input(id=f"synthetic-{name}", value=str(maps[name]) if maps.get(name) else None,
-                          placeholder=f"/path/to/{name}.nii.gz", debounce=True),
-            )],
-            html.Label("T1/T2 map unit", htmlFor="synthetic-units"),
-            dcc.RadioItems({"auto": "Detect", "ms": "ms", "s": "s"}, "auto", id="synthetic-units",
-                           inline=True, className="choices"),
-            html.Label("Sequence", htmlFor="synthetic-sequence"),
-            dcc.Dropdown({key: spec.label for key, spec in SEQUENCES.items()}, "se",
-                         id="synthetic-sequence", clearable=False),
-            html.Div(id="synthetic-sequence-help", className="note"),
-            *[_parameter_field(name) for name in PARAMETER_NAMES],
-        ]),
+            _image_controls(),
+            html.Details([
+                html.Summary("Maps"),
+                *[item for name in MAP_NAMES for item in (
+                    html.Label(_MAP_LABELS[name], htmlFor=f"synthetic-{name}"),
+                    dcc.Input(id=f"synthetic-{name}", value=str(maps[name]) if maps.get(name) else None,
+                              placeholder=f"/path/to/{name}.nii.gz", debounce=True),
+                )],
+                html.Label("T1/T2 map unit", htmlFor="synthetic-units"),
+                dcc.RadioItems({"auto": "Detect", "ms": "ms", "s": "s"}, "auto", id="synthetic-units",
+                               inline=True, className="fsl-segment"),
+                _browse_layout(start),
+            ], id="synthetic-maps", open=not any(maps.values()), className="synthetic-section"),
+            html.Details([
+                html.Summary("Open or save"),
+                html.Div([html.Button("Open in Viewer", id="synthetic-generate")], className="synthetic-actions"),
+                html.Label("Save as", htmlFor="synthetic-save-path"),
+                dcc.Input(id="synthetic-save-path", placeholder="/path/to/synthetic.nii.gz", debounce=True),
+                dcc.Checklist({"overwrite": "Overwrite"}, [], id="synthetic-overwrite", inline=True,
+                              className="choices"),
+                html.Button("Save image", id="synthetic-save", className="primary"),
+                html.Div(id="synthetic-save-message", role="status", className="note"),
+            ], open=True, className="synthetic-section"),
+        ], className="synthetic-sidebar"),
         html.Section([
             html.Div([
-                html.Label("View", htmlFor="synthetic-view-mode"),
-                dcc.RadioItems(_VIEWS, "ortho", id="synthetic-view-mode", inline=True, className="choices"),
                 html.Div([
-                    html.Label("Layout", htmlFor="synthetic-layout"),
-                    dcc.RadioItems(_LAYOUTS, "row", id="synthetic-layout", inline=True, className="choices"),
-                ], id="synthetic-layout-field"),
-                dcc.Checklist({"crosshairs": "Crosshairs", "orientation": "Orientation labels"},
-                              ["crosshairs", "orientation"], id="synthetic-display", inline=True,
-                              className="choices"),
-                *[item for axis in (0, 1, 2) for item in (
-                    html.Label(f"{_PLANES[axis]} slice", htmlFor=f"synthetic-position-{axis}"),
-                    dcc.Slider(0, 1, 0.005, value=0.5, id=f"synthetic-position-{axis}", marks=None,
-                               updatemode="drag"),
-                )],
-            ]),
-            dcc.Graph(id="synthetic-preview", config={"displaylogo": False}),
+                    html.Label("Sequence", htmlFor="synthetic-sequence"),
+                    dcc.Dropdown({key: spec.label for key, spec in SEQUENCES.items()}, "se",
+                                 id="synthetic-sequence", clearable=False),
+                ], className="synthetic-sequence"),
+                *[_parameter_field(name) for name in PARAMETER_NAMES],
+                html.Div(id="synthetic-sequence-help", className="note synthetic-help"),
+            ], className="synthetic-bar"),
+            dcc.Graph(id="synthetic-preview", className="synthetic-graph", responsive=True,
+                      style={"flex": "1 1 0", "minHeight": "360px"},
+                      config={"displaylogo": False, "displayModeBar": "hover",
+                              "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines",
+                                                         "hoverClosestCartesian", "hoverCompareCartesian"],
+                              "toImageButtonOptions": {"filename": "synthetic_mri", "scale": 2}}),
             html.Div(id="synthetic-message", role="status", className="note"),
-            html.Button("Open in Viewer", id="synthetic-generate"),
-            html.H3("Save"),
-            html.Label("Save as", htmlFor="synthetic-save-path"),
-            dcc.Input(id="synthetic-save-path", placeholder="/path/to/synthetic.nii.gz", debounce=True),
-            dcc.Checklist({"overwrite": "Overwrite"}, [], id="synthetic-overwrite", inline=True, className="choices"),
-            html.Button("Save image", id="synthetic-save", className="primary"),
-            html.Div(id="synthetic-save-message", role="status", className="note"),
-        ]),
+        ], className="synthetic-main"),
     ]
 
 
@@ -161,8 +193,9 @@ def _figure(preview, view, layout, display, title):
     sheet = Sheet(panels, [], rows, columns, (0.0, high if high > 0 else 1.0))
     figure = plotly_sheet(sheet, opacity=.6, colorbars=("base",), crosshairs="crosshairs" in (display or ()),
                           base_label="Signal", show_orientation="orientation" in (display or ()))
-    figure.update_layout(title={"text": title, "font": {"size": 13}, "x": 0.01}, margin_t=60,
-                         uirevision="synthetic")
+    figure.update_layout(height=None, autosize=True, uirevision="synthetic",
+                         margin={"l": 6, "r": 10, "t": 26, "b": 6})
+    figure.update_annotations(font_size=11)
     return figure
 
 
@@ -274,19 +307,22 @@ def register_synthetic(app):
         defaults = SEQUENCES[sequence].defaults if sequence in SEQUENCES else {}
         return tuple(defaults.get(name, no_update) for name in PARAMETER_NAMES)
 
-    @app.callback(Output("synthetic-layout-field", "hidden"), Input("synthetic-view-mode", "value"))
+    @app.callback(Output("synthetic-layout-field", "hidden"), Output("synthetic-plane-field", "hidden"),
+                  Input("synthetic-view-mode", "value"))
     def show_layout(view):
-        return view != "ortho"
+        return view != "ortho", view == "ortho"
 
     @app.callback(Output("synthetic-preview", "figure"), Output("synthetic-message", "children"),
                   Input("synthetic-sequence", "value"), Input("synthetic-units", "value"),
                   *map_inputs, *parameter_inputs,
-                  Input("synthetic-view-mode", "value"), Input("synthetic-layout", "value"),
-                  Input("synthetic-display", "value"),
+                  Input("synthetic-view-mode", "value"), Input("synthetic-plane", "value"),
+                  Input("synthetic-layout", "value"), Input("synthetic-display", "value"),
                   *(Input(f"synthetic-position-{axis}", "value") for axis in (0, 1, 2)))
     def preview(sequence, units, *values):
         maps, parameters = request(values)
-        view, layout, display = values[-6:-3]
+        view, plane, layout, display = values[-7:-3]
+        if view != "ortho":
+            view = str(plane if plane is not None else 2)
         positions = tuple(0.5 if value is None else value for value in values[-3:])
         if not any(maps.values()):
             return _empty_figure("Choose the maps to start."), "Choose the maps to start."

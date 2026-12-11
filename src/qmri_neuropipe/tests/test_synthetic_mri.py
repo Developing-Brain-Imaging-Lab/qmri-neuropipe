@@ -112,7 +112,7 @@ def test_workbench_tab_previews_live_opens_in_viewer_and_saves(maps, tmp_path):
     client = app.server.test_client()
     values = {f"synthetic-{name}.value": value for name, value in {**paths, **PARAMS}.items()}
     values.update({"synthetic-sequence.value": "se", "synthetic-units.value": "ms",
-                   "synthetic-view-mode.value": "ortho", "synthetic-layout.value": "row",
+                   "synthetic-view-mode.value": "ortho", "synthetic-plane.value": 2, "synthetic-layout.value": "row",
                    "synthetic-display.value": ["crosshairs", "orientation"],
                    **{f"synthetic-position-{axis}.value": 0.5 for axis in (0, 1, 2)}})
 
@@ -127,9 +127,14 @@ def test_workbench_tab_previews_live_opens_in_viewer_and_saves(maps, tmp_path):
     assert {"L", "R", "P", "A", "I", "S"} <= texts
     assert {"Sagittal · 3/4", "Coronal · 3/5", "Axial · 2/3"} <= texts
 
-    values["synthetic-view-mode.value"] = "2"  # one plane, like the Viewer's single view
+    values["synthetic-view-mode.value"] = "single"  # one plane, like the Viewer's single view
     single = _drive(app, client, values, "synthetic-preview.figure", "synthetic-view-mode.value")
     assert [t["type"] for t in single["synthetic-preview"]["figure"]["data"]] == ["heatmap"]
+    np.testing.assert_allclose(_z(single["synthetic-preview"]["figure"]["data"][0]), volume[:, :, 1].T, rtol=1e-5)
+    values["synthetic-plane.value"] = 1
+    coronal_only = _drive(app, client, values, "synthetic-preview.figure", "synthetic-plane.value")
+    np.testing.assert_allclose(_z(coronal_only["synthetic-preview"]["figure"]["data"][0]), volume[:, 2, :].T,
+                               rtol=1e-5)
     values["synthetic-view-mode.value"] = "ortho"
 
     values["synthetic-te.value"] = 20  # a change re-renders without leaving the tab

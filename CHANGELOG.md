@@ -53,6 +53,10 @@ All notable changes to qmri-neuropipe are documented here.
   - The preview shows the three planes (or one) with the Viewer's
     orientation, L/R, P/A, I/S letters, crosshairs, row/column/grid layout,
     and a slice slider per plane.
+  - Layout: sequence and settings in a compact bar above the image; image
+    controls (Viewer icon buttons for view, plane, layout, crosshairs,
+    letters; slice sliders) in the sidebar; maps and open/save in collapsible
+    sections. The image fills the window height.
   - T1/T2 maps in seconds and ADC maps in 10⁻³ mm²/s are detected and
     converted (or set the unit).
 - Synthetic MRI tab: **Browse for maps** panel (folder, subfolders, file

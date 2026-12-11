@@ -328,7 +328,26 @@ border-radius:7px;padding:12px;font:14px/1.5 ui-monospace,monospace;resize:verti
 @media(max-width:950px){.analysis-columns{grid-template-columns:1fr}}
 .file-picker{display:flex;gap:8px;align-items:center}.file-picker button{margin:0;flex:none}
 .viewer-paths{min-height:58px;font-size:12px}
-.synthetic-parameter{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center}
+#synthetic-view{grid-template-columns:minmax(240px,280px) minmax(0,1fr);gap:12px}
+.synthetic-sidebar h3{margin:12px 0 4px;font-size:13px}
+.synthetic-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px 10px;height:calc(100vh - 96px);box-sizing:border-box}
+.synthetic-bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 16px;align-items:center;
+padding-bottom:6px;border-bottom:1px solid #2a323d}
+.synthetic-sequence{display:grid;grid-template-columns:70px minmax(0,1fr);gap:6px;align-items:center}
+.synthetic-sequence label{margin:0;font-size:12px}
+.synthetic-help{grid-column:1/-1;margin:0;font-size:11px}.synthetic-help:empty{display:none}
+.synthetic-parameter{display:grid;grid-template-columns:88px minmax(60px,1fr) 70px;gap:6px;align-items:center}
+.synthetic-parameter[hidden]{display:none}
+.synthetic-parameter label{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.synthetic-parameter .rc-slider{margin:0}.synthetic-parameter .dash-slider-container,.synthetic-slice .dash-slider-container{padding:0}
+.synthetic-number{width:70px;padding:3px 6px;font-size:12px}
+.synthetic-section{margin-top:10px;padding-top:8px;border-top:1px solid #2a323d}
+.synthetic-section>summary{font-weight:700;font-size:13px;cursor:pointer}
+#synthetic-browser{margin-top:8px}
+.synthetic-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.synthetic-tools>[hidden]{display:none}
+.synthetic-slice{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px;align-items:center}
+.synthetic-slice label{margin:0;font-size:12px}
+.synthetic-actions{margin:8px 0}
 .job-table{width:100%;border-collapse:collapse;font-size:12px}.job-table td,.job-table th{padding:4px 6px;border-bottom:1px solid #304353;text-align:left}
 .viewer-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .viewer-file-list{max-height:190px;min-height:42px;overflow:auto;background:#10141b;border:1px solid #344459;border-radius:7px;padding:0 10px}
