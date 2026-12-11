@@ -45,6 +45,15 @@ anatomical and relaxometry steps. Every step accepts more settings than the
 form shows, including options passed straight to FSL Eddy, MRtrix, ANTs, DIPY,
 dmipy and TORTOISE.
 
+The form only shows what applies to the current choices. A step's options
+appear when the step is turned on (for example the TORTOISE settings once
+TORTOISE is selected, the Eddy settings once Eddy is the motion correction,
+or the infQC model folder once infQC is the outlier method). Groups and
+settings for workflows that are not in the pipeline plan are hidden;
+anatomical settings stay visible for diffusion plans because the diffusion
+workflow runs anatomical preprocessing. Hiding a setting never removes it from
+the YAML.
+
 Under **All settings for a step**, choose a step to see every documented
 setting with its type, default and description. **Insert all settings as
 comments** writes them into the step editor as commented YAML, nested the way

@@ -389,6 +389,7 @@ padding-bottom:6px;border-bottom:1px solid #2a323d}
 .viewer-region-key ul{padding:0;list-style:none}.viewer-region-key li{display:flex;align-items:center;gap:8px;margin-bottom:5px}
 .viewer-region-chip{display:inline-block;width:14px;height:14px;flex:none;border-radius:3px;border:1px solid #8695a5}
 .yaml-diff{max-height:340px}.diff-add{color:#9ee7b8}.diff-remove{color:#ffb3ac}
+.yaml-sub{margin-left:12px;padding-left:10px;border-left:2px solid #2b3a4d}
 .yaml-reference{max-height:280px;overflow:auto;margin:6px 0}
 .yaml-reference table{width:100%;border-collapse:collapse;font-size:12px}
 .yaml-reference th{position:sticky;top:0;background:#151d29;text-align:left}

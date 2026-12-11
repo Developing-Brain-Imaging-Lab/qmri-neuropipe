@@ -93,3 +93,55 @@ def test_reference_lists_eddy_and_tortoise_options():
     tortoise = dict(options.step_options("dmri.preprocessing.tortoise_v4"))
     assert tortoise["denoising"].default == "`off`"
     assert {"epi", "drift", "correction_mode", "synthetic_reverse_pe.series_mode"} <= set(tortoise)
+
+
+def _shown(values):
+    """Python mirror of the Builder's client-side visibility rules, for testing the rules."""
+    from qmri_neuropipe.lib.workbench_config import visibility_rules
+
+    paths = [control.path for control in CONTROLS]
+    current = [values.get(path) for path in paths]
+    plan = values.get("pipelines") or []
+    rules, shown = visibility_rules(), []
+    for rule in rules:
+        visible = not rule["pipelines"] or not plan or any(item in plan for item in rule["pipelines"])
+        for clause in rule["when"]:
+            def ok(dep, accepted):
+                value = current[dep]
+                if rules[dep]["check"]:
+                    checked = "enabled" in (value or [])
+                    return any((not checked) if item in ([], ()) else checked for item in accepted)
+                return any((value in (None, "")) if item is None else item == value for item in accepted)
+            visible = visible and any(shown[dep] and ok(dep, accepted) for dep, accepted in clause)
+        shown.append(visible)
+    return {path: flag for path, flag in zip(paths, shown, strict=True)}
+
+
+def test_builder_shows_options_only_for_selected_steps():
+    on = ["enabled"]
+    base = {"pipelines": ["dmri"]}
+    hidden = _shown(base)
+    assert not hidden["dmri.preprocessing.tortoise_v4.epi"] and not hidden["dmri.preprocessing.eddy.options.repol"]
+    assert not hidden["relaxometry.modeling.despot1.enabled"]  # relaxometry is not in the plan
+    assert hidden["anat.preprocessing.denoising.enabled"]  # dMRI runs anatomical preprocessing
+
+    tortoise = _shown({**base, "dmri.preprocessing.tortoise_v4.enabled": on,
+                       "dmri.preprocessing.motion_correction.method": "eddy"})
+    assert tortoise["dmri.preprocessing.tortoise_v4.epi"]
+    assert not tortoise["dmri.preprocessing.motion_correction.method"]  # TORTOISE replaces Eddy
+    assert not tortoise["dmri.preprocessing.eddy.options.repol"]
+
+    eddy = _shown({**base, "dmri.preprocessing.motion_correction.method": "eddy"})
+    assert eddy["dmri.preprocessing.eddy.options.repol"] and not eddy["dmri.preprocessing.tortoise_v4.epi"]
+
+    infqc = _shown({**base, "dmri.preprocessing.outliers.enabled": on, "dmri.preprocessing.outliers.method": "infqc"})
+    assert infqc["dmri.preprocessing.outliers.model_path"] and not infqc["dmri.preprocessing.outliers.volumes_file"]
+
+    synb0 = _shown({**base, "dmri.preprocessing.distcorr.method": "topup",
+                    "dmri.preprocessing.distcorr.fallback": on})
+    assert synb0["dmri.preprocessing.distcorr.synb0.device"] and synb0["dmri.preprocessing.distcorr.config"]
+
+    tracts = _shown({**base, "dmri.modeling.tractography.mrtrix.enabled": on})
+    assert tracts["dmri.modeling.tractography.mrtrix.cutoff"]
+    assert not tracts["dmri.modeling.tractography.mrtrix.act.five_tt"]  # needs ACT too
+    assert all(_shown({}).values()) is False and _shown({})["relaxometry.modeling.despot1.enabled"]  # no plan: all workflows

@@ -1,5 +1,6 @@
 """Guided editing of pipeline YAML without replacing advanced settings."""
 
+import json
 import re
 from dataclasses import dataclass
 from difflib import unified_diff
@@ -44,6 +45,7 @@ GROUPS = {
         Control("bids_dir", "BIDS directory", "text"),
         Control("output_dir", "Derivatives directory", "text"),
         Control("work_dir", "Work directory", "text"),
+        Control("anat.input.t1w_search_pattern", "T1w search pattern outside BIDS ({subject}, {session})", "text"),
         Control("n_cpus", "CPU threads", "integer"),
         Control("use_gpu", "Use GPUs where supported (Eddy, TORTOISE, JAX fits)", "boolean"),
         Control("gpu_ids", "GPU ID (edit the YAML for a list of GPUs)", "integer", minimum=0),
@@ -80,6 +82,16 @@ GROUPS = {
         Control(f"{DWI}.denoising.mask_dilation", "Denoising mask dilation (voxels)", "integer", minimum=0),
         Control(f"{DWI}.degibbs.enabled", "Remove Gibbs ringing"),
         Control(f"{DWI}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS),
+        Control(f"{DWI}.tortoise_v4.enabled", "Use the integrated TORTOISE v4 workflow"),
+        Control(f"{DWI}.tortoise_v4.epi", "TORTOISE susceptibility correction", "select", ("off", "T2Wreg", "DRBUDDI")),
+        Control(f"{DWI}.tortoise_v4.denoising", "TORTOISE denoising", "select", ("off", "for_reg", "for_final")),
+        Control(f"{DWI}.tortoise_v4.drift", "TORTOISE signal-drift correction", "select", ("off", "linear", "quadratic")),
+        Control(f"{DWI}.tortoise_v4.correction_mode", "TORTOISE motion/eddy model", "select", ("motion", "quadratic", "cubic")),
+        Control(f"{DWI}.tortoise_v4.gibbs", "TORTOISE: Gibbs-ringing correction"),
+        Control(f"{DWI}.tortoise_v4.slice_to_volume", "TORTOISE: slice-to-volume correction"),
+        Control(f"{DWI}.tortoise_v4.repol", "TORTOISE: outlier replacement"),
+        Control(f"{DWI}.tortoise_v4.niter", "TORTOISE iterations", "integer"),
+        Control(f"{DWI}.tortoise_v4.use_reverse_pe", "TORTOISE: use acquired reverse-PE DWIs"),
         Control(f"{DWI}.motion_correction.method", "Motion correction", "select",
                 ("none", "eddy", "ants", "ants_native", "niifreeze")),
         Control(f"{DWI}.eddy.mask_dilation", "Eddy mask dilation (voxels)", "integer", minimum=0),
@@ -88,16 +100,6 @@ GROUPS = {
         Control(f"{DWI}.eddy.options.cnr_maps", "Eddy: write CNR maps (--cnr_maps)"),
         Control(f"{DWI}.eddy.options.data_is_shelled", "Eddy: data are shelled (--data_is_shelled)"),
         Control(f"{DWI}.eddy.options.mporder", "Eddy slice-to-volume order (--mporder)", "integer", minimum=0),
-        Control(f"{DWI}.tortoise_v4.enabled", "Use the integrated TORTOISE v4 workflow"),
-        Control(f"{DWI}.tortoise_v4.epi", "TORTOISE susceptibility correction", "select", ("off", "T2Wreg", "DRBUDDI")),
-        Control(f"{DWI}.tortoise_v4.denoising", "TORTOISE denoising", "select", ("off", "for_reg", "for_final")),
-        Control(f"{DWI}.tortoise_v4.drift", "TORTOISE signal-drift correction", "select", ("off", "linear", "quadratic")),
-        Control(f"{DWI}.tortoise_v4.correction_mode", "TORTOISE motion/eddy model", "select", ("motion", "quadratic", "cubic")),
-        Control(f"{DWI}.tortoise_v4.gibbs", "TORTOISE: Gibbs-ringing correction", "boolean"),
-        Control(f"{DWI}.tortoise_v4.slice_to_volume", "TORTOISE: slice-to-volume correction", "boolean"),
-        Control(f"{DWI}.tortoise_v4.repol", "TORTOISE: outlier replacement", "boolean"),
-        Control(f"{DWI}.tortoise_v4.niter", "TORTOISE iterations", "integer"),
-        Control(f"{DWI}.tortoise_v4.use_reverse_pe", "TORTOISE: use acquired reverse-PE DWIs", "boolean"),
         Control(f"{DWI}.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi")),
         Control(f"{DWI}.distcorr.fallback", "Allow Synb0 fallback when TOPUP has no reverse phase encoding"),
         Control(f"{DWI}.distcorr.config", "TOPUP configuration file", "text"),
@@ -169,7 +171,6 @@ GROUPS = {
         Control(f"{ANAT}.sharpen.enabled", "Sharpen anatomical images"),
         Control(f"{ANAT}.coregistration.enabled", "Align anatomical contrasts to each other"),
         Control(f"{ANAT}.coregistration.reference_image", "Anatomical alignment reference", "select", ("T1w", "T2w")),
-        Control("anat.input.t1w_search_pattern", "T1w search pattern outside BIDS ({subject}, {session})", "text"),
         Control(f"{ANAT}.normalization.enabled", "Normalize to a template"),
         Control(f"{ANAT}.normalization.template", "Normalization template image", "text"),
     ),
@@ -211,6 +212,104 @@ GROUPS = {
     ),
 }
 CONTROLS = tuple(item for group in GROUPS.values() for item in group)
+
+# Branching: a control is shown only when the controls it depends on are set.
+# Each entry is a list of clauses that must all hold; a clause is a tuple of
+# alternatives (path, accepted values), any of which may hold. ON means a
+# checked box; None in the values accepts an unset control (its default).
+ON = ("enabled",)
+
+
+def _when(*clauses):
+    return [clause if isinstance(clause[0], tuple) else (clause,) for clause in clauses]
+
+
+def _on(path):
+    return (path, ON)
+
+
+SHOW_WHEN = {
+    "gpu_ids": _when(("use_gpu", ("true",))),
+    **{f"{DWI}.brain_masking.{key}": _when(_on(f"{DWI}.brain_masking.enabled"))
+       for key in ("method", "mask_input", "apply_mask", "use_gpu")},
+    **{f"{ANAT}.brain_masking.{key}": _when(_on(f"{ANAT}.brain_masking.enabled")) for key in ("method", "use_gpu")},
+    f"{DWI}.denoising.method": _when(_on(f"{DWI}.denoising.enabled")),
+    f"{DWI}.denoising.parameters.patch_radius": _when(
+        _on(f"{DWI}.denoising.enabled"), (f"{DWI}.denoising.method", ("mppca", "nlmeans"))),
+    f"{DWI}.denoising.parameters.pca_method": _when(
+        _on(f"{DWI}.denoising.enabled"), (f"{DWI}.denoising.method", ("mppca",))),
+    f"{DWI}.denoising.mask_dilation": _when(_on(f"{DWI}.denoising.enabled")),
+    f"{DWI}.degibbs.method": _when(_on(f"{DWI}.degibbs.enabled")),
+    **{f"{DWI}.tortoise_v4.{key}": _when(_on(f"{DWI}.tortoise_v4.enabled")) for key in (
+        "epi", "denoising", "drift", "correction_mode", "gibbs", "slice_to_volume", "repol", "niter", "use_reverse_pe")},
+    # TORTOISE replaces Eddy and the other motion-correction methods.
+    f"{DWI}.motion_correction.method": _when((f"{DWI}.tortoise_v4.enabled", ((),))),
+    **{f"{DWI}.eddy.{key}": _when((f"{DWI}.tortoise_v4.enabled", ((),)), (f"{DWI}.motion_correction.method", ("eddy",)))
+       for key in ("mask_dilation", "optimize_memory", "options.repol", "options.cnr_maps",
+                   "options.data_is_shelled", "options.mporder")},
+    f"{DWI}.distcorr.fallback": _when((f"{DWI}.distcorr.method", ("topup", "topup+drbuddi"))),
+    f"{DWI}.distcorr.config": _when((f"{DWI}.distcorr.method", ("topup", "topup+drbuddi", "synb0"))),
+    f"{DWI}.distcorr.synb0.device": _when(((f"{DWI}.distcorr.method", ("synb0",)), _on(f"{DWI}.distcorr.fallback"))),
+    f"{DWI}.bias_correction.method": _when(_on(f"{DWI}.bias_correction.enabled")),
+    **{f"{DWI}.coregistration.{key}": _when(_on(f"{DWI}.coregistration.enabled"))
+       for key in ("method", "reference_image", "output_resolution")},
+    **{f"dmri.modeling.dti.{key}": _when(_on("dmri.modeling.dti.enabled")) for key in ("method", "fit_method", "metrics")},
+    "dmri.modeling.noddi.method": _when(_on("dmri.modeling.noddi.enabled")),
+    **{f"dmri.modeling.noddi.{key}": _when(_on("dmri.modeling.noddi.enabled"),
+                                           ("dmri.modeling.noddi.method", ("dmipy", None)))
+       for key in ("solver", "device")},
+    **{f"dmri.modeling.csd.{key}": _when(_on("dmri.modeling.csd.enabled")) for key in ("method", "lmax")},
+    **{f"{DWI}.outliers.{key}": _when(_on(f"{DWI}.outliers.enabled")) for key in ("method",)},
+    **{f"{DWI}.outliers.{key}": _when(_on(f"{DWI}.outliers.enabled"), (f"{DWI}.outliers.method", ("infqc",)))
+       for key in ("model_path", "remove", "batch_size")},
+    f"{DWI}.outliers.threshold": _when(_on(f"{DWI}.outliers.enabled"),
+                                       (f"{DWI}.outliers.method", ("infqc", "threshold", None))),
+    f"{DWI}.outliers.volumes_file": _when(_on(f"{DWI}.outliers.enabled"),
+                                          (f"{DWI}.outliers.method", ("manual", "eddy_qc"))),
+    **{f"{TRACTOGRAPHY}.mrtrix.{key}": _when(_on(f"{TRACTOGRAPHY}.mrtrix.enabled")) for key in (
+        "algorithm", "select", "cutoff", "minlength", "maxlength", "act.enabled", "filtering.method", "tdi.enabled")},
+    f"{TRACTOGRAPHY}.mrtrix.act.five_tt": _when(_on(f"{TRACTOGRAPHY}.mrtrix.enabled"),
+                                                 _on(f"{TRACTOGRAPHY}.mrtrix.act.enabled")),
+    **{f"{TRACTOGRAPHY}.tract_specific.{key}": _when(_on(f"{TRACTOGRAPHY}.tract_specific.enabled"))
+       for key in ("bundles", "metrics", "profiles.enabled", "track_density.enabled")},
+    f"{TRACTOGRAPHY}.tract_specific.profiles.nodes": _when(_on(f"{TRACTOGRAPHY}.tract_specific.enabled"),
+                                                            _on(f"{TRACTOGRAPHY}.tract_specific.profiles.enabled")),
+    f"{ANAT}.denoising.method": _when(_on(f"{ANAT}.denoising.enabled")),
+    f"{ANAT}.degibbs.method": _when(_on(f"{ANAT}.degibbs.enabled")),
+    f"{ANAT}.coregistration.reference_image": _when(_on(f"{ANAT}.coregistration.enabled")),
+    f"{ANAT}.normalization.template": _when(_on(f"{ANAT}.normalization.enabled")),
+    **{f"anat.segmentation.{key}": _when(_on("anat.segmentation.enabled")) for key in ("atlas_file", "atlas_labels")},
+    **{f"anat.fastsurfer.{key}": _when(_on("anat.fastsurfer.enabled")) for key in ("mode", "runtime")},
+    "anat.fastsurfer.image": _when(_on("anat.fastsurfer.enabled"),
+                                   ("anat.fastsurfer.runtime", ("docker", "apptainer", "singularity"))),
+    "anat.deepprep.runtime": _when(_on("anat.deepprep.enabled")),
+    "anat.deepprep.image": _when(_on("anat.deepprep.enabled"),
+                                 ("anat.deepprep.runtime", ("docker", "apptainer", "singularity"))),
+    "anat.super_synth.compute_volumes": _when(_on("anat.super_synth.enabled")),
+    f"{RELAX}.denoising.method": _when(_on(f"{RELAX}.denoising.enabled")),
+    f"{RELAX}.degibbs.method": _when(_on(f"{RELAX}.degibbs.enabled")),
+    f"{RELAX}.motion_correction.reference_volume": _when(_on(f"{RELAX}.motion_correction.enabled")),
+    "relaxometry.modeling.despot1.use_hifi": _when(_on("relaxometry.modeling.despot1.enabled")),
+    **{f"fmriprep.{key}": _when(_on("fmriprep.enabled")) for key in ("container_path", "docker_image", "fs_license_file")},
+}
+# Settings appear only when a workflow that reads them is in the pipeline plan
+# (all of them while no pipeline is chosen). The first matching prefix wins.
+PIPELINE_OF = (
+    ("qc.", ("anat", "dmri")), ("dmri.", ("dmri",)), ("anat.", ("anat", "dmri")),  # dMRI runs anatomical preprocessing
+    ("relaxometry.", ("relaxometry",)), ("fmriprep.", ("fmri",)),
+)
+
+
+def visibility_rules():
+    """Rules for the client-side visibility callback, by control index."""
+    index = {control.path: number for number, control in enumerate(CONTROLS)}
+    rules = []
+    for control in CONTROLS:
+        clauses = [[[index[path], list(values)] for path, values in clause] for clause in SHOW_WHEN.get(control.path, [])]
+        pipelines = next((owners for prefix, owners in PIPELINE_OF if control.path.startswith(prefix)), None)
+        rules.append({"when": clauses, "pipelines": list(pipelines) if pipelines else None,
+                      "check": control.kind == "check"})
+    return rules
 STEP_SETTINGS = {
     **{f"{DWI}.{step}": f"Diffusion · {label}" for step, label in (
         ("reorient", "Reorientation"), ("resample", "Resampling"), ("grad_check", "Gradient check"),
@@ -260,9 +359,8 @@ GUIDANCE = {
     "Study and resources": "Pipelines run in the order shown.",
     "Brain masking": "Diffusion can save a mask without applying it to the series. Relaxometry always masks its SPGR reference. "
                      "Workbench uses the configured methods and requires their corresponding tools to be installed.",
-    "Diffusion": "Use TOPUP when you have suitable reverse phase-encoding data. TORTOISE may take over individual steps. "
-                 "Eddy runs on the GPU when the global GPU setting is on. Every other Eddy option and all "
-                 "settings of each step are listed under All settings for a step.",
+    "Diffusion": "Options appear as you turn steps on. TORTOISE replaces Eddy; Eddy uses the GPU when GPUs are on. "
+                 "Every other setting is under All settings for a step.",
     "Diffusion QC": "Select infQC to score volumes with a SavedModel. Leave exclusion unchecked to review flags without dropping volumes.",
     "Relaxometry": "Choose DESPOT1 first for the downstream DESPOT fits. HIFI also needs an IR-SPGR series.",
     "Tractography and tractometry": "TractSeg produces bundle masks. Enable the model that produces each map you want to sample. Edit YAML directly for custom inclusion and exclusion ROIs.",
@@ -329,6 +427,8 @@ def control_values(text):
         value = _get(data, control.path)
         if _fallback_applies(data, control):
             value = _get(data, control.fallback)
+        if control.path == f"{DWI}.motion_correction.method" and value is None and _get(data, f"{DWI}.eddy.enabled") is True:
+            value = "eddy"  # legacy eddy.enabled; shown only, not written unless changed
         if control.path == f"{DWI}.tortoise_v4.enabled" and value is None:
             value = _get(data, f"{DWI}.tortoise_v4") is not None or _legacy_tortoise(data)
         if control.path in {"skip_existing", "n_cpus"}:
@@ -569,8 +669,11 @@ def builder_layout():
 
     def widget(field):
         component_id = _control_id(field)
+        nested = " yaml-sub" if field.path in SHOW_WHEN else ""
         if field.kind == "check":
-            return dcc.Checklist([{"label": field.label, "value": "enabled"}], [], id=component_id, className="choices")
+            return html.Div(dcc.Checklist([{"label": field.label, "value": "enabled"}], [], id=component_id,
+                                          className="choices"),
+                            id=f"{component_id}-row", className=f"yaml-field{nested}")
         if field.kind in {"plan", "select", "boolean"}:
             options = {
                 "plan": PIPELINES, "select": list(field.options), "boolean": {"true": "Yes", "false": "No"},
@@ -590,7 +693,7 @@ def builder_layout():
                 html.Button("Move up", id="yaml-move-up", disabled=True),
                 html.Button("Move down", id="yaml-move-down", disabled=True),
             ])
-        return html.Div(children)
+        return html.Div(children, id=f"{component_id}-row", className=f"yaml-field{nested}")
 
     return [
         html.Section([
@@ -599,8 +702,9 @@ def builder_layout():
             html.Button("Open YAML", id="yaml-open"),
             html.Button("Read settings from editor", id="yaml-read"),
             *[html.Details([html.Summary(title), html.P(GUIDANCE[title]) if title in GUIDANCE else None,
-                           *(widget(item) for item in fields)], open=title in {"Study and resources", "Brain masking"})
-              for title, fields in GROUPS.items()],
+                           *(widget(item) for item in fields)], open=title in {"Study and resources", "Brain masking"},
+                           id=f"yaml-group-{number}")
+              for number, (title, fields) in enumerate(GROUPS.items())],
             html.Button("Apply selections", id="yaml-apply", className="primary"),
         ]),
         html.Section([
@@ -652,6 +756,41 @@ def register_builder(app, parse_selection):
     actions = ["yaml-open", "yaml-read", "yaml-apply", "yaml-validate", "yaml-download", "yaml-save"]
     actions += ["yaml-move-up", "yaml-move-down", "yaml-step-apply"]
     plan_index = next(index for index, item in enumerate(CONTROLS) if item.kind == "plan")
+    group_members, start = [], 0
+    for fields in GROUPS.values():
+        group_members.append(list(range(start, start + len(fields))))
+        start += len(fields)
+
+    # Show only the settings that apply to the current choices (runs in the browser).
+    app.clientside_callback(
+        """function(...values) {
+            const rules = RULES, groups = GROUPS;
+            const plan = values[PLAN] || [];
+            const shown = [];
+            const matches = (index, accepted) => {
+                const value = values[index];
+                if (rules[index].check) {
+                    const checked = Array.isArray(value) && value.includes("enabled");
+                    return accepted.some(item => Array.isArray(item) ? (item.length === 0 ? !checked : checked) : checked === (item === "enabled"));
+                }
+                return accepted.some(item => item === null ? (value === null || value === undefined || value === "") : item === value);
+            };
+            rules.forEach((rule, index) => {
+                let visible = !rule.pipelines || !plan.length || rule.pipelines.some(item => plan.includes(item));
+                for (const clause of rule.when) {
+                    visible = visible && clause.some(([dep, accepted]) => shown[dep] && matches(dep, accepted));
+                }
+                shown.push(visible);
+            });
+            const rows = shown.map(visible => visible ? {} : {display: "none"});
+            const sections = groups.map(members => members.some(index => shown[index]) ? {} : {display: "none"});
+            return [...rows, ...sections];
+        }""".replace("RULES", json.dumps(visibility_rules())).replace("GROUPS", json.dumps(group_members))
+           .replace("PLAN", str(plan_index)),
+        *(Output(f"{component}-row", "style") for component in controls),
+        *(Output(f"yaml-group-{number}", "style") for number in range(len(GROUPS))),
+        *(Input(component, "value") for component in controls),
+    )
 
     @app.callback(Output("yaml-session-info", "children"), Input("yaml-check-session", "n_clicks"),
                   State("selection", "value"), State("yaml-editor", "value"), State("yaml-snapshot", "data"),

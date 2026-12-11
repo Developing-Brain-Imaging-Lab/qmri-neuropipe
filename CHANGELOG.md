@@ -42,6 +42,11 @@ All notable changes to qmri-neuropipe are documented here.
 - macOS: the Workbench and Viewer windows now keep the qNeuro Dock icon. macOS
   replaced the icon with Python's as the app finished launching; it is now set
   again once the window appears.
+- YAML Builder shows settings only when they apply: a step's options appear
+  when the step is on (TORTOISE, Eddy, infQC, Synb0, tractography, models and
+  more), TORTOISE hides the Eddy settings, and workflows outside the pipeline
+  plan are hidden. Dependent settings are indented under the switch that
+  controls them. Runs in the browser; hidden settings stay in the YAML.
 - YAML Builder: more form settings (GPU use and ID, intermediates, stop on
   error, Eddy memory and common Eddy flags, TORTOISE v4 options, TOPUP config
   and Synb0 device, alignment target and grid, DTI fit method and maps, NODDI
