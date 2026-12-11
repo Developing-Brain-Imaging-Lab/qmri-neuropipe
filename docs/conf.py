@@ -50,4 +50,6 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
 # -- Options for HTML output -------------------------------------------------
 html_theme = 'sphinx_rtd_theme'
+html_logo = '_static/qneuro_logo.svg'
+html_favicon = '_static/favicon.ico'
 html_static_path = [p for p in ['_static'] if os.path.isdir(os.path.join(os.path.dirname(__file__), p))]

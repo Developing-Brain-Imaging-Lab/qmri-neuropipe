@@ -227,6 +227,7 @@ class Preview:
     spacings: tuple      # voxel size on each display axis (mm)
     aligned: bool        # False for oblique grids: orientation letters are not shown
     notes: tuple
+    shape: tuple = ()    # volume size on each display axis (voxels)
 
 
 def preview_slices(sequence: str, maps: Mapping[str, Optional[str]], parameters: Mapping[str, float],
@@ -256,7 +257,7 @@ def preview_slices(sequence: str, maps: Mapping[str, Optional[str]], parameters:
         slices.append(PreviewSlice(axis, indices[axis], compute_signal(sequence, sliced, values).T, shape[axis]))
     spacings = tuple(float(size) for size in nib.affines.voxel_sizes(geometry.display_affine))
     aligned = bool(np.all(nib.affines.obliquity(geometry.display_affine) <= 1e-3))
-    return Preview(tuple(slices), indices, spacings, aligned, loaded.notes)
+    return Preview(tuple(slices), indices, spacings, aligned, loaded.notes, tuple(int(size) for size in shape))
 
 
 def output_name(sequence: str, parameters: Mapping[str, float]) -> str:

@@ -303,14 +303,16 @@ _INDEX_TEMPLATE = """<!doctype html>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif}
 main{max-width:1560px;margin:auto;padding:25px 32px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #293342;padding-bottom:18px;margin-bottom:22px}
-header h1{font-size:24px;margin:0;letter-spacing:-.035em}header h1 span{color:#7ee3d1}
+header h1{font-size:24px;margin:0;letter-spacing:-.035em;display:flex;align-items:center;white-space:pre}
+.app-logo{width:34px;height:34px;flex:none;margin-right:10px}header h1 span{color:#7ee3d1}
 h2{margin:0 0 15px;font-size:18px}h3{font-size:13px;margin:0 0 10px;color:#e3edf4}p{line-height:1.4}
 label{display:block;color:#a5b6c8;margin:11px 0 5px;font-size:12px;font-weight:600}
 .workspace{display:grid;grid-template-columns:minmax(225px,290px) minmax(0,1fr);gap:18px}
 section,aside,.panel{background:#151c26;border:1px solid #2a3545;border-radius:11px;padding:17px;min-width:0}
-#slices{position:relative}
-#slices .slice-cursor-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;stroke:#70d9ca;stroke-width:1}
-#slices .slice-cursor-dragging .shapelayer{visibility:hidden}
+#slices,#synthetic-preview{position:relative}
+:is(#slices,#synthetic-preview) .slice-cursor-preview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;stroke:#70d9ca;stroke-width:1}
+:is(#slices,#synthetic-preview) .slice-cursor-dragging .shapelayer{visibility:hidden}
+#synthetic-preview .nsewdrag{cursor:crosshair}
 button:focus-visible,summary:focus-visible{outline:2px solid #84e1d0;outline-offset:2px}
 .viewer-tab{overflow:auto;overscroll-behavior:contain;padding:10px 14px 18px;min-height:0}
 .viewer-tab[hidden]{display:none}.viewer-tab section{padding:0;border:0;background:none}
@@ -567,7 +569,8 @@ def _workbench_layout(standalone, options, print_paths, synthetic_maps=None):
     field = _field
     return html.Main([
         html.Header([
-            html.H1([html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
+            html.H1([html.Img(src="assets/qneuro_logo.svg", alt="", className="app-logo"),
+                     html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
             html.Div(dcc.RadioItems(
                 {"run": "Pipeline", "builder": "YAML Builder", "viewer": "Viewer", "qc": "QC",
                  "tract": "Tractometry", "print": "3D Print", "analysis": "Analysis", "study": "Study", "group": "Group analysis",
@@ -1385,7 +1388,7 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
     """
     from dash import Dash
 
-    app = Dash(__name__, title="qMRI Workbench")
+    app = Dash(__name__, title="qNeuro Viewer" if images is not None else "qNeuro Workbench")
     jobs = JobQueue()
     _restrict_to_local_browser(app)
     app.index_string = _index_string()

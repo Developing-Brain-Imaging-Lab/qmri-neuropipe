@@ -116,11 +116,16 @@ def start_workbench(app, port, *, browser=False, title="qNeuro Workbench"):
     import webview
     from webview.errors import WebViewException
 
+    icon = str(Path(__file__).with_name("assets") / "qneuro_icon.png")
     if sys.platform == "darwin":
-        from AppKit import NSScreen
+        from AppKit import NSApplication, NSImage, NSScreen
 
         if NSScreen.mainScreen() is None:
             raise RuntimeError("A macOS desktop session is required. Run from the Mac desktop or use --browser.")
+        # macOS takes the Dock icon from the running app; pywebview's icon option is Linux only.
+        image = NSImage.alloc().initWithContentsOfFile_(icon)
+        if image is not None:
+            NSApplication.sharedApplication().setApplicationIconImage_(image)
 
     dialogs = FileDialogs(webview)
     server = make_server("127.0.0.1", port, app.server, threaded=True, request_handler=RequestHandler)
@@ -129,7 +134,7 @@ def start_workbench(app, port, *, browser=False, title="qNeuro Workbench"):
     try:
         dialogs._window = webview.create_window(title, url, js_api=dialogs, width=1440, height=940,
                                                 min_size=(820, 620), text_select=True)
-        webview.start()
+        webview.start(icon=icon)
     except WebViewException as exc:
         raise RuntimeError(f"Could not open the desktop window. Use --browser or check the GUI backend. {exc}") from exc
     finally:

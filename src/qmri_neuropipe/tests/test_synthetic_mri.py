@@ -126,6 +126,11 @@ def test_workbench_tab_previews_live_opens_in_viewer_and_saves(maps, tmp_path):
     texts = {annotation["text"] for annotation in figure["layout"]["annotations"]}
     assert {"L", "R", "P", "A", "I", "S"} <= texts
     assert {"Sagittal · 3/4", "Coronal · 3/5", "Axial · 2/3"} <= texts
+    # Crosshair drag and wheel (viewer_interaction.py) read this to map pointer -> voxel.
+    assert figure["layout"]["meta"]["navigation"] == {
+        "store": "synthetic-nav", "mode": "ortho", "voxel": [2, 2, 1], "shape": list(volume.shape),
+        "spacing": [2.0, 2.0, 2.5], "crosshairs": True}
+    assert figure["layout"]["dragmode"] is False
 
     values["synthetic-view-mode.value"] = "single"  # one plane, like the Viewer's single view
     single = _drive(app, client, values, "synthetic-preview.figure", "synthetic-view-mode.value")
@@ -318,3 +323,16 @@ def test_preview_planes_follow_viewer_orientation_for_any_storage_order(tmp_path
         np.testing.assert_allclose(one.image, two.image)
     assert a.spacings == b.spacings == (2.0, 3.0, 4.0) and a.aligned and b.aligned
     assert [item.axis for item in a.slices] == [0, 1, 2]
+
+
+def test_logo_title_and_icons_are_served():
+    pytest.importorskip("dash")
+    from qmri_neuropipe.lib.workbench import create_workbench
+
+    app = create_workbench()
+    client = app.server.test_client()
+    page = client.get("/").get_data(as_text=True)
+    assert "<title>qNeuro Workbench</title>" in page and "favicon.ico" in page
+    for asset in ("qneuro_logo.svg", "favicon.ico", "qneuro_icon.png"):
+        assert client.get(f"/assets/{asset}").status_code == 200
+    assert "qNeuro Viewer" in create_workbench(images=[]).title

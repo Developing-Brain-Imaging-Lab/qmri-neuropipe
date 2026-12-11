@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/_static/qneuro_logo.svg" alt="qNeuro logo" width="120"></p>
+
 # qmri-neuropipe
 
 Robust neuroimaging pipeline for BIDS datasets.

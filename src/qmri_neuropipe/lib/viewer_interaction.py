@@ -71,6 +71,8 @@ VIEWER_INTERACTION = r"""
     const clamp = (n, max) => Math.max(0, Math.min(max, n));
 
     const sliceGraph = () => document.querySelector("#slices .js-plotly-plot");
+    // Slice graphs with crosshair navigation: the Viewer and the Synthetic MRI preview.
+    const ROOTS = "#slices, #synthetic-preview";
 
     document.addEventListener("click", async (event) => {
         const button = event.target instanceof Element && event.target.closest("#viewer-snapshot");
@@ -142,7 +144,8 @@ VIEWER_INTERACTION = r"""
     });
 
     function graphAt(event) {
-        return event.target instanceof Element ? event.target.closest("#slices .js-plotly-plot") : null;
+        const graph = event.target instanceof Element ? event.target.closest(".js-plotly-plot") : null;
+        return graph?.closest(ROOTS) ? graph : null;
     }
 
     function panes(graph) {
@@ -190,7 +193,7 @@ VIEWER_INTERACTION = r"""
     function showPreview(graph, voxel) {
         const nav = graph._fullLayout.meta.navigation;
         if (!nav.crosshairs) return;
-        const wrapper = document.getElementById("slices");
+        const wrapper = graph.closest(ROOTS);
         let svg = wrapper.querySelector(".slice-cursor-preview");
         if (!svg) {
             svg = document.createElementNS(SVG, "svg");
@@ -226,19 +229,22 @@ VIEWER_INTERACTION = r"""
 
     function clearPreview(graph) {
         graph.classList.remove("slice-cursor-dragging");
-        document.querySelector("#slices .slice-cursor-preview")?.remove();
+        graph.closest(ROOTS)?.querySelector(".slice-cursor-preview")?.remove();
     }
 
     function flush() {
         clearTimeout(timer);
         timer = undefined;
-        if (pending) window.dash_clientside?.set_props("viewer-nav", {data: pending});
+        if (pending) window.dash_clientside?.set_props(pending.store, {data: pending.data});
         pending = undefined;
     }
 
     function queue(graph, voxel) {
         const nav = graph._fullLayout.meta.navigation;
-        pending = {base: nav.base, volume: nav.volume, voxel, event: ++sequence};
+        // A graph may name its own store (the Synthetic MRI preview); the Viewer uses viewer-nav.
+        pending = nav.store
+            ? {store: nav.store, data: {voxel, shape: nav.shape, event: ++sequence}}
+            : {store: "viewer-nav", data: {base: nav.base, volume: nav.volume, voxel, event: ++sequence}};
         if (timer === undefined) timer = setTimeout(flush, 45);
     }
 
@@ -254,9 +260,13 @@ VIEWER_INTERACTION = r"""
     }
 
     document.addEventListener("pointerdown", event => {
-        const tool = document.querySelector("#nav-tool input:checked")?.value;
-        if (event.button !== 0 || !["cursor", "measure"].includes(tool)) return;
-        const graph = graphAt(event), pane = paneAt(graph, event);
+        if (event.button !== 0) return;
+        const graph = graphAt(event);
+        // The Synthetic MRI preview has no tool choice: dragging always moves the crosshairs.
+        const tool = graph?.closest("#synthetic-preview") ? "cursor"
+            : document.querySelector("#nav-tool input:checked")?.value;
+        if (!["cursor", "measure"].includes(tool)) return;
+        const pane = paneAt(graph, event);
         if (!pane) return;
         event.preventDefault();
         event.stopImmediatePropagation();

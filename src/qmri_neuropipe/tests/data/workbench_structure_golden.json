@@ -2007,6 +2007,18 @@
     "prevent_initial_call": null,
     "state": []
    },
+   "..synthetic-position-0.value...synthetic-position-1.value...synthetic-position-2.value..": {
+    "body_sha256": null,
+    "function": null,
+    "inputs": [
+     {
+      "id": "synthetic-nav",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
    "..synthetic-preview.figure...synthetic-message.children..": {
     "body_sha256": "5e3126298dd98db1c86d25ed0675a826a1d75fe30a4dcb47549b6cb5ea299cf6",
     "function": "preview",
@@ -5503,18 +5515,20 @@
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
    "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "48fd61229670b7f2ed962893f1e1c42945164bfdf954150cee9d19dbda019c6c",
+  "index_string_sha256": "a19c721008d6ae2b8022b9e74f3eb19e84c03bdbdf1d06907cfca58bb3782b84",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
    "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 216760,
-  "layout_sha256": "cf3908f76ddf76157ce5cc87ec47547b81586bdbc70269e6a5573d3e8e8ee713",
+  "layout_bytes": 217021,
+  "layout_sha256": "13ebdcfcf5de6ee139f57268d716f9b15b0cf202a3c6679f22f99326ceea1fc0",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -5530,11 +5544,11 @@
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
-  "title": "qMRI Workbench"
+  "title": "qNeuro Workbench"
  },
  "desktop": {
   "callbacks": {
-   "sha256": "277424c655012c5b3591d250c9ad42f345a2ce1cbadb563275281a25a6d92004"
+   "sha256": "0228d132c70b0e549e7ecc49a15696fce8b1cd80f29cb66dca745e98e6d311c5"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -5564,6 +5578,7 @@
    "6c84fabe82db02c2093fb2b7bd6d158540d25e825e1ea00f9022faa55b01a96f",
    "a4893d926969df036012f58691da7cb0bf17efbf06764e3a895aed3ca93e735f",
    "c73358d026c9285fb2ed4f4b07cd1beabd853792604507d6dfe638c115b7da42",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
    "ca1885dcc1c0460083d78af9b858410bb055c541c6228f711c40496ea1982cf6",
    "fb29aea4257f224701a0f498ba5743712afc967798b6242f835d5d76081f3820",
    "3fdb1390662c584da0c5aebd6b5f8e739142b859bce3cd33258c559e06f1a4de",
@@ -5582,7 +5597,7 @@
    "a1e569f9b6026e1ef668870e39ee71e90261fef92605b716f3f976d17df241fc",
    "ec1dfb72c52cf864e672d9d0e94ab9c6ba9951c8a13c3f72714d85b58e20ecb2"
   ],
-  "index_string_sha256": "48fd61229670b7f2ed962893f1e1c42945164bfdf954150cee9d19dbda019c6c",
+  "index_string_sha256": "a19c721008d6ae2b8022b9e74f3eb19e84c03bdbdf1d06907cfca58bb3782b84",
   "inline_scripts_sha256": [
    "94e7b18a81793a670eec58150b774377dd47df37ad0c0cace949d013c8ec9797",
    "5016e639056401a4f37fdf544a54bdad75c6f8a473ac3f7ddd82966e0f207935",
@@ -5625,12 +5640,13 @@
    "b73350bdeb2ded187d3c6671fd8d7d39ef7320ec747aa26f900ea2bc35e911cb",
    "21d12d9967dbfa57e67b4d2f808a9635397651fcc4513fc6eb0cac676533dc5d",
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
    "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 225953,
-  "layout_sha256": "19348efa22a805736c411d334b116b23a645afb2adab3d433175501a49605b46",
+  "layout_bytes": 226214,
+  "layout_sha256": "6b757160c9daed8ae9de760731fb10ea2adbf2d69233338efb9123558da54ed3",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -5646,27 +5662,29 @@
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
-  "title": "qMRI Workbench"
+  "title": "qNeuro Workbench"
  },
  "open_images": {
   "callbacks": {
-   "sha256": "eaf1f9ac7935a6c7a555698ab9e2f6af7512563c366f6bf3208638610415d77f"
+   "sha256": "e835b833d7f266aa9ae9a313b794b0211a2dc3985b4b70610f2c1970914545d3"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
    "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "48fd61229670b7f2ed962893f1e1c42945164bfdf954150cee9d19dbda019c6c",
+  "index_string_sha256": "a19c721008d6ae2b8022b9e74f3eb19e84c03bdbdf1d06907cfca58bb3782b84",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
    "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 216930,
-  "layout_sha256": "28df9ef0c08b80b05c587f36e1c13004aa6f354504f378ac76eff92350041e81",
+  "layout_bytes": 217191,
+  "layout_sha256": "a7a0c1700cc81e0ab0dc14270450850a18d7e323f1d0da2d04c5e1144a737b24",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -5682,27 +5700,29 @@
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
-  "title": "qMRI Workbench"
+  "title": "qNeuro Workbench"
  },
  "print_meshes": {
   "callbacks": {
-   "sha256": "eaf1f9ac7935a6c7a555698ab9e2f6af7512563c366f6bf3208638610415d77f"
+   "sha256": "e835b833d7f266aa9ae9a313b794b0211a2dc3985b4b70610f2c1970914545d3"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
    "a064a79782d16fa344b9b5808fe2313e5e68da7828207e1711219fc02eaccca1",
+   "a31c7246e2e64ee1f9cf22660535013c3c94b5742860e938cd0665b1961c4e8c",
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "48fd61229670b7f2ed962893f1e1c42945164bfdf954150cee9d19dbda019c6c",
+  "index_string_sha256": "a19c721008d6ae2b8022b9e74f3eb19e84c03bdbdf1d06907cfca58bb3782b84",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
+   "b50ab2128831677abe04bb39ce7700b31817bc30d026da2fe38dcebd9e1240d9",
    "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 216886,
-  "layout_sha256": "4dd8cadcda59d93a5ebc93b90d7cc7fad6da72017f82cd5c723df784ee2c0e55",
+  "layout_bytes": 217147,
+  "layout_sha256": "fe30467c7894782ec976a853237cd76929d10e53a47f57913fdcd6ca5dda60ac",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -5718,7 +5738,7 @@
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
-  "title": "qMRI Workbench"
+  "title": "qNeuro Workbench"
  },
  "standalone_viewer": {
   "callbacks": {
@@ -5730,15 +5750,15 @@
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "48fd61229670b7f2ed962893f1e1c42945164bfdf954150cee9d19dbda019c6c",
+  "index_string_sha256": "a19c721008d6ae2b8022b9e74f3eb19e84c03bdbdf1d06907cfca58bb3782b84",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
    "39b1db16e40aab6985884cef8d4c7bbb7c31e5e00e96cd0224942528ee82792b",
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 198811,
-  "layout_sha256": "453cb77b61b6bc4efbf7c9f4e2bb4d5fc73c8b600d21bda40d0966e0bebf906b",
+  "layout_bytes": 198963,
+  "layout_sha256": "b8a20b64849fd9da32552e073597e32c6fa3661579987d021542b60a476fc03b",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -5754,6 +5774,6 @@
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
-  "title": "qMRI Workbench"
+  "title": "qNeuro Viewer"
  }
 }

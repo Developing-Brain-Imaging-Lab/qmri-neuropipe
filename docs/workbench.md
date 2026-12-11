@@ -80,7 +80,9 @@ updates as you change the sequence, a setting, or the slice.
    controls are in the sidebar under **Display**, with the Viewer's icon
    buttons: three planes or one plane (then **S**, **C** or **A**), the
    three-plane layout (row, column or grid), crosshairs, and orientation
-   letters, plus a slice slider per plane. Images use the Viewer's display
+   letters, plus a slice slider per plane. Click or drag on an image to move
+   the crosshairs (the other planes follow), and scroll over an image to step
+   through its slices. Images use the Viewer's display
    orientation (closest to RAS, neurological: the subject's left on the
    left), with L/R, P/A and I/S letters at the edges; letters are hidden for
    oblique grids, as in the Viewer. Hover a setting's name for its full

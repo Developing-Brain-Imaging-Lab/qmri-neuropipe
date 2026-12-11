@@ -168,9 +168,11 @@ def synthetic_layout(maps=None):
             dcc.Graph(id="synthetic-preview", className="synthetic-graph", responsive=True,
                       style={"flex": "1 1 0", "minHeight": "360px"},
                       config={"displaylogo": False, "displayModeBar": "hover",
-                              "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines",
+                              "modeBarButtonsToRemove": ["zoom2d", "pan2d", "select2d", "lasso2d", "autoScale2d",
+                                                         "toggleSpikelines",
                                                          "hoverClosestCartesian", "hoverCompareCartesian"],
                               "toImageButtonOptions": {"filename": "synthetic_mri", "scale": 2}}),
+            dcc.Store(id="synthetic-nav"),
             html.Div(id="synthetic-message", role="status", className="note"),
         ], className="synthetic-main"),
     ]
@@ -193,8 +195,13 @@ def _figure(preview, view, layout, display, title):
     sheet = Sheet(panels, [], rows, columns, (0.0, high if high > 0 else 1.0))
     figure = plotly_sheet(sheet, opacity=.6, colorbars=("base",), crosshairs="crosshairs" in (display or ()),
                           base_label="Signal", show_orientation="orientation" in (display or ()))
-    figure.update_layout(height=None, autosize=True, uirevision="synthetic",
-                         margin={"l": 6, "r": 10, "t": 26, "b": 6})
+    # Dragging on a slice moves the crosshairs (viewer_interaction.py); the wheel steps slices.
+    figure.update_layout(height=None, autosize=True, uirevision="synthetic", dragmode=False,
+                         margin={"l": 6, "r": 10, "t": 26, "b": 6},
+                         meta={"navigation": {"store": "synthetic-nav", "mode": view,
+                                              "voxel": list(preview.indices), "shape": list(preview.shape),
+                                              "spacing": list(preview.spacings),
+                                              "crosshairs": "crosshairs" in (display or ())}})
     figure.update_annotations(font_size=11)
     return figure
 
@@ -311,6 +318,15 @@ def register_synthetic(app):
                   Input("synthetic-view-mode", "value"))
     def show_layout(view):
         return view != "ortho", view == "ortho"
+
+    # Crosshair drag or wheel on the preview -> slice sliders (voxel -> 0–1 position).
+    app.clientside_callback(
+        """function(nav) {
+            if (!nav?.voxel || !nav?.shape) return Array(3).fill(window.dash_clientside.no_update);
+            return nav.voxel.map((v, i) => nav.shape[i] > 1 ? v / (nav.shape[i] - 1) : 0.5);
+        }""",
+        *(Output(f"synthetic-position-{axis}", "value") for axis in (0, 1, 2)),
+        Input("synthetic-nav", "data"), prevent_initial_call=True)
 
     @app.callback(Output("synthetic-preview", "figure"), Output("synthetic-message", "children"),
                   Input("synthetic-sequence", "value"), Input("synthetic-units", "value"),
