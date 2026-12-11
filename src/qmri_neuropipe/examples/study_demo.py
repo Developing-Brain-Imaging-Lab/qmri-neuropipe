@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..lib.study_analysis import cohort_visits, longitudinal_script, study_manifest, study_measurements, study_series
+from ..lib.study_analysis import (
+    cohort_visits,
+    longitudinal_script,
+    study_manifest,
+    study_measurements,
+    study_series,
+)
 
 
 def make_example(directory):

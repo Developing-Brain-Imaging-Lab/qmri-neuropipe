@@ -14,11 +14,11 @@ import numpy as np
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile, ImageFile
 from ...interfaces import freesurfer
-from ...io.bids import build_bids_name
 from ...interfaces.tortoise import (
     normalize_output_data_combination,
     tortoise_v4_motion_eddy,
 )
+from ...io.bids import build_bids_name
 from ...io.dmri.bids import (
     infer_phase_encoding_direction,
     transform_phase_encoding_direction,

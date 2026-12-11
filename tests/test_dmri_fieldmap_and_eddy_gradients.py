@@ -6,7 +6,10 @@ import pytest
 
 from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.interfaces import fsl
-from qmri_neuropipe.io.dmri.bids import bids_find_epi_fieldmaps, find_reversed_phase_groups
+from qmri_neuropipe.io.dmri.bids import (
+    bids_find_epi_fieldmaps,
+    find_reversed_phase_groups,
+)
 
 
 def _image(directory, name, pe, *, shift=0, **metadata):

@@ -8,7 +8,9 @@ import pytest
 from qmri_neuropipe.core import PipelineConfig, ValidationError
 from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.lib.dmri import infqc
-from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import PreprocessingWorkflow
+from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
+    PreprocessingWorkflow,
+)
 
 
 @pytest.mark.parametrize("remove", [False, True])

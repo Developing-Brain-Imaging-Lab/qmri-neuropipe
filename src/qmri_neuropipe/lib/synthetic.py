@@ -1,5 +1,6 @@
 import numpy as np
 
+
 def _safe_exp(numerator, denominator):
     """Safely compute exp(-numerator/denominator) handling zeros."""
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -20,10 +21,10 @@ def synthetic_spgr(t1_map, m0_map, tr, fa_deg):
     """
     fa_rad = np.radians(fa_deg)
     e1 = _safe_exp(tr, t1_map)
-    
+
     num = (1 - e1) * np.sin(fa_rad)
     den = 1 - e1 * np.cos(fa_rad)
-    
+
     with np.errstate(divide='ignore', invalid='ignore'):
         signal = m0_map * (num / den)
     return np.nan_to_num(signal, nan=0.0)
@@ -56,13 +57,13 @@ def synthetic_ssfp(t1_map, t2_map, m0_map, tr, fa_deg):
     fa_rad = np.radians(fa_deg)
     e1 = _safe_exp(tr, t1_map)
     e2 = _safe_exp(tr, t2_map)
-    
+
     num = (1 - e1) * np.sin(fa_rad)
     den = 1 - (e1 - e2)*np.cos(fa_rad) - e1*e2
-    
+
     with np.errstate(divide='ignore', invalid='ignore'):
         signal = m0_map * (num / den)
-        
+
     return np.nan_to_num(signal, nan=0.0)
 
 def mprage_timing(tr, ti, echo_spacing, n_readout):

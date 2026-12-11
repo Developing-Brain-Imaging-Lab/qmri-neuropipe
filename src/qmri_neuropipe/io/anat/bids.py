@@ -1,11 +1,13 @@
 from __future__ import annotations
-from pathlib import Path
-from typing import Optional
+
 import json
 import logging
+from pathlib import Path
+from typing import Optional
 
 from qmri_neuropipe.core.types import ImageFile
-from ..bids import bids_find, bids_sort_key, _sidecar
+
+from ..bids import _sidecar, bids_find, bids_sort_key
 
 
 def _normalized_selector_value(value):
@@ -109,7 +111,7 @@ def bids_find_t1w(root) -> list[ImageFile]:
         results.append(t1w)
 
     return results
-    
+
 def bids_find_t2w(root) -> list[ImageFile]:
     """
     Find Anatomical T1w NIfTI images and their associated JSON files.
@@ -152,4 +154,4 @@ def bids_find_other_anat(root) -> list[ImageFile]:
             )
         )
     return sorted(results, key=lambda image: bids_sort_key({**image.entities, "path": image.img}))
-    
+

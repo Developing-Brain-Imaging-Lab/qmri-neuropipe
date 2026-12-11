@@ -9,24 +9,24 @@ interfaces.
 
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
-from dataclasses import dataclass, field, replace
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
-from importlib import import_module
-from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path
-from typing import Any, Callable, Mapping
 import inspect
 import multiprocessing
 import os
 import sys
 import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
+from dataclasses import dataclass, field, replace
+from importlib import import_module
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Any, Callable, Mapping
 
 import numpy as np
 
 from ..core import ProcessingError
-
 
 DMIPY_FIT_MIN_VERSION = (2, 3)
 DMIPY_FIT_MAX_VERSION = (2, 4)

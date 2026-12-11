@@ -13,14 +13,14 @@ Classes:
     ConfigLoader: Utility for loading and merging configurations
 """
 
-from pathlib import Path
-from typing import Any, Dict, Optional, List, Union
-import os
-import yaml
 import json
 import logging
+import os
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
 
+import yaml
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ UniqueKeyYamlLoader.add_constructor(
 class PipelineConfig:
     """
     Configuration container for pipeline execution.
-    
+
     This class stores all configuration parameters for a pipeline.
     It supports:
     - Loading from YAML/JSON files
@@ -83,7 +83,7 @@ class PipelineConfig:
     - Hierarchical key access with dot notation
     - Validation of required fields
     - Merging multiple configuration sources
-    
+
     Attributes:
         bids_dir: Path to BIDS dataset
         output_dir: Path to output directory
@@ -98,50 +98,50 @@ class PipelineConfig:
         log_level: Logging level (DEBUG, INFO, WARNING, ERROR)
         debug: Enable debug mode
         config_data: Dictionary containing all configuration data
-    
+
     Example:
         >>> # From file
         >>> config = PipelineConfig.from_file('config.yaml')
-        >>> 
+        >>>
         >>> # Programmatic creation
         >>> config = PipelineConfig(
         ...     bids_dir='/data/bids',
         ...     output_dir='/data/derivatives',
         ...     n_cpus=8
         ... )
-        >>> 
+        >>>
         >>> # Access nested values
         >>> denoising_method = config.get('dmri.preprocessing.denoising.method')
     """
-    
+
     # Core paths
     bids_dir: Optional[Path]
     output_dir: Optional[Path]
     models_dir: Optional[Path]
     work_dir: Optional[Path]
-    
+
     # Subject/session selection
     participant_label: Optional[List[str]]
     session_label: Optional[List[str]]
     subjects_file: Optional[Path]
-    
+
     # Computational resources
     n_cpus: int
     memory_gb: float
     use_gpu: bool
-    
+
     # Execution control
     skip_existing: bool
     stop_on_error: bool
-    
+
     # Logging
     log_level: str
     debug: bool
     verbose: bool
-    
+
     # GPU Configuration
     gpu_ids: Optional[List[int]]
-    
+
     # Custom Input Configuration (e.g. non-standard Anatomical)
     anat_input: Optional[Dict[str, Any]]
 
@@ -331,7 +331,7 @@ class PipelineConfig:
                 self._data[key] = Path(value)
         if self._data["work_dir"] is None and self._data["output_dir"]:
             self._data["work_dir"] = self._data["output_dir"] / "work"
-    
+
     @classmethod
     def from_file(
         cls,
@@ -340,21 +340,21 @@ class PipelineConfig:
     ) -> 'PipelineConfig':
         """
         Load configuration from YAML or JSON file.
-        
+
         Args:
             config_file: Path to configuration file
             overrides: Optional dictionary of values to override
-        
+
         Returns:
             PipelineConfig instance
-        
+
         Raises:
             FileNotFoundError: If config file doesn't exist
             ValueError: If config file format is invalid
-        
+
         Example:
             >>> config = PipelineConfig.from_file('config.yaml')
-            >>> 
+            >>>
             >>> # With overrides
             >>> config = PipelineConfig.from_file(
             ...     'config.yaml',
@@ -366,32 +366,32 @@ class PipelineConfig:
 
         if config_file:
             config_file = Path(config_file)
-            
+
             if not config_file.exists():
                 raise FileNotFoundError(f"Config file not found: {config_file}")
-            
+
             # Load file
             config_data = loader.load(config_file)
-        
+
         # Merge overrides
         if overrides:
             config_data = loader.merge_configs(config_data, overrides)
-        
+
         config = cls(config_data=config_data)
-        
+
         # Validate
         config.validate()
-        
+
         return config
-    
+
     @classmethod
     def from_dict(cls, config_dict: Dict[str, Any]) -> 'PipelineConfig':
         """
         Create configuration from dictionary.
-        
+
         Args:
             config_dict: Configuration dictionary
-        
+
         Returns:
             PipelineConfig instance
         """
@@ -400,21 +400,21 @@ class PipelineConfig:
             config_file=None,
             overrides=config_dict
         ) if config_dict else cls()
-    
+
     def get(self, key: str, default: Any = None) -> Any:
         """
         Get configuration value with dot notation support.
-        
+
         Supports nested key access using dot notation.
         First checks standard fields, then searches config_data.
-        
+
         Args:
             key: Configuration key (supports dot notation)
             default: Default value if key not found
-        
+
         Returns:
             Configuration value or default
-        
+
         Example:
             >>> config.get('n_cpus')  # Standard field
             8
@@ -426,15 +426,15 @@ class PipelineConfig:
         if key == "config_data":
             return self._data
         return self._get_nested(self._data, key, default)
-    
+
     def set(self, key: str, value: Any) -> None:
         """
         Set configuration value with dot notation support.
-        
+
         Args:
             key: Configuration key (supports dot notation)
             value: Value to set
-        
+
         Example:
             >>> config.set('n_cpus', 16)
             >>> config.set('dmri.preprocessing.denoising.enabled', True)
@@ -445,41 +445,41 @@ class PipelineConfig:
             setattr(self, key, value)
         else:
             self._set_nested(self._data, key, value)
-    
+
     def _get_nested(self, d: Dict, key: str, default: Any = None) -> Any:
         """Get nested dictionary value using dot notation."""
         keys = key.split('.')
         current = d
-        
+
         for k in keys:
             if isinstance(current, dict) and k in current:
                 current = current[k]
             else:
                 return default
-        
+
         return current
-    
+
     def _set_nested(self, d: Dict, key: str, value: Any) -> None:
         """Set nested dictionary value using dot notation."""
         keys = key.split('.')
         current = d
-        
+
         for k in keys[:-1]:
             if k not in current:
                 current[k] = {}
             current = current[k]
-        
+
         current[keys[-1]] = value
-    
+
     def validate(self) -> None:
         """
         Validate configuration.
-        
+
         Checks:
         - Required fields are present
         - Paths exist (if they should)
         - Values are in valid ranges
-        
+
         Raises:
             ValueError: If configuration is invalid
         """
@@ -493,34 +493,34 @@ class PipelineConfig:
             errors.append("bids_dir is required")
         elif self.bids_dir.exists() and not self.bids_dir.is_dir():
             errors.append(f"bids_dir is not a directory: {self.bids_dir}")
-        
+
         if self.output_dir is None:
             errors.append("output_dir is required")
-        
+
         # Validate resource limits
         if self.n_cpus < 1:
             errors.append(f"n_cpus must be >= 1, got {self.n_cpus}")
-        
+
         if self.memory_gb < 1:
             errors.append(f"memory_gb must be >= 1, got {self.memory_gb}")
-        
+
         # Validate log level
         valid_levels = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
         if self.log_level not in valid_levels:
             errors.append(
                 f"log_level must be one of {valid_levels}, got {self.log_level}"
             )
-        
+
         if errors:
             raise ValueError(
-                "Configuration validation failed:\n" + 
+                "Configuration validation failed:\n" +
                 "\n".join(f"  - {e}" for e in errors)
             )
-    
+
     def to_dict(self) -> Dict[str, Any]:
         """
         Convert configuration to dictionary.
-        
+
         Returns:
             Dictionary representation of configuration
         """
@@ -529,24 +529,24 @@ class PipelineConfig:
             if result.get(key) is not None:
                 result[key] = str(result[key])
         return result
-    
+
     def save(self, output_file: Union[str, Path], format: str = 'yaml') -> None:
         """
         Save configuration to file.
-        
+
         Args:
             output_file: Output file path
             format: File format ('yaml' or 'json')
-        
+
         Example:
             >>> config.save('config.yaml')
             >>> config.save('config.json', format='json')
         """
         output_file = Path(output_file)
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        
+
         config_dict = self.to_dict()
-        
+
         with open(output_file, 'w') as f:
             if format == 'yaml':
                 yaml.dump(config_dict, f, default_flow_style=False, indent=2)
@@ -554,37 +554,37 @@ class PipelineConfig:
                 json.dump(config_dict, f, indent=2)
             else:
                 raise ValueError(f"Unknown format: {format}")
-        
+
         logger.info(f"Saved configuration to {output_file}")
 
 
 class ConfigLoader:
     """
     Utility class for loading and merging configurations.
-    
+
     Supports:
     - Loading YAML and JSON files
     - Environment variable expansion
     - Merging multiple configurations
     - Validation
     """
-    
+
     @staticmethod
     def load(config_file: Path) -> Dict[str, Any]:
         """
         Load configuration from file.
-        
+
         Args:
             config_file: Path to configuration file
-        
+
         Returns:
             Configuration dictionary
-        
+
         Raises:
             ValueError: If file format is unknown
         """
         suffix = config_file.suffix.lower()
-        
+
         with open(config_file) as f:
             if suffix in ['.yaml', '.yml']:
                 config = yaml.load(f, Loader=UniqueKeyYamlLoader)
@@ -595,27 +595,27 @@ class ConfigLoader:
                     f"Unknown config format: {suffix}. "
                     "Supported: .yaml, .yml, .json"
                 )
-        
+
         # Expand environment variables
         config = ConfigLoader._expand_env_vars(config)
-        
+
         return config
-    
+
     @staticmethod
     def merge_configs(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
         """
         Recursively merge two configuration dictionaries.
-        
+
         Override values take precedence over base values.
         Nested dictionaries are merged recursively.
-        
+
         Args:
             base: Base configuration
             override: Override configuration
-        
+
         Returns:
             Merged configuration
-        
+
         Example:
             >>> base = {'a': 1, 'b': {'c': 2}}
             >>> override = {'b': {'d': 3}}
@@ -623,29 +623,29 @@ class ConfigLoader:
             {'a': 1, 'b': {'c': 2, 'd': 3}}
         """
         merged = base.copy()
-        
+
         for key, value in override.items():
-            if (key in merged and 
-                isinstance(merged[key], dict) and 
+            if (key in merged and
+                isinstance(merged[key], dict) and
                 isinstance(value, dict)):
                 # Recursively merge nested dictionaries
                 merged[key] = ConfigLoader.merge_configs(merged[key], value)
             else:
                 # Override value
                 merged[key] = value
-        
+
         return merged
-    
+
     @staticmethod
     def _expand_env_vars(config: Dict[str, Any]) -> Dict[str, Any]:
         """
         Recursively expand environment variables in configuration.
-        
+
         Supports ${VAR_NAME} syntax.
-        
+
         Args:
             config: Configuration dictionary
-        
+
         Returns:
             Configuration with expanded variables
         """
@@ -665,13 +665,13 @@ class ConfigLoader:
 def create_default_config(modality: str = 'dmri') -> Dict[str, Any]:
     """
     Create default configuration for a modality.
-    
+
     Args:
         modality: Modality name ('dmri', 'fmri', 'anat')
-    
+
     Returns:
         Default configuration dictionary
-    
+
     Example:
         >>> config_dict = create_default_config('dmri')
         >>> config = PipelineConfig.from_dict(config_dict)
@@ -747,7 +747,7 @@ def create_default_config(modality: str = 'dmri') -> Dict[str, Any]:
                 }
             }
         }
-    
+
     elif modality == 'fmri':
         return {
             'bids_dir': None,
@@ -785,7 +785,7 @@ def create_default_config(modality: str = 'dmri') -> Dict[str, Any]:
                 }
             }
         }
-    
+
     elif modality == 'anat':
         return {
             'bids_dir': None,
@@ -818,7 +818,7 @@ def create_default_config(modality: str = 'dmri') -> Dict[str, Any]:
                 }
             }
         }
-    
+
     else:
         raise ValueError(f"Unknown modality: {modality}")
 

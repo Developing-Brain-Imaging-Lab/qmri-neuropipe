@@ -47,8 +47,11 @@ def test_sift2_and_connectome_accept_weights(tmp_path, monkeypatch):
 
 def test_modeling_workflow_builds_act_tracking_tractseg_and_tractometry(tmp_path):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
-    from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import ModelingWorkflow
+    from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import (
+        ModelingWorkflow,
+    )
 
     config = PipelineConfig(
         bids_dir=tmp_path / "bids", output_dir=tmp_path / "out", n_cpus=2,
@@ -69,8 +72,11 @@ def test_modeling_workflow_builds_act_tracking_tractseg_and_tractometry(tmp_path
 
 def test_tensor_tracking_auto_enables_dti_not_csd(tmp_path):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
-    from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import ModelingWorkflow
+    from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import (
+        ModelingWorkflow,
+    )
 
     config = PipelineConfig(
         bids_dir=tmp_path / "bids", output_dir=tmp_path / "out",
@@ -87,6 +93,7 @@ def test_tensor_tracking_auto_enables_dti_not_csd(tmp_path):
 
 def test_tractography_step_requires_fod(tmp_path):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.core.exceptions import ValidationError
     from qmri_neuropipe.lib.dmri.tractography import MRtrixTractographyStep
@@ -99,6 +106,7 @@ def test_tractography_step_requires_fod(tmp_path):
 
 def test_act_uses_selected_t1w_and_regrids_5tt_to_dwi(tmp_path, monkeypatch):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.lib.dmri.tractography import MRtrixAnatomicalConstraintsStep
 
@@ -158,6 +166,7 @@ def test_act_uses_selected_t1w_and_regrids_5tt_to_dwi(tmp_path, monkeypatch):
 
 def test_act_requires_alignment_before_regridding_anatomical_5tt(tmp_path, monkeypatch):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.core.exceptions import ValidationError
     from qmri_neuropipe.lib.dmri.tractography import MRtrixAnatomicalConstraintsStep
@@ -183,6 +192,7 @@ def test_act_requires_alignment_before_regridding_anatomical_5tt(tmp_path, monke
 
 def test_act_can_request_dwi_derived_supersynth_t1w(tmp_path, monkeypatch):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.core.types import DWIFile, ImageFile
     from qmri_neuropipe.lib.dmri.tractography import MRtrixAnatomicalConstraintsStep
@@ -230,6 +240,7 @@ def test_act_can_request_dwi_derived_supersynth_t1w(tmp_path, monkeypatch):
 
 def test_tractography_outputs_raw_and_streamline_normalized_tdi(tmp_path, monkeypatch):
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.lib.dmri.tractography import MRtrixTractographyStep
 
@@ -267,6 +278,7 @@ def test_tractography_outputs_raw_and_streamline_normalized_tdi(tmp_path, monkey
 def test_tractography_outputs_use_source_entities_and_sidecar(tmp_path, monkeypatch):
     import json
     import logging
+
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.lib.dmri.tractography import MRtrixTractographyStep
 

@@ -1,17 +1,17 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import nibabel as nib
 import numpy as np
 
-from qmri_neuropipe.lib.common.registration import (
-    _apply_mrtrix_header_transform,
-    _ants_affine_to_ras_matrix,
-    _preserve_header_only_bvec,
-)
 from qmri_neuropipe.interfaces import mrtrix
 from qmri_neuropipe.lib.common import registration
+from qmri_neuropipe.lib.common.registration import (
+    _ants_affine_to_ras_matrix,
+    _apply_mrtrix_header_transform,
+    _preserve_header_only_bvec,
+)
 
 
 def test_header_only_coregistration_copies_bvec_without_modification(tmp_path: Path):

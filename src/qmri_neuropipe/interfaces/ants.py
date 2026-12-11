@@ -1,12 +1,15 @@
-from pathlib import Path
-from typing import Optional
-import numpy as np
-from ..core.types import ImageLike
-from ..core.utils import ensure_dir, extract_image_path
 import os
 import shlex
 import subprocess
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+
 from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
+
+from ..core.types import ImageLike
+from ..core.utils import ensure_dir, extract_image_path
 
 
 def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
@@ -21,7 +24,7 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
 # Lazy import ants inside functions to allow thread setting
 
 def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: Optional[int] = 2, iters=[50,50,30,20], mask: Optional[Path]=None, bias_field: Optional[Path]=None):
-    
+
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
     import numpy as np
@@ -29,69 +32,69 @@ def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink:
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
     bf_p = ensure_dir(bias_field) if bias_field else None
-    
+
     mask_p = extract_image_path(mask) if mask else None
-    
+
     image  = ants.image_read( str(in_p) )
-    
+
     if image.dimension == 4:
         # For 4D images (like DWI), estimate bias field on a reference volume (usually first)
         b0_np = image.numpy()[..., 0]
         # Create 3D ANTsImage for N4
         b0 = ants.from_numpy(b0_np, origin=image.origin[:3], spacing=image.spacing[:3], direction=image.direction[:3,:3])
-        
+
         # Prepare 3D mask
         ants_mask = None
         if mask_p:
             ants_mask = ants.image_read(str(mask_p))
             if ants_mask.dimension == 4:
                 ants_mask = ants.from_numpy(ants_mask.numpy()[...,0], origin=ants_mask.origin[:3], spacing=ants_mask.spacing[:3], direction=ants_mask.direction[:3,:3])
-        
+
         # Estimate bias field (3D)
         b_field = ants.n4_bias_field_correction(
-            b0, shrink_factor=shrink, 
-            convergence={'iters': iters, 'tol':1e-7}, 
-            mask=ants_mask, 
+            b0, shrink_factor=shrink,
+            convergence={'iters': iters, 'tol':1e-7},
+            mask=ants_mask,
             return_bias_field=True
         )
-        
+
         # Apply to entire 4D series
         img_np = image.numpy()
         bf_np = b_field.numpy()
         # Avoid division by zero
         bf_np[bf_np == 0] = 1.0
-        
+
         corrected_np = img_np / bf_np[..., np.newaxis]
         n4_img = ants.from_numpy(corrected_np, origin=image.origin, spacing=image.spacing, direction=image.direction)
-        
+
         if bf_p:
             ants.image_write(b_field, str(bf_p))
-            
+
     else:
         # Standard 2D/3D case
         ants_mask = ants.image_read(str(mask_p)) if mask_p else None
-        n4_img = ants.n4_bias_field_correction(image, 
-                                               shrink_factor=shrink, 
-                                               convergence={'iters': iters, 'tol':1e-7}, 
+        n4_img = ants.n4_bias_field_correction(image,
+                                               shrink_factor=shrink,
+                                               convergence={'iters': iters, 'tol':1e-7},
                                                mask=ants_mask)
         if bf_p:
-            b_field = ants.n4_bias_field_correction(image, 
-                                                    shrink_factor=shrink, 
-                                                    convergence={'iters': iters, 'tol':1e-7}, 
+            b_field = ants.n4_bias_field_correction(image,
+                                                    shrink_factor=shrink,
+                                                    convergence={'iters': iters, 'tol':1e-7},
                                                     mask=ants_mask,
                                                     return_bias_field=True)
             ants.image_write(b_field, str(bf_p))
-    
+
     ants.image_write( n4_img, str(out_p) )
-    
+
     return str(out_p), (str(bf_p) if bf_p else None)
 
 
 def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = "Rician", nthreads: int = 1, mask: Optional[Path]=None, noise_map: Optional[Path]=None):
-    
+
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
-    
+
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
     nm_p  = ensure_dir(noise_map) if noise_map else None
@@ -99,20 +102,20 @@ def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = 
     mask_p = extract_image_path(mask) if mask else None
 
     image   = ants.image_read( str(in_p) )
-    den_img = ants.denoise_image(image, 
-                                 noise_model=noise_model, 
+    den_img = ants.denoise_image(image,
+                                 noise_model=noise_model,
                                  mask=ants.image_read( str(mask_p) ) if mask_p else None )
-    
+
     ants.image_write( den_img, str(out_p) )
 
     return out_p, (nm_p if nm_p else None)
 
 def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, mask_out: Optional[Path] = None):
     """
-    Wrapper for antsBrainExtraction.sh 
+    Wrapper for antsBrainExtraction.sh
     """
     set_thread_env(nthreads, ITK_THREAD_VARS)
-    
+
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -259,21 +262,21 @@ def apply_transforms(fixed_file: ImageLike | Path, moving_file: ImageLike | Path
 
     out = Path(out_file)
     out.parent.mkdir(parents=True, exist_ok=True)
-    
+
     fixed_p = extract_image_path(fixed_file)
     moving_p = extract_image_path(moving_file)
-    
+
     fixed_img = ants.image_read(str(fixed_p))
     moving_img = ants.image_read(str(moving_p))
-    
+
     # ANTsPy expects transforms as a list of strings
     transform_list = [str(t) for t in transforms]
-    
+
     # Merge kwargs
     call_kwargs = kwargs.copy()
     if invert_transforms:
-        call_kwargs['whichtoinvert'] = invert_transforms 
-        
+        call_kwargs['whichtoinvert'] = invert_transforms
+
     warped_img = ants.apply_transforms(
         fixed=fixed_img,
         moving=moving_img,
@@ -281,7 +284,7 @@ def apply_transforms(fixed_file: ImageLike | Path, moving_file: ImageLike | Path
         interpolator=_normalize_interpolator(interpolator),
         **call_kwargs,
     )
-    
+
     ants.image_write(warped_img, str(out))
     return out
 
@@ -320,14 +323,14 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
     """
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
-    
+
     fixed_p = extract_image_path(fixed_file)
     moving_p = extract_image_path(moving_file)
     out_prefix = Path(out_prefix)
     out_prefix.parent.mkdir(parents=True, exist_ok=True)
-    
+
     warped_out = out_prefix.with_suffix("").parent / (out_prefix.name + "Warped.nii.gz")
-    
+
     fixed_img = ants.image_read(str(fixed_p))
     moving_img = ants.image_read(str(moving_p))
     kwargs = _normalize_registration_schedule_kwargs(kwargs)
@@ -363,7 +366,7 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
                 sampling,
             ))
         kwargs["multivariate_extras"] = ants_extras
-    
+
     # Remove interpolator from kwargs if present to avoid passing it to optimization routine
     if 'interpolator' in kwargs:
         kwargs.pop('interpolator')
@@ -374,15 +377,15 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
         for k, v in kwargs.items()
         if k not in {"multivariate_extras"} | _REGISTRATION_SCHEDULE_KEYS
     }
-    
+
     #Apply transforms to moving image (force implementation)
-    apply_transforms(fixed_file=fixed_p, 
-                     moving_file=moving_p, 
-                     out_file=warped_out, 
-                     transforms=mytx['fwdtransforms'], 
+    apply_transforms(fixed_file=fixed_p,
+                     moving_file=moving_p,
+                     out_file=warped_out,
+                     transforms=mytx['fwdtransforms'],
                      interpolator=interpolator,
                      **apply_kwargs)
-    
+
     return warped_out, mytx['fwdtransforms']
 
 def iMath(in_file: ImageLike | Path, out_file: Path, operation: str, *args, nthreads: int = 1, **kwargs):
@@ -391,13 +394,13 @@ def iMath(in_file: ImageLike | Path, out_file: Path, operation: str, *args, nthr
     """
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
-    
+
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     image = ants.image_read(str(in_p))
     result = ants.iMath(image, operation, *args, **kwargs)
-    
+
     ants.image_write(result, str(out_p))
     return out_p
 
@@ -407,20 +410,20 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
     """
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
-    
+
     src_p = extract_image_path(source_file)
     ref_p = extract_image_path(reference_file)
     out_p = ensure_dir(out_file)
-        
+
     # We can use ants.resample_image_to_target which handles everything
     src_img = ants.image_read(str(src_p))
     ref_img = ants.image_read(str(ref_p))
-    
+
     # INTERPOLATION MAP
     # generic 'linear' -> ants 'linear'
     # generic 'nearest' -> ants 'nearestNeighbor'
     # generic 'cubic', 'spline' -> ants 'bspline' or 'cubic' (ants supports: linear, nearestNeighbor, multiLabel, gaussian, bspline, cosineWindowedSinc, welchWindowedSinc, hammingWindowedSinc, lanczosWindowedSinc, blackmanWindowedSinc, cosineWindowedSinc, welchWindowedSinc, hammingWindowedSinc, lanczosWindowedSinc, blackmanWindowedSinc)
-    
+
     ants_interp = _normalize_interpolator(interpolator)
 
     resampled = ants.resample_image_to_target(
@@ -428,7 +431,7 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
         target=ref_img,
         interp_type=ants_interp
     )
-    
+
     ants.image_write(resampled, str(out_p))
-    
+
     return out_p

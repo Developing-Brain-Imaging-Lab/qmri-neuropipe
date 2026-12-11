@@ -8,8 +8,8 @@ browser, so slice changes, window/level drags and 3D rotation never round-trip
 through the server.
 """
 
-from hashlib import sha1
 import json
+from hashlib import sha1
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import Lock
@@ -19,8 +19,8 @@ import nibabel as nib
 import numpy as np
 
 from ..core.utils import staged_output
-from .viewer_panels import intensity_limits, palette_colors
 from .viewer_meshes import mesh_spec
+from .viewer_panels import intensity_limits, palette_colors
 from .viewer_volumes import file_geometry, is_viewer_image, open_volume
 
 NODES = 256
@@ -99,8 +99,9 @@ def save_roi(data, target, base, *, overwrite=False):
 
 
 def register_canvas_routes(app, registry):
-    from flask import abort, request, send_file
     from urllib.parse import unquote
+
+    from flask import abort, request, send_file
 
     @app.server.post("/viewer/save-roi")
     def save_drawing():

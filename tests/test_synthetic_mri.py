@@ -5,7 +5,12 @@ import numpy as np
 import pytest
 
 from qmri_neuropipe.lib import synthetic as eq
-from qmri_neuropipe.lib.synthetic_mri import DEFAULT_M0, SEQUENCES, output_name, synthesize
+from qmri_neuropipe.lib.synthetic_mri import (
+    DEFAULT_M0,
+    SEQUENCES,
+    output_name,
+    synthesize,
+)
 
 AFFINE = np.diag([2.0, 2.0, 2.5, 1.0])
 

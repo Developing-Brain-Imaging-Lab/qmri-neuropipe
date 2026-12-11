@@ -6,6 +6,7 @@ import nibabel as nib
 import numpy as np
 import pytest
 
+from qmri_neuropipe.core import ProcessingError, ValidationError
 from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.types import DWIFile, ImageFile
 from qmri_neuropipe.interfaces.tortoise import (
@@ -15,21 +16,20 @@ from qmri_neuropipe.interfaces.tortoise import (
     build_tortoise_v4_command,
     tortoise_v4_motion_eddy,
 )
-from qmri_neuropipe.core import ProcessingError, ValidationError
 from qmri_neuropipe.lib.dmri.ants_motion import (
     AntsDiffusionMotionCorrectionStep,
     closest_rotation,
     rotate_bvec_table,
 )
+from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
 from qmri_neuropipe.lib.dmri.b0_reference import (
     b0_candidate_indices,
     select_optimal_b0,
 )
-from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep, _image_grid
 from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
-from qmri_neuropipe.lib.dmri.topup import TopupStep
-from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
 from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import SyntheticReversePEStep
+from qmri_neuropipe.lib.dmri.topup import TopupStep
+from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep, _image_grid
 from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
     PreprocessingWorkflow,
 )

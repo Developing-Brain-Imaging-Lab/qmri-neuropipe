@@ -6,7 +6,15 @@ from time import monotonic_ns
 import pandas as pd
 
 from .roi_figures import _read_table
-from .study_analysis import AGE_UNITS, KEYS, KINDS, cohort_visits, study_manifest, study_measurements, study_series
+from .study_analysis import (
+    AGE_UNITS,
+    KEYS,
+    KINDS,
+    cohort_visits,
+    study_manifest,
+    study_measurements,
+    study_series,
+)
 
 
 def study_layout():

@@ -20,7 +20,6 @@ from typing import Mapping, Optional
 import nibabel as nib
 import numpy as np
 
-from .viewer_cache import budget_cache
 from .synthetic import (
     synthetic_dwi,
     synthetic_flair,
@@ -30,6 +29,7 @@ from .synthetic import (
     synthetic_spgr,
     synthetic_ssfp,
 )
+from .viewer_cache import budget_cache
 
 # Signal intensity used where no M0 (proton density) map is given.
 DEFAULT_M0 = 1000.0

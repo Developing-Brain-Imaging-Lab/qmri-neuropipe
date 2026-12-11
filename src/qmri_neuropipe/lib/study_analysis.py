@@ -1,14 +1,21 @@
 """Build reviewable cohort inputs from qNeuro derivatives and NeuroSett exports."""
 
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from ..io.bids import get_entities_from_path, select_participants_sessions
-from .roi_figures import SERIES, STRATA, _read_table, find_roi_tables, read_roi_tables, series_options
+from .roi_figures import (
+    SERIES,
+    STRATA,
+    _read_table,
+    find_roi_tables,
+    read_roi_tables,
+    series_options,
+)
 from .workbench_tractometry import read_tract_table
 
 KEYS = ["participant_id", "session_id"]

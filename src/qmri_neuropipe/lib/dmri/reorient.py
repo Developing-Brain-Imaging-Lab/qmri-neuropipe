@@ -1,10 +1,11 @@
 """
 dMRI Reorientation step.
 """
-from pathlib import Path
-from typing import Any
 import json
 import shutil
+from pathlib import Path
+from typing import Any
+
 import nibabel as nib
 import numpy as np
 
@@ -63,7 +64,7 @@ class DMRIReorientStep(BaseProcessingStep):
     together. RAS is the default, but any valid three-letter orientation is
     supported.
     """
-    
+
     def __init__(
         self,
         config,
@@ -77,14 +78,14 @@ class DMRIReorientStep(BaseProcessingStep):
 
     def run(self, first_arg, output_dir: Path, **kwargs) -> Any:
         context, input_image = self.unpack_input(first_arg)
-        
+
         # Global Execution Mode (Context)
         if context:
             dwi_files = context.get("dwi_files", [])
             processed_files = []
-            
+
             step_output_dir = self.get_step_output_dir(output_dir)
-            
+
             for dwi in dwi_files:
                 res = self._process_single(dwi, step_output_dir, **kwargs)
                 processed_files.append(res)
@@ -113,7 +114,7 @@ class DMRIReorientStep(BaseProcessingStep):
             )
             context["dwi_files"] = processed_files
             return context
-            
+
         # Single Execution Mode
         else:
              if not input_image:
@@ -125,27 +126,27 @@ class DMRIReorientStep(BaseProcessingStep):
         # Check if we have gradients (crucial for dMRI reorient)
         in_bvec = getattr(input_image, 'bvec', None)
         in_bval = getattr(input_image, 'bval', None)
-        
+
         if not in_bvec or not in_bvec.exists():
              self.logger.warning(f"No bvec file found for {input_image.img.name}. Reorientation might be unsafe if gradients are not rotated.")
-             
+
         entities = input_image.entities.copy() if hasattr(input_image, 'entities') else {}
-        
+
         # New DESC
         desc = entities.get('desc', '')
         new_desc = f"{desc}reor" if desc else "reor"
         entities['desc'] = new_desc
-        
+
         # Construct output filenames
         # DWI
         out_name = build_bids_name(entities)
         if not out_name.endswith(".nii.gz"): out_name += ".nii.gz"
         out_path = output_dir / out_name
-        
+
         # Gradients
         out_bvec_path = out_path.with_suffix("").with_suffix(".bvec")
         out_bval_path = out_path.with_suffix("").with_suffix(".bval")
-        
+
         source_image = nib.load(str(input_image.img))
         sources = [path for path in (input_image.img, in_bval, in_bvec) if path is not None]
         outputs = [out_path]
@@ -178,7 +179,7 @@ class DMRIReorientStep(BaseProcessingStep):
                      self.logger.debug(f"Could not remove {out_path}: {exc}")
              else:
                  self.logger.info(f"Skipping dMRI Reorientation (exists): {out_path.name}")
-                 
+
                  result = DWIFile(
                      img=out_path,
                      bval=out_bval_path if out_bval_path.exists() else None,
@@ -190,7 +191,7 @@ class DMRIReorientStep(BaseProcessingStep):
                  )
                  self._update_output_phase_encoding(input_image, result)
                  return result
-        
+
         reoriented_image = reorient_image_to_orientation(
             source_image,
             self.target_orientation,

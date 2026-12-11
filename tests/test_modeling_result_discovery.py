@@ -7,7 +7,9 @@ from qmri_neuropipe.lib.dmri.fitting import (
     NODDIFittingStep,
     collect_model_derivatives,
 )
-from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import ModelingWorkflow
+from qmri_neuropipe.workflows.pipelines.integrated_modeling_workflow import (
+    ModelingWorkflow,
+)
 
 
 def _touch(path: Path) -> Path:

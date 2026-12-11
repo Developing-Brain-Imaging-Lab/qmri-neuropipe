@@ -3,9 +3,9 @@
 import csv
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import nibabel as nib
@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 
 from .study_analysis import KEYS, MISSING, _visit_export, cohort_visits
-
 
 METHODS = {"tbss": "TBSS", "vbm": "VBM", "gbss": "GBSS"}
 TFCE = {"tbss": "2d", "vbm": "3d"}

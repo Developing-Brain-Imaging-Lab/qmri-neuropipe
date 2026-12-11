@@ -13,7 +13,6 @@ from .core.types import DWIFile
 from .core.utils import get_nifti_stem, publish_file
 from .io.bids import extract_bids_entities
 
-
 app = typer.Typer(help="Run an individual diffusion preprocessing step.", no_args_is_help=True)
 
 Input = Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False, help="Input DWI NIfTI.")]

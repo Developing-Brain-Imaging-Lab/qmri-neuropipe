@@ -16,12 +16,13 @@ from typing import Any, List, Optional, Tuple
 import nibabel as nib
 import numpy as np
 
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
+
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile
 from ...interfaces import ants
 from ...io.bids import build_bids_name
 from ..common.json_metadata import copy_json_with_metadata
-from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 class NativeDrbuddiStep(BaseProcessingStep):

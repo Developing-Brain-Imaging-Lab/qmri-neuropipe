@@ -1,10 +1,12 @@
 
+import json
+import logging
+import re
+from functools import lru_cache
 from pathlib import Path
 from typing import List, Tuple
-import re, json
+
 import pandas as pd
-from functools import lru_cache
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -215,7 +217,7 @@ def select_participants_sessions(bids_dir: Path, participants: List[str]|None, s
 def build_bids_name(entities, suffix=None, extension=".nii.gz"):
     """
     Build a BIDS-like filename from entities dict.
-    
+
     Parameters
     ----------
     entities : dict
@@ -224,7 +226,7 @@ def build_bids_name(entities, suffix=None, extension=".nii.gz"):
         If None, will use entities["suffix"] if present.
     extension : str, optional
         File extension, default '.nii.gz'.
-    
+
     Returns
     -------
     str
@@ -245,7 +247,7 @@ def build_bids_name(entities, suffix=None, extension=".nii.gz"):
 def build_from_parsed(parsed, root=None, override=None):
     """
     Rebuild a BIDS filename/path from a parsed BIDS dict.
-    
+
     Parameters
     ----------
     parsed : dict
@@ -280,12 +282,12 @@ def build_from_parsed(parsed, root=None, override=None):
 def parse_bids_filename(path):
     """
     Extract BIDS entities from a filename, returning a dict.
-    
+
     Cached version for better performance when parsing the same files repeatedly.
     """
     path = Path(path)
     name = path.name
-    
+
     entities = {k: None for k in ENTITY_ORDER if k not in PIPELINE_ENTITY_ORDER[1:]}
 
     matches = BIDS_ENTITY_REGEX.findall(name)
@@ -293,16 +295,16 @@ def parse_bids_filename(path):
     for key, value in matches:
         if key in ENTITY_ORDER:
             entities[key] = value
-    
+
     # Add suffix and extension
     # e.g. sub-01_ses-02_acq-mb4_dwi.nii.gz → suffix=dwi, ext=.nii.gz
     suffix = name.split("_")[-1].split(".")[0]
     extension = "".join(path.suffixes)
-    
+
     entities["suffix"] = suffix
     entities["extension"] = extension
     entities["path"] = path
-    
+
     return entities
 
 def extract_bids_entities(path):
@@ -325,7 +327,7 @@ def _is_hidden_artifact(path: Path, root: Path) -> bool:
 def bids_find(root, suffix=None, extension=None):
     """
     Recursively find BIDS-like files under root.
-    
+
     Optimized version with targeted glob patterns for better performance.
 
     Returns
@@ -336,14 +338,14 @@ def bids_find(root, suffix=None, extension=None):
     """
     root = Path(root)
     results = []
-    
+
     # OPTIMIZATION: Use targeted patterns to avoid walking entire tree
     # Build glob pattern based on extension filter
     if extension:
         # Convert to list if single extension
         exts = [extension] if isinstance(extension, str) else extension
         patterns = []
-        
+
         # Create specific patterns for each extension
         for ext in exts:
             if ext in ('.nii', '.nii.gz'):
@@ -354,18 +356,18 @@ def bids_find(root, suffix=None, extension=None):
                 patterns.extend(['**/*.bval', '**/*.bvec'])
             else:
                 patterns.append(f'**/*{ext}')
-        
+
         # Remove duplicates
         patterns = list(set(patterns))
     else:
         # Default: search common BIDS extensions only (much faster than "*")
         patterns = ['**/*.nii', '**/*.nii.gz', '**/*.json', '**/*.bval', '**/*.bvec']
-    
+
     # Collect all matching paths
     paths_to_process = set()
     for pattern in patterns:
         paths_to_process.update(root.rglob(pattern))
-    
+
     # Process paths
     for path in paths_to_process:
         if not path.is_file():
@@ -375,7 +377,7 @@ def bids_find(root, suffix=None, extension=None):
 
         # Get full extension
         full_ext = "".join(path.suffixes)
-        
+
         # Extension filter (already mostly filtered by glob, but double-check)
         if extension and full_ext not in (extension if isinstance(extension, (list, tuple)) else [extension]):
             continue
@@ -410,7 +412,7 @@ def bids_to_dataframe(entries):
 def bids_collect_series(root, suffix=None):
     """
     Collect BIDS series (NIfTI + JSON + optional bval/bvec) under root.
-    
+
     Optimized version with better filtering and grouping logic.
 
     Parameters
@@ -436,20 +438,20 @@ def bids_collect_series(root, suffix=None):
         # If suffix specified, we can be more targeted
         # Look for NIfTI files first, then find sidecars
         nii_files = bids_find(root, suffix=suffix, extension=['.nii', '.nii.gz'])
-        
+
         # Group by canonical key and pre-populate with NIfTI
         groups = {}
         for ent in nii_files:
             key = tuple(ent.get(k) for k in ENTITY_ORDER) + (ent.get("suffix"),)
-            
+
             # Create entities dict (exclude path/extension)
             entities = {
                 k: v for k, v in ent.items()
                 if k not in ("path", "extension")
             }
-            
+
             nii_path = ent["path"]
-            
+
             groups[key] = {
                 "entities": entities,
                 "nii": nii_path,
@@ -457,12 +459,12 @@ def bids_collect_series(root, suffix=None):
                 "bval": None,
                 "bvec": None,
             }
-            
+
             # Check for sidecars using _sidecar helper
             json_path = _sidecar(nii_path, '.json')
             if json_path.exists():
                 groups[key]["json"] = json_path
-            
+
             # For DWI, check for bval/bvec
             if ent.get("suffix") == "dwi":
                 bval_path = _sidecar(nii_path, '.bval')
@@ -474,9 +476,9 @@ def bids_collect_series(root, suffix=None):
     else:
         # No suffix filter - use old logic but optimized
         files = bids_find(root, suffix=None, extension=['.nii', '.nii.gz', '.json', '.bval', '.bvec'])
-        
+
         groups = {}
-        
+
         for ent in files:
             key = tuple(ent.get(k) for k in ENTITY_ORDER) + (ent.get("suffix"),)
 

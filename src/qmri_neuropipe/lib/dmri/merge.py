@@ -5,36 +5,38 @@ Merges multiple DWI files into a single 4D volume, concatenating bvals, bvecs,
 and generating index/acqparams files for Topup/Eddy.
 """
 
-from pathlib import Path
-from typing import Optional, List, Dict, Any
 import logging
-import numpy as np
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
 import nibabel as nib
+import numpy as np
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile
 from ...interfaces import fsl
-from ...io.bids import ENTITY_ORDER, build_bids_name, _load_json_field
+from ...io.bids import ENTITY_ORDER, _load_json_field, build_bids_name
 from ...io.dmri.bids import (
+    fsl_phase_encoding_direction_to_vector,
     infer_fsl_phase_encoding_direction,
     infer_phase_encoding_direction,
-    fsl_phase_encoding_direction_to_vector,
 )
+
 
 class MergeStep(BaseProcessingStep):
     """
     Step to merge multiple DWI files into a single dataset.
-    
+
     This is critical for Topup/Eddy processing where multiple phase-encoding
     directions need to be processed together.
-    
+
     Outputs:
     - Merged NIfTI
     - Merged .bval, .bvec
     - index.txt (for eddy)
     - acqparams.txt (if not already managed by Topup)
     """
-    
+
     def __init__(
         self,
         config,
@@ -42,7 +44,7 @@ class MergeStep(BaseProcessingStep):
         provenance = None,
     ):
         super().__init__(config, logger, provenance)
-    
+
     def run(self, first_arg, output_dir: Path, **kwargs) -> Dict[str, Any]:
         """
         Merge DWI files found in context.
@@ -50,15 +52,15 @@ class MergeStep(BaseProcessingStep):
         context, _ = self.unpack_input(first_arg)
         if context is None:
             raise ProcessingError("MergeStep must run in pipeline context mode.")
-            
+
         dwi_files: List[DWIFile] = context.get("dwi_files", [])
-        
+
         if len(dwi_files) < 2:
             self.logger.info("Fewer than 2 DWI files. Skipping MergeStep.")
             return context
 
         merge_dir = self.get_step_output_dir(output_dir)
-        
+
         # Determine output filename
         # Use entities of first file, but update description
         first_dwi = dwi_files[0]
@@ -77,7 +79,7 @@ class MergeStep(BaseProcessingStep):
                 continue
             if len({dwi.entities.get(key) or None for dwi in dwi_files}) > 1:
                 ents.pop(key, None)
-        
+
         out_name = build_bids_name(ents)
         out_nii = merge_dir / out_name
         out_bval = out_nii.with_suffix("").with_suffix(".bval")
@@ -85,21 +87,21 @@ class MergeStep(BaseProcessingStep):
         out_Delta = merge_dir / (out_name.replace(".nii.gz", ".bigdelta"))
         out_delta = merge_dir / (out_name.replace(".nii.gz", ".delta"))
         out_index = merge_dir / "index.txt"
-        
+
         out_acqp = merge_dir / "acqparams.txt"
-        
+
         # Check if outputs exist and are valid (>100 bytes)
         outputs_valid = (
-            self.check_output_validity(out_nii) and 
-            self.check_output_validity(out_bval, min_size=5) and 
-            self.check_output_validity(out_bvec, min_size=5) and 
-            self.check_output_validity(out_index, min_size=1) and 
+            self.check_output_validity(out_nii) and
+            self.check_output_validity(out_bval, min_size=5) and
+            self.check_output_validity(out_bvec, min_size=5) and
+            self.check_output_validity(out_index, min_size=1) and
             self.check_output_validity(out_acqp, min_size=5)
         )
-        
+
         if outputs_valid and not kwargs.get('force', False):
             self.logger.info(f"Skipping Merge (Outputs exist: {out_nii})")
-            
+
             # Load result
             merged_dwi = DWIFile(
                 img=out_nii,
@@ -110,14 +112,14 @@ class MergeStep(BaseProcessingStep):
                 Delta=out_Delta if out_Delta.exists() else None,
                 delta=out_delta if out_delta.exists() else None
             )
-            
+
             # Update context
             context["dwi_files"] = [merged_dwi] # Replace list with single file
             context["merged_index"] = out_index
             context["merged_acqp"] = out_acqp
             merge_source_info = self._build_merge_source_info(dwi_files)
             context["merge_source_info"] = merge_source_info
-            
+
             # Provide standard keys for downstream steps (Eddy)
             context["acqp"] = out_acqp
             context["index"] = out_index
@@ -129,21 +131,21 @@ class MergeStep(BaseProcessingStep):
                 out_index,
                 merge_source_info,
             )
-            
+
             return context
-            
+
         self.logger.info(f"Merging {len(dwi_files)} DWI files...")
-        
+
         # 1. Merge NIfTI
         in_imgs = [d.img for d in dwi_files]
         fsl.merge(in_files=in_imgs, out_file=out_nii)
-        
+
         # 2. Merge Bvals/Bvecs/Deltas/deltas
         bvals = []
         bvecs = []
         Deltas = []
         deltas = []
-        
+
         # 3. Build Index
         # We need to assign an index ID to each volume.
         # This ID refers to a line in acqparams.txt
@@ -152,17 +154,17 @@ class MergeStep(BaseProcessingStep):
         # Assuming we have N input files.
         # Each input file corresponds to a specific acquisition parameter set (e.g. AP or PA).
         # We need to know which acqp line corresponds to each FILE.
-        
+
         # Strategy:
         # Construct acqparams list.
         # For each file, identify its params (readout time, PE direction).
         # Add to acqparams list if unique.
         # Get its index (1-based).
         # Repeat that index for N volumes in that file.
-        
+
         acq_params_list = []
         full_index = []
-        
+
         for d in dwi_files:
             # Read bval/bvec
             try:
@@ -172,12 +174,12 @@ class MergeStep(BaseProcessingStep):
                 # If file has multiple vols
                 n_vols = bv.size
                 bvals.append(bv)
-                
+
                 bc = np.loadtxt(d.bvec)
                 # Check shape (3, N) or (N, 3)
                 if bc.shape[0] != 3: bc = bc.T
                 bvecs.append(bc)
-                
+
                 # Check for Delta/delta
                 if d.Delta and d.Delta.exists():
                     D = np.loadtxt(d.Delta)
@@ -188,7 +190,7 @@ class MergeStep(BaseProcessingStep):
                     elif D.size != n_vols:
                          self.logger.warning(f"Delta file size {D.size} mismatch with bvals {n_vols} for {d.img.name}")
                     Deltas.append(D)
-                    
+
                 if d.delta and d.delta.exists():
                     d_s = np.loadtxt(d.delta)
                     if d_s.ndim == 0: d_s = np.array([d_s])
@@ -197,13 +199,13 @@ class MergeStep(BaseProcessingStep):
                     elif d_s.size != n_vols:
                          self.logger.warning(f"delta file size {d_s.size} mismatch with bvals {n_vols} for {d.img.name}")
                     deltas.append(d_s)
-                
+
                 # Identify acqp for this file
                 # Use PhaseEncodingDirection and TotalReadoutTime from JSON
                 pe_dir = infer_fsl_phase_encoding_direction(dwi=d, json_path=d.json, entities=d.entities)
                 trt = _load_json_field(d.json, "TotalReadoutTime")
                 eff_echo = _load_json_field(d.json, "EffectiveEchoSpacing")
-                
+
                 # FSL format: x y z time
                 # x,y,z derived from PE dir (i, i-, j, j-, k, k-)
                 if pe_dir is None:
@@ -214,8 +216,8 @@ class MergeStep(BaseProcessingStep):
                         vec = fsl_phase_encoding_direction_to_vector(pe_dir).astype(int).tolist()
                     except ValueError as exc:
                         raise ProcessingError(str(exc)) from exc
-                
-                # Readout time: TRT is best. If missing, use EES * (dim - 1). 
+
+                # Readout time: TRT is best. If missing, use EES * (dim - 1).
                 ro_time = 0.05 # Default
                 if trt:
                     ro_time = trt
@@ -228,7 +230,7 @@ class MergeStep(BaseProcessingStep):
                         if vec[0] != 0: dim_size = img_shape[0]
                         elif vec[1] != 0: dim_size = img_shape[1]
                         elif vec[2] != 0: dim_size = img_shape[2]
-                        
+
                         if dim_size > 0:
                             ro_time = eff_echo * (dim_size - 1)
                             self.logger.info(f"Calculated TotalReadoutTime from EES: {ro_time:.6f} s (EES={eff_echo}, dim={dim_size})")
@@ -236,29 +238,29 @@ class MergeStep(BaseProcessingStep):
                         self.logger.warning(f"Could not calculate TotalReadoutTime from EES: {e}")
                 else:
                     self.logger.warning(f"No TotalReadoutTime or EffectiveEchoSpacing found for {d.img.name}. Using default {ro_time}.")
-                
+
                 param_line = f"{int(vec[0])} {int(vec[1])} {int(vec[2])} {float(ro_time):.6f}"
                 self.logger.info(f"Detected params for {d.img.name}: {param_line} (PE={pe_dir})")
-                
+
                 # Find or add to list
                 if param_line not in acq_params_list:
                     acq_params_list.append(param_line)
-                
+
                 idx = acq_params_list.index(param_line) + 1 # 1-based
-                
+
                 # Add to index array
                 full_index.extend([idx] * n_vols)
-                
+
             except Exception as e:
                 raise ProcessingError(f"Failed to parse bval/bvec/json for {d.img}: {e}")
-                
+
         # Save merged bval/bvec/Delta/delta
         final_bval = np.concatenate(bvals)
         final_bvec = np.concatenate(bvecs, axis=1) # (3, N_total)
-        
+
         np.savetxt(out_bval, final_bval, fmt='%g')
         np.savetxt(out_bvec, final_bvec, fmt='%.6f')
-        
+
         if Deltas:
              if len(Deltas) == len(dwi_files): # Ensure all had it if any
                  final_Delta = np.concatenate(Deltas)
@@ -266,7 +268,7 @@ class MergeStep(BaseProcessingStep):
              else:
                  self.logger.warning("Inconsistent Delta files across inputs. Merged Delta file not created.")
                  out_Delta = None # Prevent saving path to DWIFile
-                 
+
         if deltas:
              if len(deltas) == len(dwi_files):
                  final_delta = np.concatenate(deltas)
@@ -274,18 +276,18 @@ class MergeStep(BaseProcessingStep):
              else:
                  self.logger.warning("Inconsistent delta files across inputs. Merged delta file not created.")
                  out_delta = None
-        
+
         # Save index
         np.savetxt(out_index, np.array(full_index), fmt='%d', newline=' ') # space separated row? FSL usually accepts col or row.
         # Eddy usually expects row or column.
-        
+
         # Save acqparams.txt
         out_acqp = merge_dir / "acqparams.txt"
         with open(out_acqp, 'w') as f:
             f.write('\n'.join(acq_params_list))
-            
+
         self.logger.info(f"Merge complete. Output: {out_nii}")
-        
+
         # Update context
         merged_dwi = DWIFile(
             img=out_nii,
@@ -296,7 +298,7 @@ class MergeStep(BaseProcessingStep):
             Delta=out_Delta if out_Delta and out_Delta.exists() else None,
             delta=out_delta if out_delta and out_delta.exists() else None
         )
-        
+
         context["dwi_files"] = [merged_dwi]
         context["merged_index"] = out_index
         context["merged_acqp"] = out_acqp
@@ -305,7 +307,7 @@ class MergeStep(BaseProcessingStep):
         # We need to tell topup/eddy to use this acqp?
         # EddyStep should check context["merged_acqp"] and context["merged_index"]
         # And pass them to eddy.
-        
+
         context["acqp"] = out_acqp
         context["index"] = out_index
         self._propagate_topup_mapping(context, dwi_files, merged_dwi)
@@ -316,7 +318,7 @@ class MergeStep(BaseProcessingStep):
             out_index,
             merge_source_info,
         )
-        
+
         return context
 
     def _build_merge_source_info(self, dwi_files: List[DWIFile]) -> list[dict[str, Any]]:

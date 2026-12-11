@@ -1,14 +1,15 @@
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from typing import Dict, Any, Optional, List
-from datetime import datetime
 import logging
 import os
-import time
 import shutil
-from ...io.derivative_tables import derivative_label, write_derivative_table
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
+import numpy as np
+import pandas as pd
+
+from ...io.derivative_tables import derivative_label, write_derivative_table
 
 _TRACKER_ID_TYPES = {"Subject_ID": str, "Session": str, "Study": str}
 
@@ -37,11 +38,11 @@ class NeuroimagingTracker:
     (tab-separated) files.  The separator is auto-detected from the file
     extension (``.tsv`` → tab, anything else → comma).
     """
-    
+
     CORE_SHEETS = [
-        'Summary', 'Subject_Metadata', 'Processing_Status', 
+        'Summary', 'Subject_Metadata', 'Processing_Status',
         'Anatomical_Status', 'Diffusion_Status', 'Relaxometry_Status',
-        'Quality_Metrics', 'Data_Files', 
+        'Quality_Metrics', 'Data_Files',
         'Software_Versions', 'Alert_History'
     ]
 
@@ -50,7 +51,7 @@ class NeuroimagingTracker:
         """Create a new Excel file with the standard tracking structure."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        
+
         sheets = {
             'Summary': ['Metric', 'Value'],
             'Subject_Metadata': ['Subject_ID', 'Session', 'Study', 'Age', 'Sex', 'Group', 'Scan_Date'],
@@ -65,11 +66,11 @@ class NeuroimagingTracker:
             'Software_Versions': ['Subject_ID', 'Session', 'Study', 'Pipeline_Version'],
             'Alert_History': ['Alert_ID', 'Subject_ID', 'Study', 'Alert_Type', 'Alert_Status']
         }
-        
+
         with pd.ExcelWriter(path, engine='openpyxl') as writer:
             for name, cols in sheets.items():
                 pd.DataFrame(columns=cols).to_excel(writer, sheet_name=name, index=False)
-                
+
             # Add README
             sheet_descriptions = {
                 'Summary': 'High-level study summary',
@@ -89,9 +90,9 @@ class NeuroimagingTracker:
             readme_data = []
             for s in sheets.keys():
                 readme_data.append({'Sheet': s, 'Description': sheet_descriptions.get(s, 'Data sheet')})
-            
+
             pd.DataFrame(readme_data).to_excel(writer, sheet_name='README', index=False)
-        
+
         return NeuroimagingTracker(path)
 
     def __init__(self, excel_path: Path, logger: Optional[logging.Logger] = None, auto_save: bool = True):
@@ -99,7 +100,7 @@ class NeuroimagingTracker:
         self.logger = logger or logging.getLogger("Tracker")
         self.auto_save = auto_save
         self._data: Dict[str, pd.DataFrame] = {}
-        
+
         if self.excel_path.exists():
             self.load()
 
@@ -107,7 +108,7 @@ class NeuroimagingTracker:
         """Load all sheets from the Excel file."""
         if not self.excel_path.exists():
             return
-            
+
         if self.excel_path.stat().st_size == 0:
             self.logger.warning(f"Tracker file {self.excel_path} is empty. Skipping load.")
             return
@@ -136,7 +137,7 @@ class NeuroimagingTracker:
         """
         start_time = time.time()
         pid = os.getpid()
-        
+
         while True:
             try:
                 # Try to create the lock file
@@ -149,7 +150,7 @@ class NeuroimagingTracker:
                 try:
                     with open(lock_path, 'r') as f:
                         lock_pid = int(f.read().strip())
-                    
+
                     # Check if process is still running
                     if not self._pid_exists(lock_pid):
                         self.logger.warning(f"Detected stale lock from PID {lock_pid}. Removing it.")
@@ -193,7 +194,7 @@ class NeuroimagingTracker:
         """
         if not self._data:
             return
-            
+
         if not self.auto_save and not force:
             return
 
@@ -205,7 +206,7 @@ class NeuroimagingTracker:
         try:
             # Create directory if it doesn't exist
             self.excel_path.parent.mkdir(parents=True, exist_ok=True)
-            
+
             owns_lock = self._acquire_lock(lock_path)
             if owns_lock:
                 # Before saving, re-load to catch changes from other processes!
@@ -229,11 +230,11 @@ class NeuroimagingTracker:
                                         # UPSERT: Merge existing with current
                                         pk_cols = [
                                             'Subject_ID', 'Session', 'Study', 'Modality', 'Step_Name', 'Parameter',
-                                            'Atlas', 'ROI_Source', 'ROI_Name', 'Metric', 'Statistic', 'Model', 
+                                            'Atlas', 'ROI_Source', 'ROI_Name', 'Metric', 'Statistic', 'Model',
                                             'Structure', 'Method', 'Alert_ID'
                                         ]
                                         subset = [c for c in pk_cols if c in existing_df.columns and c in self._data[sheet_name].columns]
-                                        
+
                                         # Filter out empty DataFrames to avoid FutureWarning
                                         dfs_to_concat = [d for d in [existing_df, self._data[sheet_name]] if not d.empty]
                                         if dfs_to_concat:
@@ -278,21 +279,21 @@ class NeuroimagingTracker:
                                 if 'Metrics' in sheet_name:
                                      if 'Atlas' in df.columns: sort_cols.append('Atlas')
                                      if 'ROI_Name' in df.columns: sort_cols.append('ROI_Name')
-                                
+
                                 df = df.sort_values(by=sort_cols)
-                                
+
                             df.to_excel(writer, sheet_name=sheet_name, index=False)
-                            
+
                         # Recalculate summary and apply styles
                         self._recalculate_summary()
                         # Re-write summary sheet since it's updated
                         if 'Summary' in self._data:
                              self._data['Summary'].to_excel(writer, sheet_name='Summary', index=False)
-                             
+
                         workbook = writer.book
                         self._apply_styles(workbook)
                         self._apply_data_validation(workbook)
-                    
+
                     # Final atomic swap
                     os.replace(temp_path, self.excel_path)
                     self.logger.debug(f"Atomically saved tracker to {self.excel_path}")
@@ -336,24 +337,24 @@ class NeuroimagingTracker:
                 for k in extra_keys.keys():
                     if k not in cols: cols.append(k)
             self._data[sheet_name] = pd.DataFrame(columns=cols)
-            
+
         df = self._data[sheet_name]
-        
+
         session_norm = self._norm_ses(session)
 
         # Build mask for matching (handling NaN safely)
         subj_mask = (df['Subject_ID'].astype(str) == str(subject_id))
-        
+
         if session_norm == "N/A":
             ses_mask = df['Session'].isna() | (df['Session'].astype(str).apply(self._norm_ses) == "N/A")
         else:
             ses_mask = df['Session'].astype(str).apply(self._norm_ses) == session_norm
-        
+
         mask = subj_mask & ses_mask
-        
+
         if study and 'Study' in df.columns:
             mask = mask & (df['Study'] == study)
-            
+
         if extra_keys:
             for k, v in extra_keys.items():
                 if k in df.columns:
@@ -362,9 +363,9 @@ class NeuroimagingTracker:
                     # Column doesn't exist, so row definitely doesn't exist
                     mask = pd.Series([False] * len(df))
                     break
-            
+
         matches = df.index[mask]
-        
+
         if len(matches) > 0:
             return matches[0]
         else:
@@ -373,13 +374,13 @@ class NeuroimagingTracker:
             if study: new_row['Study'] = study
             if extra_keys:
                 new_row.update(extra_keys)
-                
+
             # Ensure any new columns from extra_keys are added to the DF
             new_cols = [c for c in new_row.keys() if c not in df.columns]
             if new_cols:
                 df = df.reindex(columns=list(df.columns) + new_cols)
                 for c in new_cols: df[c] = df[c].astype(object)
-            
+
             self._data[sheet_name] = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
             return len(self._data[sheet_name]) - 1
 
@@ -397,7 +398,7 @@ class NeuroimagingTracker:
 
         idx = self._ensure_row(sheet_name, subject_id, session, study)
         df = self._data[sheet_name]
-        
+
         # Determine column name
         if sheet_name == 'Processing_Status':
              col = f"{module}_Status" if module else "Overall_Pipeline_Status"
@@ -420,34 +421,34 @@ class NeuroimagingTracker:
             # If it exists but is numeric (common on reload from Excel), cast to object
             # to allow string statuses like 'Complete' or 'running'
             df[col] = df[col].astype(object)
-            
+
         df.at[idx, col] = status
-        
+
         # Update date
         date_col = 'Last_Processing_Date' if sheet_name == 'Processing_Status' else 'Last_Update'
         if date_col in df.columns:
             df.at[idx, date_col] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            
+
         self._data[sheet_name] = df.copy()
 
     def add_metrics(self, subject_id: str, session: str, metrics: Dict[str, Any], study: Optional[str] = None):
         """Add QC or biological metrics to the tracker."""
         idx = self._ensure_row('Quality_Metrics', subject_id, session, study)
         df = self._data['Quality_Metrics']
-        
+
         # Batch add new columns to avoid fragmentation warnings
         new_cols = [c for c in metrics.keys() if c not in df.columns]
         if new_cols:
             df = df.reindex(columns=list(df.columns) + new_cols)
             # Ensure new columns can handle various dtypes
             for c in new_cols: df[c] = df[c].astype(object)
-            
+
         for key, val in metrics.items():
             if key in df.columns and not isinstance(val, (int, float, complex, np.number)) and val is not None:
                 if pd.api.types.is_numeric_dtype(df[key]):
                     df[key] = df[key].astype(object)
             df.at[idx, key] = val
-        
+
         # De-fragment
         self._data['Quality_Metrics'] = df.copy()
 
@@ -463,7 +464,7 @@ class NeuroimagingTracker:
         # Auto-detect separator: TSV files use tab, CSV files use comma.
         sep = '\t' if str(tsv_path).endswith('.tsv') else ','
         new_stats = pd.read_csv(tsv_path, sep=sep)
-        
+
         # Ensure we have a 'model' column.
         if 'model' not in new_stats.columns:
             if 'metric' in new_stats.columns:
@@ -474,7 +475,7 @@ class NeuroimagingTracker:
                 new_stats['metric'] = new_stats['metric'].apply(lambda x: str(x).rsplit('_', 1)[-1] if '_' in str(x) else x)
             else:
                 new_stats['model'] = 'ROI_Stats'
-        
+
         # Melt stats so that each Statistic (Mean, Median, Std) becomes a row
         stat_cols = [c for c in ['mean', 'median', 'std'] if c in new_stats.columns]
         if not stat_cols:
@@ -489,30 +490,30 @@ class NeuroimagingTracker:
             value_name='Value'
         )
         melted['Statistic'] = melted['Statistic'].str.capitalize()
-        
+
         # Normalize session
         session_norm = self._norm_ses(session)
-        
+
         # Sheet name is now Atlas-specific to avoid row blowout
         # Sanitize atlas name for excel sheet
         safe_atlas = str(atlas_name).replace(' ', '_').replace('/', '_')[:20]
         sheet_name = f"{safe_atlas}_Metrics"
-        
+
         # Pivot to WIDE format: ROI_Name becomes columns
         wide_df = melted.pivot_table(
             index=['model', 'metric', 'Statistic'],
             columns='roi_name',
             values='Value'
         ).reset_index()
-        
+
         # Add metadata columns
         wide_df.insert(0, 'Subject_ID', str(subject_id))
         wide_df.insert(1, 'Session', session_norm)
         wide_df.insert(2, 'Study', study or '')
-        
+
         # Rename 'model' to 'Model', 'metric' to 'Metric' for consistency
         wide_df = wide_df.rename(columns={'model': 'Model', 'metric': 'Metric'})
-        
+
         # Merge with existing sheet data
         if sheet_name not in self._data:
             self._data[sheet_name] = wide_df
@@ -524,27 +525,27 @@ class NeuroimagingTracker:
             # Re-normalize just in case
             for col in subset:
                  if col in merged.columns: merged[col] = merged[col].astype(str).str.strip()
-            
+
             self._data[sheet_name] = merged.drop_duplicates(subset=subset, keep='last')
 
     def update_metadata(self, subject_id: str, session: str, metadata: Dict[str, Any], study: Optional[str] = None):
         """Update subject demographic or scan metadata."""
         idx = self._ensure_row('Subject_Metadata', subject_id, session, study)
         df = self._data['Subject_Metadata']
-        
+
         new_cols = [c for c in metadata.keys() if c not in df.columns]
         if new_cols:
             df = df.reindex(columns=list(df.columns) + new_cols)
             for c in new_cols: df[c] = df[c].astype(object)
-            
+
         for key, val in metadata.items():
             if key in df.columns and not isinstance(val, (int, float, complex, np.number)) and val is not None:
                 if pd.api.types.is_numeric_dtype(df[key]):
                     df[key] = df[key].astype(object)
             df.at[idx, key] = val
-            
+
         self._data['Subject_Metadata'] = df.copy()
-            
+
     def log_error(self, subject_id: str, session: str, module: str, error_msg: str, study: Optional[str] = None):
         """Log a processing error."""
         idx = self._ensure_row('Errors_Notes', subject_id, session, study)
@@ -564,24 +565,24 @@ class NeuroimagingTracker:
         col_name = f"{module}_Time_Min"
         self._data['Processing_Times'].at[idx, col_name] = time_min
 
-    def log_processing_step(self, subject_id: str, session: str, modality: str, step_name: str, 
+    def log_processing_step(self, subject_id: str, session: str, modality: str, step_name: str,
                             details: Dict[str, Any], study: Optional[str] = None):
         """
         Log fine-grained processing step details (mirrors PDF report data).
         Each parameter in 'details' becomes a separate row for flexible querying.
         """
         from datetime import datetime
-        
+
         sheet_name = 'Processing_Details'
         if sheet_name not in self._data:
             self._data[sheet_name] = pd.DataFrame(columns=[
                 'Subject_ID', 'Session', 'Study', 'Modality', 'Step_Name', 'Parameter', 'Value', 'Timestamp'
             ])
-        
+
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        
+
         session_norm = self._norm_ses(session)
-        
+
         new_rows = []
         for param, value in details.items():
             # Skip some internal keys
@@ -597,7 +598,7 @@ class NeuroimagingTracker:
                 'Value': str(value) if value is not None else '',
                 'Timestamp': timestamp
             })
-        
+
         if new_rows:
             # Check for existing entries and update (upsert by Subject_ID, Session, Study, Modality, Step_Name, Parameter)
             df = self._data[sheet_name]
@@ -623,9 +624,9 @@ class NeuroimagingTracker:
                     df = self._data[sheet_name]
 
     def log_volume_statistics(
-        self, 
-        subject_id: str, 
-        session: str, 
+        self,
+        subject_id: str,
+        session: str,
         volumes: Dict[str, float],
         method: str = 'freesurfer',
         icv: Optional[float] = None,
@@ -633,7 +634,7 @@ class NeuroimagingTracker:
     ):
         """
         Log anatomical volume statistics to the tracker.
-        
+
         Args:
             subject_id: Subject ID.
             session: Session ID.
@@ -647,14 +648,14 @@ class NeuroimagingTracker:
             self._data[sheet_name] = pd.DataFrame(columns=[
                 'Subject_ID', 'Session', 'Study', 'Method', 'Structure', 'Volume_mm3', 'ICV_Normalized'
             ])
-        
+
         session_norm = self._norm_ses(session)
-        
+
         new_rows = []
         for struct_name, vol_mm3 in volumes.items():
             # Compute ICV-normalized value if ICV provided
             icv_norm = vol_mm3 / icv if icv and icv > 0 else None
-            
+
             new_rows.append({
                 'Subject_ID': str(subject_id),
                 'Session': session_norm,
@@ -664,7 +665,7 @@ class NeuroimagingTracker:
                 'Volume_mm3': vol_mm3,
                 'ICV_Normalized': icv_norm,
             })
-        
+
         if new_rows:
             # Upsert logic: update existing or append
             df = self._data[sheet_name]
@@ -697,30 +698,30 @@ class NeuroimagingTracker:
         """
         if roi_metrics.empty:
             return
-            
+
         session_norm = self._norm_ses(session)
-        
+
         # Group by Atlas
         for atlas, atlas_df in roi_metrics.groupby('ROI_Source'):
              safe_atlas = str(atlas).replace(' ', '_').replace('/', '_')[:20]
              sheet_name = f"{safe_atlas}_Metrics"
-             
+
              # Pivot to WIDE format
              # If Modality is present, include it in index
              index_cols = ['Modality', 'Metric', 'Statistic']
              actual_index = [c for c in index_cols if c in atlas_df.columns]
-             
+
              wide_df = atlas_df.pivot_table(
                  index=actual_index,
                  columns='ROI_Name',
                  values='Value'
              ).reset_index()
-             
+
              # Add metadata
              wide_df.insert(0, 'Subject_ID', str(subject_id))
              wide_df.insert(1, 'Session', session_norm)
              wide_df.insert(2, 'Study', study or '')
-             
+
              # Merge with existing
              if sheet_name not in self._data:
                  self._data[sheet_name] = wide_df
@@ -839,14 +840,14 @@ class NeuroimagingTracker:
                 if not df.empty and 'Subject_ID' in df.columns:
                     rows.append(['Total Subjects', int(df['Subject_ID'].nunique())])
                     rows.append(['Total Sessions', int(len(df))])
-                    
+
                     # Completion rate
                     if 'Overall_Pipeline_Status' in df.columns:
                         # Handle cases where column might be missing or all NaN
                         complete = (df['Overall_Pipeline_Status'].astype(str).str.contains('Complete', case=False)).sum()
                         rate = (complete / len(df)) * 100 if len(df) > 0 else 0
                         rows.append(['Pipeline Completion Rate (%)', f"{rate:.1f}%"])
-                
+
             # Add modality specific stats
             for mod in ['Anatomical', 'Diffusion', 'Relaxometry']:
                 sheet = f"{mod}_Status"
@@ -863,8 +864,8 @@ class NeuroimagingTracker:
 
     def _apply_styles(self, workbook):
         """Apply conditional formatting and styling to status sheets using openpyxl."""
-        from openpyxl.styles import PatternFill, Font, Alignment
-        
+        from openpyxl.styles import Alignment, Font, PatternFill
+
         # Define styles
         styles = {
             'Complete': PatternFill(start_color='C6EFCE', end_color='C6EFCE', fill_type='solid'),
@@ -875,7 +876,7 @@ class NeuroimagingTracker:
             'Error': PatternFill(start_color='FFC7CE', end_color='FFC7CE', fill_type='solid'),
             'Failed': PatternFill(start_color='FFC7CE', end_color='FFC7CE', fill_type='solid')
         }
-        
+
         # Text colors
         fonts = {
             'Complete': Font(color='006100', bold=True),
@@ -891,7 +892,7 @@ class NeuroimagingTracker:
 
         for sheet_name in workbook.sheetnames:
             ws = workbook[sheet_name]
-            
+
             # Format Header
             if ws.max_row >= 1:
                 for cell in ws[1]:
@@ -911,7 +912,7 @@ class NeuroimagingTracker:
                                 if key in fonts:
                                     cell.font = fonts[key]
                                 break
-            
+
             # Auto-adjust column width
             for col in ws.columns:
                 max_length = 0
@@ -929,7 +930,7 @@ class NeuroimagingTracker:
     def _apply_data_validation(self, workbook):
         """Add data validation (dropdowns) to status columns using openpyxl."""
         from openpyxl.worksheet.datavalidation import DataValidation
-        
+
         # Valid statuses
         status_list = '"Complete,In Progress,Pending,Queued,Warning,Error,Failed,N/A,Manual Pass,Manual Fail"'
         dv = DataValidation(type="list", formula1=status_list, allow_blank=True)
@@ -941,11 +942,11 @@ class NeuroimagingTracker:
         for sheet_name in workbook.sheetnames:
             if 'Status' not in sheet_name:
                 continue
-                
+
             ws = workbook[sheet_name]
             # Identify status columns (usually everything except ID, Session, Study, Date)
             exclude_cols = ['Subject_ID', 'Session', 'Study', 'Last_Update', 'Last_Processing_Date', 'Segmentation_Method', 'B1_Mapping_Method', 'Atlases', 'Model_Fits']
-            
+
             # Find columns to apply DV to
             dv_added = False
             if ws.max_row >= 1:
@@ -955,6 +956,6 @@ class NeuroimagingTracker:
                         # Apply to the rest of the column (up to row 1000 for convenience)
                         dv.add(f"{col_letter}2:{col_letter}1000")
                         dv_added = True
-            
+
             if dv_added:
                 ws.add_data_validation(dv)

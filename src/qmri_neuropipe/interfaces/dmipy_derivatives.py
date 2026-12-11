@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-from hashlib import sha1
 import json
-from pathlib import Path
 import re
+from hashlib import sha1
+from pathlib import Path
 from typing import Any, Mapping
 
 import nibabel as nib
 import numpy as np
 
-from ..io.bids import build_bids_name, get_entities_from_path
-from ..io.bids import _sidecar
-from .dmipy_backend import DmipyRuntime, get_model_spec
+from ..io.bids import _sidecar, build_bids_name, get_entities_from_path
 from ..utils.serialization import json_ready
-
+from .dmipy_backend import DmipyRuntime, get_model_spec
 
 _MODEL_LABELS = {
     "active_ax": "ActiveAx",

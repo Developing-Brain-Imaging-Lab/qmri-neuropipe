@@ -15,7 +15,6 @@ from ...core.utils import extract_image_path
 from ...interfaces import ants
 from ...interfaces.mrtrix import dwiextract, mrmath
 
-
 LOGGER = logging.getLogger(__name__)
 R0_MM = 250.0
 RGE_MM = 10.0

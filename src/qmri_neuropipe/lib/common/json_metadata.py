@@ -6,7 +6,6 @@ from typing import Optional
 
 from .spatial_transforms import normalize_transform_chain
 
-
 CRITICAL_METADATA_KEYS = [
     "GradientNonlinearityCorrection",
     "SpatialTransformChain",

@@ -1,19 +1,24 @@
 
 from pathlib import Path
-from typing import Optional, Dict
+from typing import Dict, Optional
+
 import nibabel as nib
 import numpy as np
 from nibabel.affines import voxel_sizes
 from nibabel.processing import resample_from_to
 
 from ...core import BaseProcessingStep
-from ...core.types import ImageFile
 from ...core.run import quote_arg
+from ...core.types import ImageFile
 from ...core.utils import ensure_dir
+from ...interfaces import ants, fsl  # Assuming existence
 from ...io.bids import build_bids_name
-from ...interfaces import ants, fsl # Assuming existence
 from ...utils.relax_params import _extract_bids_param
-from ..common.registration import prepare_registration_images, _ALL_SKULL_STRIP_OPTION_KEYS
+from ..common.registration import (
+    _ALL_SKULL_STRIP_OPTION_KEYS,
+    prepare_registration_images,
+)
+
 
 class B1MappingStep(BaseProcessingStep):
     """
@@ -21,7 +26,7 @@ class B1MappingStep(BaseProcessingStep):
     1. If AFI: Registers AFI Reference to SPGR Reference, applies transform to B1 Map.
     2. If External: Registers/Resamples to SPGR Reference.
     """
-    
+
     def __init__(
         self,
         config,
@@ -280,17 +285,17 @@ class B1MappingStep(BaseProcessingStep):
             **self._ants_registration_kwargs(),
         )
         return warped, transforms, reference_for_reg
-        
-    def run(self, 
-            b1_image: ImageFile, 
-            reference_image: ImageFile, 
-            output_dir: Path, 
+
+    def run(self,
+            b1_image: ImageFile,
+            reference_image: ImageFile,
+            output_dir: Path,
             force: bool = False,
             b1_ref_image: Optional[ImageFile] = None
            ) -> ImageFile:
-           
+
         output_dir = ensure_dir(output_dir)
-        
+
         ents = dict(b1_image.entities)
         # Final Output Name: sub-XX_TB1map.nii.gz
         # Filter entities to minimal set (ensure sub/ses keys exist)
@@ -302,51 +307,51 @@ class B1MappingStep(BaseProcessingStep):
         if 'ses' in ents: minimal_ents['ses'] = ents['ses']
 
         minimal_ents['suffix'] = 'TB1map' # Force suffix
-        
+
         out_name = build_bids_name(minimal_ents)
         out_path = output_dir / out_name
-        
+
         if out_path.exists() and not force:
              self.logger.info(f"Skipping B1 Alignment (Exists): {out_name}")
              return ImageFile(img=out_path, entities=ents)
         if out_path.exists() and force:
              out_path.unlink()
-             
+
         self.logger.info(f"Aligning B1 Map ({self.method}) to {reference_image.img.name}")
-        
+
 
         if self.method == 'afi':
             registration_method = self._registration_method()
             # Check if input is Map or Raw (2 volumes)
             import nibabel as nib
             img = nib.load(b1_image.img)
-            
+
             # Identify if Raw AFI (4th dim exists and > 1)
             is_raw_afi = (len(img.shape) == 4 and img.shape[3] >= 2)
-            
+
             b1_map_path = b1_image.img # Default if already map
-            
+
             if is_raw_afi:
                  self.logger.info("Detected Raw AFI Input (4D). Aligning before computation...")
-                 
+
                  # 1. Split 4D
-                 from ...interfaces.fsl import split, merge
-                 
+                 from ...interfaces.fsl import merge, split
+
                  # Temp dir for split
                  tmp_split = output_dir / "tmp_afi_split"
                  tmp_split.mkdir(exist_ok=True)
-                 
+
                  split_base = tmp_split / "vol"
                  vols = split(b1_image.img, split_base)
-                 
+
                  if len(vols) < 2:
                      raise ValueError("AFI input seems to be 4D but found less than 2 volumes.")
-                     
+
                  # 2. Register Vol 0 (S1) to Reference, unless scanner-space
                  # headers are explicitly trusted.
                  vol0 = vols[0]
                  mat_file = output_dir / "afi_to_spgr.mat"
-                 
+
                  if self._assume_aligned():
                       self.logger.info(
                           "AFI and SPGR are assumed aligned; skipping transform estimation."
@@ -383,7 +388,7 @@ class B1MappingStep(BaseProcessingStep):
                       transforms = None
                  else:
                       raise ValueError(f"Unknown AFI registration method: {registration_method}")
-                 
+
                  # 3. Apply Transform to ALL volumes independently
                  aligned_vols = []
                  for i, v in enumerate(vols):
@@ -413,36 +418,36 @@ class B1MappingStep(BaseProcessingStep):
                               ),
                           )
                      aligned_vols.append(out_v)
-                     
+
                  # 4. Merge back to 4D
                  from ...core.utils import get_nifti_stem
                  aligned_afi_path = output_dir / f"{get_nifti_stem(b1_image.img)}_aligned.nii.gz"
                  merge(aligned_vols, aligned_afi_path, dimension='t')
-                 
+
                  # Cleanup split
                  import shutil
                  shutil.rmtree(tmp_split)
-                 
+
                  # Update B1 Image object to point to aligned data
                  aligned_afi_img = ImageFile(img=aligned_afi_path, entities=b1_image.entities, json=b1_image.json)
-                 
+
                  # 5. Compute Map from Aligned Data
                  b1_map_path = self._compute_afi(aligned_afi_img, output_dir)
-                 
+
                  # Move result to final if needed? _compute_afi returns path to generated map
                  # Ensure it goes to out_path
                  if b1_map_path != out_path:
                       import shutil
                       shutil.move(b1_map_path, out_path)
-                      
+
             else:
                  # Input is already a map? Or separate files?
                  # Assuming Map if single volume or user pre-processed.
                  moving = b1_ref_image.img if b1_ref_image else b1_image.img
-                 
+
                  # 1. Register B1 Ref -> SPGR Ref
                  mat_file = output_dir / "b1_to_spgr.mat"
-                 
+
                  if self._assume_aligned():
                       self.logger.info(
                           "B1 and SPGR are assumed aligned; resampling by image headers."
@@ -489,7 +494,7 @@ class B1MappingStep(BaseProcessingStep):
                           dof=int(self.registration.get("dof", 6)),
                           cost=str(self.registration.get("cost", "normmi")),
                       )
-                      
+
                       # Apply to B1 Map on the original SPGR output grid.
                       self.logger.info("Applying transform to B1 Map")
                       fsl.flirt(
@@ -503,17 +508,17 @@ class B1MappingStep(BaseProcessingStep):
                       )
                  else:
                       raise ValueError(f"Unknown B1 registration method: {registration_method}")
-            
+
         elif self.method == 'external':
-             # Just resample to match grid if needed, assuming already aligned? 
-             # Or Register? 
+             # Just resample to match grid if needed, assuming already aligned?
+             # Or Register?
              self.logger.info("Resampling External B1 to Reference Grid")
              from ...interfaces.fsl import resample_to_image
              resample_to_image(source_file=b1_image.img, reference_file=reference_image.img, out_file=out_path)
-             
+
         elif self.method == 'hifi':
-             pass # Handled by fitting binary directly usually? 
-             
+             pass # Handled by fitting binary directly usually?
+
         return ImageFile(img=out_path, entities=ents)
 
     def _compute_afi(self, afi_image: ImageFile, output_dir: Path) -> Path:
@@ -525,10 +530,10 @@ class B1MappingStep(BaseProcessingStep):
         """
         import numpy as np
         import scipy.ndimage as nd
-        
+
         # Check for explicit TRRatio (n)
         n_ratio = _extract_bids_param(afi_image, "TRRatio")
-        
+
         if n_ratio:
              self.logger.info(f"Using provided TRRatio from JSON: {n_ratio}")
              n_ratio = float(n_ratio)
@@ -536,60 +541,60 @@ class B1MappingStep(BaseProcessingStep):
             # Fallback to TR calculation
             tr = _extract_bids_param(afi_image, "RepetitionTime")
             if isinstance(tr, list) and len(tr) == 2:
-                # TR1 is Short, TR2 is Long usually? 
+                # TR1 is Short, TR2 is Long usually?
                 # Standards: TR1 = 20ms, TR2 = 100ms -> n=5.
                 tr_sorted = sorted(float(value) for value in tr)
                 n_ratio = float(tr_sorted[1] / tr_sorted[0])
             else:
                 self.logger.warning("AFI: RepetitionTime not a list of 2 in JSON and no TRRatio found. Assuming n=5 for testing.")
                 n_ratio = 5.0 # Fallback
-        
+
         flip_angle_deg = _extract_bids_param(afi_image, "FlipAngle")
         # If list, take first? Usually same FA.
         if isinstance(flip_angle_deg, list): flip_angle_deg = flip_angle_deg[0]
-        if not flip_angle_deg: 
+        if not flip_angle_deg:
              self.logger.warning("AFI: FlipAngle missing. Assuming 60 degrees.")
              flip_angle_deg = 60.0
         flip_angle_deg = float(flip_angle_deg)
-        
+
         flip_angle_rad = np.deg2rad(flip_angle_deg)
-        
+
         # Load Data
         img_nii = nib.load(afi_image.img)
         data = img_nii.get_fdata()
-        
+
         # Check dim
         if data.shape[3] < 2:
              raise ValueError("AFI data must have at least 2 volumes.")
-             
+
         s1 = data[..., 0]
         s2 = data[..., 1]
-        
+
         # Smoothing (if requested)
         if self.smoothing_fwhm > 0:
             self.logger.info(f"Applying Gaussian Smoothing (FWHM={self.smoothing_fwhm}mm)")
-            
+
             # Convert FWHM to Sigma (voxels)
             # sigma = FWHM / 2.355
             # sigma_vox = sigma / vox_size
             vox_sizes = img_nii.header.get_zooms()[:3]
             sigmas = [(self.smoothing_fwhm / 2.355) / v for v in vox_sizes]
-            
+
             s1 = nd.gaussian_filter(s1, sigma=sigmas)
             s2 = nd.gaussian_filter(s2, sigma=sigmas)
-            
 
-        
+
+
         r = s2 / s1
         r[r>1] = 1
 
         arg = (r*n_ratio - 1)/(n_ratio-r)
         arg[arg>1] = 1
-        arg[arg<-1] = -1 
-        
+        arg[arg<-1] = -1
+
         alpha_act = np.arccos(arg)
         b1_map = alpha_act / flip_angle_rad
-        
+
         # Save
         # Save Intermediate: sub-XX_desc-preproc_TB1AFI
         # Use entities from input
@@ -600,11 +605,11 @@ class B1MappingStep(BaseProcessingStep):
         if 'sub' in afi_ents: afi_inter_ents['sub'] = afi_ents['sub']
         if 'session' in afi_ents: afi_inter_ents['ses'] = afi_ents['session']
         if 'ses' in afi_ents: afi_inter_ents['ses'] = afi_ents['ses']
-        
+
         afi_inter_ents['desc'] = 'preproc'
         afi_inter_ents['suffix'] = 'TB1AFI'
-        
+
         out_name = output_dir / build_bids_name(afi_inter_ents)
         nib.save(nib.Nifti1Image(b1_map, img_nii.affine, img_nii.header), out_name)
-        
+
         return out_name

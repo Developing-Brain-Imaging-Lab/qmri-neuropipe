@@ -17,7 +17,6 @@ from ...interfaces import freesurfer
 from ...io.bids import build_bids_name
 from ...io.derivative_tables import write_derivative_table
 
-
 # SuperSynth output filenames vary across FreeSurfer builds. Prefer the current
 # mri_super_synth names first, but keep the older expected names as aliases.
 _OUTPUT_CANDIDATES = {

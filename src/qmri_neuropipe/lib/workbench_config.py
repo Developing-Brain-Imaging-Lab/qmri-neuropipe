@@ -1,10 +1,10 @@
 """Guided editing of pipeline YAML without replacing advanced settings."""
 
+import re
 from dataclasses import dataclass
 from difflib import unified_diff
 from math import isfinite
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
 
 import yaml
@@ -256,7 +256,9 @@ def _fallback_applies(data, control):
 
 
 def _legacy_tortoise(data):
-    from ..workflows.pipelines.integrated_preprocessing_workflow import _TORTOISE_V4_METHODS
+    from ..workflows.pipelines.integrated_preprocessing_workflow import (
+        _TORTOISE_V4_METHODS,
+    )
 
     return (_get(data, f"{DWI}.tortoise_v4") is None
             and _get(data, f"{DWI}.motion_correction.method") in _TORTOISE_V4_METHODS)
@@ -435,9 +437,14 @@ def validate_document(text):
 def check_session_inputs(config, plan, subject, session):
     """Check native TOPUP input coverage without writing BIDS sidecars."""
     from ..io.dmri.bids import bids_find_dwi, bids_find_epi_fieldmaps
-    from ..workflows.pipelines.dmri import _find_dwi_fieldmap_groups, _partition_dwi_inputs, _select_dwi_inputs
+    from ..workflows.pipelines.dmri import (
+        _find_dwi_fieldmap_groups,
+        _partition_dwi_inputs,
+        _select_dwi_inputs,
+    )
     from ..workflows.pipelines.integrated_preprocessing_workflow import (
-        _post_tortoise_distcorr_requested, _resolve_tortoise_v4_config,
+        _post_tortoise_distcorr_requested,
+        _resolve_tortoise_v4_config,
     )
 
     if "dmri" not in plan:

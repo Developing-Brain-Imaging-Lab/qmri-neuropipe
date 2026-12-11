@@ -1,13 +1,12 @@
 """Bound the voxel dimension of dmipy's exhaustive JAX grid search."""
 
+import os
+import warnings
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
-import os
-import warnings
 
 import numpy as np
-
 
 # Grid scoring allocates voxels × candidates, unlike the local optimizer.
 _GRID_SEARCH_BATCH_LIMIT = 1024

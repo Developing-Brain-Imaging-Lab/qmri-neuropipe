@@ -10,7 +10,13 @@ import numpy as np
 
 from ..core.utils import staged_output
 from .synthetic_mri import (
-    DEFAULT_PARAMETERS, MAP_NAMES, PARAMETER_NAMES, SEQUENCES, output_name, preview_slices, synthesize,
+    DEFAULT_PARAMETERS,
+    MAP_NAMES,
+    PARAMETER_NAMES,
+    SEQUENCES,
+    output_name,
+    preview_slices,
+    synthesize,
 )
 
 _MAP_SHORT = {"t1": "T1", "t2": "T2", "m0": "M0", "adc": "ADC"}

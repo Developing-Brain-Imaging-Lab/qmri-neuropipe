@@ -1,9 +1,9 @@
 
-from pathlib import Path
 import json
+import logging
 import shlex
 from datetime import datetime
-import logging
+from pathlib import Path
 from typing import Optional, Union
 
 from ..core.run import quote_arg, run_cmd
@@ -55,11 +55,11 @@ def mri_convert(in_file: ImageLike | Path, out_file: Path):
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     from ..core.utils import check_nifti_integrity
     if out_p.exists() and check_nifti_integrity(out_p):
         return
-        
+
     if out_p.exists(): out_p.unlink() # Clean up bad file
     run_cmd(f"mri_convert {quote_arg(in_p)} {quote_arg(out_file)}")
 
@@ -87,7 +87,7 @@ def mri_normalize(in_file: ImageLike | Path, out_file: Path):
 def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional[int] = None, mask_out: Optional[Path] = None, gpu: bool = False):
     """
     Run FreeSurfer mri_synthstrip (SynthStrip).
-    
+
     Args:
         in_file: path to input image
         out_file: path to output brain image
@@ -97,14 +97,14 @@ def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists() and (not mask_out or Path(mask_out).exists()):
         return out_p, mask_out
-    
+
     thread_arg = f"-t {nthreads}" if nthreads else ""
     mask_arg = f"-m {quote_arg(mask_out)}" if mask_out else ""
     gpu_arg = "--gpu" if gpu else ""
-    
+
     cmd = f"mri_synthstrip -i {quote_arg(in_p)} -o {quote_arg(out_file)} {thread_arg} {mask_arg} {gpu_arg}"
     try:
         run_cmd(cmd)
@@ -344,10 +344,10 @@ def mri_coreg(
 def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg_file: Path, contrast_type: str = "t1", fsl_mat_out: Path = None, subjects_dir: Path = None):
     """
     Run FreeSurfer bbregister.
-    
+
     Args:
         in_file: Moving volume (e.g. b0 image)
-        target_file: FreeSurfer Subject ID (as string) or Path? 
+        target_file: FreeSurfer Subject ID (as string) or Path?
                      Standard bbregister expects a subject ID.
         out_reg_file: Output registration file.
         contrast_type: Moving-image contrast type ('t1', 't2', 'bold', 'dti')
@@ -373,7 +373,7 @@ def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg
         if fsl_mat.exists():
             fsl_mat.unlink()
         out_reg.unlink()
-    
+
     # bbregister expects a FreeSurfer subject ID via --s, not a structural
     # image path. Accept a subject directory path as a convenience, but reject
     # image paths because they make bbregister look in the wrong place.
@@ -387,19 +387,19 @@ def bbregister(in_file: ImageLike | Path, target_file: ImageLike | Path, out_reg
             "bbregister target_file must be a FreeSurfer subject ID, not a file path. "
             f"Received: {target_file}"
         )
-    
+
     cmd = f"bbregister --s {quote_arg(subject_id)} --mov {quote_arg(in_p)} --reg {quote_arg(out_reg)} --{contrast_type}"
-    
+
     if fsl_mat:
         fsl_mat.parent.mkdir(parents=True, exist_ok=True)
         cmd += f" --fslmat {quote_arg(fsl_mat)}"
-        
+
     env = {}
     if subjects_dir:
         env['SUBJECTS_DIR'] = str(subjects_dir)
-        
+
     run_cmd(cmd, label="bbregister", env=env)
-    
+
     return out_reg
 
 
@@ -502,7 +502,7 @@ def recon_all_longitudinal(
 def recon_all_clinical(in_file: ImageLike | Path, subject_id: str, subjects_dir: Path, nthreads: int = 1):
     """
     Wrapper for FreeSurfer recon-all-clinical.sh.
-    
+
     Syntax: recon-all-clinical.sh <INPUT_SCAN> <SUBJECT_ID> <THREADS> [SUBJECT_DIR]
     """
     in_p = extract_image_path(in_file)
@@ -511,7 +511,7 @@ def recon_all_clinical(in_file: ImageLike | Path, subject_id: str, subjects_dir:
 
     cmd = shlex.join(["recon-all-clinical.sh", str(in_p), str(subject_id), str(nthreads), str(sd_path)])
     run_cmd(cmd, label="recon-all-clinical")
-    
+
 
 def mri_synthseg(
     in_file: Union[Path, ImageLike],
@@ -524,37 +524,37 @@ def mri_synthseg(
 ):
     """
     Wrapper for FreeSurfer mri_synthseg.
-    
+
     Args:
         in_file: Input image.
         out_file: Output segmentation (main).
         nthreads: Number of threads.
         robust: Use robust (less sensitive to artifacts) mode (default True).
-        parc: Output parcellation instead of just segmentation? 
+        parc: Output parcellation instead of just segmentation?
         extra_args: Additional arguments for mri_synthseg.
         gpu: Use GPU for processing. If False, adds --cpu flag.
     """
     in_p = extract_image_path(in_file)
     out_p = Path(out_file)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists():
         return
-        
+
     cmd = ["mri_synthseg", f"--i {quote_arg(in_p)}", f"--o {quote_arg(out_p)}"]
-    
+
     if nthreads > 1:
         cmd.append(f"--threads {nthreads}")
-        
+
     if robust:
         cmd.append("--robust")
-        
+
     if not gpu:
         cmd.append("--cpu")
-        
+
     if extra_args:
         cmd.append(extra_args)
-        
+
     run_cmd(" ".join(cmd), label="mri_synthseg")
 
 
@@ -652,12 +652,12 @@ def mri_binarize(in_file: Union[Path, ImageLike], out_file: Path, min_val: float
     in_p = extract_image_path(in_file)
     out_p = Path(out_file)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    
+
     if out_p.exists():
         return
 
     cmd = ["mri_binarize", f"--i {quote_arg(in_p)}", f"--o {quote_arg(out_p)}"]
-    
+
     if match:
         # Match specific values
         vals = " ".join(map(str, match))
@@ -665,5 +665,5 @@ def mri_binarize(in_file: Union[Path, ImageLike], out_file: Path, min_val: float
     else:
         # Default threshold
         cmd.append(f"--min {min_val}")
-        
+
     run_cmd(" ".join(cmd), label="mri_binarize")

@@ -1,5 +1,5 @@
-from pathlib import Path
 import shlex
+from pathlib import Path
 
 import pytest
 
@@ -333,8 +333,10 @@ def test_mcdespot_returns_native_3pool_outputs_with_single_separator(
 @pytest.mark.parametrize("retain_work", [False, True])
 def test_hifi_smooths_b1_and_refits_spgr(tmp_path, monkeypatch, retain_work):
     import json
+
     import nibabel as nib
     import numpy as np
+
     from qmri_neuropipe.interfaces import relaxometry as module
 
     calls = []
@@ -385,6 +387,7 @@ def test_hifi_smooths_b1_and_refits_spgr(tmp_path, monkeypatch, retain_work):
 def test_hifi_smoothing_mask_preserves_constant_and_grid(tmp_path):
     import nibabel as nib
     import numpy as np
+
     from qmri_neuropipe.interfaces.relaxometry import _smooth_hifi_b1
 
     affine = np.diag([1., 2., 3., 1.])

@@ -7,8 +7,8 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.core.config import PipelineConfig
+from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.interfaces import fsl
 from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
 

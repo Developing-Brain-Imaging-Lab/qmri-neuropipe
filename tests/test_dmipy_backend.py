@@ -454,6 +454,7 @@ def test_released_mix_solver_recovers_synthetic_ball_diffusivity():
 def test_custom_noddi_keeps_reference_model_parameter_contract():
     pytest.importorskip("dmipy_fit")
     from dmipy_fit.custom_optimizers.reference_models import noddi
+
     from qmri_neuropipe.interfaces.dmipy import _build_noddi_model
 
     custom = _build_noddi_model(

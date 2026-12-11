@@ -2,12 +2,11 @@
 
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 from ..core.utils import staged_output
 from .bids import build_bids_name
-
 
 ROI_COLUMNS = {
     "source": "Atlas or segmentation used to define the region.",

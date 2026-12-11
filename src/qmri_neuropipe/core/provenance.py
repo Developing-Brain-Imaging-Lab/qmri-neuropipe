@@ -13,18 +13,17 @@ Classes:
     ProvenanceTracker: Main class for tracking provenance
 """
 
-from pathlib import Path
-from typing import Dict, Any, Optional
-import json
 import hashlib
+import json
+import logging
 import os
 import platform
-import sys
-from datetime import datetime
 import subprocess
-import logging
+import sys
 import tempfile
-
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -109,35 +108,35 @@ def container_identity() -> Optional[Dict[str, Any]]:
 class ProvenanceTracker:
     """
     Track processing provenance for reproducibility.
-    
+
     Records all information needed to reproduce pipeline execution:
     - Pipeline metadata (name, version)
     - Processing steps with parameters
     - Input/output files with checksums
     - Software environment
     - Execution timing
-    
+
     Attributes:
         output_dir: Directory for saving provenance file
         provenance: Dictionary containing all provenance data
-    
+
     Example:
         >>> tracker = ProvenanceTracker(
         ...     output_dir=Path('/data/derivatives'),
         ...     pipeline_name='dmri-pipeline',
         ...     pipeline_version='2.0.0'
         ... )
-        >>> 
+        >>>
         >>> tracker.log_step(
         ...     step_name='denoising',
         ...     inputs={'dwi': '/data/sub-01/dwi.nii.gz'},
         ...     outputs={'denoised': '/data/derivatives/denoised.nii.gz'},
         ...     parameters={'method': 'mppca'}
         ... )
-        >>> 
+        >>>
         >>> tracker.save()
     """
-    
+
     def __init__(
         self,
         output_dir: Path,
@@ -146,7 +145,7 @@ class ProvenanceTracker:
     ):
         """
         Initialize provenance tracker.
-        
+
         Args:
             output_dir: Directory for saving provenance file
             pipeline_name: Name of the pipeline
@@ -154,7 +153,7 @@ class ProvenanceTracker:
         """
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Initialize provenance record
         self.provenance = {
             'pipeline': {
@@ -171,13 +170,13 @@ class ProvenanceTracker:
             'runtime': runtime_identity(),
             'steps': []
         }
-        
+
         logger.debug(f"Initialized provenance tracker for {pipeline_name} v{pipeline_version}")
-    
+
     def _get_environment(self) -> Dict[str, Any]:
         """
         Capture execution environment details.
-        
+
         Returns:
             Dictionary with environment information
         """
@@ -196,24 +195,24 @@ class ProvenanceTracker:
             },
             'dependencies': self._get_dependencies()
         }
-        
+
         return env
-    
+
     def _get_dependencies(self) -> Dict[str, str]:
         """
         Get versions of key dependencies.
-        
+
         Returns:
             Dictionary mapping package names to versions
         """
         deps = {}
-        
+
         # Python packages
         packages = [
             'numpy', 'scipy', 'nibabel', 'dipy', 'nilearn',
             'nipype', 'bids', 'pybids'
         ]
-        
+
         for package in packages:
             try:
                 mod = __import__(package)
@@ -221,7 +220,7 @@ class ProvenanceTracker:
                 deps[package] = version
             except ImportError:
                 deps[package] = 'not installed'
-        
+
         # External tools (FSL, ANTs, FreeSurfer)
         external_tools = {
             'fsl': ['fslversion'],
@@ -229,7 +228,7 @@ class ProvenanceTracker:
             'freesurfer': ['mri_convert', '--version'],
             'mrtrix3': ['mrconvert', '--version']
         }
-        
+
         for tool, cmd in external_tools.items():
             try:
                 result = subprocess.run(
@@ -243,9 +242,9 @@ class ProvenanceTracker:
                 deps[tool] = version
             except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.CalledProcessError):
                 deps[tool] = 'not found'
-        
+
         return deps
-    
+
     def log_step(
         self,
         step_name: str,
@@ -257,7 +256,7 @@ class ProvenanceTracker:
     ) -> None:
         """
         Log a processing step with full provenance.
-        
+
         Args:
             step_name: Name of the processing step
             inputs: Dictionary of input files/data
@@ -265,7 +264,7 @@ class ProvenanceTracker:
             parameters: Processing parameters used
             duration: Optional execution duration in seconds
             commands: Optional command records captured during this step
-        
+
         Example:
             >>> tracker.log_step(
             ...     step_name='brain_extraction',
@@ -282,35 +281,35 @@ class ProvenanceTracker:
             'outputs': self._process_io_dict(outputs),
             'parameters': parameters
         }
-        
+
         if duration is not None:
             step_record['duration_seconds'] = duration
         if commands:
             step_record['commands'] = commands
-        
+
         self.provenance['steps'].append(step_record)
-        
+
         logger.debug(f"Logged provenance for step: {step_name}")
-    
+
     def _process_io_dict(self, io_dict: Dict[str, Any]) -> Dict[str, Any]:
         """
         Process input/output dictionary to add file checksums.
-        
+
         Args:
             io_dict: Dictionary of file paths or data
-        
+
         Returns:
             Processed dictionary with checksums
         """
         processed = {}
-        
+
         for key, value in io_dict.items():
             if isinstance(value, (str, Path)):
                 # Avoid long strings that are definitely not paths (fixes OSError: File name too long)
                 if isinstance(value, str) and (len(value) > 1024 or '{' in value or '\n' in value):
                     processed[key] = value
                     continue
-                    
+
                 try:
                     filepath = Path(value)
                     if filepath.exists() and filepath.is_file():
@@ -326,9 +325,9 @@ class ProvenanceTracker:
                     processed[key] = str(value)
             else:
                 processed[key] = str(value)
-        
+
         return processed
-    
+
     def _compute_checksum(self, filepath: Path) -> str:
         """
         Compute the SHA-256 checksum of a file.
@@ -401,69 +400,69 @@ class ProvenanceTracker:
             raise
         logger.info(f"Saved provenance to {path}")
         return path
-    
+
     def add_metadata(self, key: str, value: Any) -> None:
         """
         Add custom metadata to provenance record.
-        
+
         Args:
             key: Metadata key
             value: Metadata value
-        
+
         Example:
             >>> tracker.add_metadata('dataset_name', 'My Study')
             >>> tracker.add_metadata('n_subjects', 50)
         """
         if 'metadata' not in self.provenance:
             self.provenance['metadata'] = {}
-        
+
         self.provenance['metadata'][key] = value
-    
+
     def save(self, filename: str = 'provenance.json') -> None:
         """
         Save provenance record to JSON file.
-        
+
         Args:
             filename: Name of provenance file
-        
+
         Example:
             >>> tracker.save()  # Saves to provenance.json
             >>> tracker.save('sub-01_provenance.json')  # Custom name
         """
         # Update end time
         self.provenance['execution']['end_time'] = datetime.now().isoformat()
-        
+
         # Calculate duration
         start = datetime.fromisoformat(self.provenance['execution']['start_time'])
         end = datetime.fromisoformat(self.provenance['execution']['end_time'])
         duration = (end - start).total_seconds()
         self.provenance['execution']['duration_seconds'] = duration
-        
+
         # Save to file
         provenance_file = self.output_dir / filename
         with open(provenance_file, 'w') as f:
             json.dump(self.provenance, f, indent=2)
-        
+
         logger.info(f"Saved provenance to {provenance_file}")
-    
+
     @staticmethod
     def load(provenance_file: Path) -> Dict[str, Any]:
         """
         Load provenance record from file.
-        
+
         Args:
             provenance_file: Path to provenance JSON file
-        
+
         Returns:
             Provenance dictionary
-        
+
         Example:
             >>> prov = ProvenanceTracker.load(Path('provenance.json'))
             >>> print(prov['pipeline']['name'])
         """
         with open(provenance_file) as f:
             return json.load(f)
-    
+
     @staticmethod
     def compare_provenance(
         prov1: Dict[str, Any],
@@ -471,16 +470,16 @@ class ProvenanceTracker:
     ) -> Dict[str, Any]:
         """
         Compare two provenance records.
-        
+
         Useful for checking if two datasets were processed identically.
-        
+
         Args:
             prov1: First provenance record
             prov2: Second provenance record
-        
+
         Returns:
             Dictionary with comparison results
-        
+
         Example:
             >>> prov1 = ProvenanceTracker.load(Path('sub-01_provenance.json'))
             >>> prov2 = ProvenanceTracker.load(Path('sub-02_provenance.json'))
@@ -492,7 +491,7 @@ class ProvenanceTracker:
             'identical': True,
             'differences': []
         }
-        
+
         # Compare pipeline versions
         if prov1['pipeline']['version'] != prov2['pipeline']['version']:
             comparison['identical'] = False
@@ -501,7 +500,7 @@ class ProvenanceTracker:
                 'value1': prov1['pipeline']['version'],
                 'value2': prov2['pipeline']['version']
             })
-        
+
         # Compare number of steps
         if len(prov1['steps']) != len(prov2['steps']):
             comparison['identical'] = False
@@ -510,7 +509,7 @@ class ProvenanceTracker:
                 'value1': len(prov1['steps']),
                 'value2': len(prov2['steps'])
             })
-        
+
         # Compare step parameters
         for i, (step1, step2) in enumerate(zip(prov1['steps'], prov2['steps'])):
             if step1['step'] != step2['step']:
@@ -520,7 +519,7 @@ class ProvenanceTracker:
                     'value1': step1['step'],
                     'value2': step2['step']
                 })
-            
+
             if step1['parameters'] != step2['parameters']:
                 comparison['identical'] = False
                 comparison['differences'].append({
@@ -528,39 +527,39 @@ class ProvenanceTracker:
                     'value1': step1['parameters'],
                     'value2': step2['parameters']
                 })
-        
+
         return comparison
-    
+
     def generate_report(self, output_file: Path = None) -> str:
         """
         Generate human-readable provenance report.
-        
+
         Args:
             output_file: Optional file to save report to
-        
+
         Returns:
             Report string
-        
+
         Example:
             >>> report = tracker.generate_report()
             >>> print(report)
-            >>> 
+            >>>
             >>> # Save to file
             >>> tracker.generate_report(Path('provenance_report.txt'))
         """
         lines = []
-        
+
         lines.append("=" * 70)
         lines.append(f"PROVENANCE REPORT")
         lines.append("=" * 70)
         lines.append("")
-        
+
         # Pipeline info
         lines.append("Pipeline Information:")
         lines.append(f"  Name: {self.provenance['pipeline']['name']}")
         lines.append(f"  Version: {self.provenance['pipeline']['version']}")
         lines.append("")
-        
+
         # Execution info
         lines.append("Execution Information:")
         lines.append(f"  Start: {self.provenance['execution']['start_time']}")
@@ -569,20 +568,20 @@ class ProvenanceTracker:
             duration = self.provenance['execution']['duration_seconds']
             lines.append(f"  Duration: {duration:.1f} seconds ({duration/60:.1f} minutes)")
         lines.append("")
-        
+
         # Environment
         lines.append("Environment:")
         lines.append(f"  Python: {self.provenance['environment']['python']['version'].split()[0]}")
         lines.append(f"  Platform: {self.provenance['environment']['platform']['system']} "
                     f"{self.provenance['environment']['platform']['release']}")
         lines.append("")
-        
+
         # Dependencies
         lines.append("Key Dependencies:")
         for pkg, version in self.provenance['environment']['dependencies'].items():
             lines.append(f"  {pkg}: {version}")
         lines.append("")
-        
+
         # Processing steps
         lines.append(f"Processing Steps ({len(self.provenance['steps'])} total):")
         for i, step in enumerate(self.provenance['steps'], 1):
@@ -590,17 +589,17 @@ class ProvenanceTracker:
             if 'duration_seconds' in step:
                 lines.append(f"     Duration: {step['duration_seconds']:.1f}s")
             lines.append(f"     Parameters: {step['parameters']}")
-        
+
         lines.append("")
         lines.append("=" * 70)
-        
+
         report = "\n".join(lines)
-        
+
         if output_file:
             with open(output_file, 'w') as f:
                 f.write(report)
             logger.info(f"Saved provenance report to {output_file}")
-        
+
         return report
 
 

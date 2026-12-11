@@ -9,21 +9,41 @@ Regions (CSS grid, ``.fsl``):
 Component IDs are the Workbench's existing IDs, so callbacks and tests are unchanged.
 """
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 
 from .roi_figures import STATISTICS
+from .viewer_atlas import (
+    atlas_lookup,
+    discover_atlases,
+    export_label_overlay,
+    open_atlas,
+    region_location,
+)
 from .viewer_icons import icon, icon_options
-from .viewer_atlas import atlas_lookup, discover_atlases, export_label_overlay, open_atlas, \
-    region_location
-from .viewer_meshes import FIBER_COLORS, MESH_SHADERS, mesh_defaults, mesh_kind, open_meshes
-from .viewer_timeseries import SCALES, series_at_world, sidecar_bvalues, timeseries_figure
+from .viewer_meshes import (
+    FIBER_COLORS,
+    MESH_SHADERS,
+    mesh_defaults,
+    mesh_kind,
+    open_meshes,
+)
 from .viewer_panels import BASE_PALETTES, PLANES, overlay_name, position_to_voxel
+from .viewer_timeseries import (
+    SCALES,
+    series_at_world,
+    sidecar_bvalues,
+    timeseries_figure,
+)
 from .workbench_viewer import (
-    image_picker_layout, layer_form_layout, layer_list_layout, layer_quick_controls, palette_options,
+    image_picker_layout,
+    layer_form_layout,
+    layer_list_layout,
+    layer_quick_controls,
+    palette_options,
 )
 
 DOCK_TABS = {"layers": "Layer", "display": "Base", "view": "View", "inspect": "Inspect", "export": "Export"}
@@ -620,6 +640,7 @@ def _catalog_entry(atlas, location, lut=None):
 
 def register_atlas_panel(app, load_volume):
     from dash import Input, Output, State, ctx, html, no_update
+
     from .viewer_volumes import file_geometry
 
     @app.callback(Output("atlas-catalog", "data"), Output("atlas-status", "children"),

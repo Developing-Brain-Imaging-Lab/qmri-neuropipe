@@ -1,9 +1,9 @@
-import logging
-from pathlib import Path
-from typing import Optional, List, Dict, Any, Callable
-import shutil
 import json
+import logging
+import shutil
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -12,29 +12,46 @@ from ...core import BaseWorkflow, PipelineConfig, PipelineContext
 from ...core.caching import reuse_if_exists, reuse_path_if_exists
 from ...core.step_control import get_rerun_from_step, step_force_active, step_matches
 from ...core.types import ImageFile
-from ...io.bids import build_bids_name, ensure_model_map_description, get_entities_from_path
 from ...core.utils import get_nifti_stem, publish_file
-
+from ...interfaces.fsl import merge as fslmerge
+from ...interfaces.relaxometry import (
+    fit_despot1,
+    fit_despot1_hifi,
+    fit_despot2,
+    fit_despot2_fm,
+    fit_mcdespot,
+)
+from ...io.bids import (
+    build_bids_name,
+    ensure_model_map_description,
+    get_entities_from_path,
+)
+from ...lib.common.analysis import AtlasRegistrationStep, StatsExtractionStep
+from ...lib.common.denoise import DenoisingStep
+from ...lib.common.gibbs import GibbsUnringingStep
+from ...lib.common.json_metadata import copy_json_with_metadata
+from ...lib.common.mask import BrainMaskingStep
+from ...lib.common.reorient import ReorientStep
+from ...lib.common.tracking import TrackingStep
+from ...lib.dmri.normalization import NormalizationStep
+from ...lib.relax.b1 import B1MappingStep
 
 # Import Steps
 from ...lib.relax.motion import RelaxometryMotionCorrectionStep
-from ...lib.relax.b1 import B1MappingStep
-from ...lib.common.reorient import ReorientStep
-from ...lib.common.denoise import DenoisingStep
-from ...lib.common.mask import BrainMaskingStep
-from ...lib.common.gibbs import GibbsUnringingStep
-from ...lib.common.json_metadata import copy_json_with_metadata
-from ...lib.dmri.normalization import NormalizationStep
-from ...lib.common.analysis import AtlasRegistrationStep, StatsExtractionStep
-from ...lib.common.tracking import TrackingStep
-from ...interfaces.relaxometry import fit_despot1, fit_despot1_hifi, fit_despot2, fit_despot2_fm, fit_mcdespot
-from ...interfaces.fsl import merge as fslmerge
 from ...utils.relax_params import _extract_bids_param, generate_acq_params
 from .relaxometry_config import (
     RelaxometryConfig as RelaxometryConfig,
+)
+from .relaxometry_config import (
     RelaxometryModelingConfig as RelaxometryModelingConfig,
+)
+from .relaxometry_config import (
     RelaxometryPreprocConfig as RelaxometryPreprocConfig,
+)
+from .relaxometry_config import (
     RelaxometryQCConfig as RelaxometryQCConfig,
+)
+from .relaxometry_config import (
     parse_relaxometry_config,
 )
 

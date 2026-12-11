@@ -1,8 +1,8 @@
 """Load qNeuro ROI derivatives and build descriptive plots for Workbench."""
 
+import json
 from dataclasses import dataclass
 from functools import lru_cache
-import json
 from pathlib import Path
 
 import numpy as np

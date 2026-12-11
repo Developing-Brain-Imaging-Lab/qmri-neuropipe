@@ -1,10 +1,11 @@
+import json
+import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Any, Dict
-import logging
-import json
-import numpy as np
+from typing import Any, Dict, Optional
+
 import nibabel as nib
+import numpy as np
 
 from ...core import BaseProcessingStep
 from ...core.tracking import flush_tracker, mark_tracker_dirty
@@ -599,7 +600,7 @@ class TrackingStep(BaseProcessingStep):
         session_clean = str(session).replace("ses-", "") if session else None
         ses_suffix = f"_ses-{session_clean}" if session_clean else ""
         sub_prefix = f"sub-{subject}{ses_suffix}"
-        
+
         # Determine session root (one level up if we are in anat/dwi/relax)
         session_root = _session_root(output_dir)
 
@@ -612,7 +613,7 @@ class TrackingStep(BaseProcessingStep):
         if (fs_dir / "mri" / "brain.mgz").exists():
             results['Anatomical']['Segmentation'] = 'Complete'
             results['Anatomical']['Segmentation_Method'] = 'FreeSurfer'
-            
+
         # Check fsl_anat
         fsl_anat_dir = session_root / "anat" / f"{sub_prefix}_T1w.anat"
         if (fsl_anat_dir / "T1_biascorr_brain.nii.gz").exists():
@@ -623,33 +624,33 @@ class TrackingStep(BaseProcessingStep):
         anat_path = session_root / "anat"
         dwi_path = session_root / "dwi"
         relax_path = session_root / "relax"
-        
+
         # Anatomical - Generalize for T1w and T2w and other entities
         if anat_path.exists():
             # Check for generic "brain_mask" desc
-            if list(anat_path.glob("*desc-*brain_mask.nii.gz")): 
+            if list(anat_path.glob("*desc-*brain_mask.nii.gz")):
                 results['Anatomical']['Brain_Masking'] = 'Complete'
-            
+
             # Check for denoised (T1w or T2w)
-            if list(anat_path.glob("*desc-*denoised*.nii.gz")): 
+            if list(anat_path.glob("*desc-*denoised*.nii.gz")):
                 results['Anatomical']['Denoising'] = 'Complete'
-            
+
             # Check for gibbs (T1w or T2w)
-            if list(anat_path.glob("*desc-*gibbs*.nii.gz")): 
+            if list(anat_path.glob("*desc-*gibbs*.nii.gz")):
                 results['Anatomical']['Gibbs_Ringing'] = 'Complete'
-                
+
             # Check for bias (T1w or T2w)
-            if list(anat_path.glob("*desc-*bias*.nii.gz")): 
+            if list(anat_path.glob("*desc-*bias*.nii.gz")):
                 results['Anatomical']['Bias_Correction'] = 'Complete'
-            
+
             # Check for reorienting
             if list(anat_path.glob("*desc-*reorient*.nii.gz")):
                 results['Anatomical']['Reorienting'] = 'Complete'
-                
+
             # Check for coregistration (T2 to T1 or vice-versa)
             if list(anat_path.glob("*desc-*coreg*.nii.gz")):
                 results['Anatomical']['Coregistration'] = 'Complete'
-                
+
             # Check for normalization
             if list(anat_path.glob("*desc-*norm*.nii.gz")):
                 results['Anatomical']['Coregistration'] = 'Complete' # Standard space usually implies coreg/norm done
@@ -659,16 +660,16 @@ class TrackingStep(BaseProcessingStep):
         if dwi_path.exists():
             if list(dwi_path.glob("*desc-*denoised_dwi.nii.gz")): results['Diffusion']['Denoising'] = 'Complete'
             if list(dwi_path.glob("*desc-*gibbs_dwi.nii.gz")): results['Diffusion']['Gibbs_Ringing'] = 'Complete'
-            
+
             # Eddy can be _desc-eddy_ or _desc-preproc_
-            if list(dwi_path.glob("*_desc-eddy_*.nii.gz")) or list(dwi_path.glob("*_desc-preproc_*.nii.gz")): 
+            if list(dwi_path.glob("*_desc-eddy_*.nii.gz")) or list(dwi_path.glob("*_desc-preproc_*.nii.gz")):
                 results['Diffusion']['Eddy_Correction'] = 'Complete'
-            
+
             # Topup/SynB0 (check qc or dwi folder)
             qc_path = session_root / "qc"
             if list(qc_path.glob("topup_*")) or list(dwi_path.glob("*_desc-topup_*.nii.gz")): results['Diffusion']['Topup'] = 'Complete'
             if list(qc_path.glob("synb0_*")) or list(dwi_path.glob("*_desc-synb0_*.nii.gz")): results['Diffusion']['SynB0'] = 'Complete'
-            
+
             if list(dwi_path.glob("*_coreg.nii.gz")) or (session_root / "registration").exists():
                 results['Diffusion']['Coregistration'] = 'Complete'
 
@@ -683,5 +684,5 @@ class TrackingStep(BaseProcessingStep):
             results['Anatomical']['Analysis'] = 'Complete'
             results['Diffusion']['Analysis'] = 'Complete'
             results['Relaxometry']['Analysis'] = 'Complete'
-            
+
         return results

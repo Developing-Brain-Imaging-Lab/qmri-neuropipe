@@ -8,7 +8,6 @@ import typer
 
 from .interfaces import relaxometry
 
-
 app = typer.Typer()
 
 _SPGR = Annotated[Path, typer.Option(exists=True, dir_okay=False, help="Prepared SPGR NIfTI stack.")]

@@ -16,6 +16,8 @@ try:
         create_bids_archive,
         norm_label,
         parse_subjects_file,
+    )
+    from qmri_neuropipe.hpc.condor.qneuro_condor import (
         tar_members as tar_members_for_pair,
     )
 except ImportError:  # Support an unpacked source checkout.
@@ -24,6 +26,8 @@ except ImportError:  # Support an unpacked source checkout.
         create_bids_archive,
         norm_label,
         parse_subjects_file,
+    )
+    from qneuro_condor import (
         tar_members as tar_members_for_pair,
     )
 

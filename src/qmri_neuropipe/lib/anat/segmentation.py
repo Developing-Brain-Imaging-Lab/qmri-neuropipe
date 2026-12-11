@@ -2,16 +2,16 @@
 Segmentation utilities for anatomical processing.
 """
 
-from pathlib import Path
-from typing import Union, Literal
 import logging
 import os
 import shutil
+from pathlib import Path
+from typing import Literal, Union
 
 from ...core.run import quote_arg, run_cmd
 from ...core.types import ImageLike
-from ...core.utils import extract_image_path, ensure_dir, get_nifti_stem
-from ...interfaces import fsl, freesurfer
+from ...core.utils import ensure_dir, extract_image_path, get_nifti_stem
+from ...interfaces import freesurfer, fsl
 
 _log = logging.getLogger(__name__)
 

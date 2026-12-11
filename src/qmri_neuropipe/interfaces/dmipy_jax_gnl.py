@@ -9,10 +9,10 @@ and vmaps the optimizer over data and voxel-specific schemes.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Mapping
 import os
 import warnings
+from dataclasses import dataclass
+from typing import Any, Mapping
 
 import numpy as np
 
@@ -195,7 +195,6 @@ def fit_model_jax_gnl(
     """
     import jax
     import jax.numpy as jnp
-    from jaxopt import LBFGSB
     from dmipy_fit.core.fitted_modeling_framework import (
         FittedMultiCompartmentModel,
     )
@@ -204,6 +203,7 @@ def fit_model_jax_gnl(
         JaxOptimizer,
         nested_to_normalized_fractions_jax,
     )
+    from jaxopt import LBFGSB
 
     options = dict(solver_kwargs or {})
     batch_size = options.pop("batch_size", None)

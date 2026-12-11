@@ -12,9 +12,9 @@ Supports multiple backends (DIPY, FSL, MRtrix3, AMICO, Dmipy).
 Refactored to delegate logic to interface modules.
 """
 
+import json
 from pathlib import Path
 from typing import Optional
-import json
 
 from ...core import BaseProcessingStep
 from ...core.caching import force_requested
@@ -211,41 +211,41 @@ class DTIFittingStep(BaseProcessingStep):
     def run(self, context: dict | object, output_dir: Path, mask=None, **kwargs) -> dict | object:
         # Resolve inputs
         dwi = context.get('current_image') if isinstance(context, dict) else context
-        
+
         # Output directory for this model
         # Output directory for this model
         model_out = output_dir / "DTI"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'DTI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         # Resolve metrics early for smart skip
         requested_metrics = self._resolve_requested_metrics(kwargs.get('metrics'))
 
         # Check for key output (FA)
         fa_path = model_out / build_bids_name(ents, suffix='FA')
-        
+
         # Smart Skip Logic
         should_run = True
         existing_results = {}
-        
+
         if self.check_output_validity(fa_path) and not force:
              # Check if ALL requested metrics exist and are valid (non-empty)
              missing_metrics = []
              all_found = True
-             
+
              for m in requested_metrics:
                  suffix = self._metric_to_suffix(m)
-                 
+
                  fpath = model_out / build_bids_name(ents, suffix=suffix)
-                 
+
                  if self.check_output_validity(fpath):
                      existing_results[suffix] = fpath
                  else:
@@ -256,16 +256,16 @@ class DTIFittingStep(BaseProcessingStep):
                      else:
                          all_found = False
                          missing_metrics.append(m)
-             
-             # Also assume 'FA' is critical, if specific FA file missing but glob found it? 
+
+             # Also assume 'FA' is critical, if specific FA file missing but glob found it?
              # (handled by check above)
-             
+
              if all_found:
                   # PARAMETER CHECK: Validate 'FittingMethod' if using DIPY
                   # We check the sidecar of the FA map (assuming it represents the set)
                   param_mismatch = False
                   sidecar_path = None
-                  
+
                   # Find a valid sidecar path (prefer FA)
                   candidates = ['FA', 'fa', list(existing_results.keys())[0]]
                   for c in candidates:
@@ -276,41 +276,41 @@ class DTIFittingStep(BaseProcessingStep):
                             if not s.exists():
                                  # Try simplistic extension swap
                                  s = Path(str(p).replace('.nii.gz', '.json'))
-                            
+
                             if s.exists():
                                  sidecar_path = s
                                  break
-                  
+
                   if sidecar_path and self.method == 'dipy':
                        try:
                             import json
                             with open(sidecar_path, 'r') as f:
                                  meta = json.load(f)
-                            
+
                             prev_method = meta.get('FittingMethod')
-                            
+
                             # Resolve current requested method (matching execution logic)
                             current_method = None
                             if isinstance(self.config, dict):
                                  current_method = self.config.get('fit_method')
                             elif hasattr(self.config, 'fit_method'):
                                  current_method = self.config.fit_method
-                                 
+
                             if not current_method and 'fit_method' in self.kwargs:
                                  current_method = self.kwargs['fit_method']
                             if not current_method and 'sub_method' in self.kwargs:
                                  # Fallback
                                  current_method = self.kwargs['sub_method']
-                            
+
                             # Normalize for comparison? (Usually uppercase/exact match required by DIPY)
-                            
+
                             if prev_method and current_method and prev_method != current_method:
                                  param_mismatch = True
                                  self.logger.info(f"Re-running DTI fit. Parameter mismatch: Stored='{prev_method}', Config='{current_method}'")
-                                 
+
                        except Exception as e:
                             self.logger.warning(f"Failed to check DTI parameters from sidecar: {e}")
-                  
+
                   if not param_mismatch:
                        should_run = False
                        self.logger.info(f"Skipping DTI fit (Found all {len(requested_metrics)} requested metrics).")
@@ -319,13 +319,13 @@ class DTIFittingStep(BaseProcessingStep):
                        pass
              else:
                   self.logger.info(f"Re-running DTI fit. Existing outputs found but missing metrics: {missing_metrics}")
-        
+
         if not should_run:
              context.setdefault('modeling_results', {})['DTI'] = existing_results
              return context
 
         self.logger.info(f"Running DTI fit ({self.method}) on {dwi.img.name}")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -343,7 +343,7 @@ class DTIFittingStep(BaseProcessingStep):
             from ...interfaces.dipy import fit_dti
             # Map parameters
             dipy_kwargs = self.kwargs.copy()
-            
+
             # Additional config extraction
             if isinstance(self.config, dict):
                  for k in ['smoothing_fwhm', 'fit_method', 'weights_method', 'return_S0_hat', 'sigma']:
@@ -356,26 +356,26 @@ class DTIFittingStep(BaseProcessingStep):
                 has_fit_method = False
                 if isinstance(self.config, dict) and 'fit_method' in self.config: has_fit_method=True
                 elif hasattr(self.config, 'fit_method'): has_fit_method=True
-                
+
                 if not has_fit_method:
                     dipy_kwargs['fit_method'] = self.kwargs['sub_method']
-            
+
             # Default metrics if none provided
             if 'metrics' not in dipy_kwargs:
                 dipy_kwargs['metrics'] = ["fa", "md", "ad", "rd", "color_fa", "evals", "evecs"]
             dipy_kwargs['metrics'] = self._resolve_requested_metrics(dipy_kwargs['metrics'])
-            
+
             if gnl_map:
                 self.logger.info(f"Using Gradient Nonlinearity Tensor Map for DIPY: {gnl_map}")
                 dipy_kwargs['grad_nonlin'] = gnl_map
-            
+
             if hasattr(dwi, 'Delta') and dwi.Delta: dipy_kwargs['Delta_file'] = dwi.Delta
             if hasattr(dwi, 'delta') and dwi.delta: dipy_kwargs['delta_file'] = dwi.delta
-                
+
             # Standardized threading resolution
             nthreads = kwargs.get('nthreads') or getattr(self, 'nthreads', None) or self.config.get('n_cpus', 1)
             fit_dti(dwi, model_out, mask_file=mask_path, nthreads=nthreads, **dipy_kwargs)
-            
+
         elif self.method == 'fsl':
             from ...interfaces.fsl import fit_dti
             # fsl parameters
@@ -383,41 +383,41 @@ class DTIFittingStep(BaseProcessingStep):
             if 'save_tensor' in self.kwargs:
                 fsl_kwargs['save_tensor'] = self.kwargs['save_tensor']
             fsl_kwargs['metrics'] = requested_metrics
-                
+
             if gnl_map:
                 self.logger.info(f"Using Gradient Nonlinearity Tensor Map: {gnl_map}")
                 fsl_kwargs['grad_nonlin'] = gnl_map
-                
+
             fit_dti(dwi, model_out, mask_file=mask_path, **fsl_kwargs)
-            
+
         elif self.method == 'mrtrix':
             from ...interfaces.mrtrix import fit_dti
             # mrtrix parameters
             mrtrix_kwargs = {}
             mrtrix_kwargs['metrics'] = self._resolve_requested_metrics(self.kwargs.get('metrics'))
-            
+
             if gnl_map:
                 self.logger.warning("Gradient nonlinearity tensor map found but not currently supported by MRtrix backend (in this pipeline). GNL correction will be ignored.")
-                
+
             # Standardized threading resolution
             nthreads = kwargs.get('nthreads') or getattr(self, 'nthreads', None) or self.config.get('n_cpus', 1)
             fit_dti(dwi, model_out, mask_file=mask_path, nthreads=nthreads, **mrtrix_kwargs)
         else:
             raise ValueError(f"Unknown DTI method: {self.method}")
-            
+
         # Track Outputs for Normalization
         # Collect paths matching pattern in model_out
         # Track Outputs for Normalization
         # Collect paths matching pattern in model_out, FILTERED by requested_metrics
         results = {}
         req_norm = set(requested_metrics)
-        
+
         for p in model_out.glob("*.nii.gz"):
              # Assuming BIDS: sub-XX_desc-XX_model-DTI_SUFFIX.nii.gz
              name_part = p.name.replace('.nii.gz', '')
              if '_' in name_part:
                  suffix = name_part.split('_')[-1]
-                 
+
                  check_suffix = suffix.lower()
                  if check_suffix == 'decfa':
                      check_suffix = 'color_fa'
@@ -425,13 +425,13 @@ class DTIFittingStep(BaseProcessingStep):
                      check_suffix = 'tensor_fsl'
                  elif check_suffix == 'tensormrtrix':
                      check_suffix = 'tensor_mrtrix'
-                 
+
                  if check_suffix in req_norm:
                      results[suffix] = p
              else:
                  # Fallback?
                  pass
-        
+
         context.setdefault('modeling_results', {})['DTI'] = results
         return context
 
@@ -448,23 +448,23 @@ class DKIFittingStep(BaseProcessingStep):
         self.kwargs = kwargs
 
     # Removed separate should_skip to ensure context is populated during skip logic in run()
-    
+
     def run(self, context: dict | object, output_dir: Path, mask=None, **kwargs) -> dict | object:
         # Resolve inputs
         dwi = context.get('current_image') if isinstance(context, dict) else context
-        
+
         # Output directory for this model
         model_out = output_dir / "DKI"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'DKI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         # Resolve metrics early for smart skip
         requested_metrics = kwargs.get('metrics')
         if not requested_metrics:
@@ -472,30 +472,30 @@ class DKIFittingStep(BaseProcessingStep):
                 requested_metrics = self.config.get('metrics')
             elif hasattr(self.config, 'metrics'):
                 requested_metrics = getattr(self.config, 'metrics')
-        
+
         if not requested_metrics:
              requested_metrics = ["mk", "ak", "rk", "fa", "md", "ad", "rd"] # Default (7 metrics)
-             
+
         # Check for key output (MK or FA from DKI)
         # DKI outputs typically: MK, AK, RK, FA, MD
         mk_path = model_out / build_bids_name(ents, suffix='MK')
-        
+
         # Smart Skip Logic
         should_run = True
         existing_results = {}
-        
+
         if (self.check_output_validity(mk_path) or self.check_output_validity(model_out / build_bids_name(ents, suffix='FA'))) and not force:
              # Check if ALL requested metrics exist and are valid
              missing_metrics = []
              all_found = True
-             
+
              for m in requested_metrics:
                  suffix = m.upper()
                  # Predict filename
                  # Handle special naming if needed (e.g. color_fa -> DECFA)
                  # But for DKI standard metrics, suffix usually matches metric name
                  fpath = model_out / build_bids_name(ents, suffix=suffix)
-                 
+
                  if self.check_output_validity(fpath):
                      existing_results[suffix] = fpath
                  else:
@@ -506,12 +506,12 @@ class DKIFittingStep(BaseProcessingStep):
                      else:
                          all_found = False
                          missing_metrics.append(m)
-             
+
              if all_found:
                   # PARAMETER CHECK: Validate 'FittingMethod' (Smart Skip)
                   param_mismatch = False
                   sidecar_path = None
-                  
+
                   # Find a valid sidecar path (prefer MK)
                   candidates = ['MK', 'mk', list(existing_results.keys())[0]]
                   for c in candidates:
@@ -520,34 +520,34 @@ class DKIFittingStep(BaseProcessingStep):
                             s = p.parent / (p.name.split('.')[0] + '.json')
                             if not s.exists():
                                  s = Path(str(p).replace('.nii.gz', '.json'))
-                            
+
                             if s.exists():
                                  sidecar_path = s
                                  break
-                  
+
                   if sidecar_path:
                        try:
                             import json
                             with open(sidecar_path, 'r') as f:
                                  meta = json.load(f)
-                            
+
                             prev_method = meta.get('FittingMethod')
                             current_method = None
-                            
+
                             if isinstance(self.config, dict):
                                  current_method = self.config.get('fit_method')
                             elif hasattr(self.config, 'fit_method'):
                                  current_method = self.config.fit_method
-                                 
+
                             if not current_method and 'fit_method' in self.kwargs:
                                  current_method = self.kwargs['fit_method']
-                                 
+
                             # If fit method changed, force re-run
                             # Note: Earlier we fixed fit_dki to actually save this method!
                             if prev_method and current_method and prev_method != current_method:
                                  param_mismatch = True
                                  self.logger.info(f"Re-running DKI fit. Parameter mismatch: Stored='{prev_method}', Config='{current_method}'")
-                                 
+
                        except Exception as e:
                             self.logger.warning(f"Failed to check DKI parameters from sidecar: {e}")
 
@@ -558,15 +558,15 @@ class DKIFittingStep(BaseProcessingStep):
                        pass
              else:
                   self.logger.info(f"Re-running DKI fit. Existing outputs found but missing metrics: {missing_metrics}")
-        
+
         if not should_run:
              context.setdefault('modeling_results', {})['DKI'] = existing_results
              return context
 
         self.logger.info(f"Running DKI fit ({self.method}) on {dwi.img.name}")
-        
 
-        
+
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -575,17 +575,17 @@ class DKIFittingStep(BaseProcessingStep):
 
         if self.method == 'dipy':
              from ...interfaces.dipy import fit_dki
-             
+
              fit_kwargs = self.kwargs.copy()
-             
+
              # Robustly checking config for new options (dict or object)
              opts = ['smoothing_fwhm', 'mean_signal', 'fit_method', 'weights_method', 'return_S0_hat', 'metrics']
-             
+
              if isinstance(self.config, dict):
                  for k in opts:
                       if k in self.config and k not in fit_kwargs:
                           fit_kwargs[k] = self.config[k]
-                          
+
              for k in opts:
                   if k not in fit_kwargs and hasattr(self.config, k):
                        fit_kwargs[k] = getattr(self.config, k)
@@ -595,27 +595,27 @@ class DKIFittingStep(BaseProcessingStep):
              if gnl_map:
                  self.logger.info(f"Using Gradient Nonlinearity Tensor Map for DIPY DKI: {gnl_map}")
                  fit_kwargs['grad_nonlin'] = gnl_map
-            
+
              if hasattr(dwi, 'Delta') and dwi.Delta: fit_kwargs['Delta_file'] = dwi.Delta
              if hasattr(dwi, 'delta') and dwi.delta: fit_kwargs['delta_file'] = dwi.delta
-             
+
              fit_dki(dwi, model_out, mask_file=mask_path, nthreads=self.nthreads, **fit_kwargs)
         else:
              raise ValueError(f"Unknown DKI method: {self.method}")
-             
+
         # Track Outputs (for normalization)
         results = {}
         req_norm = [m.strip().lower() for m in requested_metrics]
-        
+
         for p in model_out.glob("*.nii.gz"):
              name_part = p.name.replace('.nii.gz', '')
              suffix = name_part.split('_')[-1]
-             
+
              if suffix.lower() in req_norm:
                   results[suffix] = p
              elif suffix.upper() in [m.upper() for m in requested_metrics]: # Fallback check?
                   results[suffix] = p
-                  
+
         context.setdefault('modeling_results', {})['DKI'] = results
 
         return context
@@ -640,23 +640,23 @@ class NODDIFittingStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         model_out = output_dir / "NODDI"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'NODDI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         # Required AMICO/DMIPY metrics for a successful NODDI fit
         required_metrics = ['ODI', 'ICVF', 'FISO']
-        
+
         should_run = True
         existing_results = {}
         all_found = True
-        
+
         for m in required_metrics:
              fpath = model_out / build_bids_name(ents, suffix=m)
              if self.check_output_validity(fpath):
@@ -670,7 +670,7 @@ class NODDIFittingStep(BaseProcessingStep):
                            continue
                  all_found = False
                  break
-                 
+
         if all_found and not force:
              self.logger.info(f"Skipping NODDI fit for {dwi.img.name} (Found all required NODDI outputs)")
              should_run = False
@@ -679,12 +679,12 @@ class NODDIFittingStep(BaseProcessingStep):
              context.setdefault('modeling_results', {})['NODDI'] = (
                  collect_model_derivatives(model_out, 'NODDI')
              )
-             
+
         if not should_run:
              return context
-        
+
         self.logger.info(f"Running NODDI fit ({self.method}) on {dwi.img.name}")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -698,11 +698,11 @@ class NODDIFittingStep(BaseProcessingStep):
         if self.method == 'dmipy':
              from ...interfaces.dmipy import fit_noddi
              from ...interfaces.dmipy_backend import DmipyRuntime
-             
+
              # Extract config options
              # Priority: kwargs > config > default
              noddi_kwargs = self.kwargs.copy()
-             
+
              # Helper to get from config or kwargs
              def get_cfg(key, default=None):
                  if key in noddi_kwargs: return noddi_kwargs.pop(key)
@@ -727,12 +727,12 @@ class NODDIFittingStep(BaseProcessingStep):
                  jax_cache_dir=noddi_kwargs.get('jax_cache_dir'),
                  jax_log_compiles=noddi_kwargs.get('jax_log_compiles', False),
              ).provenance()
-             
+
              # Pass to fit_noddi
              outputs = fit_noddi(
-                 dwi, 
-                 model_out, 
-                 mask_file=mask_path, 
+                 dwi,
+                 model_out,
+                 mask_file=mask_path,
                  nthreads=self.nthreads,
                  grad_nonlin=gnl_map,
                  distribution=distribution,
@@ -748,14 +748,14 @@ class NODDIFittingStep(BaseProcessingStep):
              outputs = fit_noddi(dwi, model_out, mask_file=mask_path, nthreads=self.nthreads, **self.kwargs)
         else:
              raise ValueError(f"Unknown NODDI method: {self.method}")
-             
+
         # Rename/BIDSify outputs
         # Keys might be 'odi', 'icvf', 'fiso', 'f_intra', 'f_extra'
-        
+
         ent_base = get_entities_from_path(dwi.img)
         if 'desc' in ent_base: del ent_base['desc']
         ent_base['model'] = 'NODDI'
-        
+
         suffix_map = {
             'odi': 'ODI',
             'vf_intra': 'ICVF',
@@ -764,20 +764,20 @@ class NODDIFittingStep(BaseProcessingStep):
             'vic': 'ICVF', # AMICO output
             'isovf': 'FISO'
         }
-        
+
         for key, path in outputs.items():
             if key in suffix_map:
                 suffix = suffix_map[key]
             else:
                 suffix = key # Fallback
-                
+
             new_name = build_bids_name({**ent_base, 'suffix': suffix})
             new_path = model_out / new_name
-            
+
             if path.exists():
                 if path != new_path:
                     path.rename(new_path)
-                
+
                 # Sidecar
                 sidecar_path = Path(str(new_path).replace('.nii.gz', '.json'))
                 existing_sidecar = {}
@@ -797,10 +797,10 @@ class NODDIFittingStep(BaseProcessingStep):
                 }
                 with sidecar_path.open('w') as f:
                     json.dump(sidecar, f, indent=4)
-             
+
         # Update Context outputs
         results = collect_model_derivatives(model_out, 'NODDI')
-             
+
         context.setdefault('modeling_results', {})['NODDI'] = results
         return context
 
@@ -823,23 +823,23 @@ class SANDIFittingStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         model_out = output_dir / "sandi"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'SANDI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         # Required AMICO SANDI metrics
         required_metrics = ['fsoma', 'fneurite', 'fextra']
-        
+
         should_run = True
         existing_results = {}
         all_found = True
-        
+
         for m in required_metrics:
              fpath = model_out / build_bids_name(ents, suffix=m)
              if self.check_output_validity(fpath):
@@ -847,19 +847,19 @@ class SANDIFittingStep(BaseProcessingStep):
              else:
                  all_found = False
                  break
-                 
+
         if all_found and not force:
              self.logger.info(f"Skipping SANDI fit for {dwi.img.name} (Found all required SANDI outputs)")
              should_run = False
              context.setdefault('modeling_results', {})['sandi'] = (
                  collect_model_derivatives(model_out, 'SANDI')
              )
-             
+
         if not should_run:
              return context
-        
+
         self.logger.info(f"Running SANDI fit ({self.method}) on {dwi.img.name}")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -929,17 +929,17 @@ class MicrogliaFittingStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         model_out = output_dir / "microglia"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'Microglia'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         from ...io.bids import build_bids_name
         test_path = model_out / build_bids_name(ents, suffix='f_small_sphere')
-        
+
         if self.check_output_validity(test_path) and not force:
              self.logger.info(f"Skipping Microglia fit for {dwi.img.name} (Found existing outputs)")
              results = {}
@@ -949,9 +949,9 @@ class MicrogliaFittingStep(BaseProcessingStep):
                    results[suffix] = p
              context.setdefault('modeling_results', {})['microglia'] = results
              return context
-        
+
         self.logger.info(f"Running Microglia fit ({self.method}) on {dwi.img.name}")
-        
+
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
         else:
@@ -960,10 +960,10 @@ class MicrogliaFittingStep(BaseProcessingStep):
         gnl_map = _resolve_context_gnl_map(context, dwi)
         if self.method == 'dmipy':
              from ...interfaces.dmipy_microglia import fit_microglia
-             
+
              # Extract config from kwargs or self.config
              fit_kwargs = self.kwargs.copy()
-             
+
              # Extract metrics and hyperparams
              configured_d_par = fit_kwargs.pop(
                  'parallel_diffusivity', self.config.get('parallel_diffusivity', 1.0e-9)
@@ -983,12 +983,12 @@ class MicrogliaFittingStep(BaseProcessingStep):
              d_iso = kwargs.get('iso_diffusivity') or configured_d_iso
              d_small = kwargs.get('small_diameter') or configured_d_small
              d_large = kwargs.get('large_diameter') or configured_d_large
-             
+
              fit_microglia(
-                 dwi, 
-                 model_out, 
-                 mask_file=mask_path, 
-                 nthreads=self.nthreads, 
+                 dwi,
+                 model_out,
+                 mask_file=mask_path,
+                 nthreads=self.nthreads,
                  grad_nonlin=gnl_map,
                  parallel_diffusivity=d_par,
                  iso_diffusivity=d_iso,
@@ -1319,16 +1319,16 @@ class MAPMRIFittingStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         model_out = output_dir / "mapmri"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'MAPMRI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         requested_metrics = kwargs.get('metrics')
         if not requested_metrics:
             requested_metrics = self.kwargs.get('metrics')
@@ -1344,7 +1344,7 @@ class MAPMRIFittingStep(BaseProcessingStep):
         should_run = True
         existing_results = {}
         all_found = True
-        
+
         for m in requested_metrics:
              suffix = _mapmri_metric_suffix(m)
              fpath = model_out / build_bids_name(ents, suffix=suffix)
@@ -1356,19 +1356,19 @@ class MAPMRIFittingStep(BaseProcessingStep):
                      existing_results[suffix] = found[0]
                  else:
                      all_found = False
-                 
+
         if all_found and not force:
              self.logger.info(f"Skipping MAPMRI fit for {dwi.img.name} (Found all required MAPMRI outputs)")
              should_run = False
              context.setdefault('modeling_results', {})['MAPMRI'] = (
                  collect_model_derivatives(model_out, 'MAPMRI')
              )
-             
+
         if not should_run:
              return context
-        
+
         self.logger.info(f"Running MAPMRI fit ({self.method}) on {dwi.img.name}")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -1377,37 +1377,37 @@ class MAPMRIFittingStep(BaseProcessingStep):
 
         if self.method == 'dipy':
              from ...interfaces.dipy import fit_mapmri
-             
+
              map_kwargs = self.kwargs.copy()
-             
+
              # Robust extraction for flexible options (smoothing, constraints)
-             opts = ['smoothing_fwhm', 'radial_order', 'laplacian_regularization', 
+             opts = ['smoothing_fwhm', 'radial_order', 'laplacian_regularization',
                      'positivity_constraint', 'cvxpy_solver', 'static_diffusivity', 'metrics']
-             
+
              if isinstance(self.config, dict):
                   for k in opts:
                       if k in self.config and k not in map_kwargs:
                           map_kwargs[k] = self.config[k]
-             
+
              for k in opts:
                   if k not in map_kwargs and hasattr(self.config, k):
                        map_kwargs[k] = getattr(self.config, k)
 
              map_kwargs['metrics'] = requested_metrics
-             
+
              # Check for GNL map
              gnl_map = _resolve_context_gnl_map(context, dwi)
              if gnl_map:
                  self.logger.info(f"Using Gradient Nonlinearity Tensor Map for DIPY MAPMRI: {gnl_map}")
                  map_kwargs['grad_nonlin'] = gnl_map
-            
+
              if hasattr(dwi, 'Delta') and dwi.Delta: map_kwargs['Delta_file'] = dwi.Delta
              if hasattr(dwi, 'delta') and dwi.delta: map_kwargs['delta_file'] = dwi.delta
-                     
+
              fit_mapmri(dwi, model_out, mask_file=mask_path, nthreads=self.nthreads, **map_kwargs)
         else:
              raise ValueError(f"Unknown MAPMRI method: {self.method}")
-             
+
         # Track Outputs for Normalization
         results = collect_model_derivatives(model_out, 'MAPMRI')
         context.setdefault('modeling_results', {})['MAPMRI'] = results
@@ -1432,7 +1432,7 @@ class CSDFittingStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         model_out = output_dir / "CSD"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Determine algorithm for response and fod
         fod_algo = self.method # e.g. 'msmt_csd' or 'csd'
         resp_algo = self.kwargs.get('response_algorithm', 'dhollander')
@@ -1443,22 +1443,22 @@ class CSDFittingStep(BaseProcessingStep):
         # Check for existing outputs (using final BIDS names)
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         # We need to construct the expected filenames to check existence
         ent_base = get_entities_from_path(dwi.img)
         if 'desc' in ent_base: del ent_base['desc']
         ent_base['model'] = 'CSD'
-        
+
         # Approximate check: check if likely outputs exist and are valid
-        check_suffixes = ['wmFOD', 'FOD'] 
+        check_suffixes = ['wmFOD', 'FOD']
         existing_found = False
-        
+
         for s in check_suffixes:
              p = model_out / build_bids_name({**ent_base, 'suffix': s})
              if self.check_output_validity(p):
                  existing_found = True
                  break
-        
+
         if existing_found and not force:
              self.logger.info(f"Skipping CSD fit for {dwi.img.name} (Found valid CSD outputs)")
              # Populate Context with existing results
@@ -1469,35 +1469,35 @@ class CSDFittingStep(BaseProcessingStep):
                   results[suffix] = p
              context.setdefault('modeling_results', {})['CSD'] = results
              return context
-        
+
         self.logger.info(f"Running CSD fit ({fod_algo}) on {dwi.img.name}")
-        
+
         # IMPORTS
-        from ...interfaces.mrtrix import dwi2response, dwi2fod
+        from ...interfaces.mrtrix import dwi2fod, dwi2response
         _warn_unsupported_gnl(self.logger, context, dwi, "CSD")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
         else:
              mask_path = mask
-             
+
         # 1. Estimate Response Function
         # Output directory for response functions
         resp_out = model_out / "response"
         resp_out.mkdir(exist_ok=True)
-        
+
         self.logger.info(f"Estimating response function (algo={resp_algo})...")
         responses = dwi2response(
-            dwi, 
-            resp_out, 
-            in_bvec=dwi.bvec, 
-            in_bval=dwi.bval, 
-            mask_file=mask_path, 
-            algorithm=resp_algo, 
+            dwi,
+            resp_out,
+            in_bvec=dwi.bvec,
+            in_bval=dwi.bval,
+            mask_file=mask_path,
+            algorithm=resp_algo,
             nthreads=self.nthreads
         )
-        
+
         # 2. Estimate FOD
         self.logger.info(f"Estimating FODs (algo={fod_algo})...")
         fods = dwi2fod(
@@ -1511,20 +1511,20 @@ class CSDFittingStep(BaseProcessingStep):
             lmax=lmax,
             nthreads=self.nthreads
         )
-        
+
         # 3. Rename/BIDSify outputs
         for key, path in fods.items():
             # key is 'wm', 'gm', 'csf', 'fod'
             # Suffix: wmFOD, gmFOD, csfFOD, FOD
-            suffix = key + "FOD" 
+            suffix = key + "FOD"
             if key == 'fod': suffix = 'FOD'
-            
+
             new_name = build_bids_name({**ent_base, 'suffix': suffix})
             new_path = model_out / new_name
-            
+
             if path.exists():
                 path.rename(new_path)
-                
+
                 # Sidecar
                 sidecar = {
                     "ModelName": "Constrained Spherical Deconvolution",
@@ -1536,7 +1536,7 @@ class CSDFittingStep(BaseProcessingStep):
                 import json
                 with open(str(new_path).replace('.nii.gz', '.json'), 'w') as f:
                     json.dump(sidecar, f, indent=4)
-                    
+
         # Track Outputs
         results = {}
         for p in model_out.glob("*FOD.nii.gz"):
@@ -1544,7 +1544,7 @@ class CSDFittingStep(BaseProcessingStep):
              name_part = p.name.replace('.nii.gz', '')
              suffix = name_part.split('_')[-1]
              results[suffix] = p
-             
+
         context.setdefault('modeling_results', {})['CSD'] = results
         return context
 
@@ -1563,16 +1563,16 @@ class FWDTIFittingStep(BaseProcessingStep):
     def should_skip(self, context, output_dir):
         dwi = context.get('current_image') if isinstance(context, dict) else context
         if not dwi: return False
-        
+
         force = self.config.get('force', False) or self.config.get('dmri', {}).get('force_run', False)
         if force: return False
-        
+
         model_out = output_dir / "FWE_DTI"
         ents = dwi.entities.copy()
         ents['model'] = 'FWDTI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         return all(
             self.check_output_validity(model_out / build_bids_name(ents, suffix=metric))
             for metric in ("FA", "F")
@@ -1581,24 +1581,24 @@ class FWDTIFittingStep(BaseProcessingStep):
     def run(self, context: dict | object, output_dir: Path, mask=None, **kwargs) -> dict | object:
         # Resolve inputs
         dwi = context.get('current_image') if isinstance(context, dict) else context
-        
+
         # Output directory for this model
         model_out = output_dir / "FWE_DTI"
         model_out.mkdir(parents=True, exist_ok=True)
-        
+
         # Check for existing outputs
         # Logic: Skip if output exists unless force is True
         force = force_requested(self.config, explicit=kwargs.get("force", False))
-        
+
         ents = dwi.entities.copy()
         ents['model'] = 'FWDTI'
         if 'desc' in ents: del ents['desc']
         if 'suffix' in ents: del ents['suffix']
-        
+
         # Check for key output (FA)
         fa_path = model_out / build_bids_name(ents, suffix='FA')
         f_path = model_out / build_bids_name(ents, suffix='F')
-        
+
         if self.check_output_validity(fa_path) and self.check_output_validity(f_path) and not force:
              self.logger.info(f"Skipping FWE-DTI fit for {dwi.img.name} (Found valid existing outputs)")
              existing_results = collect_model_derivatives(model_out, 'FWDTI')
@@ -1606,7 +1606,7 @@ class FWDTIFittingStep(BaseProcessingStep):
              return context
 
         self.logger.info(f"Running FWE-DTI fit ({self.method}) on {dwi.img.name}")
-        
+
         # Prepare mask
         if mask and hasattr(mask, 'img'):
              mask_path = mask.img
@@ -1615,25 +1615,25 @@ class FWDTIFittingStep(BaseProcessingStep):
 
         if self.method == 'dipy':
             from ...interfaces.dipy import fit_fwe_dti
-            
+
             # Extract config options
             step_kwargs = self.kwargs.copy()
-            
+
             # Check GNL
             gnl_map = _resolve_context_gnl_map(context, dwi)
             if gnl_map:
                 self.logger.info(f"Using Gradient Nonlinearity Tensor Map for DIPY FWE-DTI: {gnl_map}")
                 step_kwargs['grad_nonlin'] = gnl_map
-            
+
             # Standardized threading resolution
             nthreads = kwargs.get('nthreads') or getattr(self, 'nthreads', None) or self.config.get('n_cpus', 1)
             fit_fwe_dti(dwi, model_out, mask_file=mask_path, nthreads=nthreads, **step_kwargs)
-            
+
         else:
             raise ValueError(f"Unknown FWE-DTI method: {self.method} (only 'dipy' supported)")
-            
+
         # Track Outputs
         results = collect_model_derivatives(model_out, 'FWDTI')
-        
+
         context.setdefault('modeling_results', {})['FWE_DTI'] = results
         return context

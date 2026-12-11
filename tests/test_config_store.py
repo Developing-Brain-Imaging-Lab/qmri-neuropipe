@@ -1,7 +1,7 @@
 """R11 tests for PipelineConfig's canonical backing store."""
 
-from pathlib import Path
 import pickle
+from pathlib import Path
 
 from qmri_neuropipe.core.config import PipelineConfig
 

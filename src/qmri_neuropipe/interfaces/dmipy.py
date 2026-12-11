@@ -1,20 +1,27 @@
 
-from pathlib import Path
-import os
-import multiprocessing
 import argparse
-from typing import Optional, Dict, Union, Any
+import multiprocessing
+import os
+import warnings
+from pathlib import Path
+from typing import Any, Dict, Optional, Union
+
 import nibabel as nib
 import numpy as np
-import warnings
 
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    EXTRA_MATH_THREAD_VARS,
+    NUMBA_THREAD_VARS,
+    set_thread_env,
+)
 
 from ..core import ProcessingError
+from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
-from ..core.types import ImageLike, DWIFile
 from .dmipy_backend import (
-    DmipyRuntime,
     DmipyFitRequest,
+    DmipyRuntime,
     acquisition_scheme_from_bvalues,
     collect_pool_results_with_heartbeat,
     dmipy_fit_output,
@@ -23,7 +30,6 @@ from .dmipy_backend import (
     jax_run_summary,
 )
 from .dmipy_derivatives import write_dmipy_derivatives
-from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, NUMBA_THREAD_VARS, set_thread_env
 
 
 def _reshape_gnl_tensor(vox_gnl):
@@ -338,7 +344,7 @@ def _fit_chunk(args):
     """
     chunk_id, data_chunk, scheme, model_config, chunk_fixed_params, keys_to_keep, solver, solver_kwargs = args[:8]
     parent_runtime = args[8] if len(args) > 8 else None
-    
+
     batch_size = solver_kwargs.get("batch_size") if solver == "jax" else None
     batch_note = f"; optimizer batch size {batch_size}" if batch_size else ""
     print(
@@ -346,11 +352,11 @@ def _fit_chunk(args):
         "Initializing dmipy fit...",
         flush=True,
     )
-    
+
     # Native workers are single-threaded; the sole JAX worker may use the
     # CPU-thread allowance requested by the caller for setup and compilation.
     import os
-    
+
     worker_threads = (
         os.environ.get("QMRI_DMIPY_WORKER_THREADS", "1")
         if solver == "jax"
@@ -362,7 +368,7 @@ def _fit_chunk(args):
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
             flush=True,
         )
-    
+
     try:
         noddi = _build_noddi_model(
             model_config,
@@ -387,21 +393,21 @@ def _fit_chunk(args):
             )
         )
         fit_obj = execution.fitted
-        
+
         # Return only the requested parameters
         full_params = fit_obj.fitted_parameters
         if keys_to_keep:
-            # Warning: SMT keys might differ from keys_to_keep logic. 
+            # Warning: SMT keys might differ from keys_to_keep logic.
             # Ideally caller knows what to ask for, or we return everything if unsure.
             ret = {k: v for k, v in full_params.items() if k in keys_to_keep}
         else:
             ret = full_params
-            
+
         print(f"[Worker {chunk_id}] Finished fitting.", flush=True)
         if parent_runtime is not None:
             return ret, execution.runtime
         return ret
-        
+
     except Exception as e:
         print(f"[Worker {chunk_id}] Crash/Error: {e}")
         raise e
@@ -745,7 +751,7 @@ def fit_noddi(
 ) -> Dict[str, Path]:
     """
     Fit NODDI model using Dmipy.
-    
+
     nthreads : int
         Number of CPUs for parallel processing.
     """
@@ -754,8 +760,8 @@ def fit_noddi(
 
     # --- Parallelization Config (MUST BE FIRST) ---
     # These configurations must run before any imports that might initialize libraries
-    import os
     import multiprocessing
+    import os
 
     # 1. Environment Variables
     worker_threads = nthreads if str(solver).lower() == "jax" else 1
@@ -781,7 +787,7 @@ def fit_noddi(
         numba.set_num_threads(worker_threads)
         if hasattr(numba, 'config'):
             numba.config.THREADING_LAYER = 'workqueue'
-        
+
         # Monkeypatch: Disable further changes to prevent external overrides
         numba.set_num_threads = lambda n: None
     except (ImportError, RuntimeError):
@@ -793,7 +799,7 @@ def fit_noddi(
     #          multiprocessing.set_start_method('fork', force=True)
     # except RuntimeError:
     #     pass
-        
+
     try:
         dummy_model = _build_noddi_model(
             {
@@ -808,13 +814,13 @@ def fit_noddi(
 
     in_path = extract_image_path(in_file)
     out_dir = ensure_dir(out_dir)
-    
+
     # Extract gradients
     if bval_file is None or bvec_file is None:
         if isinstance(in_file, DWIFile):
              bval_file = bval_file or in_file.bval
              bvec_file = bvec_file or in_file.bvec
-             
+
     if not bval_file or not bvec_file:
          raise ValueError("Gradient files (bval/bvec) are required for NODDI.")
 
@@ -822,23 +828,23 @@ def fit_noddi(
         solver_kwargs = {}
     else:
         solver_kwargs = dict(solver_kwargs)
-    
+
     # Load data
     img = nib.load(str(in_path))
     data = img.get_fdata()
     affine = img.affine
-    
+
     bvals = np.loadtxt(bval_file)
     bvecs = np.loadtxt(bvec_file).T
-    
+
     # Create Scheme (Dmipy handles various bval/bvec formats, usually expects SI units for computation?)
     # Dmipy usually works with b-values in s/mm^2 if diffusivities are in mm^2/s.
     # Standard: b=1000 s/mm^2. D ~ 0.001 mm^2/s.
     # qmri-neuropipe inputs are likely standard.
-    
+
     # Warning: acquisition_scheme_from_bvalues_bvecs expects bvals in s/mm^2 and bvecs normalized.
     gtab = _build_dmipy_scheme(bvals * 1e6, bvecs)
-    
+
     # Define Mask
     if mask_file and mask_file.exists():
         mask_img = nib.load(str(mask_file))
@@ -856,13 +862,13 @@ def fit_noddi(
             gnl_data_flat = gnl_data[mask_data]
         else:
             gnl_data_flat = gnl_data.reshape(-1, *gnl_data.shape[3:])
-        
+
     # --- Load External FISO if provided ---
     fiso_data_flat = None
     if fiso_file:
         # Resolve path if it is a string
         fiso_path = Path(fiso_file)
-        
+
         # Check if it's a glob pattern
         if not fiso_path.exists() and ('*' in str(fiso_file) or '?' in str(fiso_file)):
              print(f"Searching for FISO map with pattern: {fiso_file}")
@@ -877,7 +883,7 @@ def fit_noddi(
              else:
                  print(f"WARNING: No file found matching pattern {fiso_file} in {parent_dir}. FISO constraint will NOT be applied.")
                  fiso_path = None
-                 
+
         if fiso_path and fiso_path.exists():
             print(f"Loading external FISO constraint from: {fiso_path}")
             fiso_data_flat = _load_external_fiso(fiso_path, img, mask_data)
@@ -886,24 +892,24 @@ def fit_noddi(
              pass
         else:
              raise FileNotFoundError(f"FISO constraint file not found: {fiso_file}")
-             
+
     # --- Prepare Data for Parallelization ---
     if mask_data is not None:
         valid_voxels = data[mask_data] # (N_valid, N_dwis)
     else:
         valid_voxels = data.reshape(-1, data.shape[-1])
-        
+
     n_voxels = valid_voxels.shape[0]
     print(f"Total voxels to fit: {n_voxels}")
     for line in jax_run_summary(runtime, n_voxels, solver_kwargs):
         print(line, flush=True)
-    
+
     # 2. Split into chunks
     # dmipy-fit's JAX solver vectorizes internally and must not be replicated
     # across the legacy multiprocessing pool.
     n_chunks = 1 if runtime.uses_jax else nthreads
     chunks = np.array_split(valid_voxels, n_chunks)
-    
+
     # Split FISO data if present
     fiso_chunks = [None]*n_chunks
     if fiso_data_flat is not None:
@@ -911,22 +917,22 @@ def fit_noddi(
     gnl_chunks = [None] * n_chunks
     if gnl_data_flat is not None:
         gnl_chunks = np.array_split(gnl_data_flat, n_chunks)
-    
+
     # --- Define Parameter Mapping (Dynamic) ---
     # We need to know parameter names WITHOUT instantiating the full model on all data yet.
     # We can instantiate a dummy model to inspect names.
-    
+
     print(f"Inspecting model parameters for type: {model_type}...")
-    
+
     all_params = dummy_model.parameter_names
     param_map = {}
-    
+
     # 1. Global Volume Fractions
     # Usually: partial_volume_0 (ball), partial_volume_1 (bundle)
     # Check if 'partial_volume_0' exists
     if 'partial_volume_1' in all_params:
          param_map['f_iso'] = 'partial_volume_1'
-    
+
     # For 'f_bundle', it's partial_volume_1 if it exists
     if 'partial_volume_0' in all_params:
          param_map['f_bundle'] = 'partial_volume_0'
@@ -936,7 +942,7 @@ def fit_noddi(
     if pv_candidates:
             filtered = [p for p in pv_candidates if distribution.lower() in p.lower()]
             param_map['pv_stick'] = filtered[0] if filtered else pv_candidates[0]
-    
+
     # 2. ODI / SMT specifics
     if model_type == 'standard':
         # ODI logic
@@ -944,17 +950,17 @@ def fit_noddi(
         if odi_candidates:
             filtered = [p for p in odi_candidates if distribution.lower() in p.lower()]
             param_map['odi'] = filtered[0] if filtered else odi_candidates[0]
-        
+
 
     print(f"Identified keys: {param_map}")
     print(f"All params: {all_params}") # Debug
-    
+
     keys_to_keep = None # Retrieve everything to be safe given the complexity, or filter if confident.
     # For efficiency we should ideally filter, but with new SMT we might miss things.
-    # Let's try to map dynamically AFTER results if we return all. 
+    # Let's try to map dynamically AFTER results if we return all.
     # But for transfer efficiency, let's keep all standard volume/diffusivity keys.
     # Actually, return all is safest for now.
-    
+
     # --- Prepare Config for Workers ---
     model_config = {
         'model_type': model_type,
@@ -962,12 +968,12 @@ def fit_noddi(
         'parallel_diffusivity': parallel_diffusivity,
         'iso_diffusivity': iso_diffusivity
     }
-    
+
     # chunk_args: (id, data, scheme, config, fixed_params, keys, solver, kwargs)
     chunk_args = []
     for i in range(n_chunks):
         if chunks[i].shape[0] == 0: continue
-        
+
         # Fixed params for this chunk
         c_fixed = {}
         if fiso_chunks[i] is not None:
@@ -992,7 +998,7 @@ def fit_noddi(
         f"Fitting NODDI (Type: {model_type}, "
         f"FISO constraint: {fiso_constrained})..."
     )
-    
+
     # We use explicit try/finally to ensure termination if needed
     results = []
     # Use 'spawn' for safety against BLAS/Numba crashes
@@ -1001,9 +1007,9 @@ def fit_noddi(
     except ValueError:
          # Fallback if spawn is not available (rare on modern python)
          ctx = multiprocessing.get_context('fork')
-         
+
     print(f"Starting process pool (method: {ctx.get_start_method()})...")
-    
+
     # We use explicit try/finally to ensure termination if needed
     pool = ctx.Pool(processes=n_chunks)
     try:
@@ -1029,7 +1035,7 @@ def fit_noddi(
         pool.close()
         print("Waiting for workers to exit (joining pool)...")
         pool.join()
-        
+
     if report_worker_backend and results:
         # JAX uses a single worker. Its fit may have finished on the CPU.
         (parameters, runtime), = results
@@ -1041,21 +1047,21 @@ def fit_noddi(
     # results is a list of dicts. We need to concatenate the arrays for each key.
     if not results:
          raise ProcessingError("Fitting failed produced no results.")
-         
+
     keys = results[0].keys()
     merged_params = {}
-    
+
     # Since we used pool.imap, 'results' is guaranteed to be in the same order as 'chunks'.
     # We can safely simple concatenate.
     for k in keys:
         # Concatenate this parameter across all chunks
         arrays = [res[k] for res in results]
         merged_params[k] = np.concatenate(arrays, axis=0)
-        
+
     # 6. Map back to volume
     # We create a pseudo-fit-results dict to act like the original object's property
-    fit_results = argparse.Namespace(fitted_parameters={}) 
-    
+    fit_results = argparse.Namespace(fitted_parameters={})
+
     # Repopulate full volume maps
     # If we used a mask, we need to embed valid voxels back into 3D
     # If no mask, we just reshape
@@ -1063,7 +1069,7 @@ def fit_noddi(
     full_maps = {}
     for k, v in merged_params.items():
         # v is 1D array of length N_valid (or N_total)
-        
+
         # Determine output shape: (X, Y, Z) or (X, Y, Z, M) if parameter is multidimensional?
         # NODDI params like odi, f_iso are scalars per voxel.
         # Check shape of v
@@ -1071,40 +1077,40 @@ def fit_noddi(
             out_arr = np.zeros(vol_shape, dtype=v.dtype)
         else:
             out_arr = np.zeros(vol_shape + (v.shape[1],), dtype=v.dtype)
-            
+
         if mask_data is not None:
              out_arr[mask_data] = v
         else:
              out_arr = v.reshape(out_arr.shape)
-             
+
         full_maps[k] = out_arr
-        
+
     # Assign to our mock object for compatibility with extraction code below
     fit_results.fitted_parameters = full_maps
-    
+
     # --- Extract Metrics ---
-    
+
     # Volume Fractions (Standard)
     # Handle SMT vs Standard keys
-    
+
     f_iso = None
     f_intra = None
     pv0 = None
     odi_map = None
     vf_intra = None
     vf_extra = None
-    
+
     # Extract based on map
     if param_map.get('f_iso'):
          f_iso = fit_results.fitted_parameters.get(param_map['f_iso'])
-         
+
     if param_map.get('f_bundle'):
          # Standard NODDI bundle
          f_intra = fit_results.fitted_parameters.get(param_map['f_bundle'])
-    
+
     if param_map.get('pv_stick'):
          pv0 = fit_results.fitted_parameters.get(param_map['pv_stick'])
-         
+
     if param_map.get('odi'):
          odi_map = fit_results.fitted_parameters.get(param_map['odi'])
 
@@ -1113,7 +1119,7 @@ def fit_noddi(
         vf_intra = pv0 * f_intra
         vf_extra = (1 - pv0) * f_intra
 
-        
+
     return _save_noddi_outputs(
         out_dir,
         in_path,

@@ -6,7 +6,12 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from .viewer_volumes import VOLUME_SUFFIXES, file_geometry, open_volume, volume_signature
+from .viewer_volumes import (
+    VOLUME_SUFFIXES,
+    file_geometry,
+    open_volume,
+    volume_signature,
+)
 
 SCALES = {"raw": "Raw", "percent": "% of mean", "normalised": "Normalised (z)"}
 TRACE_COLORS = ("#70d9ca", "#f2a65a", "#b49cff", "#ff7f9f", "#9be36a", "#6aa8ff")

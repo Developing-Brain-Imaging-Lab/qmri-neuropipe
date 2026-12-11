@@ -1,14 +1,22 @@
 from __future__ import annotations
-from pathlib import Path
-from typing import Optional, Tuple, Iterable, Any
+
 import json
 import tempfile
+from pathlib import Path
+from typing import Any, Iterable, Optional, Tuple
+
 import nibabel as nib
 import numpy as np
 
 from qmri_neuropipe.core.types import DWIFile
 from qmri_neuropipe.core.utils import get_nifti_stem
-from ..bids import build_bids_name, bids_find, _load_json_field, _sidecar  # already in your skeleton
+
+from ..bids import (  # already in your skeleton
+    _load_json_field,
+    _sidecar,
+    bids_find,
+    build_bids_name,
+)
 
 _DIR_ENTITY_TO_PED = {
     "RL": "i",
@@ -187,14 +195,14 @@ def ensure_dwi_timing_sidecars(dwi: DWIFile, overwrite: bool = False, logger=Non
     if logger:
         logger.info(f"Created diffusion timing sidecars for {Path(dwi.img).name}: {Delta_path.name}, {delta_path.name}")
     return dwi
-    
+
 def build_dwi_filename(sub_id, session=None, entities=None):
-    
+
     if entities:
         entities["sub"] = sub_id
     else:
         entities = {"sub": sub_id}
-    
+
     if session:
         entities["ses"] = session
     # suffix is dwi, extension .nii.gz
@@ -204,8 +212,8 @@ def build_dwi_path(root, sub_id, session=None, entities=None):
     """
     Build the full BIDS path for a DWI NIfTI file.
     """
-    fname = build_dwi_filename(sub_id=sub_id, 
-                               session=session, 
+    fname = build_dwi_filename(sub_id=sub_id,
+                               session=session,
                                entities=entities)
 
     root = Path(root)

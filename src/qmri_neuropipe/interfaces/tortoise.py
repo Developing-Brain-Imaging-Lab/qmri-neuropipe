@@ -1,18 +1,19 @@
-from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence, Union
 import gzip
 import json
-import shutil
-import shlex
 import os
 import re
+import shlex
+import shutil
+from pathlib import Path
+from typing import Any, Mapping, Optional, Sequence, Union
+
 import nibabel as nib
 import numpy as np
+
+from ..core import ProcessingError
 from ..core.run import quote_arg, run_cmd
 from ..core.types import DWIFile
 from ..core.utils import ensure_dir
-from ..core import ProcessingError
-
 
 _OUTPUT_DATA_COMBINATIONS = {
     "merge": "Merge",
@@ -556,7 +557,7 @@ def diffprep(
     dwi_file: Union[Path, DWIFile],
     out_dir: Path,
     structural_file: Optional[Path] = None,
-    bvecs: Optional[Path] = None, 
+    bvecs: Optional[Path] = None,
     bvals: Optional[Path] = None,
     phase: str = 'vertical', # 'vertical' or 'horizontal'
     will_be_drbuddied: bool = True,
@@ -568,7 +569,7 @@ def diffprep(
 ) -> Path:
     """
     Wrapper for TORTOISE DIFFPREP (v3).
-    
+
     Args:
         dwi_file: Input DWI NIfTI.
         out_dir: Output Directory.
@@ -579,12 +580,12 @@ def diffprep(
         will_be_drbuddied: If True, optimized for subsequent DRBUDDI step.
         do_gibbs: Perform Gibbs unringing.
         do_denoise: Perform Denoising.
-        
+
     Returns:
         Path to the relevant output file (list file or proc file).
     """
     out_dir = ensure_dir(out_dir)
-    
+
     # Resolve Inputs
     if isinstance(dwi_file, DWIFile):
         in_img = dwi_file.img
@@ -594,41 +595,41 @@ def diffprep(
         in_img = Path(dwi_file)
         in_bvec = bvecs
         in_bval = bvals
-        
+
     if not in_bvec or not in_bval:
         raise ValueError("DIFFPREP requires bvecs/bvals.")
-        
+
     # TORTOISE typically expects a list file or command line args.
     # v3.1.2: DIFFPREP --dwi image.nii --bvals bvals --bvecs bvecs --structural struct.nii --phase vertical ...
-    
+
     cmd_parts = ["DIFFPREP"]
     cmd_parts.append(f"--dwi {quote_arg(in_img)}")
     cmd_parts.append(f"--bvals {quote_arg(in_bval)}")
     cmd_parts.append(f"--bvecs {quote_arg(in_bvec)}")
     cmd_parts.append(f"--output_folder {quote_arg(out_dir)}")
-    
+
     if structural_file:
         cmd_parts.append(f"--structural {quote_arg(structural_file)}")
-        
+
     cmd_parts.append(f"--phase {phase}")
-    
+
     if will_be_drbuddied:
         cmd_parts.append("--will_be_drbuddied 1")
     else:
         cmd_parts.append("--will_be_drbuddied 0")
-        
+
     cmd_parts.append(f"--do_gibbs {1 if do_gibbs else 0}")
     cmd_parts.append(f"--do_denoise {1 if do_denoise else 0}")
-    
+
     if settings_file:
         cmd_parts.append(f"--settings {quote_arg(settings_file)}")
-        
+
     # Check for completion (TORTOISE outputs complicated structure)
     # Usually <dwi_name>_proc directory or similar.
     # We rely on run_cmd to handle execution.
-    
+
     run_cmd(" ".join(cmd_parts), label="DIFFPREP", n_threads=nthreads)
-    
+
     return out_dir
 
 def drbuddi(
@@ -642,24 +643,24 @@ def drbuddi(
 ) -> Path:
     """
     Wrapper for TORTOISE DRBUDDI.
-    
+
     Should be run after DIFFPREP with --will_be_drbuddied 1.
     Inputs are usually the _proc folders or list files from DIFFPREP.
     """
     ensure_dir(out_dir)
-    
+
     cmd_parts = ["DRBUDDI"]
     cmd_parts.append(f"--up_data {quote_arg(up_data)}")
     cmd_parts.append(f"--down_data {quote_arg(down_data)}")
     cmd_parts.append(f"--output_folder {quote_arg(out_dir)}")
     cmd_parts.append(f"--structural {quote_arg(structural_file)}")
-    
+
     if fieldmap:
         cmd_parts.append(f"--fieldmap {quote_arg(fieldmap)}")
-        
+
     if tensor_fit:
          cmd_parts.append("--tensor_fit 1")
-         
+
     run_cmd(" ".join(cmd_parts), label="DRBUDDI", n_threads=nthreads)
     return out_dir
 
@@ -674,7 +675,7 @@ def apply_grad_nonlin(
 ) -> None:
     """
     Apply gradient nonlinearity correction using CreateGradientNonlinearityBMatrix.
-    
+
     Args:
         initial_image: Native space image (usually mean b0). Optional.
         final_image: Final space image (usually mean b0 of processing space).
@@ -684,7 +685,7 @@ def apply_grad_nonlin(
         is_ge: Whether to apply GE specific corrections.
         cwd: Working directory for execution (output usually generated here).
     """
-    
+
     final_image = Path(final_image).resolve()
     grad_coeffs = Path(grad_coeffs).resolve()
     initial_image = Path(initial_image).resolve() if initial_image else None
@@ -707,18 +708,18 @@ def apply_grad_nonlin(
         )
 
     cmd_parts = [executable]
-    
+
     if initial_image:
         cmd_parts.append(f"--initial_image {quote_arg(initial_image)}")
-        
+
     cmd_parts.append(f"--final_image {quote_arg(final_image)}")
     cmd_parts.append(f"--nonlinearity {quote_arg(grad_coeffs)}")
-    
+
     if is_ge:
         cmd_parts.append("--isGE")
-    
+
     # Run command
     # Output file (graddev_c.nii) is created in the CWD or typically implied by the input.
     # We rely on the caller to find and rename the output.
-    
+
     run_cmd(" ".join(cmd_parts), label="TORTOISE_GNL", n_threads=nthreads, cwd=cwd)

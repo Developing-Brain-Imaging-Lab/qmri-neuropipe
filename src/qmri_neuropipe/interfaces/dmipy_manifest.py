@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from hashlib import sha256
-from importlib.metadata import PackageNotFoundError, version
 import json
 import os
-from pathlib import Path
 import tempfile
+from hashlib import sha256
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .dmipy_backend import DmipyRuntime
 from ..io.bids import _sidecar
 from ..utils.serialization import json_ready
-
+from .dmipy_backend import DmipyRuntime
 
 MANIFEST_FILENAME = "dmipy-completion.json"
 MANIFEST_SCHEMA_VERSION = 1

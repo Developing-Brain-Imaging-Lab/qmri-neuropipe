@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
 import logging
+from typing import Any, Iterable, Optional
 
 logger = logging.getLogger(__name__)
 

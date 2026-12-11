@@ -1,7 +1,11 @@
 import json
 from pathlib import Path
 
-from qmri_neuropipe.io.bids import bids_find, ensure_derivative_description, ensure_model_map_description
+from qmri_neuropipe.io.bids import (
+    bids_find,
+    ensure_derivative_description,
+    ensure_model_map_description,
+)
 
 
 def test_bids_find_ignores_hidden_files_and_directories(tmp_path: Path):

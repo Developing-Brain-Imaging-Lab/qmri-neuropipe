@@ -9,7 +9,13 @@ import pytest
 
 from qmri_neuropipe.lib import workbench_jobs
 from qmri_neuropipe.lib.workbench_jobs import (
-    CANCELLED, FAILED, FINISHED, INTERRUPTED, QUEUED, JobQueue, read_log_tail,
+    CANCELLED,
+    FAILED,
+    FINISHED,
+    INTERRUPTED,
+    QUEUED,
+    JobQueue,
+    read_log_tail,
 )
 
 

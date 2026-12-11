@@ -357,9 +357,9 @@ def export_sheet(sheet, *, title="", format="png", dpi=300, opacity=.6, colorbar
                  chart=None, colorbar_position="right", colorbar_ticks=5, base_label="Base intensity",
                  show_orientation=True):
     """Export the current panel arrangement with a white page and consistent color limits."""
+    from matplotlib import rc_context
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
-    from matplotlib import rc_context
 
     if format not in {"png", "svg", "pdf"} or dpi not in {300, 600}:
         raise ValueError("Choose PNG, SVG, or PDF at 300 or 600 dpi.")

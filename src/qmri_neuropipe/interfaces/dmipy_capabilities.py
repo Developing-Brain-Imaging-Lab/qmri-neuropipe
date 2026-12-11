@@ -7,17 +7,17 @@ from typing import Any, Mapping
 
 import numpy as np
 
+from ..utils.serialization import json_ready
 from .dmipy_backend import (
     MODEL_REGISTRY,
+    SUPPORTED_SOLVERS,
     DmipyFitRequest,
     DmipyRuntime,
-    SUPPORTED_SOLVERS,
     acquisition_scheme_from_bvalues,
     build_reference_model,
-    get_model_spec,
     execute_dmipy_fit,
+    get_model_spec,
 )
-from ..utils.serialization import json_ready
 
 
 @dataclass(frozen=True)

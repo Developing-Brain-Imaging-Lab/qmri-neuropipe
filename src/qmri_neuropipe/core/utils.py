@@ -1,9 +1,10 @@
-from contextlib import contextmanager
-from pathlib import Path
 import gzip
 import shutil
+from contextlib import contextmanager
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional, Union
+
 from .types import ImageLike
 
 
@@ -54,10 +55,10 @@ def resolve_freesurfer_subjects_dir(config, explicit=None) -> Path:
 def ensure_path(path_like: Union[str, Path, None]) -> Union[Path, None]:
     """
     Ensure the input is a Path object or None.
-    
+
     Args:
         path_like: String or Path object.
-        
+
     Returns:
         Path object or None.
     """
@@ -89,10 +90,10 @@ def ensure_dir(path_like: Union[str, Path], is_file: Optional[bool] = None) -> P
 def extract_image_path(curr: ImageLike) -> Path:
     """
     Robustly extract the image path from various types.
-    
+
     args:
         curr: DWIFile, ImageFile, Path, or str.
-        
+
     Returns:
         Path to the image file.
     """
@@ -106,15 +107,15 @@ def extract_image_path(curr: ImageLike) -> Path:
 def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
     """
     Check if a NIfTI file is valid and not corrupt.
-    
+
     Checks:
     1. File exists and is not empty.
     2. If .gz, checks GZIP integrity (using gzip -t).
     3. If .nii/.gz, checks nibabel header parsing.
-    
+
     Args:
         file_path: Path to file.
-        
+
     Returns:
         True if valid, False if corrupt/missing.
     """
@@ -139,20 +140,20 @@ def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
         _ = img.shape # Force header read
     except Exception:
         return False
-        
+
     return True
 
 def get_nifti_stem(file_path: Union[str, Path]) -> str:
     """
     Get the stem of a NIfTI file, handling both .nii and .nii.gz.
-    
+
     Example:
         'sub-01_T1w.nii.gz' -> 'sub-01_T1w'
         'sub-01_T1w.nii' -> 'sub-01_T1w'
-        
+
     Args:
         file_path: Path to NIfTI file.
-        
+
     Returns:
         Clean stem without .nii or .nii.gz.
     """

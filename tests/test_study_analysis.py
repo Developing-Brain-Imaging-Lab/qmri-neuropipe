@@ -10,7 +10,12 @@ import pytest
 from qmri_neuropipe.examples.study_demo import make_example
 from qmri_neuropipe.lib.dmri.tract_endpoints import orient_profile_bundle
 from qmri_neuropipe.lib.study_analysis import (
-    cohort_profile_script, cohort_visits, study_manifest, study_measurements, study_series, visit_ages,
+    cohort_profile_script,
+    cohort_visits,
+    study_manifest,
+    study_measurements,
+    study_series,
+    visit_ages,
 )
 
 

@@ -1,7 +1,15 @@
+import logging
 import os
-import subprocess, shlex, logging
+import shlex
+import subprocess
 from datetime import datetime
-from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, ITK_THREAD_VARS, OMP_LIMIT_VARS, set_thread_env
+
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    ITK_THREAD_VARS,
+    OMP_LIMIT_VARS,
+    set_thread_env,
+)
 
 try:
     from qmri_neuropipe.core.ui import console
@@ -48,7 +56,7 @@ def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: d
         "returncode": None,
     }
     _COMMAND_HISTORY.append(command_record)
-    
+
     if console:
         log.debug(f"[dim][CMD][/dim] [bold cyan]{cmd}[/bold cyan]", extra={"markup": True})
     else:
@@ -64,7 +72,7 @@ def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: d
     if env:
         log.debug(f"[ENV] Overrides: {env}")
         cmd_env.update(env)
-    
+
     if n_threads:
         # OMP_THREAD_LIMIT is a hard ceiling even when a program calls
         # omp_set_num_threads(); TORTOISEProcess does this during start-up.
@@ -76,7 +84,7 @@ def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: d
 
     proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, errors='replace', env=cmd_env, cwd=cwd)
     command_record["returncode"] = proc.returncode
-    
+
     if proc.returncode != 0:
         tail = "\n".join(proc.stderr.splitlines()[-10:])
         out_tail = "\n".join(proc.stdout.splitlines()[-20:])
@@ -84,9 +92,9 @@ def run_cmd(cmd: str, *, label: str | None = None, dry_run: bool = False, env: d
             console.print(f"[bold red]Command failed:[/bold red] {label}")
             console.print(f"[red]STDERR:\n{tail}[/red]")
             console.print(f"[yellow]STDOUT:\n{out_tail}[/yellow]")
-            
+
         raise RuntimeError(f"Command failed ({proc.returncode}): {cmd}\nSTDERR:\n{proc.stderr}\nSTDOUT:\n{proc.stdout}")
-    
+
     if proc.stdout.strip():
         # Avoid spamming huge outputs
         lines = proc.stdout.strip().splitlines()

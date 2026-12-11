@@ -1036,7 +1036,9 @@ class TestR3ForceSemantics:
 # ---------------------------------------------------------------------------
 class TestR1ModelingSync:
     def test_staging_tree_is_copied_once_per_dwi(self, tmp_path, monkeypatch):
-        from qmri_neuropipe.workflows.pipelines import integrated_modeling_workflow as modeling
+        from qmri_neuropipe.workflows.pipelines import (
+            integrated_modeling_workflow as modeling,
+        )
 
         config = PipelineConfig(
             bids_dir=tmp_path / "bids",
@@ -1072,7 +1074,9 @@ class TestR1ModelingSync:
         assert sync_tree.call_count == len(dwis)
 
     def test_staging_tree_is_not_copied_when_every_step_skips(self, tmp_path, monkeypatch):
-        from qmri_neuropipe.workflows.pipelines import integrated_modeling_workflow as modeling
+        from qmri_neuropipe.workflows.pipelines import (
+            integrated_modeling_workflow as modeling,
+        )
 
         config = PipelineConfig(
             bids_dir=tmp_path / "bids",
@@ -1107,7 +1111,9 @@ class TestR1ModelingSync:
         sync_tree.assert_not_called()
 
     def test_completed_models_are_copied_before_later_failure(self, tmp_path, monkeypatch):
-        from qmri_neuropipe.workflows.pipelines import integrated_modeling_workflow as modeling
+        from qmri_neuropipe.workflows.pipelines import (
+            integrated_modeling_workflow as modeling,
+        )
 
         config = PipelineConfig(
             bids_dir=tmp_path / "bids",
@@ -1144,7 +1150,9 @@ class TestR1ModelingSync:
         sync_tree.assert_called_once()
 
     def test_sync_does_not_copy_metadata(self, tmp_path, monkeypatch):
-        from qmri_neuropipe.workflows.pipelines import integrated_modeling_workflow as modeling
+        from qmri_neuropipe.workflows.pipelines import (
+            integrated_modeling_workflow as modeling,
+        )
 
         staging = tmp_path / "staging"
         final = tmp_path / "final"

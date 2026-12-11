@@ -11,7 +11,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-
 SETTING_KEYS = {
     "container_image",
     "config_file",

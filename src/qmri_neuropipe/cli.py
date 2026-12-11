@@ -10,23 +10,29 @@ This module provides:
 """
 
 from __future__ import annotations
-import os
+
 import json
 import logging
+import os
 from pathlib import Path
 from typing import List, Optional
+
 import typer
 from rich.table import Table
 
-from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe import __version__
+from qmri_neuropipe.core import BasePipeline, PipelineConfig
 from qmri_neuropipe.core.exceptions import ConfigurationError
 from qmri_neuropipe.core.parallel import run_parallel as run_parallel_tasks
-from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, ITK_THREAD_VARS, set_thread_env
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    EXTRA_MATH_THREAD_VARS,
+    ITK_THREAD_VARS,
+    set_thread_env,
+)
 from qmri_neuropipe.core.ui import console
 from qmri_neuropipe.io import DataLoader
 from qmri_neuropipe.workflows.pipelines.import_workflow import ImportWorkflow
-
 
 app = typer.Typer(add_completion=False, help="qmri-neuropipe: Robust BIDS MRI processing pipeline")
 
@@ -366,7 +372,7 @@ def container_run(ctx: typer.Context):
 def _print_args(config: PipelineConfig, **extra_kwargs):
     """
     Display pipeline arguments in a formatted table.
-    
+
     Args:
         config: Pipeline configuration object
         **extra_kwargs: Additional arguments to display
@@ -374,37 +380,37 @@ def _print_args(config: PipelineConfig, **extra_kwargs):
     table = Table(title="qmri-neuropipe Configuration")
     table.add_column("Parameter", style="bold")
     table.add_column("Value", style="cyan")
-    
+
     # Core paths
     table.add_row("bids_dir", str(config.bids_dir) if config.bids_dir else "Not set")
     table.add_row("output_dir", str(config.output_dir) if config.output_dir else "Not set")
     table.add_row("models_dir", str(config.models_dir) if config.models_dir else "Not set")
     table.add_row("work_dir", str(config.work_dir) if config.work_dir else "Not set")
-    
+
     # Subject/session selection
     if config.participant_label:
         table.add_row("participant_label", str(config.participant_label))
     if config.session_label:
         table.add_row("session_label", str(config.session_label))
-    
+
     # Computational resources
     table.add_row("n_cpus", str(config.n_cpus))
     table.add_row("memory_gb", str(config.memory_gb))
     table.add_row("use_gpu", str(config.use_gpu))
-    
+
     # Execution control
     table.add_row("skip_existing", str(config.skip_existing))
     table.add_row("stop_on_error", str(config.stop_on_error))
-    
+
     # Logging
     table.add_row("log_level", config.log_level)
     table.add_row("verbose", str(config.verbose))
     table.add_row("debug", str(config.debug))
-    
+
     # Extra arguments
     for k, v in extra_kwargs.items():
         table.add_row(k, str(v))
-    
+
     console.print(table)
 
 
@@ -414,19 +420,19 @@ def merge_cli_and_config(
 ) -> PipelineConfig:
     """
     Merge configuration from file and CLI arguments.
-    
+
     Priority (highest to lowest):
     1. CLI arguments (explicitly provided by user)
     2. Config file values
     3. Default values
-    
+
     Args:
         config_file: Path to config file (if provided)
         cli_args: Dictionary of CLI arguments (only non-None values)
-    
+
     Returns:
         Merged PipelineConfig object
-    
+
     Raises:
         ConfigurationError: If config file is invalid or required fields missing
     """
@@ -460,23 +466,23 @@ def merge_cli_and_config(
     else:
         # Start with empty config
         config = PipelineConfig()
-    
+
     # Override with CLI arguments (only if explicitly provided)
     # We only merge non-None values to distinguish between "not provided" and "provided as None"
     for key, value in normalized_cli_args.items():
         if config_file is None or "." in key:
             config.set(key, value)
-    
+
     return config
 
 
 def validate_required_arguments(config: PipelineConfig) -> None:
     """
     Validate that all required arguments are provided.
-    
+
     Args:
         config: Pipeline configuration to validate
-    
+
     Raises:
         ConfigurationError: If required arguments are missing
     """
@@ -487,13 +493,13 @@ def validate_required_arguments(config: PipelineConfig) -> None:
         'bids_dir': 'Input BIDS dataset directory',
         'output_dir': 'Output directory for derivatives',
     }
-    
+
     missing = []
     for field, description in required_fields.items():
         value = getattr(config, field, None)
         if value is None:
             missing.append(f"  --{field.replace('_', '-')} : {description}")
-    
+
     if missing:
         error_msg = (
             "Missing required arguments. Please provide them via config file or command line:\n\n"
@@ -507,14 +513,14 @@ def validate_required_arguments(config: PipelineConfig) -> None:
             "     qmri-neuropipe --config config.yaml --n-cpus 16"
         )
         raise ConfigurationError(error_msg)
-    
+
     # Validate paths exist
     if not config.bids_dir.exists() and not auto_import:
         raise ConfigurationError(
             f"BIDS directory does not exist: {config.bids_dir}",
             details="Please check the path and ensure it's accessible."
         )
-    
+
     if config.bids_dir.exists() and not config.bids_dir.is_dir():
         raise ConfigurationError(
             f"BIDS directory path is not a directory: {config.bids_dir}"
@@ -886,19 +892,19 @@ def main(
         readable=True,
     ),
     bids_dir: Optional[Path] = typer.Option(
-        None, 
+        None,
         "--bids-dir",
         help="Path to BIDS dataset directory",
         exists=False,  # We'll validate manually for better error messages
-        file_okay=False, 
-        dir_okay=True, 
+        file_okay=False,
+        dir_okay=True,
         readable=True
     ),
     output_dir: Optional[Path] = typer.Option(
         None,
         "--output-dir",
         help="Path to output directory for derivatives",
-        file_okay=False, 
+        file_okay=False,
         dir_okay=True,
         writable=True
     ),
@@ -911,14 +917,14 @@ def main(
         writable=True,
     ),
     work_dir: Optional[Path] = typer.Option(
-        None, 
+        None,
         "--work-dir",
         help="Path to working directory for temporary files"
     ),
-    
+
     # Config file
     config_file: Optional[Path] = typer.Option(
-        None, 
+        None,
         "--config", "-c",
         help="Path to YAML/JSON configuration file",
         exists=True,
@@ -926,10 +932,10 @@ def main(
         dir_okay=False,
         readable=True
     ),
-    
+
     # Pipeline selection
     pipeline: Optional[str] = typer.Option(
-        None, 
+        None,
         "--pipeline",
         help="Pipeline to run (e.g., dmri, fmri, anat)"
     ),
@@ -938,22 +944,22 @@ def main(
         "--level",
         help="BIDS App analysis level: participant, group (default: participant)"
     ),
-    
+
     # Subject/session selection
     participant_label: Optional[str] = typer.Option(
-        None, 
+        None,
         "--participant-label", "-p",
         help="Participant ID(s) to process, optionally comma-separated (e.g., 01,02)"
     ),
     session_label: Optional[str] = typer.Option(
-        None, 
+        None,
         "--session-label", "-s",
         help="Session ID(s) to process, optionally comma-separated (e.g., 01,02,03)"
     ),
-    
+
     # Computational resources
     n_cpus: Optional[int] = typer.Option(
-        None, 
+        None,
         "--n-cpus",
         help="Number of CPUs to use"
     ),
@@ -977,7 +983,7 @@ def main(
         "--gpu-ids",
         help="GPU IDs to use (e.g. '0' or '0,1')"
     ),
-    
+
     # Execution control
     skip_existing: Optional[bool] = typer.Option(
         None,
@@ -1000,11 +1006,11 @@ def main(
         help="Rerun the selected pipeline from this processing step onward (e.g., normalization)",
     ),
     skip_bids_validation: bool = typer.Option(
-        False, 
+        False,
         "--skip-bids-validation",
         help="Skip BIDS dataset validation"
     ),
-    
+
     # Logging
     log_level: Optional[str] = typer.Option(
         None,
@@ -1012,7 +1018,7 @@ def main(
         help="Logging level (DEBUG, INFO, WARNING, ERROR)"
     ),
     verbose: bool = typer.Option(
-        False, 
+        False,
         "--verbose", "-v",
         help="Enable verbose output"
     ),
@@ -1021,10 +1027,10 @@ def main(
         "--debug",
         help="Enable debug mode"
     ),
-    
+
     # Other options
     dry_run: bool = typer.Option(
-        False, 
+        False,
         "--dry-run",
         help="Perform a dry run without executing the pipeline"
     ),
@@ -1076,30 +1082,30 @@ def main(
 ):
     """
     qmri-neuropipe: Robust neuroimaging pipeline for BIDS datasets.
-    
+
     This command processes MRI data using configurable pipelines. Configuration
     can be provided via a YAML/JSON file and/or command line arguments.
     Command line arguments take precedence over config file values.
-    
+
     REQUIRED ARGUMENTS (via CLI or config file):
-    
+
         --bids-dir: Path to BIDS dataset directory
         --output-dir: Path to output directory
-    
+
     EXAMPLES:
-    
+
         # Using config file only:
         qmri-neuropipe --config config.yaml
-        
+
         # Using CLI arguments only:
         qmri-neuropipe --bids-dir /data/bids --output-dir /data/derivatives
-        
+
         # Mixed (CLI overrides config):
         qmri-neuropipe --config config.yaml --n-cpus 16 --participant-label sub-01
-        
+
         # Process specific subjects:
         qmri-neuropipe --config config.yaml -p sub-01 -s ses-01
-        
+
         # Dry run to check configuration:
         qmri-neuropipe --config config.yaml --dry-run --verbose
     """
@@ -1121,8 +1127,8 @@ def main(
                 raise typer.Exit(code=1)
 
         if output_resolution is not None:
-            from .lib.common.registration import parse_coregistration_resolution
             from .core import ValidationError
+            from .lib.common.registration import parse_coregistration_resolution
 
             try:
                 output_resolution = parse_coregistration_resolution(output_resolution)
@@ -1171,7 +1177,7 @@ def main(
             # If submit is True but no file, pass True (or "DEFAULT")
             # We'll normalize this logic here
         }
-        
+
         # Normalize 'submit' argument for config
         if submit_file:
              cli_args['submit'] = str(submit_file)
@@ -1182,20 +1188,20 @@ def main(
 
         # Remove None values to distinguish "not provided" from "explicitly None"
         cli_args = {k: v for k, v in cli_args.items() if v is not None}
-        
+
         # Merge config file and CLI arguments
         config = merge_cli_and_config(config_file, cli_args)
-        
+
         pipeline_plan = _resolve_pipeline_plan(config, pipeline)
         analysis_level = level or config.get("level") or "participant"
         if len(pipeline_plan) > 1 and config.get("submit"):
             raise ConfigurationError("HTCondor submit file generation requires a single pipeline.")
         if output_resolution is not None and "dmri" not in pipeline_plan:
             raise typer.BadParameter("requires the dmri pipeline", param_hint="--output-resolution")
-        
+
         # Validate required arguments
         validate_required_arguments(config)
-        
+
         # --- Configure Environment for Threading (ANTs, OpenMP, etc.) ---
         # This MUST be done before importing pipeline modules that might initialize libraries (like ANTs)
         # Determine effective CPU count
@@ -1203,15 +1209,15 @@ def main(
         if not effective_cpus:
             # Fallback or default
             effective_cpus = 1
-            
+
         str_cpus = str(effective_cpus)
-        
+
         # ANTs/ITK, BLAS and numexpr follow n_cpus.
         set_thread_env(str_cpus, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + ITK_THREAD_VARS)
         # OpenMP: --omp-nthreads overrides n_cpus.
         if omp_nthreads:
             set_thread_env(omp_nthreads, ("OMP_NUM_THREADS",))
-        
+
         if config.verbose or verbose:
              console.print(f"[blue]Setting threading environment variables:[/blue] ITK={str_cpus}, OMP={os.environ['OMP_NUM_THREADS']}")
 
@@ -1251,7 +1257,7 @@ def main(
                 })
             console.print("\n[bold green]Configuration validated successfully![/bold green]\n")
             _print_args(config, **extra_args)
-        
+
         if dry_run:
             if extra_args.get("auto_import"):
                 console.print("Participants and sessions will be discovered after import.")
@@ -1261,7 +1267,7 @@ def main(
                     console.print(f"  sub-{subject}" + (f"/ses-{session}" if session else ""))
             console.print("\n[bold yellow]Dry run complete. No processing performed.[/bold yellow]")
             return
-        
+
         tasks = review_tasks or _load_tasks(config)
 
         if not tasks and (config.participant_label or config.session_label):
@@ -1301,7 +1307,7 @@ def main(
             console.print(f"[red]Details:[/red] {e.details}")
         console.print("\n[yellow]Use --help for usage information.[/yellow]\n")
         raise typer.Exit(code=1)
-    
+
     except Exception as e:
         console.print(f"\n[bold red]Error:[/bold red] {str(e)}")
         if config.debug:

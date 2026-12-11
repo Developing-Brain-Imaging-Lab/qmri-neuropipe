@@ -2,9 +2,8 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from qmri_neuropipe.cli import app
-from qmri_neuropipe.cli import merge_cli_and_config
 from qmri_neuropipe import __version__
+from qmri_neuropipe.cli import app, merge_cli_and_config
 from qmri_neuropipe.io.bids import select_participants_sessions
 
 

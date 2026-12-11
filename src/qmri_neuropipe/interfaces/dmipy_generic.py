@@ -11,8 +11,8 @@ import numpy as np
 from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
 from .dmipy_backend import (
-    DmipyRuntime,
     DmipyFitRequest,
+    DmipyRuntime,
     acquisition_scheme_from_bvalues,
     build_reference_model,
     execute_dmipy_fit,

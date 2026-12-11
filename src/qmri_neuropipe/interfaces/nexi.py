@@ -1,9 +1,9 @@
 from pathlib import Path
-from typing import Optional, Dict, Union
+from typing import Dict, Optional, Union
 
 from ..core import ProcessingError
+from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
-from ..core.types import ImageLike, DWIFile
 
 
 def fit_nexi(

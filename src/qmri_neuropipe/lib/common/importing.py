@@ -1,17 +1,17 @@
 
-from pathlib import Path
-from typing import Optional, Any
 import json
 import shutil
+from pathlib import Path
+from typing import Any, Optional
 
 import nibabel as nib
 import numpy as np
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...interfaces import dcm2niix, dcm2bids
-from .gnl_metadata import GEGnlMetadataEnrichmentStep
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.utils import get_nifti_stem
+from ...interfaces import dcm2bids, dcm2niix
 from ...io.bids import get_entities_from_path
+from .gnl_metadata import GEGnlMetadataEnrichmentStep
 
 
 def _load_json_payload(json_path: Path) -> dict[str, Any]:
@@ -311,16 +311,16 @@ class Dcm2NiixStep(BaseProcessingStep):
     """
     def run(self, dicom_dir: Path, output_dir: Path, **kwargs) -> Path:
         self.logger.info(f"Converting DICOMs in {dicom_dir} to NIfTI...")
-        
+
         # Get options from config
         cfg = self.config.get("import", {}).get("dcm2niix", {})
         filename = cfg.get("filename", "%p_%s_%t")
         compress = cfg.get("compress", True)
         bids = cfg.get("bids", True)
-        
+
         # Override with kwargs if provided
         filename = kwargs.get("filename", filename)
-        
+
         try:
             dcm2niix.dcm2niix(
                 in_dir=dicom_dir,
@@ -357,7 +357,7 @@ class Dcm2BidsStep(BaseProcessingStep):
 
     def run(self, dicom_dir: Path, bids_dir: Path, **kwargs) -> Path:
         self.logger.info(f"Running dcm2bids on {dicom_dir}...")
-        
+
         # Subject and Session from context or kwargs
         sub = _normalize_context_label(kwargs.get("subject"), "sub-")
         if sub is None:
@@ -366,7 +366,7 @@ class Dcm2BidsStep(BaseProcessingStep):
         ses = _normalize_context_label(kwargs.get("session"), "ses-")
         if ses is None:
             ses = _normalize_context_label(self.config.get("import.session"), "ses-")
-        
+
         if not sub:
             raise ValidationError("Subject ID required for dcm2bids.")
 
@@ -380,7 +380,7 @@ class Dcm2BidsStep(BaseProcessingStep):
                 config_file = default_config
             else:
                 raise ValidationError("dcm2bids config_file not specified in configuration.")
-        
+
         config_file = Path(config_file)
         if not config_file.exists():
             raise ValidationError(f"dcm2bids config file not found: {config_file}")

@@ -1,7 +1,7 @@
 """Review qNeuro tract-specific summary tables and node profiles."""
 
-from io import BytesIO
 import json
+from io import BytesIO
 from pathlib import Path
 from time import monotonic_ns
 
@@ -48,9 +48,9 @@ def select_profile(table, series):
 
 
 def export_profile(tract, metric, table, statistic, show_sd, format):
+    from matplotlib import rc_context
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
-    from matplotlib import rc_context
 
     if format not in {"png", "pdf", "svg"}:
         raise ValueError("Choose PNG, PDF, or SVG.")

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any, Optional
 
 from ...io.bids import get_entities_from_path
-
 
 IDENTITY_ENTITIES = ("sub", "ses", "acq", "rec", "run", "dir", "task")
 

@@ -1,8 +1,8 @@
 """Contract tests for external anatomy execution; no models/GPU required."""
 import json
 import logging
-from pathlib import Path
 import shlex
+from pathlib import Path
 
 import pytest
 

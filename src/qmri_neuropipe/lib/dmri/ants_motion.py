@@ -10,11 +10,12 @@ from typing import Optional
 import nibabel as nib
 import numpy as np
 
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
+
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile
 from ...io.bids import build_bids_name
 from .b0_reference import b0_candidate_indices, load_bvals, select_optimal_b0
-from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 def closest_rotation(linear: np.ndarray) -> np.ndarray:

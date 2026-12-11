@@ -16,7 +16,6 @@ from ...core.types import DWIFile
 from ...interfaces import fsl
 from ...io.dmri.bids import infer_phase_encoding_direction
 
-
 _OPPOSITE_PE = {"i": "i-", "i-": "i", "j": "j-", "j-": "j", "k": "k-", "k-": "k"}
 _FUGUE_DIRECTION = {"i": "x", "i-": "x-", "j": "y", "j-": "y-", "k": "z", "k-": "z-"}
 

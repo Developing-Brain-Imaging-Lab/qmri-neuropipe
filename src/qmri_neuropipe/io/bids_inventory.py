@@ -10,7 +10,6 @@ from typing import Any, Iterable, Optional
 
 from qmri_neuropipe.io.bids import parse_bids_filename, select_participants_sessions
 
-
 PRIMARY_EXTENSIONS = {
     ".nii",
     ".nii.gz",

@@ -1,24 +1,30 @@
+import multiprocessing
 import os
+import warnings
 from pathlib import Path
-from typing import Optional, Dict, Union
+from typing import Dict, Optional, Union
+
 import nibabel as nib
 import numpy as np
-import warnings
-import multiprocessing
 
 from qmri_neuropipe.core import ProcessingError
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    NUMBA_THREAD_VARS,
+    set_thread_env,
+)
+from qmri_neuropipe.core.types import DWIFile, ImageLike
 from qmri_neuropipe.core.utils import ensure_dir, extract_image_path
-from qmri_neuropipe.core.types import ImageLike, DWIFile
 from qmri_neuropipe.interfaces.dmipy import (
     _build_dmipy_scheme,
     _initialize_param_storage,
+    _safe_rotate_gradients_for_gnl,
     _store_param_result,
     _voxel_signal_is_valid,
-    _safe_rotate_gradients_for_gnl,
 )
 from qmri_neuropipe.interfaces.dmipy_backend import (
-    DmipyRuntime,
     DmipyFitRequest,
+    DmipyRuntime,
     collect_pool_results_with_heartbeat,
     dmipy_fit_output,
     execute_dmipy_fit,
@@ -28,10 +34,11 @@ from qmri_neuropipe.interfaces.dmipy_backend import (
 from qmri_neuropipe.interfaces.dmipy_derivatives import write_dmipy_derivatives
 from qmri_neuropipe.interfaces.dmipy_models import (
     microglia as build_microglia_reference_model,
+)
+from qmri_neuropipe.interfaces.dmipy_models import (
     microglia_output_alias,
     microglia_output_maps,
 )
-from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, NUMBA_THREAD_VARS, set_thread_env
 
 
 def _load_microglia_gradients(bval_file, bvec_file):
@@ -185,12 +192,16 @@ def _fit_microglia_chunk(args):
         f"{batch_note}. Initializing dmipy fit...",
         flush=True,
     )
-    
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        from dmipy_fit.signal_models import cylinder_models, gaussian_models, sphere_models
-        from dmipy_fit.distributions import distribute_models
         from dmipy_fit.core.modeling_framework import MultiCompartmentModel
+        from dmipy_fit.distributions import distribute_models
+        from dmipy_fit.signal_models import (
+            cylinder_models,
+            gaussian_models,
+            sphere_models,
+        )
 
     worker_threads = (
         os.environ.get("QMRI_DMIPY_WORKER_THREADS", "1")
@@ -203,7 +214,7 @@ def _fit_microglia_chunk(args):
             "Enabled fast NumPy conversion of dmipy JAX fitted fractions.",
             flush=True,
         )
-    
+
     try:
         microglia_model = _build_microglia_model(
             cylinder_models,
@@ -213,7 +224,7 @@ def _fit_microglia_chunk(args):
             MultiCompartmentModel,
             model_config,
         )
-        
+
         runtime = parent_runtime or DmipyRuntime.resolve(solver=solver, device="auto")
         execution = execute_dmipy_fit(
             DmipyFitRequest(
@@ -228,12 +239,12 @@ def _fit_microglia_chunk(args):
             )
         )
         fit_obj = execution.fitted
-        
+
         print(f"[Worker {chunk_id}] Finished fitting.", flush=True)
         if parent_runtime is not None:
             return fit_obj.fitted_parameters, execution.runtime
         return fit_obj.fitted_parameters
-        
+
     except Exception as e:
         print(f"[Worker {chunk_id}] Crash/Error: {e}")
         raise e
@@ -248,9 +259,13 @@ def _fit_microglia_chunk_gnl(args):
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        from dmipy_fit.signal_models import cylinder_models, gaussian_models, sphere_models
-        from dmipy_fit.distributions import distribute_models
         from dmipy_fit.core.modeling_framework import MultiCompartmentModel
+        from dmipy_fit.distributions import distribute_models
+        from dmipy_fit.signal_models import (
+            cylinder_models,
+            gaussian_models,
+            sphere_models,
+        )
 
     worker_threads = (
         os.environ.get("QMRI_DMIPY_WORKER_THREADS", "1")
@@ -437,13 +452,13 @@ def fit_microglia(
 
     in_path = extract_image_path(in_file)
     out_dir = ensure_dir(out_dir)
-    
+
     if isinstance(in_file, DWIFile):
          bval_file = bval_file or in_file.bval
          bvec_file = bvec_file or in_file.bvec
          delta_file = delta_file or in_file.delta
          Delta_file = Delta_file or in_file.Delta
-             
+
     if not bval_file or not bvec_file:
          raise ValueError("Gradient files (bval/bvec) are required.")
 
@@ -462,11 +477,11 @@ def fit_microglia(
     solver_kwargs.setdefault('Ns', int(Ns))
     solver_kwargs.setdefault('maxiter', int(maxiter))
     solver_kwargs.setdefault('N_sphere_samples', int(N_sphere_samples))
-    
+
     img = nib.load(str(in_path))
     data = img.get_fdata()
     affine = img.affine
-    
+
     bvals, bvecs = _load_microglia_gradients(bval_file, bvec_file)
     if bvals.size != data.shape[-1]:
         raise ValueError(
@@ -500,12 +515,12 @@ def fit_microglia(
             gnl_data_flat = gnl_data[mask_data]
         else:
             gnl_data_flat = gnl_data.reshape(-1, *gnl_data.shape[3:])
-        
+
     n_voxels = valid_voxels.shape[0]
     n_chunks = 1 if runtime.uses_jax else nthreads
     chunks = np.array_split(valid_voxels, n_chunks)
     gnl_chunks = np.array_split(gnl_data_flat, n_chunks) if gnl_data_flat is not None else [None] * n_chunks
-    
+
     model_config = {
         'parallel_diffusivity': parallel_diffusivity,
         'iso_diffusivity': iso_diffusivity,
@@ -514,7 +529,7 @@ def fit_microglia(
         'small_diameter_bounds': small_diameter_bounds,
         'large_diameter_bounds': large_diameter_bounds,
     }
-    
+
     chunk_args = []
     for i in range(n_chunks):
         if chunks[i].shape[0] == 0: continue
@@ -534,13 +549,13 @@ def fit_microglia(
     print(f"Fitting Microglia Model ({n_voxels} voxels)...")
     for line in jax_run_summary(runtime, n_voxels, solver_kwargs):
         print(line, flush=True)
-    
+
     # Run Pool
     try:
          ctx = multiprocessing.get_context('spawn')
     except ValueError:
          ctx = multiprocessing.get_context('fork')
-         
+
     pool = ctx.Pool(processes=n_chunks)
     results = []
     try:
@@ -564,7 +579,7 @@ def fit_microglia(
     else:
         pool.close()
         pool.join()
-        
+
     if report_worker_backend and results:
         # JAX uses a single worker. Its fit may have finished on the CPU.
         (parameters, runtime), = results
@@ -572,13 +587,13 @@ def fit_microglia(
 
     if not results:
          raise ProcessingError("Fitting failed produced no results.")
-         
+
     keys = results[0].keys()
     merged_params = {}
     for k in keys:
         arrays = [res[k] for res in results]
         merged_params[k] = np.concatenate(arrays, axis=0)
-        
+
     vol_shape = data.shape[:-1]
     full_maps = {}
     for k, v in merged_params.items():
@@ -586,7 +601,7 @@ def fit_microglia(
             out_arr = np.zeros(vol_shape, dtype=v.dtype)
         else:
             out_arr = np.zeros(vol_shape + (v.shape[1],), dtype=v.dtype)
-            
+
         if mask_data is not None:
              out_arr[mask_data] = v
         else:
@@ -596,7 +611,7 @@ def fit_microglia(
     # Paper-facing quantities derived from dmipy's nested bundle and diameter
     # parameterization. Raw fitted maps remain available alongside these maps.
     _add_paper_microglia_maps(full_maps)
-        
+
     aliases = {key: _microglia_metric_name(key) for key in full_maps}
     sidecar = {
         "ModelName": "Microglia (4-Compartment)",

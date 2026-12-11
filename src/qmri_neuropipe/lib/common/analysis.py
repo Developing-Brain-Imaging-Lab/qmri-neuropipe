@@ -7,17 +7,18 @@ anatomical, etc.).  The two main classes — ``AtlasRegistrationStep`` and
 registration and per-ROI statistics pipeline that is reused by every workflow.
 """
 
+import shutil
 from pathlib import Path
 from typing import Any
-import numpy as np
+
 import nibabel as nib
-import shutil
+import numpy as np
 import pandas as pd
 
 from ...core import BaseProcessingStep
-from ...interfaces import ants # Assuming ANTs or FSL for registration
-from ...io.bids import build_bids_name, get_entities_from_path
 from ...core.utils import get_nifti_stem, publish_file
+from ...interfaces import ants  # Assuming ANTs or FSL for registration
+from ...io.bids import build_bids_name, get_entities_from_path
 from ...io.derivative_tables import derivative_label, roi_stats_path, write_roi_stats
 from .registration import _describe_registration, _registration_path
 
@@ -111,7 +112,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
     """
     def __init__(self, config, logger, provenance, method='ants', nthreads=1, **kwargs):
         super().__init__(config, logger, provenance)
-        self.method = method 
+        self.method = method
         self.nthreads = nthreads
         if hasattr(self.config, 'n_cpus'):
              self.nthreads = self.config.n_cpus
@@ -123,7 +124,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
         dwi = context if not isinstance(context, dict) else context.get('current_image')
         atlas_out = output_dir / "atlases"
         atlas_out.mkdir(parents=True, exist_ok=True)
-        
+
         # 1. Identify Target Image (Subject Space)
         # Best target for atlas registration is usually FA.
         # Check context for FA map.
@@ -148,7 +149,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
             else:
                 target_img = dwi
             self.logger.info("Using workflow reference image as registration target.")
-        
+
         for model_name, metrics in modeling_results.items():
              if target_img:
                  break
@@ -166,35 +167,35 @@ class AtlasRegistrationStep(BaseProcessingStep):
                      break
              if target_img:
                  break
-        
+
         if not target_img:
             # Fallback to b0 logic...
             self.logger.warning(
                 f"No {', '.join(target_metrics)} map found for registration target. Trying DWI/B0 (First Volume)..."
             )
-            
+
             # Ensure we use a 3D volume.
             # If dwi.img is 4D, we must extract B0.
             # However, the registration interface expects a file path.
             # We can try to assume the interface handles splitting or we create a temp B0.
             # For now, let's try to find an explicit B0 if available in context?
             # Or just use the dwi path and hope the user provided a 3D image?
-            # Creating a temp file requires more logic. 
+            # Creating a temp file requires more logic.
             # Let's trust the improved lookup first.
             target_img = dwi.img
-            
+
             # Check dimensions if possible
             try:
                 hdr = nib.load(target_img).header
                 if hdr.get_data_shape()[3] > 1:
-                     # It's 4D. 
+                     # It's 4D.
                      pass # We can't fix it easily without writing a new file.
                      # But we can warn.
                      self.logger.warning(f"Target image {target_img.name} is 4D. Registration may fail if fixed/moving dimensions mismatch.")
             except Exception as exc:
                 self.logger.debug(f"Could not inspect target header {target_img}: {exc}")
             # Ideally we compute FA quickly or use b0? b0 has different contrast from T1 template.
-        
+
         # Ensure fixed image is 3D for registration
         try:
             fixed_path = Path(target_img.img) if hasattr(target_img, 'img') else Path(target_img)
@@ -231,35 +232,35 @@ class AtlasRegistrationStep(BaseProcessingStep):
         # 2. Identify Templates & Atlases
         # These paths should be provided in config or found in standard locations.
         # We assume standard FSL/MNI paths if not provided.
-        
+
         # TODO: Parameterize this via config or environment
         # For now, we will look for FSLDIR.
         # Ideally, user config 'normalization.template' provides the template.
-        
+
         norm_cfg = _resolve_normalization_cfg(self.config, context)
         template_img = norm_cfg.get("template")
         # Global template is optional if atlases define their own.
         if not template_img:
              self.logger.debug("No global template specified. Atlases must define their own 'template'.")
-             
+
         # Where are the atlas labels?
         # Usually in same dir as template or specified.
         # Implementation Detail: We need a mapping of "Atlas Name" -> "Label File".
         # Let's assume a simplified config structure or standard FSL atlases.
-        
+
         atlases_to_reg = analysis_cfg.get("atlases", {})
         # Example config:
         # analysis:
         #   atlases:
         #      JHU: /path/to/JHU-ICBM-labels.nii.gz
-        
+
         if not atlases_to_reg:
              self.logger.warning(
                  "No atlases configured for registration — atlas ROI statistics will not be produced. "
                  "Add an 'atlases' block under your analysis config (e.g. analysis.atlases.JHU.labels: /path/to/labels.nii.gz)."
              )
              return context
-             
+
         # 2. Parse Atlases and Group by Template
         # Structure: template_groups[template_path] = list of (atlas_name, label_path)
         template_groups = {}
@@ -303,50 +304,50 @@ class AtlasRegistrationStep(BaseProcessingStep):
              if tpl_p not in template_groups:
                  template_groups[tpl_p] = []
              template_groups[tpl_p].append((name, cfg))
-             
+
         # 3. Registration (Template -> Subject)
-        
+
         # We need to handle warps.
         # User requested: atlases/{AtlasName}/transforms/
         # Since we group by template, we register once per template.
         # We can store the warp in a temporary/shared location and then copy/link to each atlas folder.
-        
+
         registered_atlases = {}
-        
+
         # Iterate unique templates
         for tpl_str, atlases in template_groups.items():
              tpl_path = Path(tpl_str)
              if not tpl_path.exists():
                  self.logger.warning(f"Template not found: {tpl_path}. Skipping associated atlases: {[a[0] for a in atlases]}")
                  continue
-                 
+
              self.logger.info(f"Processing Template group: {tpl_path.name} ({len(atlases)} atlases)")
-             
+
              # Run Registration (Template -> Subject) ONCE
-             
+
              # We need a stable place to run registration.
              # Use a generic 'transforms' cache folder for the raw registration output.
              cache_dir = atlas_out / "transforms_work"
              cache_dir.mkdir(exist_ok=True)
-             
+
              t_name = derivative_label(get_nifti_stem(tpl_path))
              fixed_path = Path(getattr(target_img, "img", target_img))
              fixed_entities = get_entities_from_path(fixed_path)
              target_space = fixed_entities.get("space") or fixed_entities.get("suffix") or "orig"
-             
+
              ents = dwi.entities.copy()
              ents['suffix'] = 'xfm'
              ents['from'] = t_name
              ents['to'] = target_space
              ents['mode'] = 'image'
              if 'desc' in ents: del ents['desc']
-             
+
              prefix_ents = ents.copy()
-             prefix_ents['desc'] = t_name 
-             
+             prefix_ents['desc'] = t_name
+
              warp_prefix_name = build_bids_name(prefix_ents).replace('.nii.gz', '') + "_"
              warp_cache_prefix = cache_dir / warp_prefix_name
-             
+
              try:
                  fixed_path_dbg = Path(target_img.img) if hasattr(target_img, 'img') else Path(target_img)
                  moving_path_dbg = Path(tpl_path)
@@ -364,15 +365,15 @@ class AtlasRegistrationStep(BaseProcessingStep):
              except Exception as e:
                  self.logger.info(f"Registering {tpl_path.name} to subject native space...")
                  self.logger.warning(f"Failed to read image shapes for registration debug: {e}")
-             
+
              _, tx_forward = ants.registration(
                 fixed_file=target_img,
                 moving_file=tpl_path,
-                out_prefix=warp_cache_prefix, 
+                out_prefix=warp_cache_prefix,
                 transform_type='SyN',
                 nthreads=self.nthreads
              )
-             
+
              # Fix 'Ensure Dir' artifact (empty folder named as prefix)
              # ants.registration wrapper calls ensure_dir(out_prefix).
              artifact_dir = Path(str(warp_cache_prefix))
@@ -381,7 +382,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
                      artifact_dir.rmdir()
                  except Exception as exc:
                      self.logger.debug(f"Could not remove empty folder {artifact_dir}: {exc}")
-             
+
              # Apply to all atlases in this group
              for name, atlas_cfg in atlases:
                   # Resolve label path from config
@@ -398,7 +399,7 @@ class AtlasRegistrationStep(BaseProcessingStep):
                   if not label_path.exists():
                       self.logger.warning(f"Atlas {name} label file not found: {label_path}")
                       continue
-                      
+
                   # Interpolator: Default to genericLabel for discrete and linear for probabilistic
                   # But allow user override in config
                   interp = None
@@ -407,18 +408,18 @@ class AtlasRegistrationStep(BaseProcessingStep):
                        interp = atlas_cfg.get('interpolation')
                   else:
                        is_prob = False
-                  
+
                   if not interp:
                        interp = 'linear' if is_prob else 'genericLabel'
 
                   # Create Atlas Directory: atlases/{Name}
                   atlas_subdir = atlas_out / name
                   atlas_subdir.mkdir(parents=True, exist_ok=True)
-                  
+
                   # Create Transforms Directory: atlases/{Name}/transforms
                   atlas_tx_dir = atlas_subdir / "transforms"
                   atlas_tx_dir.mkdir(exist_ok=True)
-                  
+
                   # Copy Warps to Atlas Transforms Dir
                   final_tx_forward = []
                   for index, tx in enumerate(tx_forward, start=1):
@@ -431,26 +432,26 @@ class AtlasRegistrationStep(BaseProcessingStep):
                       publish_file(tx_p, dest)
                       _describe_registration(dest, t_name, target_space, fixed_path, "ANTs", tpl_path)
                       final_tx_forward.append(str(dest))
-                  
+
                   self.logger.info(f"Warping {name} atlas to subject space (Probabilistic={is_prob}, Interp={interp})...")
-                  
+
                   # BIDS Naming: sub-XX_ses-XX_desc-<atlas-name>_dseg.nii.gz
                   # For probabilistic, maybe suffix should be 'probseg'? usage of dseg implies discrete.
                   # But keeping dseg/probseg consistent helps downstream.
                   lbl_ents = dwi.entities.copy()
                   lbl_ents['desc'] = derivative_label(name)
                   lbl_ents['suffix'] = 'probseg' if is_prob else 'dseg'
-                  
+
                   out_label_name = build_bids_name(lbl_ents)
                   if not out_label_name.endswith('.nii.gz'): out_label_name += '.nii.gz'
-                  
+
                   out_label = atlas_subdir / out_label_name
-                  
+
                   # Prepare extra args for ANTs
                   apply_kwargs = {}
                   if is_prob:
                        apply_kwargs['imagetype'] = 3 # TimeSeries/Vector for 4D atlas
-                  
+
                   ants.apply_transforms(
                      fixed_file=target_img,
                      moving_file=label_path,
@@ -460,16 +461,16 @@ class AtlasRegistrationStep(BaseProcessingStep):
                      nthreads=self.nthreads,
                      **apply_kwargs
                   )
-                  
+
                   registered_atlases[name] = out_label
-             
+
              # Clean up cache
              if cache_dir.exists():
                  shutil.rmtree(cache_dir, ignore_errors=True)
-                  
+
         # Populate context with ALL registered atlases
         context.setdefault('segmentations', {})['Atlases'] = registered_atlases
-        
+
         return context
 
 
@@ -508,7 +509,7 @@ class StatsExtractionStep(BaseProcessingStep):
         elif isinstance(self.config, dict):
              self.nthreads = self.config.get('n_cpus', nthreads)
         self.kwargs = kwargs
-        
+
     def _load_lut(self, lut_path: Path):
         """
         Load a label lookup table (LUT).
@@ -548,20 +549,20 @@ class StatsExtractionStep(BaseProcessingStep):
                                  lut[idx] = name
                              except: pass
                  return lut
-            
+
             # Use pandas for CSV/TSV
             df = pd.read_csv(lut_path, sep=None, engine='python')
             # Look for suitable columns
             idx_col = None
             name_col = None
-            
+
             for c in df.columns:
                 cl = str(c).lower()
                 if any(x in cl for x in ['index', 'id', 'label_id', 'roi_id']):
                     idx_col = c
                 if any(x in cl for x in ['name', 'label', 'roi_name', 'structure']):
                     name_col = c
-                    
+
             if idx_col and name_col:
                 for _, row in df.iterrows():
                      lut[int(row[idx_col])] = str(row[name_col])
@@ -569,9 +570,9 @@ class StatsExtractionStep(BaseProcessingStep):
                 self.logger.warning(f"Could not identify ID/Name columns in LUT {lut_path}. Columns: {df.columns}")
         except Exception as e:
             self.logger.warning(f"Failed to load LUT {lut_path}: {e}")
-            
+
         return lut
-    
+
     def _matching_metrics(self, loaded_maps, reference, shape, label):
         """Select scalar maps on the ROI's canonical voxel grid."""
         matching = []
@@ -589,9 +590,9 @@ class StatsExtractionStep(BaseProcessingStep):
         """
         Run statistics extraction.
         """
-        import numpy as np
         import nibabel as nib
-        
+        import numpy as np
+
         output_dir = Path(output_dir)
         dwi = context.get('current_image')
         entities = {"sub": context.get("subject"), "ses": context.get("session")}
@@ -601,24 +602,24 @@ class StatsExtractionStep(BaseProcessingStep):
         # Lowercase directory logic: 'statistics'
         output_dir = output_dir / "statistics"
         output_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Load LUTs
         analysis_cfg = _resolve_analysis_cfg(self.config, context)
         if not analysis_cfg:
              analysis_cfg = self.config.get("dmri", {}).get("modeling", {}).get("analysis", {})
-             
+
         lut_map = {}
         atlases_cfg = analysis_cfg.get("atlases", {})
-        
+
         # Determine global threshold for probabilistic atlases
         prob_thresh_global = analysis_cfg.get('atlas_threshold')
         if prob_thresh_global is None:
              prob_thresh_global = 0.01 # Default fallback
-             
+
         for name, cfg in atlases_cfg.items():
              if isinstance(cfg, dict) and cfg.get('lut'):
                  lut_map[name] = self._load_lut(Path(cfg['lut']))
-                 
+
         # 1. Gather Metrics
         # structure: context['modeling_results'][ModelName][MetricName] = Path
         all_models = context.get('modeling_results', {})
@@ -660,25 +661,25 @@ class StatsExtractionStep(BaseProcessingStep):
         # 2. Iterate Segmentations
         segmentations = context.get('segmentations', {})
         # Flatten: {'Atlases': {'JHU': path}, 'TractSeg': {'Bundle': path}}
-        
+
         for seg_type, seg_dict in segmentations.items():
-             
+
              # Use one table per atlas or segmentation source.
-             
+
              if seg_type == 'Atlases':
                  # Treat each Atlas separately
                  for atlas_name, atlas_path in seg_dict.items():
                       if not Path(atlas_path).exists(): continue
-                      
+
                       self.logger.info(f"Extracting stats for Atlas: {atlas_name}")
-                      
+
                       lut = lut_map.get(atlas_name, {})
-                      
+
                       # Retrieve config for this atlas
                       atlas_cfg = atlases_cfg.get(atlas_name, {})
                       is_prob = False
                       prob_thresh = prob_thresh_global
-                      
+
                       include_zero_label = analysis_cfg.get('include_zero_label', False)
                       background_label = analysis_cfg.get('background_label', 0)
                       if isinstance(atlas_cfg, dict):
@@ -730,45 +731,45 @@ class StatsExtractionStep(BaseProcessingStep):
 
                       matching = self._matching_metrics(loaded_maps, seg_img, seg_data.shape[:3], atlas_name)
                       if is_prob:
-                           
+
                            n_vols = seg_data.shape[3] if seg_data.ndim == 4 else 1
-                           
+
                            for vol_idx in range(n_vols):
                                 if seg_data.ndim == 4:
                                      weights = seg_data[..., vol_idx]
                                 else:
                                      weights = seg_data
-                                
+
                                 roi_name = lut.get(vol_idx, f"ROI_{vol_idx}")
-                                
+
                                 # Optimization: Skip empty ROIs
                                 if weights.max() <= 0: continue
-                                
+
                                 mask_bool = np.isfinite(weights) & (weights > prob_thresh)
                                 if not np.any(mask_bool): continue # Moved this line up
-                                
+
                                 for m_info in matching:
                                      m_data = m_info['data']
-                                     
+
                                      # Select voxels
                                      w_vals = weights[mask_bool]
                                      d_vals = m_data[mask_bool]
-                                     
+
                                      # Filter NaNs
                                      valid = np.isfinite(d_vals) & (d_vals != 0)
                                      w_vals = w_vals[valid]
                                      d_vals = d_vals[valid]
-                                     
+
                                      if d_vals.size == 0: continue
-                                     
+
                                      # Weighted Stats
                                      w_sum = np.sum(w_vals)
                                      if w_sum <= 0: continue
-                                     
+
                                      w_mean = np.sum(d_vals * w_vals) / w_sum
                                      w_var = np.sum(w_vals * (d_vals - w_mean)**2) / w_sum
                                      w_std = np.sqrt(w_var)
-                                     
+
                                      # Weighted Median
                                      try:
                                          order = np.argsort(d_vals)
@@ -779,7 +780,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                          w_median = d_sorted[cum_w >= cutoff][0]
                                      except:
                                          w_median = 0
-                                     
+
                                      stat = {
                                         "roi_id": vol_idx,
                                         "roi_name": roi_name,
@@ -806,7 +807,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                 rois = rois[rois != background_label]
                            if not include_zero_label:
                                 rois = rois[rois != 0]
-                           
+
                            for roi_idx in rois:
                                 roi_mask = (seg_data == roi_idx)
                                 roi_name = lut.get(int(roi_idx), f"Label_{roi_idx}")
@@ -816,7 +817,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                      vals = vals[np.isfinite(vals)]
                                      vals = vals[vals != 0] # Ignore background/zeros
                                      if vals.size == 0: continue
-                                     
+
                                      stat = {
                                          "roi_id": roi_idx,
                                          "roi_name": roi_name,
@@ -828,7 +829,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                          "count": vals.size
                                      }
                                      seg_stats.append(stat)
-                      
+
                       if seg_stats:
                           out_path = roi_stats_path(output_dir, entities, atlas_name)
                           weighting = "Probability-weighted" if is_prob else "Unweighted"
@@ -860,7 +861,7 @@ class StatsExtractionStep(BaseProcessingStep):
                  morph_iters = seg_cfg.get('morphology_iterations', 1)
                  prob_thresh = seg_cfg.get('threshold', 0.1) # Lower threshold for probabilities
 
-                 from scipy.ndimage import binary_erosion, binary_dilation
+                 from scipy.ndimage import binary_dilation, binary_erosion
 
                  seg_stats = []
                  for roi_name, roi_path in seg_dict.items():

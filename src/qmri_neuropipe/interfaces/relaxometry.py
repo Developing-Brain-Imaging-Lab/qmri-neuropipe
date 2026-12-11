@@ -1,14 +1,14 @@
 
-from pathlib import Path
-from typing import Optional, List, Dict, Any
 import platform
 import shlex
 import shutil
 import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from ..core.run import run_cmd
-from ..core.utils import ensure_dir, extract_image_path
 from ..core.types import ImageLike
+from ..core.utils import ensure_dir, extract_image_path
 
 _UNIFIED_FITTERS = ("qmri-fit", "qmri_fit")
 _V4_CUDA_FITTERS = ("qmri_cuda", "qmr_cuda")
@@ -160,7 +160,7 @@ def fit_despot1(
     """
     out_d = ensure_dir(out_dir)
     spgr_p = extract_image_path(spgr_file)
-    
+
     command = _get_qmri_fit_command("despot1", legacy_binary="qmri_fit_despot1", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--spgr={spgr_p}",
@@ -169,21 +169,21 @@ def fit_despot1(
         f"--out_base={out_base + '_' if _is_v4(command) else out_base}",
         f"--nthreads={nthreads}"
     ]
-    
+
     if irspgr_file:
         cmd_parts.append(f"--irspgr={extract_image_path(irspgr_file)}")
-        
+
     if b1_file:
         cmd_parts.append(f"--b1={extract_image_path(b1_file)}")
-        
+
     if mask_file:
         cmd_parts.append(f"--mask={extract_image_path(mask_file)}")
-        
+
     if log_json:
         cmd_parts.append(f"--log-json={log_json}")
 
     _run_fit(cmd_parts, "despot1_fit", algo, verbose, extra_options)
-    
+
     # Expected outputs
     outputs = {
         "t1": _resolve_output_path(out_d, out_base, "T1"),
@@ -232,7 +232,7 @@ def fit_despot1_hifi(
             )
             if fit_dir.resolve() == out_d.resolve():
                 raise ValueError("HiFi work_dir must differ from the final output directory")
-    
+
         command = _get_qmri_fit_command("despot1_hifi", legacy_binary="qmri_fit_despot1_hifi", device=(extra_options or {}).get("device"))
         cmd_parts = command + [
             f"--spgr={extract_image_path(spgr_file)}",
@@ -242,12 +242,12 @@ def fit_despot1_hifi(
             f"--out_base={out_base + '_' if _is_v4(command) else out_base}",
             f"--nthreads={nthreads}"
         ]
-    
+
         if mask_file:
             cmd_parts.append(f"--mask={extract_image_path(mask_file)}")
 
         _run_fit(cmd_parts, "despot1_hifi_fit", algo, verbose, extra_options)
-    
+
         outputs = {
             "t1": _resolve_output_path(fit_dir, out_base, "T1"),
             "m0": _resolve_output_path(fit_dir, out_base, "M0"),
@@ -320,7 +320,7 @@ def fit_despot2(
     Wrapper for `qmri_fit despot2`.
     """
     out_d = ensure_dir(out_dir)
-    
+
     command = _get_qmri_fit_command("despot2", legacy_binary="qmri_fit_despot2", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--ssfp={extract_image_path(ssfp_file)}",
@@ -331,15 +331,15 @@ def fit_despot2(
         f"--out_base={out_base + '_' if _is_v4(command) else out_base}",
         f"--nthreads={nthreads}"
     ]
-    
+
     if f0_file:
         cmd_parts.append(f"--f0={extract_image_path(f0_file)}")
-        
+
     if mask_file:
         cmd_parts.append(f"--mask={extract_image_path(mask_file)}")
 
     _run_fit(cmd_parts, "despot2_fit", algo, verbose, extra_options)
-    
+
     outputs = {
         "t2": _resolve_output_path(out_d, out_base, "T2"),
         "m0": _resolve_output_path(out_d, out_base, "M0"),
@@ -372,7 +372,7 @@ def fit_despot2_fm(
     binary, not the mcDESPOT multicomponent parameter set.
     """
     out_d = ensure_dir(out_dir)
-    
+
     command = _get_qmri_fit_command("despot2fm", legacy_binary="qmri_fit_despot2fm", device=(extra_options or {}).get("device"))
     cmd_parts = command + [
         f"--ssfp={extract_image_path(ssfp_file)}",
@@ -383,10 +383,10 @@ def fit_despot2_fm(
         f"--out_base={out_base + '_' if _is_v4(command) else out_base}",
         f"--nthreads={nthreads}"
     ]
-    
+
     if f0_file:
         cmd_parts.append(f"--f0={extract_image_path(f0_file)}")
-        
+
     if mask_file:
         cmd_parts.append(f"--mask={extract_image_path(mask_file)}")
 
@@ -399,7 +399,7 @@ def fit_despot2_fm(
         out_base,
         output_metrics,
     )
-    
+
     outputs = {
         "t2": _resolve_output_path(out_d, out_base, "T2"),
         "m0": _resolve_output_path(out_d, out_base, "M0"),

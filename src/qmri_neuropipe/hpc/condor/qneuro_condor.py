@@ -14,7 +14,6 @@ import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
-
 ROOT_METADATA = ("dataset_description.json", "participants.tsv", "participants.json", "README", "CHANGES")
 COMMANDS = {"submit-local", "push-submit", "stage-remote", "submit-staged", "collect-outputs"}
 OUTPUT_ARCHIVE_RE = re.compile(r"^qneuro_outputs_sub-(?P<subject>.+?)_ses-(?P<session>.+?)\.tar\.gz$")

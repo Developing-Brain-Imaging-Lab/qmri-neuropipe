@@ -4,22 +4,23 @@ Gradient Check Module.
 This module provides a step to check and correct gradient tables using MRtrix3 dwigradcheck.
 """
 
-from pathlib import Path
-from typing import Optional, Any
 import logging
+from pathlib import Path
+from typing import Any, Optional
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile
 from ...interfaces import mrtrix
 
+
 class GradientCheckStep(BaseProcessingStep):
     """
     Step to check and correct gradient tables.
-    
+
     Uses MRtrix3's dwigradcheck to verify and potentially flip gradients if they are incorrect.
     This should be run early in the pipeline.
     """
-    
+
     def __init__(
         self,
         config,
@@ -29,7 +30,7 @@ class GradientCheckStep(BaseProcessingStep):
     ):
         super().__init__(config, logger, provenance)
         self.suffix = suffix
-    
+
     def validate_inputs(self, first_arg, **kwargs) -> None:
         """
         Validate inputs.
@@ -58,34 +59,34 @@ class GradientCheckStep(BaseProcessingStep):
     def run(self, first_arg, output_dir: Path, **kwargs) -> Any:
         """
         Run gradient check.
-        
+
         Args:
             first_arg: Context dict or DWIFile.
             output_dir: Output directory.
-            
+
         Returns:
             Updated context or new DWIFile.
         """
         # Support context or direct input
         context, _ = self.unpack_input(first_arg)
-            
+
         if context:
             # Global execution mode: process all files in context
             dwi_files = context.get("dwi_files", [])
             processed_files = []
-            
+
             grad_check_dir = self.get_step_output_dir(output_dir)
             if self.suffix:
                 grad_check_dir = grad_check_dir.parent / f"{grad_check_dir.name}_{self.suffix}"
                 grad_check_dir.mkdir(parents=True, exist_ok=True)
-            
+
             for input_img in dwi_files:
                 # We only create new bvec/bval
                 # Standard names based on input, but in grad_check dir
                 base_name = grad_check_dir / input_img.img.name.replace("".join(input_img.img.suffixes), "")
                 out_bvec = base_name.with_suffix(".bvec")
                 out_bval = base_name.with_suffix(".bval")
-                
+
                 # Check existing
                 if self._reuse_gradients(input_img, out_bvec, out_bval, kwargs.get('force', False)):
                     self.logger.info(f"Skipping GradientCheck for {input_img.img.name} (Outputs exist)")
@@ -107,18 +108,18 @@ class GradientCheckStep(BaseProcessingStep):
                         )
                     except Exception as e:
                         raise ProcessingError(f"Gradient check failed for {input_img.img.name}: {e}") from e
-                        
+
                     result_img = DWIFile(
                         entities=input_img.entities, img=input_img.img, json=input_img.json, bval=out_bval, bvec=out_bvec,
                         Delta=getattr(input_img, "Delta", None), delta=getattr(input_img, "delta", None),
                     )
-                
+
                 processed_files.append(result_img)
-            
+
             # Update context
             context["dwi_files"] = processed_files
             return context
-        
+
         else:
             # Standalone/Single-file mode
             input_img = first_arg
@@ -130,7 +131,7 @@ class GradientCheckStep(BaseProcessingStep):
             if self.suffix:
                 grad_check_dir = grad_check_dir.parent / f"{grad_check_dir.name}_{self.suffix}"
                 grad_check_dir.mkdir(parents=True, exist_ok=True)
-            
+
             base_name = grad_check_dir / input_img.img.name.replace("".join(input_img.img.suffixes), "")
             out_bvec = base_name.with_suffix(".bvec")
             out_bval = base_name.with_suffix(".bval")
@@ -155,7 +156,7 @@ class GradientCheckStep(BaseProcessingStep):
                 )
             except Exception as e:
                 raise ProcessingError(f"Gradient check failed: {e}") from e
-            
+
             return DWIFile(
                 entities=input_img.entities, img=input_img.img, json=input_img.json, bval=out_bval, bvec=out_bvec,
                 Delta=getattr(input_img, "Delta", None), delta=getattr(input_img, "delta", None),

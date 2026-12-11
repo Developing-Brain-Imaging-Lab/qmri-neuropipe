@@ -1,12 +1,13 @@
 import numpy as np
 import pytest
 
+from qmri_neuropipe.core import ProcessingError
 from qmri_neuropipe.core.types import DWIFile
-from qmri_neuropipe.interfaces.dmipy import _sandi_fraction_maps
 from qmri_neuropipe.interfaces.dmipy import (
     _build_sandi_model,
     _load_sandi_gradients,
     _load_sandi_timing,
+    _sandi_fraction_maps,
     _validate_sandi_fit_results,
     fit_sandi,
 )
@@ -19,7 +20,6 @@ from qmri_neuropipe.interfaces.dmipy_sandi_jax import (
     fit_sandi_jax,
 )
 from qmri_neuropipe.lib.dmri.fitting import SANDIFittingStep
-from qmri_neuropipe.core import ProcessingError
 
 
 def test_sandi_fractions_are_derived_from_nested_dmipy_parameters():

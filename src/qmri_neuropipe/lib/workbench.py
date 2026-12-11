@@ -1,12 +1,12 @@
 """Local browser interface for running NeuroPipe and reviewing NIfTI derivatives."""
 
+import shlex
+import sys
+import sysconfig
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-import shlex
 from shutil import which
-import sys
-import sysconfig
 from time import monotonic_ns
 from urllib.parse import urlsplit
 
@@ -14,39 +14,68 @@ import nibabel as nib
 import numpy as np
 
 from qmri_neuropipe.io.bids import get_entities_from_path, select_participants_sessions
+
+from .dmri.qc_review import save_review
 from .roi_figures import (
-    build_roi_chart, find_roi_tables, plotly_roi, read_roi_tables, series_options,
+    build_roi_chart,
+    find_roi_tables,
+    plotly_roi,
+    read_roi_tables,
+    series_options,
 )
 from .viewer_cache import budget_cache
 from .viewer_canvas import VolumeRegistry, canvas_spec, register_canvas_routes
 from .viewer_icons import icon_css
-from .viewer_layout import register_viewer_layout, viewer_layout
 from .viewer_interaction import VIEWER_INTERACTION
-from .viewer_labels import Category, checked_color, label_color, label_ids, parse_label_selection, read_label_table
-from .viewer_volumes import (
-    file_geometry, is_viewer_image, open_volume, same_voxel_grid, volume_geometry, volume_signature,
+from .viewer_labels import (
+    Category,
+    checked_color,
+    label_color,
+    label_ids,
+    parse_label_selection,
+    read_label_table,
 )
+from .viewer_layout import register_viewer_layout, viewer_layout
 from .viewer_panels import (
-    BASE_PALETTES, COLORMAPS, PLANES, Overlay, base_display_limits, export_sheet, intensity_limits, make_sheet,
-    overlay_name, plotly_sheet, position_to_voxel, window_limits,
+    BASE_PALETTES,
+    COLORMAPS,
+    PLANES,
+    Overlay,
+    base_display_limits,
+    export_sheet,
+    intensity_limits,
+    make_sheet,
+    overlay_name,
+    plotly_sheet,
+    position_to_voxel,
+    window_limits,
+)
+from .viewer_volumes import (
+    file_geometry,
+    is_viewer_image,
+    open_volume,
+    same_voxel_grid,
+    volume_geometry,
+    volume_signature,
 )
 from .workbench_analysis import analysis_layout, register_analysis
+from .workbench_config import builder_layout, register_builder
 from .workbench_desktop import add_native_pickers
 from .workbench_discovery import session_file_options
-from .workbench_config import builder_layout, register_builder
 from .workbench_group import group_layout, register_group
-from .workbench_study import register_study, study_layout
-from .workbench_print import print_layout, register_print_view
 from .workbench_jobs import JobQueue, read_log_tail
+from .workbench_print import print_layout, register_print_view
 from .workbench_qc import qc_layout, register_qc
-from .dmri.qc_review import save_review
+from .workbench_study import register_study, study_layout
 from .workbench_synthetic import register_synthetic, synthetic_layout
 from .workbench_tractometry import register_tractometry, tractometry_layout
 from .workbench_viewer import (
-    jump_to_location, layer_palette, register_image_picker,
-    register_overlay_controls, volume_histogram,
+    jump_to_location,
+    layer_palette,
+    register_image_picker,
+    register_overlay_controls,
+    volume_histogram,
 )
-
 
 _PIPELINES = {"dmri": "Diffusion", "anat": "Anatomical", "relaxometry": "Relaxometry"}
 

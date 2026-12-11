@@ -5,13 +5,12 @@ from unittest.mock import patch
 import nibabel as nib
 import numpy as np
 
-from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core import ProcessingError
+from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.types import DWIFile, ImageFile
-from qmri_neuropipe.interfaces import freesurfer
-from qmri_neuropipe.lib.anat.super_synth import extract_mean_b0_for_supersynth
+from qmri_neuropipe.interfaces import freesurfer, fsl
 from qmri_neuropipe.interfaces.fsl import rotate_bvecs
-from qmri_neuropipe.interfaces import fsl
+from qmri_neuropipe.lib.anat.super_synth import extract_mean_b0_for_supersynth
 from qmri_neuropipe.lib.common.registration import (
     CoregistrationStep,
     _bbregister_contrast,

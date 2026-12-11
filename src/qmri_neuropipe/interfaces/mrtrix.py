@@ -1,12 +1,13 @@
-from pathlib import Path
 import shlex
-from typing import Any, Iterable, Optional, Tuple, Dict, Union
-from ..core.run import quote_arg, run_cmd, _writable_tmpdir
-from ..core.types import ImageLike, DWIFile
+from pathlib import Path
+from typing import Any, Dict, Iterable, Optional, Tuple, Union
+
+from ..core.run import _writable_tmpdir, quote_arg, run_cmd
+from ..core.types import DWIFile, ImageLike
 from ..core.utils import ensure_dir, extract_image_path
 
 # Standardize path utility
-# Or import: from ..interfaces.fsl import _as_path if we want to share. 
+# Or import: from ..interfaces.fsl import _as_path if we want to share.
 # But fsl.py is not really a "common" util.
 # For now, importing from fsl is easiest, or duplicating.
 # Let's import to avoid code duplication if fsl is always present.
@@ -86,7 +87,7 @@ def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask:
     # Skip if already done (unless force)
     if not force and out_p.exists() and (not nm_p or nm_p.exists()):
         return str(out_p), (str(nm_p) if nm_p else None)
-    
+
     mask_p = extract_image_path(mask) if mask else None
     cmd = ["dwidenoise", str(in_p), str(out_p)]
     if mask_p:
@@ -98,11 +99,11 @@ def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask:
         cmd.append("-force")
     cmd.append("-quiet")
     _run_mrtrix(cmd, label="dwidenoise")
-   
+
     return out_p, (nm_p if nm_p else None)
-    
+
 def dwibiascorrect(in_file: ImageLike | Path, out_file: Path, in_bvec: Path = None, in_bval: Path = None, method: str = "ants", mask: Optional[Path]=None, bias_field: Optional[Path]=None, nthreads: int = 1, force: bool = False):
-    
+
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
 
@@ -135,11 +136,11 @@ def dwibiascorrect(in_file: ImageLike | Path, out_file: Path, in_bvec: Path = No
         cmd.append("-force")
     cmd.append("-quiet")
     _run_mrtrix(cmd, label="dwibiascorrect", script=True, n_threads=nthreads)
-    
+
     return out_p
 
 def mrdegibbs(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, force: bool = False):
-    
+
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
 
@@ -171,7 +172,7 @@ def dwi2mask(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, force
 def maskfilter(in_file: ImageLike | Path, out_file: Path, filter_type: str = 'dilate', npass: int = 1, nthreads: int = 1, force: bool = False):
     """
     Wrapper for maskfilter.
-    
+
     Args:
         in_file: Input mask
         out_file: Output mask
@@ -182,14 +183,14 @@ def maskfilter(in_file: ImageLike | Path, out_file: Path, filter_type: str = 'di
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         return out_p
-        
+
     cmd = ["maskfilter", str(in_p), filter_type, str(out_p), "-npass", str(npass), "-nthreads", str(nthreads), "-quiet"]
     if force:
         cmd.append("-force")
-        
+
     _run_mrtrix(cmd, label=f"maskfilter-{filter_type}")
     return out_p
 
@@ -197,7 +198,7 @@ def maskfilter(in_file: ImageLike | Path, out_file: Path, filter_type: str = 'di
 def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path = None, export_grad_fsl: Tuple[Path, Path] = None, nthreads: int = 1, force: bool = False):
     """
     Wrapper for dwigradcheck.
-    
+
     Args:
         in_file: Input DWI image
         in_bvec: Input bvec file
@@ -207,7 +208,7 @@ def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path 
         force: Force overwrite
     """
     in_p = extract_image_path(in_file)
-    
+
     # Check if outputs exist (only gradients now)
     outputs_exist = True
     if export_grad_fsl:
@@ -226,18 +227,18 @@ def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path 
         "-nthreads", str(nthreads),
         "-quiet"
     ]
-    
+
     if in_bvec and in_bval:
         cmd_parts.extend(["-fslgrad", str(in_bvec), str(in_bval)])
-    
+
     if force:
         cmd_parts.append("-force")
-        
-    
+
+
     if export_grad_fsl:
         bvec, bval = export_grad_fsl
         cmd_parts.extend(["-export_grad_fsl", str(bvec), str(bval)])
-        
+
     _run_mrtrix(cmd_parts, label="dwigradcheck", script=True)
 
 
@@ -252,28 +253,29 @@ def fit_dti(
 ) -> Dict[str, Path]:
     """
     Fit DTI using MRtrix3.
-    
+
     nthreads : int
         Number of threads (-nthreads).
     """
-    import shutil
     import json
+    import shutil
+
     from qmri_neuropipe.io.bids import build_bids_name, get_entities_from_path
-    
+
     in_path = extract_image_path(in_file)
-    
+
     if bval_file is None or bvec_file is None:
         if isinstance(in_file, DWIFile):
             bval_file = bval_file or in_file.bval
             bvec_file = bvec_file or in_file.bvec
-            
+
     if not bval_file or not bvec_file:
          raise ValueError("Gradient files (bval/bvec) are required but not provided or found in input DWIFile.")
-         
+
     ent_base = get_entities_from_path(in_path)
     if 'desc' in ent_base: del ent_base['desc']
     ent_base['model'] = 'DTI'
-    
+
     metrics_norm = [metric.strip().lower() for metric in metrics]
 
     def _write_sidecar(path: Path, output_metric: str, extras: Optional[dict] = None) -> None:
@@ -288,18 +290,18 @@ def fit_dti(
     # Output tensor file
     tensor_out_name = build_bids_name({**ent_base, 'suffix': 'tensor'})
     dt_out = out_dir / tensor_out_name
-    
+
     cmd = ["dwi2tensor", str(in_path), str(dt_out), "-fslgrad", str(bvec_file), str(bval_file)]
-    
+
     if mask_file:
         cmd.extend(["-mask", str(mask_file)])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-    
+
     cmd.extend(["-quiet", "-force"])
     _run_mrtrix(cmd, label="dwi2tensor")
-    
+
     # Save sidecar for tensor
     sidecar = {
         "ModelName": "Diffusion Tensor Imaging",
@@ -308,7 +310,7 @@ def fit_dti(
         "FittingMethod": "dwi2tensor (iterative reweighted linear least squares)"
     }
     _write_sidecar(dt_out, "tensor", extras={"TensorConvention": "MRtrix", "TensorBasis": "world"})
-    
+
     # 2. tensor2metric
     base_cmd = f"tensor2metric {quote_arg(dt_out)} -quiet -force"
     if mask_file:
@@ -337,13 +339,13 @@ def fit_dti(
 
     for m in metrics_norm:
         if m == 'tensor': continue
-        
+
         # Map metric name to BIDS suffix and MRtrix flag
         flag = f"-{m}"
         suffix = _metric_suffix(m)
-        if m == 'md': 
+        if m == 'md':
             flag = '-adc'
-        if m == 'adc': 
+        if m == 'adc':
             flag = '-adc'
         if m == 'color_fa':
             flag = '-vector'
@@ -355,7 +357,7 @@ def fit_dti(
             flag = '-value'
         if m == 'evecs':
             flag = '-vector'
-            
+
         out_name = build_bids_name({**ent_base, 'suffix': suffix})
         out_path = out_dir / out_name
 
@@ -376,7 +378,7 @@ def fit_dti(
         output_files[m] = out_path
         extras = {"VectorConvention": "world"} if m in {'color_fa', 'v1', 'v2', 'v3', 'evecs'} else None
         _write_sidecar(out_path, suffix, extras=extras)
-        
+
     if run_main_metric_cmd:
         _run_mrtrix_str(cmd_metric, label="tensor2metric")
     for metric_cmd, metric_name in deferred_metric_cmds:
@@ -387,20 +389,20 @@ def fit_dti(
         shutil.copyfile(dt_out, tensor_mrtrix_out)
         _write_sidecar(tensor_mrtrix_out, "tensorMRTRIX", extras={"TensorConvention": "MRtrix", "TensorBasis": "world"})
         output_files['tensor_mrtrix'] = tensor_mrtrix_out
-    
+
     return output_files
 
 
 def mrconvert(
-    in_file: Union[Path, ImageLike], 
-    out_file: Path, 
-    stride: str = None, 
+    in_file: Union[Path, ImageLike],
+    out_file: Path,
+    stride: str = None,
     datatype: str = None,
-    in_bvec: Path = None, 
-    in_bval: Path = None, 
-    export_grad_fsl: Tuple[Path, Path] = None, 
-    json_import: Path = None, 
-    json_export: Path = None, 
+    in_bvec: Path = None,
+    in_bval: Path = None,
+    export_grad_fsl: Tuple[Path, Path] = None,
+    json_import: Path = None,
+    json_export: Path = None,
     nthreads: int = 1,
     force: bool = False
 ):
@@ -418,13 +420,13 @@ def mrconvert(
             return
 
     cmd = ["mrconvert", str(in_p), str(out_p)]
-    
+
     if stride:
         cmd.extend(["-stride", stride])
-        
+
     if datatype:
         cmd.extend(["-datatype", datatype])
-        
+
     # Auto-extract gradient table
     if in_bvec is None and in_bval is None and isinstance(in_file, DWIFile):
         in_bvec = in_file.bvec
@@ -432,25 +434,25 @@ def mrconvert(
 
     if in_bvec and in_bval:
         cmd.extend(["-fslgrad", str(in_bvec), str(in_bval)])
-        
+
     if export_grad_fsl:
         cmd.extend(["-export_grad_fsl", str(export_grad_fsl[0]), str(export_grad_fsl[1])])
-        
+
     if json_import:
         cmd.extend(["-json_import", str(json_import)])
-        
+
     if json_export:
         cmd.extend(["-json_export", str(json_export)])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.extend(["-quiet"])
     if force:
         cmd.append("-force")
 
     _run_mrtrix(cmd, label="mrconvert")
-    
+
 def dwi2response(
     in_file: Union[Path, ImageLike],
     out_dir: Path,
@@ -471,7 +473,7 @@ def dwi2response(
     # dhollander produces wm, gm, csf responses
     # tournier produces response
     # We will assume standard output names for now and return a dict
-    
+
     responses = {}
     if algorithm == 'dhollander':
         responses['wm'] = out_p / "response_wm.txt"
@@ -487,27 +489,27 @@ def dwi2response(
         return responses
 
     cmd = ["dwi2response", algorithm, str(in_p)]
-    
+
     if algorithm == 'dhollander':
         cmd.extend([str(responses['wm']), str(responses['gm']), str(responses['csf'])])
     else:
         cmd.append(str(responses['response']))
-        
+
     if in_bvec and in_bval:
         cmd.extend(["-fslgrad", str(in_bvec), str(in_bval)])
-        
+
     if mask_file:
         cmd.extend(["-mask", str(mask_file)])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.extend(["-quiet"])
     if force:
         cmd.append("-force")
-    
+
     _run_mrtrix(cmd, label=f"dwi2response-{algorithm}", script=True)
-    
+
     return responses
 
 def dwi2fod(
@@ -527,36 +529,36 @@ def dwi2fod(
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_dir)
-    
+
     fods = {}
     # Determine outputs based on inputs and algorithm
     # msmt_csd takes pairs of response, output
-    
+
     cmd = ["dwi2fod", algorithm, str(in_p)]
-    
+
     # Check what responses we have
     if 'wm' in response_files and 'gm' in response_files and 'csf' in response_files:
         # 3-tissue
         fods['wm'] = out_p / "wmfod.nii.gz"
         fods['gm'] = out_p / "gmfod.nii.gz"
         fods['csf'] = out_p / "csffod.nii.gz"
-        
+
         cmd.extend([str(response_files['wm']), str(fods['wm'])])
         cmd.extend([str(response_files['gm']), str(fods['gm'])])
         cmd.extend([str(response_files['csf']), str(fods['csf'])])
-        
+
     elif 'wm' in response_files and 'csf' in response_files:
         # 2-tissue
         fods['wm'] = out_p / "wmfod.nii.gz"
         fods['csf'] = out_p / "csffod.nii.gz"
         cmd.extend([str(response_files['wm']), str(fods['wm'])])
         cmd.extend([str(response_files['csf']), str(fods['csf'])])
-        
+
     elif 'response' in response_files:
         # Single shell / single tissue
         fods['fod'] = out_p / "fod.nii.gz"
         cmd.extend([str(response_files['response']), str(fods['fod'])])
-        
+
     else:
         # Try to infer from keys if specific names aren't used but count matches?
         # For now, require specific keys or 'response'
@@ -569,10 +571,10 @@ def dwi2fod(
 
     if in_bvec and in_bval:
         cmd.extend(["-fslgrad", str(in_bvec), str(in_bval)])
-        
+
     if mask_file:
         cmd.extend(["-mask", str(mask_file)])
-        
+
     if lmax is not None:
         if isinstance(lmax, (list, tuple)):
             lmax_str = ",".join(map(str, lmax))
@@ -585,32 +587,32 @@ def dwi2fod(
             if algorithm == "msmt_csd" and len(fods) > 1 and "," not in lmax_str:
                 lmax_str = ",".join([lmax_str, *(["0"] * (len(fods) - 1))])
         cmd.extend(["-lmax", lmax_str])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.extend(["-quiet"])
     if force:
         cmd.append("-force")
-    
+
     # dwi2fod is a compiled MRtrix binary, not a Python script. It accepts
     # -config temp-dir settings but not the script-only -scratch option.
     _run_mrtrix(cmd, label=f"dwi2fod-{algorithm}")
-    
+
     return fods
 
 
 def transformconvert(
     in_transform: Path,
     out_mrtrix_transform: Path,
-    operation: str = 'flirt_import', 
+    operation: str = 'flirt_import',
     ref_image: Optional[Path] = None,
     in_image: Optional[Path] = None,
     force: bool = False
 ):
     """
     Wrapper for transformconvert.
-    
+
     Args:
         in_transform: Input transform file (e.g. FSL mat, etc.)
         out_mrtrix_transform: Output MRTrix transform file.
@@ -620,12 +622,12 @@ def transformconvert(
         force: Force overwrite.
     """
     out_p = ensure_dir(out_mrtrix_transform)
-    
+
     if not force and out_p.exists():
         return out_p
-    
+
     cmd = ["transformconvert", str(in_transform)]
-    
+
     if operation == 'flirt_import':
         if not ref_image or not in_image:
              raise ValueError("transformconvert 'flirt_import' requires ref_image and in_image.")
@@ -634,14 +636,14 @@ def transformconvert(
         cmd.append(operation)
     else:
         cmd.append(operation)
-        
+
     cmd.append(str(out_p))
-    
+
     if force:
         cmd.append("-force")
-        
+
     cmd.append("-quiet")
-    
+
     _run_mrtrix(cmd, label="transformconvert")
     return out_p
 
@@ -661,7 +663,7 @@ def mrtransform(
 ):
     """
     Wrapper for mrtransform.
-    
+
     Args:
         in_file: Input image.
         out_file: Output transformed image.
@@ -677,43 +679,43 @@ def mrtransform(
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         return out_p
-        
+
     cmd = ["mrtransform", str(in_p), str(out_p)]
-    
+
     if linear_transform:
         cmd.extend(["-linear", str(linear_transform)])
-        
+
     if warp_image:
         cmd.extend(["-warp", str(warp_image)])
-        
+
     if template:
         cmd.extend(["-template", str(template)])
-        
+
     if interp:
         cmd.extend(["-interp", interp])
-        
+
     if datatype:
         cmd.extend(["-datatype", datatype])
-    
+
     if strides:
         if isinstance(strides, (list, tuple)):
             strides_str = ",".join(map(str, strides))
         else:
             strides_str = str(strides)
         cmd.extend(["-strides", strides_str])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     if force:
         cmd.append("-force")
-    
+
     cmd.append("-reorient_fod no")
     cmd.append("-quiet")
-    
+
     _run_mrtrix(cmd, label="mrtransform")
     return out_p
 
@@ -730,13 +732,13 @@ def apply_mrtrix_transform(
 ) -> Tuple[Path, Path, Path]:
     """
     Apply a registration transform to a DWI file using MRTrix.
-    
+
     Workflow:
     1. Convert NIfTI DWI -> .mif (embedding bvals/bvecs).
     2. Convert transform to MRTrix format if needed (e.g. FSL FLIRT mat).
     3. Apply mrtransform (handles gradient reorientation automatically).
     4. Convert .mif -> NIfTI (exporting rotated bvals/bvecs).
-    
+
     Args:
         dwi_file: Input DWI file or object (must have bval/bvec if Path).
         out_dwi: Output NIfTI path.
@@ -745,11 +747,11 @@ def apply_mrtrix_transform(
         ref_image: Reference target image (required for FLIRT import and regridding).
         interp: Interpolation method for mrtransform.
         nthreads: Logic threads.
-        
+
     Returns:
         (out_dwi, out_bvec, out_bval) paths.
     """
-    
+
     if isinstance(dwi_file, DWIFile):
         in_path = dwi_file.img
         in_bvec = dwi_file.bvec
@@ -757,7 +759,7 @@ def apply_mrtrix_transform(
         if not in_bvec or not in_bval:
              raise ValueError("DWIFile must have bvec/bval for MRTrix transform.")
     else:
-        # Assume path, try to find sidecars? Or require explict args? 
+        # Assume path, try to find sidecars? Or require explict args?
         # For simplicity in this function signature, let's assume user passes DWIFile mostly.
         # Check if we can find them next to image?
         in_path = Path(dwi_file)
@@ -765,14 +767,14 @@ def apply_mrtrix_transform(
         in_bval = in_path.with_suffix("").with_suffix(".bval")
         if not in_bvec.exists(): in_bvec = in_path.with_suffix(".bvec")
         if not in_bval.exists(): in_bval = in_path.with_suffix(".bval")
-        
+
         if not in_bvec.exists() or not in_bval.exists():
              raise ValueError(f"Could not automatically find bvec/bval for {in_path}. Use DWIFile wrapper.")
 
     out_p = ensure_dir(out_dwi)
     out_bvec = out_p.with_suffix("").with_suffix(".bvec")
     out_bval = out_p.with_suffix("").with_suffix(".bval")
-    
+
     if not force and out_p.exists() and out_bvec.exists():
         return out_p, out_bvec, out_bval
 
@@ -780,7 +782,7 @@ def apply_mrtrix_transform(
     from ..core.utils import get_nifti_stem
     temp_dir = out_p.parent / f"temp_mrtrix_trans_{get_nifti_stem(out_p)}"
     temp_dir.mkdir(exist_ok=True)
-    
+
     try:
         # 1. NIfTI -> MIF
         temp_mif_in = temp_dir / "input.mif"
@@ -792,14 +794,14 @@ def apply_mrtrix_transform(
             nthreads=nthreads,
             force=True
         )
-        
+
         # 2. Prepare Transform
         mrtrix_transform = transform_file
         if transform_type == 'flirt':
              # Convert FSL mat to MRTrix
              if not ref_image:
                  raise ValueError("ref_image is required for FLIRT transform conversion.")
-                 
+
              mrtrix_transform = temp_dir / "transform_mrtrix.txt"
              transformconvert(
                  in_transform=transform_file,
@@ -809,7 +811,7 @@ def apply_mrtrix_transform(
                  in_image=in_path,
                  force=True
              )
-        
+
         # 3. Apply Transform
         temp_mif_out = temp_dir / "output.mif"
         mrtransform(
@@ -821,11 +823,11 @@ def apply_mrtrix_transform(
             nthreads=nthreads,
             force=True
         )
-        
+
         # 4. MIF -> NIfTI + bvecs
         if out_bvec.exists(): out_bvec.unlink() # cleanup before export to ensure fresh
         if out_bval.exists(): out_bval.unlink()
-        
+
         mrconvert(
             in_file=temp_mif_out,
             out_file=out_p,
@@ -833,13 +835,13 @@ def apply_mrtrix_transform(
             nthreads=nthreads,
             force=True
         )
-        
+
     finally:
         # Cleanup
         import shutil
         if temp_dir.exists():
             shutil.rmtree(temp_dir)
-            
+
     return out_p, out_bvec, out_bval
 
 
@@ -861,7 +863,7 @@ def dwiextract(
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         if export_grad_fsl:
             if export_grad_fsl[0].exists() and export_grad_fsl[1].exists():
@@ -870,18 +872,18 @@ def dwiextract(
             return out_p
 
     cmd = ["dwiextract", str(in_p), str(out_p)]
-    
+
     if bzero:
         cmd.append("-bzero")
     if no_bzero:
         cmd.append("-no_bzero")
     if singleshell:
         cmd.append("-singleshell")
-        
+
     if shells:
         shell_str = ",".join(map(str, shells))
         cmd.extend(["-shells", shell_str])
-        
+
     # Auto-extract gradient table
     if in_bvec is None and in_bval is None and isinstance(in_file, DWIFile):
         in_bvec = in_file.bvec
@@ -889,17 +891,17 @@ def dwiextract(
 
     if in_bvec and in_bval:
         cmd.extend(["-fslgrad", str(in_bvec), str(in_bval)])
-        
+
     if export_grad_fsl:
         cmd.extend(["-export_grad_fsl", str(export_grad_fsl[0]), str(export_grad_fsl[1])])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.append("-quiet")
     if force:
         cmd.append("-force")
-        
+
     _run_mrtrix(cmd, label="dwiextract")
     return out_p
 
@@ -924,48 +926,48 @@ def mrcalc(
     """
     in_p = extract_image_path(in_file1)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         return out_p
-        
+
     cmd = ["mrcalc", str(in_p)]
-    
+
     # Handle second argument (operation or operand)
     op = str(operation_or_file2)
     # If op is a file/number, use it as operand. If it looks like an operation (text), prepend dash if missing
     # But mrcalc is purely stack based: operand operand op
     # If user passed "mean", it's unary: operand -mean
     # If "add", it's binary: operand operand -add
-    
+
     # Heuristic: try to guess if op is a file or number
     is_path = "/" in op or Path(op).exists() or "." in op # weak check for extension
-    
-    if is_path: 
+
+    if is_path:
          cmd.append(op)
          # If binary, we expect the operation in *args?
          # Or maybe we assume default operation? No.
          # For GNL usage: mrcalc(file, "mean", output). "mean" is unary.
-         # If binary, user must pass: mrcalc(file1, "add", out, args=(file2,))? 
+         # If binary, user must pass: mrcalc(file1, "add", out, args=(file2,))?
          # Or mrcalc(file1, file2, out, args=("add",))?
          # Let's stick to the GNL usage first.
     else:
          # It's an operation string like "mean" -> "-mean"
          if not op.startswith("-"): op = f"-{op}"
          cmd.append(op)
-    
+
     # Output is handled by ensure_dir result
     cmd.append(str(out_p))
-    
+
     if axis is not None:
         cmd.extend(["-axis", str(axis)])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.append("-quiet")
     if force:
         cmd.append("-force")
-        
+
     _run_mrtrix(cmd, label="mrcalc")
     return out_p
 
@@ -984,21 +986,21 @@ def mrmath(
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         return out_p
-        
+
     cmd = ["mrmath", str(in_p), operation, str(out_p)]
-    
+
     cmd.extend(["-axis", str(axis)])
-        
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.append("-quiet")
     if force:
         cmd.append("-force")
-        
+
     _run_mrtrix(cmd, label="mrmath")
     return out_p
 
@@ -1017,25 +1019,25 @@ def sh2peaks(
     """
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
-    
+
     if not force and out_p.exists():
         return out_p
-        
+
     cmd = ["sh2peaks", str(in_p), str(out_p)]
-    
+
     if num_peaks:
         cmd.extend(["-num", str(num_peaks)])
-        
+
     if threshold:
         cmd.extend(["-threshold", str(threshold)])
-    
+
     if nthreads > 1:
         cmd.extend(["-nthreads", str(nthreads)])
-        
+
     cmd.append("-quiet")
     if force:
         cmd.append("-force")
-        
+
     _run_mrtrix(cmd, label="sh2peaks")
     return out_p
 

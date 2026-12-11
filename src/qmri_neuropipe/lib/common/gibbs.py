@@ -14,15 +14,16 @@ Classes:
 
 """
 
-from pathlib import Path
-from importlib.util import find_spec
-from typing import Optional, Literal
-import numpy as np
-import nibabel as nib
 import logging
+from importlib.util import find_spec
+from pathlib import Path
+from typing import Literal, Optional
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.types import ImageFile, DWIFile, ImageLike
+import nibabel as nib
+import numpy as np
+
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.types import DWIFile, ImageFile, ImageLike
 from ...core.utils import check_nifti_integrity
 from ...interfaces import dipy, mrtrix
 from ...io.bids import build_bids_name
@@ -38,29 +39,29 @@ DIPY_AVAILABLE = (
 class GibbsUnringingStep(BaseProcessingStep):
     """
     General denoising step that works for multiple modalities.
-    
+
     Supports multiple unringing methods:
     - 'dipy': DIPY Implementation
-    - 'mrtrix': MRtrix3 Implementation 
-    
+    - 'mrtrix': MRtrix3 Implementation
+
     Used by:
     - dMRI: Typically uses MP-PCA
     - fMRI: Typically uses non-local means or wavelets
     - Anatomical: Typically uses non-local means
-    
+
     Attributes:
         method: Unringing method to use
-        
+
     Example:
         >>> # For dMRI
         >>> unringing = GibbsUnringingStep(config, method='mrtrix')
         >>> corrected = gibss_unringing(dwi_file, output_dir)
-        >>> 
+        >>>
         >>> # For fMRI
         >>> unringing = GibbsUnringingStep(config, method='dipy')
         >>> corrected = gibss_unringing(bold_file, output_dir)
     """
-    
+
     def __init__(
         self,
         config,
@@ -70,86 +71,86 @@ class GibbsUnringingStep(BaseProcessingStep):
     ):
         """
         Initialize gibbs unringing step.
-        
+
         Args:
             config: Pipeline configuration
             method: Denoising method to use
             logger: Optional logger instance
             provenance: Optional provenance tracker
-        
+
         Raises:
             ProcessingError: If required dependencies are missing
         """
         super().__init__(config, logger, provenance)
-        
+
         self.method = method
-        
+
         # Check dependencies
         self._check_dependencies()
-        
+
         self.logger.info(f"Initialized gibbs unringing with method: {method}")
-    
+
     def _check_dependencies(self) -> None:
         """Check that required dependencies are available."""
         if self.method == 'dipy' and not DIPY_AVAILABLE:
             raise ProcessingError(
                 "DIPY not available. Install with: pip install dipy"
             )
-        
+
     # _extract_image logic replaced by self.unpack_input in base class
 
     def _validate_image(self, image: ImageLike) -> None:
         """Your existing validate_inputs logic, moved here."""
         if not image.img.exists():
             raise ValidationError(f"Input image not found: {image.img}")
-        
+
         # Check it's a valid NIfTI file
         try:
             img = nib.load(str(image.img))
-            
+
             # Check dimensions
             if len(img.shape) < 3:
                 raise ValidationError(
                     f"Input must be at least 3D, got shape {img.shape}"
                 )
-            
+
         except Exception as e:
             raise ValidationError(f"Invalid NIfTI file: {e}")
 
 
         if not image.img.suffix.endswith(".nii") and not "".join(image.img.suffixes).endswith(".nii.gz"):
             raise ValidationError(f"Input must be NIfTI, got {image.img}")
-        
+
         self.logger.debug(f"Input validation passed for {image.img}")
 
     def _validate_result_image(self, result: ImageLike) -> None:
         """Your existing validate_outputs logic, moved here."""
         if not result.img.exists():
             raise ProcessingError(f"Gibbs corrected image not created: {result.img}")
-        
+
         # Check output is valid and has reasonable values
         try:
             img = nib.load(str(result.img))
             data = img.get_fdata()
-            
+
             # Check for NaN or Inf
             if np.any(np.isnan(data)):
                 raise ProcessingError("Gibbs corrected image contains NaN values")
             if np.any(np.isinf(data)):
                 raise ProcessingError("Gibbs corrected image contains Inf values")
-            
+
             # Check data range is reasonable (non-negative for MRI)
             if np.any(data < 0):
                 self.logger.warning("Gibbs corrected image contains negative values")
-            
+
             self.logger.debug(
                 f"Output validation passed. "
                 f"Data range: [{data.min():.2f}, {data.max():.2f}]"
             )
-            
+
         except Exception as e:
             raise ProcessingError(f"Output validation failed: {e}")
-    
+
     def validate_inputs(self, first_arg, **kwargs) -> None:
         """
         Validate gibbs ringing inputs.
@@ -162,10 +163,10 @@ class GibbsUnringingStep(BaseProcessingStep):
     def validate_outputs(self, result: ImageLike) -> None:
         """
         Validate denoising outputs.
-        
+
         Args:
             result: ImageLike object of gibbs ringing corrected image
-        
+
         Raises:
             ProcessingError: If output validation fails
         """
@@ -193,16 +194,16 @@ class GibbsUnringingStep(BaseProcessingStep):
         context, input_img = self.unpack_input(first_arg)
         if input_img is None:
              raise ProcessingError("No input image provided")
-        
+
         output_dir = self.get_step_output_dir(output_dir)
-        
+
         # Append to desc (e.g. SPGRdenoised -> SPGRdenoisedGibbs)
         old_desc = input_img.entities.get('desc', '')
         new_desc = f"{old_desc}Gibbs" if old_desc else "Gibbs"
-        
+
         output_img = output_dir / build_bids_name({**input_img.entities, "desc": new_desc})
         output_json = output_img.with_suffix("").with_suffix(".json")
-               
+
         should_skip = (
             not kwargs.get("force", False)
             and output_img.is_file()
@@ -226,7 +227,7 @@ class GibbsUnringingStep(BaseProcessingStep):
                  )
              else:
                  result_img = ImageFile(entities=input_img.entities, img=output_img, json=result_json)
-                 
+
              if context is not None:
                 context["current_image"] = result_img
                 if isinstance(result_img, DWIFile):
@@ -239,34 +240,34 @@ class GibbsUnringingStep(BaseProcessingStep):
 
         # Run denoising based on method
         self.logger.info(f"Running {self.method} gibbs unringing...")
-        
+
         # Get nthreads from kwargs or config
         nthreads = kwargs.get('nthreads', self.config.n_cpus)
-        
+
         try:
             if self.method == 'dipy':
-                corrected = dipy.gibbs_unring(in_file=input_img.img, 
+                corrected = dipy.gibbs_unring(in_file=input_img.img,
                                                           out_file=output_img,
                                                           nthreads=nthreads)
             elif self.method == 'mrtrix':
-                corrected = mrtrix.mrdegibbs(in_file=input_img.img, 
-                                             out_file=output_img, 
+                corrected = mrtrix.mrdegibbs(in_file=input_img.img,
+                                             out_file=output_img,
                                              nthreads=nthreads,
                                              force=True)
             else:
                 raise ValueError(f"Unknown denoising method: {self.method}")
-        
+
         except Exception as e:
             raise ProcessingError(
                 f"Gibbs Unringing failed with method {self.method}",
                 step_name="gibbs_unringing",
                 details=str(e)
             )
-                
+
         self.logger.info(f"Gibbs corrected image saved to: {output_img}")
         copy_json_with_metadata(getattr(input_img, "json", None), output_json)
         result_json = output_json if output_json.exists() else getattr(input_img, "json", None)
-        
+
         if isinstance(input_img, DWIFile):
             result_img = DWIFile(entities=input_img.entities,
                                  img=corrected,
@@ -279,7 +280,7 @@ class GibbsUnringingStep(BaseProcessingStep):
             result_img = ImageFile(entities=input_img.entities,
                                    img=corrected,
                                    json=result_json)
-        
+
         # ---- Return shape depends on input shape ----
         if context is not None:
             context["current_image"] = result_img
@@ -297,8 +298,8 @@ class GibbsUnringingStep(BaseProcessingStep):
 
 
 
-    
-    
+
+
     def _log_provenance(self, first_arg, output_dir: Path, result, **kwargs) -> None:
         if not self.provenance:
             return
@@ -340,27 +341,27 @@ class GibbsUnringingStep(BaseProcessingStep):
             ),
             commands=getattr(self, "last_commands", []),
         )
-    
+
 
 
 # Convenience function for quick denoising
 def gibbs_unringing(input_img: Path, output_img: Path, method: str = 'dipy', mask: Optional[Path] = None, **kwargs) -> Path:
     """
     Convenience function for quick gibbs unringing without full pipeline setup.
-    
+
     Args:
         input_img: Input image path
         output_img: Output image path
         method: Gibbs Unringing method ('dipy', 'mrtrix', etc.)
         mask: Optional mask path
         **kwargs: Method-specific parameters
-    
+
     Returns:
         Path to denoised image
-    
+
     Example:
         >>> from qmri_neuropipe.processing.common.gibbs import gibbs_unringing
-        >>> 
+        >>>
         >>> corrected = gibbs_unringing(
         ...     input_img=Path('dwi.nii.gz'),
         ...     output_img=Path('denoised.nii.gz'),
@@ -369,25 +370,25 @@ def gibbs_unringing(input_img: Path, output_img: Path, method: str = 'dipy', mas
     """
     # Create minimal config
     from qmri_neuropipe.core import PipelineConfig
-    
+
     config = PipelineConfig(
         bids_dir=Path('/tmp'),  # Dummy value
         output_dir=output_img.parent
     )
-    
+
     # Run denoising
     unringer = GibbsUnringingStep(config, method=method)
-    
+
     # Temporarily disable validation for standalone use
     unringer.validate_inputs = lambda *args, **kwargs: None
-    
+
     result = unringer.run(
         input_img,
         output_img,
         mask=mask,
         **kwargs
     )
-    
+
     return result
 
 

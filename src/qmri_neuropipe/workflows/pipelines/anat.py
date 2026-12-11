@@ -12,12 +12,12 @@ Anatomical Processing Pipeline (anat_proc).
 9) Nonlinear Registration (to template)
 """
 
-from pathlib import Path
-from typing import Optional, List, Any
+import json
 import logging
 import shutil
-import json
 import time
+from pathlib import Path
+from typing import Any, List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -35,37 +35,56 @@ from ...core import (
     ProcessingError,
 )
 from ...core.caching import reuse_if_exists, reuse_path_if_exists
-from ...core.step_control import get_rerun_from_step, step_force_active, step_matches, any_step_matches
+from ...core.step_control import (
+    any_step_matches,
+    get_rerun_from_step,
+    step_force_active,
+    step_matches,
+)
 from ...core.tracking import flush_tracker, mark_tracker_dirty, update_step_status
 from ...core.types import ImageFile
 from ...core.utils import publish_file, resolve_freesurfer_subjects_dir
+from ...interfaces import ants, fsl  # For manual apply_transforms
+from ...interfaces.mriqc import run_mriqc
 from ...io.anat.bids import bids_find_t1w, bids_find_t2w, select_anatomical_candidates
 from ...io.bids import build_bids_name
+from ...lib.anat.deep_anatomical import DeepAnatomicalStep, DeepPrepStep, FastSurferStep
+from ...lib.anat.recon import FreeSurferStatsStep, ReconAllStep
+from ...lib.anat.super_synth import SuperSynthStep
+from ...lib.common.bias import BiasCorrectionStep
+from ...lib.common.denoise import DenoisingStep
+from ...lib.common.gibbs import GibbsUnringingStep
+from ...lib.common.mask import BrainMaskingStep
+from ...lib.common.registration import CoregistrationStep, NonlinearRegistrationStep
+from ...lib.common.reorient import ReorientStep
 
 # Steps
 from ...lib.common.resample import ResampleStep
-from ...lib.common.reorient import ReorientStep
-from ...lib.common.denoise import DenoisingStep
-from ...lib.common.gibbs import GibbsUnringingStep
-from ...lib.common.bias import BiasCorrectionStep
-from ...lib.common.registration import CoregistrationStep, NonlinearRegistrationStep
-from ...lib.common.mask import BrainMaskingStep
-from ...lib.anat.recon import ReconAllStep, FreeSurferStatsStep
-from ...lib.anat.super_synth import SuperSynthStep
-from ...lib.anat.deep_anatomical import DeepAnatomicalStep, FastSurferStep, DeepPrepStep
-from ...lib.common.sharpen import SharpeningStep
 from ...lib.common.segmentation import SegmentationStep
-from ...interfaces.mriqc import run_mriqc
-from ...interfaces import ants, fsl  # For manual apply_transforms
+from ...lib.common.sharpen import SharpeningStep
 from ...lib.reporting.report import ReportGenerator
 from .anat_config import (
     AnatomicalConfig as AnatomicalConfig,
+)
+from .anat_config import (
     FreeSurferConfig as FreeSurferConfig,
+)
+from .anat_config import (
     NormalizationConfig as NormalizationConfig,
+)
+from .anat_config import (
     PreprocessingConfig as PreprocessingConfig,
+)
+from .anat_config import (
     QCConfig as QCConfig,
+)
+from .anat_config import (
     SegmentationConfig as SegmentationConfig,
+)
+from .anat_config import (
     SuperSynthConfig as SuperSynthConfig,
+)
+from .anat_config import (
     parse_anatomical_config,
 )
 

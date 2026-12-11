@@ -128,7 +128,9 @@ def test_run_cache_never_falls_back_to_another_run(tmp_path):
 
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.workflows.pipelines.dmri import DMRIPipeline
-    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import PreprocessingWorkflow
+    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
+        PreprocessingWorkflow,
+    )
 
     pipeline = DMRIPipeline.__new__(DMRIPipeline)
     pipeline.config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path)

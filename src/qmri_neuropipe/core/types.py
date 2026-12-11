@@ -1,7 +1,9 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
+
 
 @dataclass
 class ImageFile:
@@ -31,6 +33,6 @@ class DWIFile(ImageFile):
             f"Delta={self.Delta.name if self.Delta else None}, "
             f"delta={self.delta.name if self.delta else None})"
         )
-    
+
 
 ImageLike = Union[ImageFile, DWIFile]

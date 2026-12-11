@@ -44,14 +44,13 @@ The approach is a context-manager-style monkeypatch that only takes effect
 when launched through this file, so app.py itself is never modified.
 """
 
+import argparse
 import os
 import sys
 import uuid
-import argparse
 from pathlib import Path
 
 import streamlit as st
-
 
 # ── Parse args / environment ──────────────────────────────────────────────────
 
@@ -206,8 +205,8 @@ def _render_dashboard(data: dict):
     injecting the adapter — see the comment at the bottom of this file.
     """
     import numpy as np
-    import plotly.express as px
     import pandas as pd
+    import plotly.express as px
 
     def color_status(val):
         if not isinstance(val, str): return ""

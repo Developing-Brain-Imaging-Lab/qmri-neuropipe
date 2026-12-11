@@ -18,7 +18,6 @@ from pydicom.tag import Tag
 
 from ...core import BaseProcessingStep, ProcessingError
 
-
 LOGGER = logging.getLogger(__name__)
 PDB_TAG = Tag(0x0025, 0x101B)
 

@@ -45,7 +45,8 @@ def test_pipeline_rejects_ambiguous_noddi_pair(tmp_path):
     _save(dwi / "sub-01_model-NODDI_ICVF.nii.gz", np.ones((1, 1, 1)))
     _save(dwi / "sub-01_model-NODDI_FISO.nii.gz", np.ones((1, 1, 1)))
     _save(dwi / "sub-01_desc-copy_model-NODDI_FISO.nii.gz", np.ones((1, 1, 1)))
-    from qmri_neuropipe.lib.microstructure.inputs import discover_noddi_pairs
     import pytest
+
+    from qmri_neuropipe.lib.microstructure.inputs import discover_noddi_pairs
     with pytest.raises(ValueError, match="Ambiguous"):
         discover_noddi_pairs(root / "sub-01" / "dwi")

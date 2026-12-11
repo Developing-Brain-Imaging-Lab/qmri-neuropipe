@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 from threading import Thread
 
-
 # Match existing Workbench fields so their processing callbacks remain shared by
 # the desktop window and browser.
 _PICKERS = {

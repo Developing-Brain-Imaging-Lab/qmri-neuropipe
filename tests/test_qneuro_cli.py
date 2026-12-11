@@ -52,7 +52,10 @@ def test_qneuro_rejects_duplicate_aliases_before_creating_outputs(tmp_path):
 
 def test_fmri_rejects_unimplemented_native_mode_and_runs_once_per_participant(tmp_path, monkeypatch):
     from qmri_neuropipe.core import ConfigurationError, PipelineConfig
-    from qmri_neuropipe.workflows.pipelines.fmri_workflow import FmriPrepStep, FmriWorkflow
+    from qmri_neuropipe.workflows.pipelines.fmri_workflow import (
+        FmriPrepStep,
+        FmriWorkflow,
+    )
 
     with pytest.raises(ConfigurationError, match="fmriprep.enabled"):
         FmriWorkflow(PipelineConfig(output_dir=tmp_path))
@@ -77,6 +80,7 @@ def test_qneuro_exposes_standalone_commands():
 
 def test_qneuro_topup_reuses_current_outputs_and_refreshes_changed_metadata(tmp_path, monkeypatch):
     from pathlib import Path
+
     from qmri_neuropipe.interfaces import fsl
 
     inputs = []

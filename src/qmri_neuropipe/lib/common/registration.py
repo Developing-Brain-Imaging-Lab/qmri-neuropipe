@@ -5,25 +5,29 @@ Supports coregistration of any two images using ANTs, FSL, FreeSurfer, or
 SynthMorph.
 """
 
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Optional, Literal, Dict, Any
 import json
 import logging
 import shutil
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Literal, Optional
+
 import nibabel as nib
 import numpy as np
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.run import quote_arg, run_cmd
 from ...core.types import DWIFile, ImageFile
-from ...interfaces import ants, fireants, fsl, freesurfer, c3d, mrtrix
-from ...core.utils import publish_file, resolve_freesurfer_subjects_dir, staged_output
+from ...core.utils import (
+    check_nifti_integrity,
+    publish_file,
+    resolve_freesurfer_subjects_dir,
+    staged_output,
+)
+from ...interfaces import ants, c3d, fireants, freesurfer, fsl, mrtrix
 from ...io.bids import build_bids_name
-from ...core.utils import check_nifti_integrity
 from .json_metadata import copy_json_with_metadata
 from .spatial_transforms import write_transform_chain_to_sidecar
-
 
 _SKULL_STRIP_OPTION_KEYS = {
     "skull_strip",
@@ -680,7 +684,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
     Nonlinear registration (SyN) to a template.
     output: warped image and warp field.
     """
-    
+
     def __init__(
         self,
         config,
@@ -710,24 +714,24 @@ class NonlinearRegistrationStep(BaseProcessingStep):
              # For now require explicit template
              self.logger.warning("No template specified for NonlinearRegistration. Skipping.")
              return context if context else input_image
-             
+
         target = Path(target)
         if not target.exists():
                raise ValidationError(f"Template not found: {target}")
 
         output_dir = self.get_step_output_dir(output_dir)
         entities = input_image.entities.copy() if hasattr(input_image, 'entities') else {}
-        
+
         # New name
         # MNI or template space?
         # Usually 'space-MNI152NLin2009cAsym' etc.
         # Let's assume generic 'space-template' or just update desc.
         # "anat_proc" usually produces '..._space-MNI..._desc-preproc_T1w.nii.gz'
-        
+
         # We'll rely on config to enforce naming if strict, else generic:
         source_space = entities.get("space") or "orig"
         entities['space'] = kwargs.get("space_entity", self.space_entity)
-        
+
         output_img = output_dir / build_bids_name({**entities, "desc": "norm"})
         output_transform = output_dir / build_bids_name({**entities, "desc": "norm", "suffix": "transform"})
         method = str(kwargs.get("method", self.method) or "ants").lower()
@@ -770,7 +774,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                 and legacy_transform.is_file() and legacy_transform.stat().st_mtime_ns >= latest_input):
             expected_transform = legacy_transform
         transform_ref = expected_transform
-        
+
         if can_reuse_image and expected_transform.is_file() and expected_transform.stat().st_mtime_ns >= latest_input:
              self.logger.info(f"Skipping nonlinear registration (exists): {output_img}")
         else:
@@ -886,7 +890,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
             )
 
         result = ImageFile(img=output_img, entities=entities)
-        
+
         if context:
              context["current_image"] = result
              if transform_ref is not None:
@@ -1051,14 +1055,14 @@ def _find_structural_mask_near(target_img_path: Path) -> Optional[Path]:
 class CoregistrationStep(BaseProcessingStep):
     """
     Coregistration step (Moving <-> Fixed).
-    
+
     Methods:
     - 'ants': Uses ANTs registration (Rigid).
     - 'fsl': Uses FSL FLIRT.
     - 'freesurfer': Uses FreeSurfer bbregister (for B0/T1w scenarios mostly).
     - 'synthmorph': Uses FreeSurfer SynthMorph with a rigid or affine model.
     """
-    
+
     def __init__(
         self,
         config,

@@ -5,8 +5,8 @@ pytest.importorskip("dmipy_fit")
 pytest.importorskip("jax")
 pytest.importorskip("jaxopt")
 
-from dmipy_fit.jax.multicompartment_jax import build_mc_forward_fn
 from dmipy_fit.jax.jax_compat import scheme_to_jax
+from dmipy_fit.jax.multicompartment_jax import build_mc_forward_fn
 
 from qmri_neuropipe.interfaces.dmipy_backend import build_reference_model
 from qmri_neuropipe.interfaces.dmipy_capabilities import (

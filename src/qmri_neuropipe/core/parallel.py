@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-from collections import deque
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from contextlib import ExitStack, contextmanager, nullcontext
-from dataclasses import dataclass
 import inspect
 import json
 import logging
@@ -15,9 +11,14 @@ import signal
 import sys
 import threading
 import time
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import ExitStack, contextmanager, nullcontext
+from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Iterator, Optional
 
 from qmri_neuropipe.core.config import PipelineConfig
+
 # Carries each attempt's scheduling details to provenance (``runtime.scheduler``).
 from qmri_neuropipe.core.provenance import SCHEDULER_ENV
 

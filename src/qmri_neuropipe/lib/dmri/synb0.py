@@ -5,24 +5,25 @@ Uses dipy.nn.tf.synb0 to estimate an undistorted (or reverse PE) b0 signal
 from a distorted b0 and a T1w image.
 """
 
-from pathlib import Path
-from typing import Optional, Literal, Tuple
-from dataclasses import dataclass
-import numpy as np
-import nibabel as nib
-import logging
-import json
 import gzip
-
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.types import ImageFile, DWIFile
-from ...interfaces import freesurfer, fsl, c3d, ants
-from ...io.bids import _load_json_field
-from ...io.dmri.bids import infer_fsl_phase_encoding_direction
-from ..common.mask import mask_brain    
+import json
+import logging
 import multiprocessing
 import sys
 import traceback
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Optional, Tuple
+
+import nibabel as nib
+import numpy as np
+
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.types import DWIFile, ImageFile
+from ...interfaces import ants, c3d, freesurfer, fsl
+from ...io.bids import _load_json_field
+from ...io.dmri.bids import infer_fsl_phase_encoding_direction
+from ..common.mask import mask_brain
 
 
 @dataclass(frozen=True)
@@ -51,10 +52,10 @@ def _run_synb0_worker(in_file, t1_file, out_file, gpu_ids=None, device="cpu"):
                  gpus = [gpus]
              os.environ["CUDA_VISIBLE_DEVICES"] = ",".join(map(str, gpus))
              print(f"Synb0 Worker: Setting CUDA_VISIBLE_DEVICES={os.environ['CUDA_VISIBLE_DEVICES']}")
-        
+
         # Import inside the worker process to avoid initializing TF in main process
         from ...interfaces import dipy
-        
+
         print(f"Synb0 Worker: Running estimation...")
         dipy.synb0_estimation(
             in_file=in_file,
@@ -62,7 +63,7 @@ def _run_synb0_worker(in_file, t1_file, out_file, gpu_ids=None, device="cpu"):
             out_file=out_file
         )
         print("Synb0 Worker: Finished successfully.")
-        
+
     except Exception:
         print("Synb0 Worker failed with error:")
         traceback.print_exc()
@@ -106,17 +107,17 @@ def _image_has_only_finite_values(path: Path) -> bool:
 class Synb0EstimationStep(BaseProcessingStep):
     """
     Synb0 estimation step.
-    
+
     Generates an undistorted synthetic b0 image using a Deep Learning model
     (DIPY Synb0).
-    
+
     The synthetic b0 can be used directly as an undistorted structural target,
     or paired with the real b0 using Synb0's zero-readout Topup convention.
-    
+
     Attributes:
         method: 'dipy-dl'
     """
-    
+
     def __init__(
         self,
         config,
@@ -745,7 +746,10 @@ class Synb0EstimationStep(BaseProcessingStep):
         )
 
         ss_dir = output_dir / "supersynth_from_anatomical"
-        from ..anat.super_synth import expected_supersynth_output, find_supersynth_outputs
+        from ..anat.super_synth import (
+            expected_supersynth_output,
+            find_supersynth_outputs,
+        )
 
         ss_outputs = find_supersynth_outputs(ss_dir)
         synth_path = ss_outputs.get(
@@ -864,7 +868,10 @@ class Synb0EstimationStep(BaseProcessingStep):
         label: str,
     ) -> Path:
         """Generate one T1-like image used only for transform estimation."""
-        from ..anat.super_synth import expected_supersynth_output, find_supersynth_outputs
+        from ..anat.super_synth import (
+            expected_supersynth_output,
+            find_supersynth_outputs,
+        )
 
         ss_outputs = find_supersynth_outputs(ss_dir)
         synth_path = ss_outputs.get(
@@ -927,7 +934,7 @@ class Synb0EstimationStep(BaseProcessingStep):
         if context is None:
              raise ValidationError("Synb0EstimationStep requires pipeline context.")
         self._registration_backend()
-        
+
         has_anatomical = bool(
             context.get("t1w_files")
             or context.get("anatomical_files")
@@ -938,7 +945,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 "Synb0 estimation requires an undistorted anatomical image. "
                 "A non-T1w anatomical scan will be converted to T1w with SuperSynth."
             )
-        
+
         dwi_files = context.get("dwi_files", [])
         if not dwi_files:
             raise ValidationError("No DWI files found for Synb0 estimation.")
@@ -953,12 +960,12 @@ class Synb0EstimationStep(BaseProcessingStep):
         dwi_files: list[DWIFile] = context.get("dwi_files", [])
         output_dir = self.get_step_output_dir(output_dir)
         force = bool(kwargs.get("force", False))
-        
-        # We need to generate a synthetic b0 for each distinct acquisition group? 
+
+        # We need to generate a synthetic b0 for each distinct acquisition group?
         # Or usually just one per session if they share geometry?
         # Let's assume we do it for the first DWI file and assume others share distortion if valid.
         # Ideally, we should check for different PE directions.
-        
+
         # For simplicity, pick the first valid DWI as the "forward" b0 source.
         input_dwi = None
         for candidate in dwi_files:
@@ -981,7 +988,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 f"Synb0 cannot resolve phase-encoding polarity for {input_dwi.img}. "
                 "Set PhaseEncodingDirection in the DWI JSON or use a matching dir-* label."
             )
-        
+
         should_skip = False
         # 1. Check if outputs exist
         syn_b0_path = output_dir / "syn_b0_desc-synthetic.nii.gz"
@@ -1010,7 +1017,7 @@ class Synb0EstimationStep(BaseProcessingStep):
             b0_path=b0_path,
             force=force,
         ) or b0_path
-        
+
         if syn_b0_path.exists() and b0_path.exists() and syn_b0_native_path.exists() and syn_json_path.exists() and dummy_bval_path.exists() and not kwargs.get('force', False):
             # Check timestamps
             out_mtime = syn_b0_path.stat().st_mtime
@@ -1025,7 +1032,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                     output_dir / "supersynth_from_t1w_registration"
                 )
                 missing_matched_moving = "synth_t1w" not in moving_outputs
-            
+
             if (
                 t1_mtime > out_mtime
                 or dwi_mtime > out_mtime
@@ -1039,7 +1046,7 @@ class Synb0EstimationStep(BaseProcessingStep):
             else:
                  self.logger.info(f"Skipping Synb0 estimation (outputs exist and are up-to-date): {syn_b0_path}")
                  should_skip = True
-        
+
         if not should_skip:
             # The inference wrapper intentionally reuses an existing output.
             # Remove stale products here so a changed/reoriented DWI actually
@@ -1052,14 +1059,14 @@ class Synb0EstimationStep(BaseProcessingStep):
             #Normalize T1w
             t1w_mgz = output_dir / "t1w.mgz"
             freesurfer.mri_convert(in_file=t1w_path, out_file=t1w_mgz)
-    
+
             t1w_n3 = self._bias_correct_t1(t1w_mgz, output_dir)
-    
+
             t1w_norm = self._normalize_t1(t1w_n3, output_dir)
-    
+
             t1w_norm_nii = output_dir / "t1w_norm.nii.gz"
             freesurfer.mri_convert(in_file=t1w_norm, out_file=t1w_norm_nii)
-    
+
             #Skull-strip T1w
             t1w_brain, t1w_mask = mask_brain(
                 input_image=t1w_norm_nii,
@@ -1068,7 +1075,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 return_mask=True,
                 use_gpu=getattr(self.config, 'use_gpu', False)
             )
-            
+
             # Get paths
             t1w_brain_path = t1w_brain.img
             # t1w_mask_path = t1w_mask.img
@@ -1089,7 +1096,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                     else t1w_brain_path
                 )
             )
-    
+
             # Register the anatomical image to DWI space using direct images or
             # matched SuperSynth proxies. The resulting transform is applied to
             # the original normalized T1w, never to the inference input itself.
@@ -1099,7 +1106,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 output_dir,
                 moving_apply_path=t1w_norm_nii,
             )
-    
+
             #REGISTER T1 to Atlas
             mni_atlas_img = Path(__file__).parent / "data" / "mni_icbm152_t1_tal_nlin_asym_09c_2_5.nii.gz"
             t1w_2_mni, mni_2_t1w = self._register_t1w_to_mni(
@@ -1108,19 +1115,19 @@ class Synb0EstimationStep(BaseProcessingStep):
                 mni_atlas_img,
                 output_dir,
             )
-    
-           
+
+
             #Apply linear registration to normalized T1w to get into Atlas space
             t1w_norm_atlas = output_dir / "t1w_norm_mni.nii.gz"
             b0_in_mni = output_dir / "b0_in_mni.nii.gz"
-    
+
             ants.apply_transforms(fixed_file=mni_atlas_img,
                                   moving_file=t1w_norm_nii,
                                   out_file=t1w_norm_atlas,
                                   transforms=[t1w_2_mni.path],
                                   invert_transforms=[t1w_2_mni.invert],
                                   interpolator="bSpline")
-                                  
+
             #Apply series of registrations to dwi
             # Chain: DWI -> T1w -> MNI
             ants.apply_transforms(fixed_file=mni_atlas_img,
@@ -1128,23 +1135,23 @@ class Synb0EstimationStep(BaseProcessingStep):
                                   out_file=b0_in_mni,
                                   transforms=[t1w_2_mni.path, dwi_2_t1w.path],
                                   invert_transforms=[t1w_2_mni.invert, dwi_2_t1w.invert],
-                                  interpolator="bSpline")   
-                                  
-    
+                                  interpolator="bSpline")
+
+
             # 2. Run Synb0 Estimation (Real b0 + T1w -> Synthetic Reverse b0)
             try:
                 # Prepare arguments
                 synb0_device = str(self.synb0_cfg.get("device", "cpu")).lower()
                 gpu_ids = self.synb0_cfg.get("gpu_ids", self.config.gpu_ids)
-                
+
                 self.logger.info(f"Launching Synb0 estimation in a separate process to manage GPU memory...")
-                
+
                 # Launch process
                 p = multiprocessing.Process(
                     target=_run_synb0_worker,
                     kwargs={
                         'in_file': b0_in_mni,
-                        't1_file': t1w_norm_atlas, 
+                        't1_file': t1w_norm_atlas,
                         'out_file': syn_b0_path,
                         'gpu_ids': gpu_ids,
                         'device': synb0_device,
@@ -1152,15 +1159,15 @@ class Synb0EstimationStep(BaseProcessingStep):
                 )
                 p.start()
                 p.join()
-                
+
                 if p.exitcode != 0:
                     raise ProcessingError(f"Synb0 estimation subprocess failed with exit code {p.exitcode}")
-                
+
             except Exception as e:
                  raise ProcessingError(f"Synb0 estimation execution failed: {e}")
-                 
+
             #Now inverse warp the synthetic to native b0 space
-            # Chain: Synthetic -> T1w -> DWI 
+            # Chain: Synthetic -> T1w -> DWI
             # syn_b0_native_path declared above
             ants.apply_transforms(fixed_file=b0_path,
                                   moving_file=syn_b0_path,
@@ -1188,12 +1195,12 @@ class Synb0EstimationStep(BaseProcessingStep):
 
 
 
-            
+
             #Force 4D for syn_b0_native
             img_syn = nib.load(str(syn_b0_native_path))
             if img_syn.ndim == 3:
                  nib.Nifti1Image(img_syn.get_fdata()[..., np.newaxis], img_syn.affine, img_syn.header).to_filename(syn_b0_native_path)
-            
+
             #Force 4D for b0_path (real b0)
             img_b0 = nib.load(str(b0_path))
             if img_b0.ndim == 3:
@@ -1242,7 +1249,7 @@ class Synb0EstimationStep(BaseProcessingStep):
             bval=dummy_bval_path,
             bvec=dummy_bvec_path,
         )
-        
+
         # 4. Create a Topup Group
         # [Real b0, Synthetic b0]
         # We need to represent the real b0 as a DWIFile too if we want to add it to the group?
@@ -1255,24 +1262,24 @@ class Synb0EstimationStep(BaseProcessingStep):
             bval=dummy_bval_path,
             bvec=None
         )
-        
+
         new_group = {
             "inputs": [real_b0_obj, syn_dwi_file],
             "targets": dwi_files,
             "synthetic_reference": True,
         }
-        
+
         # Add to context
-        # Check if 'topup_groups' exists. 
+        # Check if 'topup_groups' exists.
         topup_groups = context.get("topup_groups", [])
         topup_groups.append(new_group)
         context["topup_groups"] = topup_groups
-        
+
         # Also need to ensure the main DWI is mapped to this group for applying corrections?
         # TopupStep usually handles mapping based on matching acquisition params.
         # We might need to manually update topup_map in TopupStep or ensure parameters match.
         # If we copy TotalReadoutTime, it should match.
-        
+
         self.logger.info(
             "Synb0 undistorted reference generated; it is available as a structural "
             "target and was also added to Topup groups."

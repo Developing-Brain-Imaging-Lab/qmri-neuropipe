@@ -1,17 +1,20 @@
-from pathlib import Path
-from typing import Any
 import json
 import shutil
+from pathlib import Path
+from typing import Any
 
 import nibabel as nib
+
+from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.utils import publish_file
 from ..common.registration import (
-    _ALL_SKULL_STRIP_OPTION_KEYS, _describe_registration, _registration_path,
+    _ALL_SKULL_STRIP_OPTION_KEYS,
+    _describe_registration,
+    _registration_path,
     prepare_registration_images,
 )
-from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 
 def _is_reference_target(value: Any) -> bool:
@@ -28,7 +31,7 @@ def _is_reference_target(value: Any) -> bool:
 class NormalizationStep(BaseProcessingStep):
     """
     Step to register diffusion metrics to a standard space template.
-    Usually calculates transform based on a driving metric (e.g. FA) 
+    Usually calculates transform based on a driving metric (e.g. FA)
     and applies it to all other available metrics.
     """
     def _ensure_3d(self, img, is_driving=False):
@@ -255,7 +258,11 @@ class NormalizationStep(BaseProcessingStep):
         force: bool = False,
     ) -> dict:
         from ...interfaces import ants as ants_iface
-        from ...interfaces.freesurfer import lta_to_itk, mri_synthmorph_register, mri_warp_convert_to_itk
+        from ...interfaces.freesurfer import (
+            lta_to_itk,
+            mri_synthmorph_register,
+            mri_warp_convert_to_itk,
+        )
         from ...io.bids import build_bids_name, get_entities_from_path
 
         skip = self.config.get('skip_existing', False) and not force
@@ -499,7 +506,7 @@ class NormalizationStep(BaseProcessingStep):
         # Fetch nthreads
         nthreads = kwargs.get('nthreads', self.config.get('n_cpus', 1))
         set_thread_env(nthreads, ITK_THREAD_VARS)
-        
+
         # Build full metric list (including any extra outputs not tracked in context)
         from ...io.bids import get_entities_from_path
         metrics_to_norm = {}
@@ -563,12 +570,12 @@ class NormalizationStep(BaseProcessingStep):
 
         # 1. Find driving metric
         ref_path = None
-        
+
         # Flatten results to find driving metric
         flat_metrics = {}
         for model_metrics in metrics_to_norm.values():
             flat_metrics.update(model_metrics)
-        
+
         # Look for partial match if exact match fails? e.g. 'FA' vs 'tensor_fa'
         # Or require exact match.
         if _is_reference_target(self.driving_metric):
@@ -585,7 +592,7 @@ class NormalizationStep(BaseProcessingStep):
                 if k.lower() == self.driving_metric.lower():
                     ref_path = v
                     break
-        
+
         if not ref_path:
              self.logger.warning(f"Normalization skipped: Driving metric '{self.driving_metric}' not found in results.")
              return context
@@ -603,15 +610,15 @@ class NormalizationStep(BaseProcessingStep):
         norm_out = output_dir.parent / "normalization" / f"space-{self.space_name}"
         if output_dir.name == 'modeling': # heuristic fix if nested
              norm_out = output_dir.parent / "normalization"
-             
+
         norm_out.mkdir(parents=True, exist_ok=True)
-        
+
         self.logger.info(f"Normalizing metrics to space-{self.space_name} (Template: {self.template.name}) using {self.tool}")
         self.logger.info(f"Driving metric: {ref_path.name}")
         ref_for_reg = Path(ref_path)
         template_for_reg = self.template
         registration_inputs_stripped = False
-        
+
         # Check for existing outputs (Skip Logic)
         force = bool(kwargs.get('force', False))
         skip = self.config.get('skip_existing', False) and not force
@@ -624,7 +631,7 @@ class NormalizationStep(BaseProcessingStep):
         for _, _, out_path in predicted_outputs:
             if not out_path.exists():
                 all_exist = False
-                    
+
         source_space = ref_ents.get("space") or "orig"
         transform_entities = {**ref_ents, "model": None}
 
@@ -672,14 +679,14 @@ class NormalizationStep(BaseProcessingStep):
                  all_exist = False
         elif self.save_transforms and self.tool not in ['ants', 'synthmorph']:
              self.logger.warning(f"Save transforms not supported for tool '{self.tool}'.")
-                 
+
         if skip and all_exist:
              # Check timestamps
              # ref_path is the driving metric
              in_mtime = ref_path.stat().st_mtime
              # out_mtime is the first predicted output
              out_mtime = predicted_outputs[0][2].stat().st_mtime
-             
+
              if in_mtime > out_mtime:
                   self.logger.info(f"Normalization driving metric ({ref_path.name}) is newer than output. Re-running.")
              else:
@@ -700,7 +707,7 @@ class NormalizationStep(BaseProcessingStep):
                 nthreads=nthreads,
                 force=force,
             )
-        
+
         # 2. Registration
         tx_forward = []
         synthmorph_tx = None
@@ -716,28 +723,28 @@ class NormalizationStep(BaseProcessingStep):
                 nthreads,
                 force=force,
             )
-        
+
         if self.tool == 'ants':
             try:
                 import ants
                 mov_raw = ants.image_read(str(ref_for_reg))
                 mov, _ = self._ensure_3d(mov_raw, is_driving=True)
-                
+
                 fix = ants.image_read(str(template_for_reg))
                 # Fix should also be 3D
                 if fix.dimension == 4:
                     fix = ants.slice_image(fix, axis=3, idx=0)
 
                 # Registration
-                # Use SyN usually? 
+                # Use SyN usually?
                 # type_of_transform: 'SyN', 'SyNRA', 'Rigid', 'Affine'
                 tf_type = self.kwargs.get('transform_type', 'SyN')
-                
+
                 # Check for existing transform?
                 # ...
-                
+
                 # ...
-                
+
                 registration_kwargs = {
                     k: v for k, v in self.kwargs.items()
                     if k not in {
@@ -752,7 +759,7 @@ class NormalizationStep(BaseProcessingStep):
                 }
                 reg = ants.registration(fixed=fix, moving=mov, type_of_transform=tf_type, **registration_kwargs)
                 tx_forward = reg['fwdtransforms']
-                
+
                 if self.save_transforms:
                     for tf_file in tx_forward:
                         tf_path = Path(tf_file)
@@ -788,12 +795,15 @@ class NormalizationStep(BaseProcessingStep):
                     ants.image_write(warped_driving, str(driving_out))
                 except Exception as e:
                     self.logger.warning(f"Failed to normalize driving metric: {e}")
-                
+
             except ImportError:
                 self.logger.error("ANTsPy not installed.")
                 return context
         elif self.tool == 'synthmorph':
-            from ...interfaces.freesurfer import mri_synthmorph_apply, mri_synthmorph_register
+            from ...interfaces.freesurfer import (
+                mri_synthmorph_apply,
+                mri_synthmorph_register,
+            )
             synthmorph_model = self.kwargs.get('synthmorph_model')
             ext = self._synthmorph_transform_extension(
                 synthmorph_model,
@@ -846,11 +856,11 @@ class NormalizationStep(BaseProcessingStep):
         else:
             self.logger.warning(f"Normalization tool '{self.tool}' not implemented.")
             return context
-             
+
         # 3. Apply to all metrics
         normalized_results = {}
         normalized_results_by_model = {}
-        
+
         for model_name, metrics in metrics_to_norm.items():
             for name, path in metrics.items():
                  out_path = self._normalized_metric_path(path, model_name, norm_out)
@@ -859,12 +869,12 @@ class NormalizationStep(BaseProcessingStep):
                       try:
                           img_raw = ants.image_read(str(path))
                           img, is_4d = self._ensure_3d(img_raw, is_driving=False)
-                          
+
                           imagetype = 3 if is_4d else 0
-                          
+
                           warped = ants.apply_transforms(
-                              fixed=fix, 
-                              moving=img, 
+                              fixed=fix,
+                              moving=img,
                               transformlist=tx_forward,
                               imagetype=imagetype
                           )
@@ -889,13 +899,13 @@ class NormalizationStep(BaseProcessingStep):
                       except Exception as e:
                           self.logger.warning(f"Failed to normalize {name}: {e}")
                           continue
-                 
+
                  normalized_results_by_model.setdefault(model_name, {})[name] = out_path
                  prefixed_key = f"{model_name}_{name}"
                  normalized_results[prefixed_key] = out_path
                  if name not in normalized_results:
                       normalized_results[name] = out_path
-        
+
         context['normalized_results'] = normalized_results
         context['normalized_results_by_model'] = normalized_results_by_model
         return context

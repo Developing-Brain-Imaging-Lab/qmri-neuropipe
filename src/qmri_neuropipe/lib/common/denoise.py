@@ -14,25 +14,26 @@ Classes:
     denoise_image: Convenience function for quick denoising without full pipeline setup.
 """
 
-from pathlib import Path
-from typing import Optional, Literal, Tuple
-import numpy as np
-import nibabel as nib
 import logging
+from pathlib import Path
+from typing import Literal, Optional, Tuple
 
-from ...core import BaseProcessingStep, ValidationError, ProcessingError
-from ...core.types import ImageFile, DWIFile, ImageLike
-from ...interfaces import dipy, ants, mrtrix, fsl
-from ...io.bids import build_bids_name
+import nibabel as nib
+import numpy as np
+
+from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.run import quote_arg, run_cmd
+from ...core.types import DWIFile, ImageFile, ImageLike
 from ...core.utils import check_nifti_integrity, get_nifti_stem
+from ...interfaces import ants, dipy, fsl, mrtrix
+from ...io.bids import build_bids_name
 from .json_metadata import copy_json_with_metadata
 
 
 class DenoisingStep(BaseProcessingStep):
     """
     General denoising step that works for multiple modalities.
-    
+
     Supports multiple denoising methods:
     - 'mrtrix': MRtrix3 dwidenoise
     - 'ants': ANTs DenoiseImage
@@ -40,27 +41,27 @@ class DenoisingStep(BaseProcessingStep):
     - 'nlmeans': Non-local means (works for all modalities)
     - 'wavelets': Wavelet-based denoising (experimental)
     - 'gaussian': Simple Gaussian smoothing (fallback)
-    
+
     Used by:
     - dMRI: Typically uses MP-PCA
     - fMRI: Typically uses non-local means or wavelets
     - Anatomical: Typically uses non-local means
-    
+
     Attributes:
         method: Denoising method to use
         patch_radius: Size of patch for local methods
         block_radius: Size of block for non-local methods
-        
+
     Example:
         >>> # For dMRI
         >>> denoising = DenoisingStep(config, method='mppca')
         >>> denoised = denoising(dwi_file, output_dir)
-        >>> 
+        >>>
         >>> # For fMRI
         >>> denoising = DenoisingStep(config, method='nlmeans')
         >>> denoised = denoising(bold_file, output_dir)
     """
-    
+
     def __init__(
         self,
         config,
@@ -76,7 +77,7 @@ class DenoisingStep(BaseProcessingStep):
     ):
         """
         Initialize denoising step.
-        
+
         Args:
             config: Pipeline configuration
             method: Denoising method to use
@@ -86,21 +87,21 @@ class DenoisingStep(BaseProcessingStep):
                 mask instead of retaining DIPY's zero-filled exterior.
             logger: Optional logger instance
             provenance: Optional provenance tracker
-        
+
         Raises:
             ProcessingError: If required dependencies are missing
         """
         super().__init__(config, logger, provenance)
-        
+
         self.method = method
         self.patch_radius = patch_radius
         self.block_radius = block_radius
         self.mask_dilation = mask_dilation
-        self.pca_method = pca_method    
+        self.pca_method = pca_method
         self.preserve_outside_mask = preserve_outside_mask
         self.model = model
         self.logger.info(f"Initialized denoising with method: {method}")
-    
+
 
     # _unpack_input in base class handles context vs direct ImageLike
 
@@ -108,7 +109,7 @@ class DenoisingStep(BaseProcessingStep):
         """Your existing validate_inputs logic, moved here."""
         if not image.img.exists():
             raise ValidationError(f"Input image not found: {image.img}")
-        
+
         # Check it's a valid NIfTI file
         try:
             img = nib.load(str(image.img))
@@ -126,14 +127,14 @@ class DenoisingStep(BaseProcessingStep):
 
         if not image.img.suffix.endswith(".nii") and not "".join(image.img.suffixes).endswith(".nii.gz"):
             raise ValidationError(f"Input must be NIfTI, got {image.img}")
-        
+
         self.logger.debug(f"Input validation passed for {image.img}")
 
     def _validate_result_image(self, result: ImageLike) -> None:
         """Your existing validate_outputs logic, moved here."""
         if not result.img.exists():
             raise ProcessingError(f"Denoised image not created: {result.img}")
-        
+
         try:
             img = nib.load(str(result.img))
             data = img.get_fdata()
@@ -164,10 +165,10 @@ class DenoisingStep(BaseProcessingStep):
     def validate_outputs(self, result) -> None:
         """
         Validate denoising outputs.
-        
+
         Args:
             result: ImageLike object of denoised image
-        
+
         Raises:
             ProcessingError: If output validation fails
         """
@@ -186,7 +187,7 @@ class DenoisingStep(BaseProcessingStep):
             image = result
 
         self._validate_result_image(image)
-    
+
 
     def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, noise_map: Optional[Path]=None, **kwargs) -> Tuple[Path, Optional[Path]]:
         """
@@ -197,20 +198,20 @@ class DenoisingStep(BaseProcessingStep):
              raise ProcessingError("No input image provided")
 
         output_dir = self.get_step_output_dir(output_dir)
-        
+
         # Append to desc to preserve modality info (e.g. SPGRreor -> SPGRreordenoised)
         old_desc = input_img.entities.get('desc', '')
-        # Avoid duplication if rerun? 
+        # Avoid duplication if rerun?
         # denoise shouldn't be in old_desc theoretically if we are running it now
         new_desc = f"{old_desc}denoised" if old_desc else "denoised"
-        
+
         output_img_path = output_dir / build_bids_name({**input_img.entities, "desc": new_desc})
         output_json_path = output_img_path.with_suffix("").with_suffix(".json")
-        
+
         # Noise map usually shares basename
         noise_map_desc = f"{new_desc}NoiseMap"
         noise_map_path  = output_dir / build_bids_name({**input_img.entities, "desc": noise_map_desc})
-        
+
         dependencies = [input_img.img, mask]
         if self.method == "patch2self":
             dependencies.append(getattr(input_img, "bval", None))
@@ -241,7 +242,7 @@ class DenoisingStep(BaseProcessingStep):
                  )
              else:
                  result_img = ImageFile(entities=input_img.entities, img=output_img_path, json=result_json)
-                 
+
              if context is not None:
                 context["current_image"] = result_img
                 if isinstance(result_img, DWIFile):
@@ -251,10 +252,10 @@ class DenoisingStep(BaseProcessingStep):
                 return context
              else:
                 return result_img
-        
+
         # Standardized threading resolution
         nthreads = kwargs.get('nthreads') or getattr(self, 'nthreads', None) or self.config.get('n_cpus', 1)
-        
+
         # Optimization: Generate temporary mask if not provided to speed up denoising
         # Primarily for MRTrix/MP-PCA which benefits significantly from masking, but also valid for others (NLMeans, ANTs)
         # User requested: "Is this mask also created for other modalities... And does this work across implemented denoising methods..."
@@ -262,14 +263,14 @@ class DenoisingStep(BaseProcessingStep):
         if mask is None:
              try:
                  self.logger.info("No mask provided. Generating temporary dilated mask via FSL BET to accelerate denoising...")
-                 
+
                  # Robust stem extraction
                  stem = get_nifti_stem(input_img.img)
 
                  temp_ref = output_dir / f"temp_denoise_ref_{stem}.nii.gz"
                  temp_brain = output_dir / f"temp_denoise_brain_{stem}.nii.gz"
                  temp_mask_dil = output_dir / f"temp_denoise_mask_dilated_{stem}.nii.gz"
-                 
+
                  # 1. Prepare Reference (3D)
                  # Determine if 4D
                  is_4d = False
@@ -280,14 +281,14 @@ class DenoisingStep(BaseProcessingStep):
                          is_4d = True
                  except Exception as exc:  # Assume 3D or fail later
                      self.logger.warning(f"Could not read the header of {input_img.img}; treating it as 3D: {exc}")
-                 
+
                  bet_input = input_img.img
                  if is_4d:
                       # Calculate mean image over series for robust mask reference
                       # Previously used first volume: fslroi {input_img.img} {temp_ref} 0 1
                       run_cmd(f"fslmaths {quote_arg(input_img.img)} -Tmean {quote_arg(temp_ref)}", label="calculate_mean_ref_for_mask")
                       bet_input = temp_ref
-                 
+
                  # 2. Run FSL BET
                  # Returns (brain, mask)
                  # Force overwrite if temp files exist from previous failed run
@@ -296,9 +297,9 @@ class DenoisingStep(BaseProcessingStep):
                      # BET creates separate mask file, we need to know its name to clean it?
                      # Wrapper handles it, but let's just let BET overwrite or fail?
                      # FSL BET usually overwrites.
-                 
+
                  _, temp_mask = fsl.bet(bet_input, temp_brain, frac=0.3, mask=True) # frac=0.3 is often safe for dMRI b0
-                 
+
                  if temp_mask and temp_mask.exists():
                      # 3. Dilate
                      # Ensures whole coverage
@@ -311,7 +312,7 @@ class DenoisingStep(BaseProcessingStep):
                      else:
                          # If dilation is 0, just use the raw mask
                          mask = temp_mask
-                     
+
                      if mask and mask.exists():
                          self.logger.info(f"Using temporary mask (dilation={dilation}): {mask}")
              except Exception as e:
@@ -319,7 +320,7 @@ class DenoisingStep(BaseProcessingStep):
 
         # Run denoising based on method
         self.logger.info(f"Running {self.method} denoising...")
-        
+
         # Prepare filtered kwargs for backends that don't accept 'force'
         call_kwargs = kwargs.copy()
         if 'force' in call_kwargs:
@@ -334,7 +335,7 @@ class DenoisingStep(BaseProcessingStep):
                 # Force=True because we are in the execution block (so we decided to run)
                 # This handles cases where auxiliary outputs (NoiseMap) exist but main output didn't.
                 denoised, noise = mrtrix.dwidenoise(in_file=input_img.img,
-                                                    out_file=output_img_path, 
+                                                    out_file=output_img_path,
                                                     mask=mask,
                                                     noise_map=noise_map_path,
                                                     nthreads=nthreads,
@@ -354,9 +355,9 @@ class DenoisingStep(BaseProcessingStep):
                         preserve_outside_mask = call_kwargs.pop(
                             'preserve_outside_mask', self.preserve_outside_mask
                         )
-                        
-                        denoised, noise = dipy.mppca(in_file=input_img.img, 
-                                                     out_file=output_img_path, 
+
+                        denoised, noise = dipy.mppca(in_file=input_img.img,
+                                                     out_file=output_img_path,
                                                      mask=mask,
                                                      noise_map=noise_map_path,
                                                      patch_radius=self.patch_radius,
@@ -370,7 +371,7 @@ class DenoisingStep(BaseProcessingStep):
                         # Ensure input is DWI and has bval
                         if not isinstance(input_img, DWIFile) or not input_img.bval:
                             raise ProcessingError("Patch2Self requires DWI data with bval file")
-                            
+
                         # Warn about unused patch_radius
                         if self.patch_radius != 2: # Default is 2 in Config/Init, but DIPY v3 ignores it.
                              self.logger.warning("patch_radius is ignored by Patch2Self (auto-determined).")
@@ -384,9 +385,9 @@ class DenoisingStep(BaseProcessingStep):
                                                    **call_kwargs)
                         noise = None # Patch2Self wrapper doesn't return noise map
                     elif self.method == 'nlmeans':
-                        denoised = dipy.nlmeans(in_file=input_img.img, 
-                                                out_file=output_img_path, 
-                                                mask=mask, 
+                        denoised = dipy.nlmeans(in_file=input_img.img,
+                                                out_file=output_img_path,
+                                                mask=mask,
                                                 nthreads=nthreads,
                                                 **call_kwargs)
                     elif self.method == 'wavelets':
@@ -403,14 +404,14 @@ class DenoisingStep(BaseProcessingStep):
                         )
                     else:
                         raise ValueError(f"Unknown denoising method: {self.method}")
-            
+
         except Exception as e:
             raise ProcessingError(
                 f"Denoising failed with method {self.method}",
                 step_name="denoising",
                 details=str(e)
             )
-        
+
         # Check if denoised is an array (from internal python methods) and save it
         if isinstance(denoised, np.ndarray):
              self.logger.info(f"Saving {self.method} result to {output_img_path}")
@@ -425,10 +426,10 @@ class DenoisingStep(BaseProcessingStep):
         self.logger.info(f"Denoised image saved to: {output_img_path}")
         copy_json_with_metadata(getattr(input_img, "json", None), output_json_path)
         result_json = output_json_path if output_json_path.exists() else getattr(input_img, "json", None)
-        
+
         # Also save noise map if MP-PCA
         if noise_map is not None:
-             # Logic fix: noise_map arg was meant to be input path or boolean? 
+             # Logic fix: noise_map arg was meant to be input path or boolean?
              # In run arg it is Optional[Path]. If passed, we use it.
              # but check if we actually created it.
              self.logger.debug(f"Noise map saved to: {noise_map_path}")
@@ -445,7 +446,7 @@ class DenoisingStep(BaseProcessingStep):
             result_img = ImageFile(entities=input_img.entities,
                                    img=denoised,
                                    json=result_json)
-        
+
         # ---- Return shape depends on input shape ----
         if context is not None:
             context["current_image"] = result_img
@@ -455,7 +456,7 @@ class DenoisingStep(BaseProcessingStep):
                 pre_list = context.setdefault("preprocessed_dwis", [])
                 if result_img not in pre_list:
                     pre_list.append(result_img)
-            
+
             # Save mask to context if we generated/used one (for reuse in Bias Correction)
             if mask:
                  context["temp_denoise_mask"] = mask
@@ -465,7 +466,7 @@ class DenoisingStep(BaseProcessingStep):
         else:
             # Standalone behavior unchanged
             return result_img
-        
+
     def _run_wavelets(
         self,
         data: np.ndarray,
@@ -474,14 +475,14 @@ class DenoisingStep(BaseProcessingStep):
     ) -> np.ndarray:
         """
         Run wavelet-based denoising.
-        
+
         Uses soft thresholding in wavelet domain.
-        
+
         Args:
             data: 3D or 4D array
             mask: Optional binary mask
             **kwargs: Additional parameters
-        
+
         Returns:
             Denoised data
         """
@@ -491,18 +492,18 @@ class DenoisingStep(BaseProcessingStep):
             raise ProcessingError(
                 "PyWavelets not available. Install with: pip install PyWavelets"
             )
-        
+
         self.logger.debug("Running wavelet denoising")
-        
+
         # Get wavelet type and threshold
         wavelet = kwargs.get('wavelet', 'db4')
         threshold_method = kwargs.get('threshold_method', 'BayesShrink')
-        
+
         def denoise_3d(volume):
             """Denoise a 3D volume using wavelets."""
             # Perform 3D wavelet decomposition
             coeffs = pywt.wavedecn(volume, wavelet, level=3)
-            
+
             # Threshold detail coefficients
             coeffs_thresh = [coeffs[0]]  # Keep approximation
             for detail in coeffs[1:]:
@@ -513,17 +514,17 @@ class DenoisingStep(BaseProcessingStep):
                         thresh = sigma * np.sqrt(2 * np.log(value.size))
                     else:
                         thresh = kwargs.get('threshold', 1.0)
-                    
+
                     detail_thresh[key] = pywt.threshold(
                         value, thresh, mode='soft'
                     )
                 coeffs_thresh.append(detail_thresh)
-            
+
             # Reconstruct
             denoised = pywt.waverecn(coeffs_thresh, wavelet)
-            
+
             return denoised
-        
+
         # Process data
         if len(data.shape) == 4:
             denoised_arr = np.zeros_like(data)
@@ -531,9 +532,9 @@ class DenoisingStep(BaseProcessingStep):
                 denoised_arr[..., vol] = denoise_3d(data[..., vol])
         else:
             denoised_arr = denoise_3d(data)
-        
+
         return denoised_arr
-    
+
     def _run_gaussian(
         self,
         data: np.ndarray,
@@ -542,22 +543,22 @@ class DenoisingStep(BaseProcessingStep):
     ) -> np.ndarray:
         """
         Run simple Gaussian smoothing.
-        
+
         Fallback method that doesn't require special dependencies.
-        
+
         Args:
             data: 3D or 4D array
             mask: Optional binary mask
             **kwargs: Additional parameters
-        
+
         Returns:
             Smoothed data
         """
         from scipy.ndimage import gaussian_filter
-        
+
         sigma = kwargs.get('sigma', 1.0)
         self.logger.debug(f"Running Gaussian smoothing with sigma={sigma}")
-        
+
         if len(data.shape) == 4:
             # Don't smooth in time dimension
             smoothed = np.zeros_like(data)
@@ -565,9 +566,9 @@ class DenoisingStep(BaseProcessingStep):
                 smoothed[..., vol] = gaussian_filter(data[..., vol], sigma=sigma)
         else:
             smoothed = gaussian_filter(data, sigma=sigma)
-        
+
         return smoothed
-    
+
     def _log_provenance(self, first_arg, output_dir: Path, result, **kwargs) -> None:
         if not self.provenance:
             return
@@ -612,7 +613,7 @@ class DenoisingStep(BaseProcessingStep):
             ),
             commands=getattr(self, "last_commands", []),
         )
-    
+
 
 # Module version and metadata
 __version__ = '2.0.0'

@@ -6,11 +6,11 @@ table. Lookups use world (RAS mm) coordinates, so they are meaningful only
 when the base image is in the atlas space (for example MNI152).
 """
 
+import os
+import tempfile
 from dataclasses import dataclass
 from functools import lru_cache
-import os
 from pathlib import Path
-import tempfile
 from threading import Lock
 from xml.etree import ElementTree
 

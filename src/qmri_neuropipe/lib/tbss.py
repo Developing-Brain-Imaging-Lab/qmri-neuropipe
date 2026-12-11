@@ -3,17 +3,22 @@
 import csv
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 
 from ..io.bids import get_entities_from_path
-from .group_analysis import _image_ref, _load_ref, _match_grid, _select_manifest, _source
+from .group_analysis import (
+    _image_ref,
+    _load_ref,
+    _match_grid,
+    _select_manifest,
+    _source,
+)
 from .study_analysis import KEYS, MISSING, _visit_export, cohort_visits
-
 
 COMMANDS = ("fslmaths", "flirt", "fnirt", "applywarp", "fslmerge", "tbss_skeleton", "distancemap")
 

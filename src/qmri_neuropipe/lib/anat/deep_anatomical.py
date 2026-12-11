@@ -1,10 +1,10 @@
 """Optional FastSurfer and anatomical-only DeepPrep processing stages."""
-from pathlib import Path
 import json
 import math
-import uuid
 import re
 import shutil
+import uuid
+from pathlib import Path
 
 from ...core import BaseProcessingStep
 from ...interfaces.deep_anatomical import execute_anatomical

@@ -7,7 +7,11 @@ from datetime import datetime
 import pytest
 
 from qmri_neuropipe.core import BasePipeline, PipelineConfig
-from qmri_neuropipe.core.provenance import ProvenanceTracker, runtime_identity, sha256_json
+from qmri_neuropipe.core.provenance import (
+    ProvenanceTracker,
+    runtime_identity,
+    sha256_json,
+)
 
 
 class _Pipeline(BasePipeline):

@@ -3,19 +3,20 @@ Resampling step.
 """
 
 from pathlib import Path
-from typing import Optional, Any
+from typing import Any, Optional
 
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import DWIFile, ImageFile
 from ...io.bids import build_bids_name
 from .spatial_transforms import write_transform_chain_to_sidecar
 
+
 class ResampleStep(BaseProcessingStep):
     """
     Resample image to a new resolution (isotropic or specific).
     Uses `mri_convert` (FreeSurfer) or other tools if implemented.
     """
-    
+
     def __init__(self, config, logger=None, provenance=None, resolution: Optional[float] = None):
         super().__init__(config, logger, provenance)
         self.resolution = resolution or config.get("resolution")
@@ -24,7 +25,7 @@ class ResampleStep(BaseProcessingStep):
         context, input_image = self.unpack_input(first_arg)
         if not input_image:
              raise ValidationError("No input image for resampling.")
-             
+
         # Check config resolution
         res = self.resolution or self.config.get("resolution")
         if not res:
@@ -41,12 +42,12 @@ class ResampleStep(BaseProcessingStep):
 
         output_dir = self.get_step_output_dir(output_dir)
         entities = input_image.entities.copy() if hasattr(input_image, 'entities') else {}
-        
+
         # New name
         desc = entities.get('desc', '')
         new_desc = f"{desc}resmpl" if desc else "resmpl"
         entities['desc'] = new_desc
-        
+
         output_img = output_dir / build_bids_name({**entities, "suffix": "T1w"}) # Assuming T1w/T2w suffix is preserved or we should check?
         # Actually better to preserve original suffix.
         orig_suffix = entities.get('suffix', 'T1w')
@@ -57,7 +58,7 @@ class ResampleStep(BaseProcessingStep):
              # Check timestamps
              in_mtime = in_p.stat().st_mtime
              out_mtime = output_img.stat().st_mtime
-             
+
              if in_mtime > out_mtime:
                   self.logger.info(f"Resample input ({in_p.name}) is newer than output. Re-running.")
              else:
@@ -69,12 +70,12 @@ class ResampleStep(BaseProcessingStep):
              # Currently mri_convert wrapper doesn't support extra args.
              # We might need to update wrapper or call run_cmd directly.
              # Let's call run_cmd for now or update wrapper.
-             # Actually let's assume `freesurfer.mri_convert` is flexible? 
-             # It accepts (in, out). 
-             
+             # Actually let's assume `freesurfer.mri_convert` is flexible?
+             # It accepts (in, out).
+
              # I'll use run_cmd here for flexibility or just trust I can pass args to existing wrapper?
              # No, existing wrapper is rigid.
-             
+
              from ...core.run import quote_arg, run_cmd
              cmd = f"mri_convert {quote_arg(in_p)} {quote_arg(output_img)} -vs {res_args}"
              run_cmd(cmd, label="mri_convert_resample")
@@ -92,7 +93,7 @@ class ResampleStep(BaseProcessingStep):
              )
         else:
              result = ImageFile(img=output_img, entities=entities)
-        
+
         if context:
              context["current_image"] = result
              spatial_transform = {
@@ -103,29 +104,29 @@ class ResampleStep(BaseProcessingStep):
              }
              context["spatial_transform"] = spatial_transform
              write_transform_chain_to_sidecar(getattr(result, "json", None), [spatial_transform])
-             
+
              # --- Mask Handling ---
              if context.get("current_mask"):
                   mask_input = context["current_mask"]
                   mask_in_path = self._extract_path(mask_input)
-                  
+
                   mask_entities = mask_input.entities.copy() if hasattr(mask_input, 'entities') else {}
                   mask_entities['desc'] = new_desc
                   mask_out_path_str = str(output_dir / build_bids_name({**mask_entities, "suffix": "mask"}))
-                  
+
                   if not mask_out_path_str.endswith(".nii.gz") and not mask_out_path_str.endswith(".nii"):
                        mask_out_path = Path(mask_out_path_str + ".nii.gz")
                   else:
                        mask_out_path = Path(mask_out_path_str)
-                       
+
                   if not self.check_output_validity(mask_out_path) or kwargs.get('force', False):
                        from ...core.run import quote_arg, run_cmd
                        self.logger.info(f"Resampling mask to {res}mm: {mask_in_path.name}")
                        cmd = f"mri_convert {quote_arg(mask_in_path)} {quote_arg(mask_out_path)} -vs {res_args} -rt nearest"
                        run_cmd(cmd, label="mri_convert_resample_mask")
-                  
+
                   if mask_out_path.exists():
                        context["current_mask"] = ImageFile(img=mask_out_path, entities=mask_entities)
-             
+
              return context
         return result

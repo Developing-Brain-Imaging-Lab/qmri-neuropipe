@@ -6,12 +6,19 @@ This module exposes internal library functions as standalone CLI commands.
 
 import json
 import logging
-import typer
 from pathlib import Path
-from typing import Optional, List
+from typing import List, Optional
+
+import typer
+
 from qmri_neuropipe import configure_runtime_warnings
+from qmri_neuropipe.core.threads import (
+    BLAS_THREAD_VARS,
+    EXTRA_MATH_THREAD_VARS,
+    ITK_THREAD_VARS,
+    set_thread_env,
+)
 from qmri_neuropipe.core.ui import console
-from qmri_neuropipe.core.threads import BLAS_THREAD_VARS, EXTRA_MATH_THREAD_VARS, ITK_THREAD_VARS, set_thread_env
 
 configure_runtime_warnings()
 
@@ -150,7 +157,9 @@ def enrich_gnl_metadata_cli(
         raise typer.Exit(code=2)
 
     try:
-        from qmri_neuropipe.lib.common.gnl_metadata import enrich_existing_dwi_sidecars_with_ge_gnl
+        from qmri_neuropipe.lib.common.gnl_metadata import (
+            enrich_existing_dwi_sidecars_with_ge_gnl,
+        )
         logger = logging.getLogger("qmri_tools.gnl_metadata")
 
         result = enrich_existing_dwi_sidecars_with_ge_gnl(
@@ -195,7 +204,9 @@ def patch_ge_dwi_sidecars_cli(
         raise typer.Exit(code=2)
 
     try:
-        from qmri_neuropipe.lib.common.gnl_metadata import patch_existing_dwi_sidecars_from_representatives
+        from qmri_neuropipe.lib.common.gnl_metadata import (
+            patch_existing_dwi_sidecars_from_representatives,
+        )
         logger = logging.getLogger("qmri_tools.gnl_metadata")
 
         result = patch_existing_dwi_sidecars_from_representatives(
@@ -254,17 +265,17 @@ def fit_dti_cli(
     """
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
-    
+
     console.print(f"[bold blue]Running DTI Fit ({method})[/bold blue]")
     console.print(f"  Input: {input}")
     console.print(f"  Output: {output_dir}")
-    
+
     from qmri_neuropipe.interfaces.dipy import fit_dti
-    
+
     kwargs = {}
     if smoothing:
         kwargs['smoothing_fwhm'] = smoothing
-        
+
     try:
         fit_dti(
             in_file=input,
@@ -309,17 +320,17 @@ def fit_dki_cli(
     """
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
-    
+
     console.print(f"[bold blue]Running DKI Fit ({method})[/bold blue]")
     if mean_signal:
         console.print("  Using Mean Signal DKI (MSDKI)")
-        
+
     from qmri_neuropipe.interfaces.dipy import fit_dki
-    
+
     kwargs = {}
     if smoothing:
         kwargs['smoothing_fwhm'] = smoothing
-    
+
     # Pass mean_signal to fit_dki (it handles it via kwargs)
     kwargs['mean_signal'] = mean_signal
 
@@ -381,9 +392,9 @@ def fit_noddi_cli(
     """
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
-    
+
     console.print(f"[bold blue]Running NODDI Fit ({backend})[/bold blue]")
-    
+
     try:
         if backend.lower() == 'dmipy':
             from qmri_neuropipe.interfaces.dmipy import fit_noddi
@@ -433,9 +444,9 @@ def fit_noddi_cli(
             )
         else:
             raise ValueError(f"Unknown backend: {backend}")
-            
+
         console.print("[bold green]Success![/bold green]")
-        
+
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         import traceback
@@ -988,11 +999,11 @@ def fit_mapmri_cli(
     """
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
-    
+
     console.print(f"[bold blue]Running MAP-MRI Fit[/bold blue]")
-    
+
     from qmri_neuropipe.interfaces.dipy import fit_mapmri
-    
+
     try:
         fit_mapmri(
             in_file=input,
@@ -1035,10 +1046,11 @@ def fit_csd_cli(
     console.print(f"  Input: {input}")
     console.print(f"  Output: {output_dir}")
 
-    from qmri_neuropipe.core.types import DWIFile
-    from qmri_neuropipe.interfaces.mrtrix import dwi2response, dwi2fod
-    from qmri_neuropipe.io.bids import build_bids_name, get_entities_from_path
     import json
+
+    from qmri_neuropipe.core.types import DWIFile
+    from qmri_neuropipe.interfaces.mrtrix import dwi2fod, dwi2response
+    from qmri_neuropipe.io.bids import build_bids_name, get_entities_from_path
 
     try:
         dwi = DWIFile(img=input, entities=get_entities_from_path(input), bval=bval, bvec=bvec)
@@ -1134,19 +1146,20 @@ def run_relaxometry_cli(
     """
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
-    
+
     console.print(f"[bold blue]Running Relaxometry Pipeline[/bold blue]")
-    
-    from qmri_neuropipe.workflows.pipelines.relaxometry import RelaxometryWorkflow
+
+    import logging
+
     from qmri_neuropipe.core import PipelineConfig
     from qmri_neuropipe.core.types import ImageFile
-    import logging
-    
+    from qmri_neuropipe.workflows.pipelines.relaxometry import RelaxometryWorkflow
+
     # Load Config
     cfg = PipelineConfig()
     if config_file:
         cfg.load_yaml(config_file)
-        
+
     # Setup Logger
     logger = logging.getLogger("relaxometry")
     logger.setLevel(logging.INFO)
@@ -1154,26 +1167,26 @@ def run_relaxometry_cli(
         ch = logging.StreamHandler()
         ch.setFormatter(logging.Formatter('%(message)s'))
         logger.addHandler(ch)
-        
+
     # Prepare Context input
     context = {'relax_files': []}
-    
+
     # helper
     def _add_files(paths, acq_tag, suffix=""):
         for p in paths:
              ents = {'acq': acq_tag, 'suffix': suffix} # Minimal entities
              context['relax_files'].append(ImageFile(img=p, entities=ents, bids_dir=p.parent))
-             
+
     _add_files(spgr, 'spgr')
     _add_files(ssfp, 'ssfp')
     _add_files(irspgr, 'irspgr')
     _add_files(b1, 'afi', 'b1')
-    
+
     if t1w:
          context['t1w_file'] = ImageFile(img=t1w, entities={'suffix': 'T1w'})
-    
+
     workflow = RelaxometryWorkflow(config=cfg, logger=logger, provenance={})
-    
+
     try:
         workflow.run(output_dir=output_dir, context=context, final_output_dir=output_dir)
         console.print("[bold green]Relaxometry Pipeline Completed![/bold green]")
@@ -1202,23 +1215,23 @@ def create_gnl_map_cli(
     Generate a Gradient Nonlinearity (GNL) tensor map using TORTOISE or the native GE implementation.
     """
     _setup_threading(nthreads)
-    
+
     console.print(f"[bold blue]Creating GNL Tensor Map[/bold blue]")
     console.print(f"  Input: {input}")
     console.print(f"  Coeffs: {coeffs}")
     console.print(f"  Output: {output}")
     console.print(f"  Method: {method}")
-    
-    from qmri_neuropipe.lib.dmri.grad_nonlin import create_gnl_map
+
     from qmri_neuropipe.core.types import ImageFile
     from qmri_neuropipe.io.bids import _sidecar
-    
+    from qmri_neuropipe.lib.dmri.grad_nonlin import create_gnl_map
+
     # Wrap paths in ImageFile for compatibility with the library function
     input_json = _sidecar(input, ".json")
     input_obj = ImageFile(img=input, entities={}, json=input_json if input_json.exists() else None)
     if bval: input_obj.bval = bval
     if bvec: input_obj.bvec = bvec
-    
+
     native_obj = None
     if initial_image:
         native_json = _sidecar(initial_image, ".json")
@@ -1226,7 +1239,7 @@ def create_gnl_map_cli(
         # Use specific initial grads if provided, otherwise fallback to main grads
         native_obj.bval = initial_bval if initial_bval else bval
         native_obj.bvec = initial_bvec if initial_bvec else bvec
-    
+
     try:
         create_gnl_map(
             input_image=input_obj,
@@ -1372,12 +1385,13 @@ def tracker_dashboard_cli(
     """
     Launch the Streamlit tracker dashboard.
     """
-    import subprocess
     import os
+    import subprocess
+
     import yaml
-    
+
     app_path = Path(__file__).parent / "tracker" / "app.py"
-    
+
     if not app_path.exists():
          console.print(f"[bold red]Error:[/bold red] Dashboard app not found at {app_path}")
          raise typer.Exit(code=1)
@@ -1391,7 +1405,7 @@ def tracker_dashboard_cli(
              # Look for default preproc.yaml in cwd
              if Path("preproc.yaml").exists():
                  config_path = Path("preproc.yaml")
-        
+
         if config_path and config_path.exists():
             try:
                 with open(config_path, 'r') as f:
@@ -1405,9 +1419,9 @@ def tracker_dashboard_cli(
     if final_tracker:
         os.environ["TRACKER_PATH"] = str(final_tracker.absolute())
         console.print(f"[bold green]Auto-loading tracker: {final_tracker}[/bold green]")
-    
+
     cmd = ["streamlit", "run", str(app_path), "--server.port", str(port)]
-    
+
     # Check if streamlit is installed
     from importlib.util import find_spec
     if find_spec("streamlit") is None:

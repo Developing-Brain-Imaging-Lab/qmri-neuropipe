@@ -3,11 +3,13 @@ fMRIPrep interface wrapper.
 Handles the execution of the fmriprep container (Singularity or Docker).
 """
 
-from pathlib import Path
-from typing import Optional, List
-from ..core.run import run_cmd
 import logging
 import shlex
+from pathlib import Path
+from typing import List, Optional
+
+from ..core.run import run_cmd
+
 
 def run_fmriprep(
     bids_dir: Path,
@@ -35,7 +37,7 @@ def run_fmriprep(
     engine = "singularity" if container_path else "docker"
 
     cmd = []
-    
+
     if engine == "singularity":
         cmd.extend(["singularity", "run", "--cleanenv"])
         # Bind mounts
@@ -44,7 +46,7 @@ def run_fmriprep(
             binds.append(f"{work_dir}:/work")
         if fs_license_file:
             binds.append(f"{fs_license_file}:/opt/freesurfer/license.txt:ro")
-        
+
         cmd.append("-B")
         cmd.append(",".join(binds))
         cmd.append(str(container_path))
@@ -68,14 +70,14 @@ def run_fmriprep(
     cmd.extend(["--participant-label", participant_label])
     cmd.extend(["--nprocs", str(nthreads)])
     cmd.extend(["--omp-nthreads", str(omp_nthreads)])
-    
+
     # FreeSurfer license
     if fs_license_file:
         cmd.extend(["--fs-license-file", "/opt/freesurfer/license.txt"])
-        
+
     if work_dir:
         cmd.extend(["-w", "/work"])
-        
+
     cmd_str = shlex.join(str(part) for part in cmd)
 
     # Custom additional arguments come from the config and may hold several
@@ -83,5 +85,5 @@ def run_fmriprep(
     if custom_args:
         cmd_str = " ".join([cmd_str, *custom_args])
     logger.info(f"Executing fMRIPrep via {engine}: {cmd_str}")
-    
+
     run_cmd(cmd_str, label="fmriprep")

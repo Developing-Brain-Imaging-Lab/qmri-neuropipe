@@ -2,8 +2,11 @@ from pathlib import Path
 from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
+from qmri_neuropipe.lib.common.analysis import (
+    AtlasRegistrationStep,
+    StatsExtractionStep,
+)
 from qmri_neuropipe.lib.common.segmentation import SegmentationStep
-from qmri_neuropipe.lib.common.analysis import AtlasRegistrationStep, StatsExtractionStep
 
 
 class SegmentationWorkflow(BaseWorkflow):

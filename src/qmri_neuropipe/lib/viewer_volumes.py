@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import product
 from gzip import open as gzip_open
+from itertools import product
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory

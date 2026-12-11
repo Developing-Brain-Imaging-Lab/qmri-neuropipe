@@ -1,8 +1,8 @@
 """Local file browsing and per-overlay controls for the Workbench viewer."""
 
 import os
-from pathlib import Path, PureWindowsPath
 import re
+from pathlib import Path, PureWindowsPath
 from shutil import rmtree
 from tempfile import TemporaryDirectory, mkdtemp
 
@@ -12,7 +12,6 @@ import numpy as np
 from .viewer_labels import checked_color, parse_label_selection, read_label_table
 from .viewer_panels import COLORMAPS, overlay_name, palette_colors, position_to_voxel
 from .viewer_volumes import VOLUME_SUFFIXES, file_geometry, is_viewer_image, open_volume
-
 
 # Cool hues for the negative half of statistical maps (FSLeyes "negative colour map").
 NEGATIVE_PALETTES = {"Cool": "Cool", "Winter": "Winter", **{name: name for name in COLORMAPS}}

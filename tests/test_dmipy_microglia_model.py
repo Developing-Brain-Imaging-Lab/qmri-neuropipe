@@ -7,8 +7,8 @@ from qmri_neuropipe.interfaces.dmipy_microglia import (
     _build_microglia_model,
     _load_microglia_gradients,
     _load_microglia_timing,
-    _microglia_metric_name,
     _microglia_metric_metadata,
+    _microglia_metric_name,
 )
 
 

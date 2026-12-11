@@ -5,8 +5,13 @@ import nibabel as nib
 import numpy as np
 import pytest
 
+from qmri_neuropipe.lib.viewer_panels import (
+    Overlay,
+    export_sheet,
+    make_sheet,
+    plotly_sheet,
+)
 from qmri_neuropipe.lib.workbench import _command, create_workbench
-from qmri_neuropipe.lib.viewer_panels import Overlay, export_sheet, make_sheet, plotly_sheet
 
 
 def test_workbench_commands_preserve_bids_labels_and_use_the_container_runner(tmp_path, monkeypatch):
@@ -140,7 +145,12 @@ def test_publication_figures_share_layout_and_overlay_range():
 
 
 def test_longitudinal_roi_uses_recorded_ages_and_requires_unique_visits(tmp_path):
-    from qmri_neuropipe.lib.roi_figures import build_roi_chart, find_roi_tables, read_roi_tables, series_options
+    from qmri_neuropipe.lib.roi_figures import (
+        build_roi_chart,
+        find_roi_tables,
+        read_roi_tables,
+        series_options,
+    )
 
     for session, value in (("01", ".15"), ("02", ".12")):
         path = tmp_path / f"sub-001_ses-{session}_run-01_desc-roiStats_stats.tsv"
@@ -166,7 +176,13 @@ def test_longitudinal_roi_uses_recorded_ages_and_requires_unique_visits(tmp_path
 
 
 def test_guided_yaml_preserves_advanced_fields_and_hands_off_plan(tmp_path):
-    from qmri_neuropipe.lib.workbench_config import CONTROLS, apply_controls, control_values, parse_document, save_document
+    from qmri_neuropipe.lib.workbench_config import (
+        CONTROLS,
+        apply_controls,
+        control_values,
+        parse_document,
+        save_document,
+    )
 
     bids = tmp_path / "bids"
     (bids / "sub-001").mkdir(parents=True)
@@ -245,10 +261,20 @@ def test_yaml_builder_exposes_brain_masking_and_merges_advanced_steps(monkeypatc
 
     from qmri_neuropipe.core.config import PipelineConfig
     from qmri_neuropipe.lib.common.mask import BrainMaskingStep
-    from qmri_neuropipe.lib.workbench_config import CONTROLS, apply_controls, apply_step_settings, control_values, parse_document
+    from qmri_neuropipe.lib.workbench_config import (
+        CONTROLS,
+        apply_controls,
+        apply_step_settings,
+        control_values,
+        parse_document,
+    )
     from qmri_neuropipe.workflows.pipelines.anat_config import parse_anatomical_config
-    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import PreprocessingWorkflow
-    from qmri_neuropipe.workflows.pipelines.relaxometry_config import parse_relaxometry_config
+    from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
+        PreprocessingWorkflow,
+    )
+    from qmri_neuropipe.workflows.pipelines.relaxometry_config import (
+        parse_relaxometry_config,
+    )
 
     document = """pipelines: [dmri, anat, relaxometry]
 do_brain_masking: true
@@ -306,7 +332,13 @@ relaxometry:
 
 
 def test_yaml_review_includes_pending_reorder_without_formatting_noise():
-    from qmri_neuropipe.lib.workbench_config import CONTROLS, apply_controls, control_values, move_pipeline, settings_diff
+    from qmri_neuropipe.lib.workbench_config import (
+        CONTROLS,
+        apply_controls,
+        control_values,
+        move_pipeline,
+        settings_diff,
+    )
 
     original = "# Notes\npipelines: [anat, dmri]\nn_cpus: 8\n"
     assert not settings_diff(original, "n_cpus: 8\npipelines:\n- anat\n- dmri\n")
@@ -425,8 +457,18 @@ def test_infqc_click_resolves_the_scored_acquisition_and_opens_its_original_inde
 def test_guided_bundle_list_and_stored_node_profile(tmp_path):
     import json
 
-    from qmri_neuropipe.lib.workbench_config import CONTROLS, TRACTOGRAPHY, apply_controls, control_values, validate_document
-    from qmri_neuropipe.lib.workbench_tractometry import export_profile, read_tract_table, select_profile
+    from qmri_neuropipe.lib.workbench_config import (
+        CONTROLS,
+        TRACTOGRAPHY,
+        apply_controls,
+        control_values,
+        validate_document,
+    )
+    from qmri_neuropipe.lib.workbench_tractometry import (
+        export_profile,
+        read_tract_table,
+        select_profile,
+    )
 
     text = f"bids_dir: {tmp_path}\noutput_dir: {tmp_path / 'out'}\npipeline: dmri\n"
     before = control_values(text)
@@ -886,6 +928,7 @@ def test_intensity_histogram_counts_finite_voxels_and_handles_constant_frames():
 
 def test_overlay_frames_and_display_resampling_are_shared_by_figure_exports(tmp_path):
     from matplotlib.figure import Figure
+
     from qmri_neuropipe.lib.viewer_panels import _draw_sheet
     from qmri_neuropipe.lib.workbench import _review
 
@@ -934,6 +977,7 @@ def test_voxel_profile_uses_the_displayed_grid_for_a_reoriented_image(tmp_path):
 
 def test_segmentation_overlay_uses_lut_colors_and_discrete_labels_in_exports(tmp_path):
     from matplotlib.figure import Figure
+
     from qmri_neuropipe.lib.viewer_panels import _draw_sheet
     from qmri_neuropipe.lib.workbench import _review, open_viewer_images
 
@@ -1042,10 +1086,11 @@ def test_volume_filters_pass_pywebview_validation():
 
 def test_workbench_cli_launches_desktop_and_leaves_browser_available(monkeypatch, tmp_path):
     import json
+
     from typer.testing import CliRunner
 
-    from qmri_neuropipe.qneuro import app
     from qmri_neuropipe.lib import workbench_desktop
+    from qmri_neuropipe.qneuro import app
 
     opened = []
 
@@ -1069,6 +1114,7 @@ def test_workbench_cli_launches_desktop_and_leaves_browser_available(monkeypatch
 
 def test_base_window_and_overlay_threshold_apply_to_display_and_export():
     from matplotlib.figure import Figure
+
     from qmri_neuropipe.lib.viewer_panels import _draw_sheet, base_display_limits
 
     base = np.arange(-32, 32, dtype=float).reshape(4, 4, 4)
@@ -1158,7 +1204,12 @@ def test_oblique_overlay_resampling_preserves_world_samples_and_precision(tmp_pa
 
 def test_viewer_reports_affine_provenance_and_rejects_singular_geometry(tmp_path):
     from types import SimpleNamespace
-    from qmri_neuropipe.lib.viewer_volumes import file_geometry, same_voxel_grid, volume_geometry
+
+    from qmri_neuropipe.lib.viewer_volumes import (
+        file_geometry,
+        same_voxel_grid,
+        volume_geometry,
+    )
 
     path = tmp_path / "forms.nii"
     image = nib.Nifti1Image(np.zeros((4, 5, 6), dtype=np.float32), np.eye(4))
@@ -1243,7 +1294,11 @@ def test_layer_inspector_lists_top_first_and_toggles_rows(tmp_path):
 
 def test_gpu_canvas_spec_serves_volumes_and_mirrors_display_settings(tmp_path):
     pytest.importorskip("dash")
-    from qmri_neuropipe.lib.viewer_canvas import VolumeRegistry, canvas_spec, register_canvas_routes
+    from qmri_neuropipe.lib.viewer_canvas import (
+        VolumeRegistry,
+        canvas_spec,
+        register_canvas_routes,
+    )
     from qmri_neuropipe.lib.viewer_labels import Category
 
     affine = np.diag([2.0, 2.0, 2.0, 1.0])
@@ -1410,7 +1465,12 @@ def _fsl_atlas(root, kind):
 
 
 def test_atlas_lookup_regions_and_overlay_export(tmp_path, monkeypatch):
-    from qmri_neuropipe.lib.viewer_atlas import atlas_lookup, discover_atlases, export_label_overlay, region_location
+    from qmri_neuropipe.lib.viewer_atlas import (
+        atlas_lookup,
+        discover_atlases,
+        export_label_overlay,
+        region_location,
+    )
 
     prob_xml, label_xml = _fsl_atlas(tmp_path, "probabilistic"), _fsl_atlas(tmp_path, "label")
     monkeypatch.delenv("FSLDIR", raising=False)
@@ -1493,7 +1553,8 @@ def _sphere_gifti(path, radius=10.0):
 
 def test_surfaces_and_streamlines_are_listed_styled_and_served(tmp_path):
     pytest.importorskip("dash")
-    from nibabel.streamlines import Tractogram, save as save_streamlines
+    from nibabel.streamlines import Tractogram
+    from nibabel.streamlines import save as save_streamlines
 
     base = tmp_path / "sub-01_T1w.nii.gz"
     nib.save(nib.Nifti1Image(np.ones((8, 8, 8), np.float32), np.eye(4)), base)
@@ -1534,6 +1595,7 @@ def test_surfaces_and_streamlines_are_listed_styled_and_served(tmp_path):
     assert "#RRGGBB" in invoke("mesh-settings.data", "mesh-color.value")["mesh-status"]["children"]
 
     from dash import Dash, html
+
     from qmri_neuropipe.lib.viewer_canvas import VolumeRegistry, register_canvas_routes
     from qmri_neuropipe.lib.viewer_meshes import mesh_kind, mesh_spec
     registry, server = VolumeRegistry(), Dash(__name__)

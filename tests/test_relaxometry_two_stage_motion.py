@@ -1,5 +1,5 @@
-import logging
 import json
+import logging
 from pathlib import Path
 
 import nibabel as nib
@@ -8,8 +8,8 @@ import numpy as np
 from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.types import ImageFile
 from qmri_neuropipe.interfaces import freesurfer, fsl
-from qmri_neuropipe.lib.relax.motion import RelaxometryMotionCorrectionStep
 from qmri_neuropipe.lib.relax import motion as motion_module
+from qmri_neuropipe.lib.relax.motion import RelaxometryMotionCorrectionStep
 
 
 def _step(tmp_path: Path, options=None) -> RelaxometryMotionCorrectionStep:

@@ -10,36 +10,35 @@ from pathlib import Path
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
 from qmri_neuropipe.core.step_control import get_rerun_from_step
 from qmri_neuropipe.core.types import DWIFile
-from qmri_neuropipe.utils.data_io import DataIOManager
-from qmri_neuropipe.utils.execution_engine import ExecutionEngine
+from qmri_neuropipe.lib.common.bias import BiasCorrectionStep
 
 # Processing steps
 from qmri_neuropipe.lib.common.denoise import DenoisingStep
 from qmri_neuropipe.lib.common.gibbs import GibbsUnringingStep
-from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
-from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
-from qmri_neuropipe.lib.dmri.topup import TopupStep
-from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
-from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import SyntheticReversePEStep
-from qmri_neuropipe.lib.common.bias import BiasCorrectionStep
-from qmri_neuropipe.lib.dmri.grad_nonlin import (
-    TortoiseGradNonlinCorrectStep,
-    AlignFinalGNLTensorStep
-)
-from qmri_neuropipe.lib.common.registration import CoregistrationStep
-from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
-from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
-from qmri_neuropipe.lib.dmri.merge import MergeStep
-from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
 from qmri_neuropipe.lib.common.mask import BrainMaskingStep
+from qmri_neuropipe.lib.common.registration import CoregistrationStep
 from qmri_neuropipe.lib.common.resample import ResampleStep
-from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
-from qmri_neuropipe.lib.dmri.infqc import InfQCStep
-from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
-from qmri_neuropipe.lib.dmri.motion import NiiFreezeStep
-from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
 from qmri_neuropipe.lib.dmri.ants_motion import AntsDiffusionMotionCorrectionStep
-
+from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
+from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
+from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
+from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
+from qmri_neuropipe.lib.dmri.grad_nonlin import (
+    AlignFinalGNLTensorStep,
+    TortoiseGradNonlinCorrectStep,
+)
+from qmri_neuropipe.lib.dmri.infqc import InfQCStep
+from qmri_neuropipe.lib.dmri.merge import MergeStep
+from qmri_neuropipe.lib.dmri.motion import NiiFreezeStep
+from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
+from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
+from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
+from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
+from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import SyntheticReversePEStep
+from qmri_neuropipe.lib.dmri.topup import TopupStep
+from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
+from qmri_neuropipe.utils.data_io import DataIOManager
+from qmri_neuropipe.utils.execution_engine import ExecutionEngine
 
 _TORTOISE_V4_METHODS = {'tortoise_v4', 'tortoise-v4', 'tortoise'}
 
@@ -156,7 +155,7 @@ class PreprocessingWorkflow(BaseWorkflow):
 
     """
     Preprocessing workflow for DWI using ExecutionEngine.
-    
+
     This workflow builds a pipeline of preprocessing steps based on
     configuration and uses ExecutionEngine for execution.
     """
@@ -171,7 +170,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         self._delegate_reorientation_to_tortoise = False
         dwi_files: list[DWIFile] = context.get("dwi_files", [])
         topup_groups = context.get("topup_groups", [])
-        
+
         self.logger.info(
             f"Building preprocessing pipeline: "
             f"{len(dwi_files)} DWI files, {len(topup_groups)} topup groups"
@@ -179,7 +178,7 @@ class PreprocessingWorkflow(BaseWorkflow):
 
         dmri_cfg = (self.config.get('dmri') or {}).get('preprocessing', {})
         self._log_effective_distortion_plan(dmri_cfg, context)
-        
+
         # Score acquired volumes before merging or interpolating the images.
         outliers = dmri_cfg.get("outliers", {}) or {}
         if outliers.get("enabled") and outliers.get("method") in {"infqc", "deep_learning"}:
@@ -207,7 +206,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         self._add_coregistration_step(dmri_cfg, context)
         self._add_brain_masking_step(dmri_cfg)
         self._add_final_gnl_alignment_step(dmri_cfg)
-        
+
         self.logger.info(f"Pipeline built with {len(self.steps)} steps")
 
     def _log_effective_distortion_plan(self, dmri_cfg: dict, context: dict) -> None:
@@ -408,7 +407,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 context['do_topup'] = True
             else:
                 self.logger.warning("Synb0 requested but no anatomical image was found")
-                
+
         elif dist_method in {'topup', 'topup+drbuddi'}:
             if has_reverse_pe:
                 self.logger.info("Adding TopupStep (native reverse-PE)")
@@ -429,7 +428,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 self.logger.warning("Topup requested but no reverse-PE data")
         elif dist_method == 'drbuddi':
             context['do_drbuddi'] = True
-                
+
         elif dist_method == 'none':
             self.logger.info("Distortion correction disabled")
         else:
@@ -545,7 +544,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         if denoise_cfg.get('enabled', False):
             method = denoise_cfg.get('method', 'mrtrix')
             params = denoise_cfg.get('parameters', {})
-            
+
             self.logger.info(f"Adding DenoisingStep (method={method})")
             self.add_step(DenoisingStep(
                 config=self.config,
@@ -604,7 +603,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 **tortoise_options,
             ))
             return
-        
+
         motion_method = motion_cfg.get('method')
         if not motion_method:
             if legacy_eddy_cfg.get('enabled', False):
@@ -622,7 +621,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 method=method,
                 mask_dilation=legacy_eddy_cfg.get('mask_dilation', 3)
             ))
-            
+
             if method == 'eddy':
                 self.logger.info("Adding EddyQuadStep")
                 self.add_step(EddyQuadStep(
@@ -660,11 +659,11 @@ class PreprocessingWorkflow(BaseWorkflow):
                 interpolator=options.get('interpolator', 'linear'),
                 registration_options=options.get('registration_options', {}),
             ))
-                  
+
         elif motion_method == 'niifreeze':
             self.logger.info("Adding NiiFreezeStep")
             self.add_step(NiiFreezeStep(config=self.config))
-             
+
         elif motion_method == 'none':
             self.logger.info("Motion correction disabled")
         else:
@@ -723,7 +722,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         do_bias = bias_cfg.get('enabled')
         if do_bias is None:
             do_bias = self.config.get("do_bias_correction", False)
-             
+
         if do_bias and bool(bias_cfg.get('enabled', True)):
             method = bias_cfg.get('method') or self.config.get("bias_method", "ants")
             self.logger.info(f"Adding BiasCorrectionStep (method={method})")
@@ -788,7 +787,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         do_masking = mask_cfg.get('enabled')
         if do_masking is None:
             do_masking = self.config.get("do_brain_masking", False)
-             
+
         if do_masking:
             method = mask_cfg.get('method') or self.config.get("masking_method", "mrtrix")
             self.logger.info(f"Adding BrainMaskingStep (method={method})")
@@ -821,7 +820,7 @@ class PreprocessingWorkflow(BaseWorkflow):
     ) -> PipelineContext:
         """
         Execute the preprocessing workflow using ExecutionEngine.
-        
+
         Parameters
         ----------
         output_dir : Path
@@ -830,7 +829,7 @@ class PreprocessingWorkflow(BaseWorkflow):
             Processing context with input data
         reporter : ReportGenerator, optional
             Reporter for generating reports
-            
+
         Returns
         -------
         dict
@@ -838,16 +837,16 @@ class PreprocessingWorkflow(BaseWorkflow):
         """
         context = PipelineContext.ensure(context)
         self.logger.info("Starting PreprocessingWorkflow with ExecutionEngine")
-        
+
         dwi_files = context.get("dwi_files", [])
         if not dwi_files:
             self.logger.warning("No DWI files to process")
             return context
-        
+
         # Report inputs
         if reporter and dwi_files:
             reporter.set_dmri_input_summary(f"DWI Files: {len(dwi_files)}")
-            
+
             # Plot first input
             dwi = dwi_files[0]
             fig_path = output_dir / "report_input_dwi_b0.png"
@@ -857,22 +856,26 @@ class PreprocessingWorkflow(BaseWorkflow):
                 reporter.add_dmri_input_figure(fig_path, caption=dwi.img.name)
             except Exception as e:
                 self.logger.warning(f"Failed to plot input DWI: {e}")
-        
+
         # Create execution engine
         engine = ExecutionEngine(self.config, self.logger)
-        
+
         # Execute steps with progress tracking
         try:
-            from qmri_neuropipe.core.ui import console
             from rich.progress import (
-                Progress, SpinnerColumn, TextColumn,
-                BarColumn, TimeRemainingColumn
+                BarColumn,
+                Progress,
+                SpinnerColumn,
+                TextColumn,
+                TimeRemainingColumn,
             )
+
+            from qmri_neuropipe.core.ui import console
             has_rich = True
         except ImportError:
             has_rich = False
             console = None
-        
+
         # Calculate total tasks
         GLOBAL_STEPS = (
             Synb0EstimationStep, TopupStep, ApplyTopupStep,
@@ -882,7 +885,7 @@ class PreprocessingWorkflow(BaseWorkflow):
             1 if isinstance(s, GLOBAL_STEPS) else len(dwi_files)
             for s in self.steps
         )
-        
+
         # Execute with or without progress bar
         if has_rich and getattr(console, "is_terminal", True):
             with Progress(
@@ -898,13 +901,13 @@ class PreprocessingWorkflow(BaseWorkflow):
                     "[cyan]Preprocessing...",
                     total=calc_total
                 )
-                
+
                 def progress_callback(description, advance):
                     if description:
                         progress.update(task, description=description)
                     if advance:
                         progress.advance(task)
-                
+
                 context = engine.execute_steps(
                     steps=self.steps,
                     context=context,
@@ -919,11 +922,11 @@ class PreprocessingWorkflow(BaseWorkflow):
                 output_dir=output_dir,
                 reporter=reporter
             )
-        
+
         # Save QC metrics if available
         try:
             from qmri_neuropipe.lib.reporting.export import save_qc_metrics_csv
-            
+
             all_qc = context.get("all_qc_metrics", [])
             if all_qc:
                 qc_name = "group_qc_metrics.csv"

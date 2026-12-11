@@ -5,29 +5,30 @@ This module provides a generic execution framework for running pipeline steps
 with progress tracking, error handling, and state management.
 """
 
-from pathlib import Path
-from typing import Optional, Dict, List, Any, Callable
 import logging
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
 from ..core.step_control import get_rerun_from_step, step_force_active
 from ..core.types import DWIFile, ImageFile
-from ..lib.common.spatial_transforms import normalize_transform_chain, append_transform
+from ..lib.common.spatial_transforms import append_transform, normalize_transform_chain
 
 
 class ExecutionEngine:
     """
     Generic execution engine for processing workflow steps.
-    
+
     Handles:
     - Progress tracking with rich progress bars
     - Per-step and per-image execution
     - Error handling and recovery
     - Context state management
     """
-    
+
     def __init__(self, config, logger):
         """
         Initialize the execution engine.
-        
+
         Parameters
         ----------
         config : PipelineConfig
@@ -37,7 +38,7 @@ class ExecutionEngine:
         """
         self.config = config
         self.logger = logger or logging.getLogger(self.__class__.__name__)
-        
+
     def execute_steps(
         self,
         steps: List,
@@ -48,7 +49,7 @@ class ExecutionEngine:
     ) -> Dict:
         """
         Execute a list of processing steps.
-        
+
         Parameters
         ----------
         steps : list
@@ -61,7 +62,7 @@ class ExecutionEngine:
             Reporter for generating reports
         progress_callback : callable, optional
             Callback for progress updates (description, advance)
-            
+
         Returns
         -------
         dict
@@ -69,7 +70,7 @@ class ExecutionEngine:
         """
         # Identify global vs per-image steps
         GLOBAL_STEPS = self._get_global_step_types()
-        
+
         current_dwis = context.get("dwi_files", [])
         current_masks = context.get("masks", [None] * len(current_dwis))
         native_ref_map = context.setdefault("gnl_native_reference_map", {})
@@ -77,17 +78,17 @@ class ExecutionEngine:
         for dwi in current_dwis:
             if getattr(dwi, "img", None):
                 native_ref_map.setdefault(dwi.img, dwi)
-        
+
         # Ensure masks list matches length
         if len(current_masks) < len(current_dwis):
             current_masks.extend([None] * (len(current_dwis) - len(current_masks)))
-        
+
         # Execute each step
         rerun_from_step = get_rerun_from_step(self.config, "dmri.preprocessing", "preprocessing")
         force_from_step_active = False
         for step in steps:
             force_from_step_active = step_force_active(force_from_step_active, step, rerun_from_step)
-            
+
             if isinstance(step, GLOBAL_STEPS):
                 # Execute as global step
                 context = self._execute_global_step(
@@ -99,14 +100,14 @@ class ExecutionEngine:
                     progress_callback,
                     force_from_step=force_from_step_active,
                 )
-                
+
                 # Update current state
                 current_dwis = context.get("dwi_files", current_dwis)
-                
+
                 # Update masks if needed
                 if len(current_masks) != len(current_dwis):
                     current_masks = [None] * len(current_dwis)
-                    
+
             else:
                 # Execute as per-image step
                 current_dwis, current_masks = self._execute_per_image_step(
@@ -119,28 +120,30 @@ class ExecutionEngine:
                     progress_callback,
                     force_from_step=force_from_step_active,
                 )
-        
+
         # Finalize context
         context["preprocessed_dwis"] = current_dwis
         context["preprocessed_masks"] = current_masks
         if current_dwis:
             context["current_image"] = current_dwis[-1]
-            
+
         return context
-    
+
     def _get_global_step_types(self):
         """Get tuple of step types that are executed globally (not per-image)."""
         try:
-            from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
-            from qmri_neuropipe.lib.dmri.topup import TopupStep
             from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
-            from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import SyntheticReversePEStep
-            from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
-            from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
-            from qmri_neuropipe.lib.dmri.merge import MergeStep
             from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
+            from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
+            from qmri_neuropipe.lib.dmri.merge import MergeStep
+            from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
+            from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
+            from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import (
+                SyntheticReversePEStep,
+            )
+            from qmri_neuropipe.lib.dmri.topup import TopupStep
             from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
-            
+
             return (Synb0EstimationStep, TopupStep, ApplyTopupStep, SyntheticReversePEStep, GradientCheckStep, DMRIReorientStep, MergeStep, NativeDrbuddiStep, TortoiseV4CorrectionStep)
         except ImportError as e:
             self.logger.warning(f"Could not import step types: {e}")
@@ -229,7 +232,7 @@ class ExecutionEngine:
             remapped_map[str(new_img)] = value
 
         context["topup_map"] = remapped_map
-    
+
     def _execute_global_step(
         self,
         step,
@@ -242,25 +245,25 @@ class ExecutionEngine:
     ) -> Dict:
         """Execute a global step (operates on all files at once)."""
         step_name = step.__class__.__name__
-        
+
         if progress_callback:
             progress_callback(f"[cyan]Global: {step_name}", advance=False)
-        
+
         self.logger.info(f"Executing Global Step: {step_name}...")
-        
+
         # Update context with current state
         context['dwi_files'] = current_dwis
         old_dwis = list(current_dwis)
-        
+
         # Run step
         force_run = self.config.get("dmri", {}).get("force_run", False) or force_from_step
         if force_from_step:
             self.logger.info(f"Forcing {step_name} because rerun_from_step has been reached.")
         new_ctx = step(context, output_dir=output_dir, force=force_run)
-        
+
         if new_ctx is not context:
             context.update(new_ctx)
-        
+
         # Check if files changed
         current_dwis = context.get("dwi_files", [])
         if current_dwis != old_dwis:
@@ -282,22 +285,22 @@ class ExecutionEngine:
                         transform_map[new_dwi.img] = append_transform(prev_chain, new_transform)
                     elif getattr(old_dwi, "img", None) in transform_map:
                         transform_map[new_dwi.img] = normalize_transform_chain(prev_chain)
-        
+
         # Save intermediates if configured
         if self.config.get("save_intermediates", False):
             self._save_global_intermediate(step, output_dir, context)
-        
+
         # Report
         if reporter:
             figures_dir = output_dir / "figures"
             figures_dir.mkdir(exist_ok=True, parents=True)
             self._report_step(reporter, step, None, None, context, None, figures_dir)
-        
+
         if progress_callback:
             progress_callback(None, advance=True)
-        
+
         return context
-    
+
     def _execute_per_image_step(
         self,
         step,
@@ -314,14 +317,14 @@ class ExecutionEngine:
         new_dwis = []
         new_masks = []
         topup_map = context.get("topup_map", {})
-        
+
         for i, (dwi, mask) in enumerate(zip(current_dwis, current_masks)):
             if progress_callback:
                 progress_callback(
                     f"[cyan]Step: {step_name} ({i+1}/{len(current_dwis)})",
                     advance=False
                 )
-            
+
             # Prepare per-image context
             img_ctx = dict(context)
             img_ctx['current_image'] = dwi
@@ -348,19 +351,19 @@ class ExecutionEngine:
             )
             img_ctx['gnl_map'] = prior_gnl_map
             img_ctx['_execution_output_dir'] = output_dir
-            
+
             if dwi.img in topup_map:
                 img_ctx["topup_base"] = topup_map[dwi.img]
-            
+
             # Prepare step kwargs
             step_kwargs = self._prepare_step_kwargs(step, img_ctx)
-            
+
             # Skip if no required inputs
             if step_kwargs is None:
                 new_dwis.append(dwi)
                 new_masks.append(mask)
                 continue
-            
+
             # Run step
             try:
                 self.logger.info(
@@ -378,13 +381,13 @@ class ExecutionEngine:
                         result_map = result.get(map_name)
                         if isinstance(result_map, dict):
                             context.setdefault(map_name, {}).update(result_map)
-                
+
                 # Extract outputs
                 out_dwi = result.get("current_image", dwi) if isinstance(result, dict) else result
                 out_mask = result.get("current_mask") if isinstance(result, dict) else None
                 if not isinstance(out_dwi, ImageFile):
                     raise TypeError(f"{step_name} did not return an image")
-                
+
                 # Ensure mask is ImageFile if it's a Path
                 if out_mask is not None and isinstance(out_mask, Path):
                     out_mask = ImageFile(
@@ -438,10 +441,10 @@ class ExecutionEngine:
                     )
                     context.setdefault("gnl_map_by_image", {})[out_key] = out_gnl_map
                     context["gnl_map_by_image"][out_key_str] = out_gnl_map
-                
+
                 # Update QC metrics registry
                 self._update_qc_metrics(context, result, out_dwi)
-                
+
                 # Collect GNL maps
                 if isinstance(result, dict) and result.get("gnl_map"):
                     if "gnl_maps" not in context:
@@ -455,7 +458,7 @@ class ExecutionEngine:
                     if gnl_path not in context["gnl_maps"]:
                         context["gnl_maps"].append(gnl_path)
                     context["gnl_map"] = gnl_path
-                
+
                 # Report
                 if reporter:
                     figures_dir = output_dir / "figures"
@@ -475,7 +478,7 @@ class ExecutionEngine:
                         }
                     }
                     context.setdefault("processing_steps_detail", []).append(detail)
-                
+
                 # Save intermediates
                 if self.config.get("save_intermediates", False):
                     try:
@@ -487,7 +490,7 @@ class ExecutionEngine:
                             "Could not save %s intermediate for %s: %s",
                             step_name, dwi.img.name, e,
                         )
-                
+
             except Exception as e:
                 if step_name in {"EddyCorrectionStep", "InfQCStep"} or self.config.get("stop_on_error", False):
                     raise
@@ -497,7 +500,7 @@ class ExecutionEngine:
             else:
                 new_dwis.append(out_dwi)
                 new_masks.append(out_mask if out_mask is not None else mask)
-        
+
         if progress_callback:
             progress_callback(None, advance=True)
 
@@ -515,31 +518,31 @@ class ExecutionEngine:
                             )
             self._remap_topup_groups(context, image_mapping)
             self._remap_topup_map(context, image_mapping)
-        
+
         return new_dwis, new_masks
-    
+
     def _prepare_step_kwargs(self, step, context: Dict) -> Optional[Dict]:
         """
         Prepare keyword arguments for a step based on its type.
-        
+
         Returns None if step should be skipped (missing required inputs).
         """
-        from qmri_neuropipe.lib.common.registration import CoregistrationStep
         from qmri_neuropipe.lib.common.mask import BrainMaskingStep
-        
+        from qmri_neuropipe.lib.common.registration import CoregistrationStep
+
         step_kwargs = {}
-        
+
         if isinstance(step, CoregistrationStep):
             # Determine target image
             t1w_files = context.get("t1w_files", [])
             t2w_files = context.get("t2w_files", [])
-            
+
             target_modality = self.config.get(
                 'dmri.preprocessing.coregistration.reference_image',
                 'T1w'
             )
             coreg_cfg = self.config.get('dmri.preprocessing.coregistration', {})
-            
+
             target_img = None
             actual_modality = target_modality
             flat_opts = dict(coreg_cfg)
@@ -575,7 +578,7 @@ class ExecutionEngine:
                     )
                     return None
                 target_img, actual_modality, flat_opts = prepared
-            
+
             if target_img is not None:
                 pass
             elif target_modality == "T2w":
@@ -596,7 +599,7 @@ class ExecutionEngine:
                     )
                     target_img = t2w_files[0].img
                     actual_modality = "T2w"
-            
+
             if not target_img:
                 if self.config.get("dmri.preprocessing.output_resolution_override", False):
                     raise ValueError("--output-resolution requires a usable anatomical coregistration reference.")
@@ -608,29 +611,29 @@ class ExecutionEngine:
                     len(t2w_files),
                 )
                 return None
-            
+
             step_kwargs["target"] = target_img
             step_kwargs["options"] = flat_opts
             step_kwargs["target_modality"] = actual_modality
-            
+
         elif isinstance(step, BrainMaskingStep):
             step_kwargs["return_mask"] = True
-            
+
             # Optimization: Use structural mask if coregistered
             coreg_cfg = self.config.get('dmri.preprocessing.coregistration', {})
             coreg_enabled = coreg_cfg.get('enabled')
             if coreg_enabled is None:
                 coreg_enabled = self.config.get("do_coregistration", False)
-            
+
             coreg_opts = coreg_cfg.get("options", {})
             out_res = coreg_opts.get(
                 "output_resolution",
                 coreg_cfg.get("output_resolution", "anatomical")
             )
-            
+
             if coreg_enabled and str(out_res).lower() == "anatomical":
                 step_kwargs["structural_mask"] = self._find_structural_mask(context)
-        
+
         return step_kwargs
 
     def _prepare_dmri_supersynth_coregistration(
@@ -748,69 +751,69 @@ class ExecutionEngine:
             "the resulting transform will be applied to the original DWI."
         )
         return Path(anatomical.img), modality, prepared_options
-    
+
     def _find_structural_mask(self, context: Dict) -> Optional[Path]:
         """Find structural brain mask if available."""
         from qmri_neuropipe.io.bids import build_bids_name
-        
+
         t1w_files = context.get("t1w_files", [])
         t2w_files = context.get("t2w_files", [])
-        
+
         # Determine which modality was used for coregistration
         target_modality = self.config.get(
             'dmri.preprocessing.coregistration.reference_image',
             'T1w'
         )
-        
+
         structural_files = t2w_files if target_modality == "T2w" else t1w_files
-        
+
         if not structural_files:
             return None
-        
+
         struct_ref = structural_files[0]
         if not hasattr(struct_ref, 'img'):
             return None
-        
+
         struct_path = struct_ref.img
         parent = struct_path.parent
-        
+
         if not hasattr(struct_ref, 'entities'):
             return None
-        
+
         # Try finding mask with different descriptions
         m_ents = struct_ref.entities.copy()
         m_ents['suffix'] = 'mask'
-        
+
         # Variant A: desc-brain
         m_ents['desc'] = 'brain'
         mask_path = parent / build_bids_name(m_ents)
         if mask_path.exists():
             self.logger.info(f"Found structural mask: {mask_path}")
             return mask_path
-        
+
         # Variant B: desc-preproc
         m_ents['desc'] = 'preproc'
         mask_path = parent / build_bids_name(m_ents)
         if mask_path.exists():
             self.logger.info(f"Found structural mask: {mask_path}")
             return mask_path
-        
+
         return None
-    
+
     def _update_qc_metrics(self, context: Dict, result: Dict, out_dwi):
         """Update QC metrics registry from step results."""
         if not isinstance(result, dict):
             return
-        
+
         if "qc_metrics" not in result and "outlier_stats" not in result:
             return
-        
+
         # Initialize QC registry
         if "qc_registry" not in context:
             context["qc_registry"] = {}
-        
+
         img_key = out_dwi.img.name
-        
+
         # Create or update record
         if img_key not in context["qc_registry"]:
             context["qc_registry"][img_key] = {
@@ -818,30 +821,30 @@ class ExecutionEngine:
                 "session": context.get("session"),
                 "file_name": img_key
             }
-        
+
         # Add metrics
         if "qc_metrics" in result:
             context["qc_registry"][img_key].update(result["qc_metrics"])
-        
+
         if "outlier_stats" in result:
             context["qc_registry"][img_key]["outliers"] = result["outlier_stats"]
-        
+
         # Update list view
         context["all_qc_metrics"] = list(context["qc_registry"].values())
-    
+
     def _save_global_intermediate(self, step, output_dir: Path, context: Dict):
         """Save global step intermediate results."""
         import shutil
-        
+
         sub = context.get("subject")
         ses = context.get("session")
         base_out = self.config.output_dir
-        
+
         final_dwi_dir = base_out / f"sub-{sub}"
         if ses:
             final_dwi_dir /= f"ses-{ses}"
         final_dwi_dir /= "dwi"
-        
+
         dest_inter = final_dwi_dir / "intermediate"
         if context.get("dwi_group"):
             dest_inter /= f"group-{context['dwi_group']}"
@@ -854,25 +857,25 @@ class ExecutionEngine:
         if src.exists() and any(src.iterdir()):
             shutil.copytree(src, dest_inter / src.name, dirs_exist_ok=True)
             self.logger.info(f"Saved intermediate: {dest_inter / src.name}")
-    
+
     def _save_image_intermediate(self, output_dir: Path, context: Dict, current_arg):
         """Save per-image step intermediate results."""
         import shutil
-        
+
         sub = context.get("subject")
         ses = context.get("session")
         base_out = self.config.output_dir
-        
+
         final_dwi_dir = base_out / f"sub-{sub}"
         if ses:
             final_dwi_dir /= f"ses-{ses}"
         final_dwi_dir /= "dwi"
-        
+
         inter_dir = final_dwi_dir / "intermediate"
         if context.get("dwi_group"):
             inter_dir /= f"group-{context['dwi_group']}"
         inter_dir.mkdir(parents=True, exist_ok=True)
-        
+
         curr_img = current_arg.get("current_image") if isinstance(current_arg, dict) else None
         if curr_img and hasattr(curr_img, "img") and curr_img.img.exists():
             src_dir = curr_img.img.parent
@@ -880,7 +883,7 @@ class ExecutionEngine:
                 target_step_dir = inter_dir / src_dir.name
                 shutil.copytree(src_dir, target_step_dir, dirs_exist_ok=True)
                 self.logger.info(f"Saved intermediate: {target_step_dir}")
-    
+
     def _report_step(self, reporter, step, dwi, prev_img, current_arg, target_img, figures_dir, step_kwargs=None):
         """Report step results."""
         try:

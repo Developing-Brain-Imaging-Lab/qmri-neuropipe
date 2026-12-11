@@ -1,12 +1,13 @@
-from pathlib import Path
 import shutil
-from typing import Dict, Any
+from pathlib import Path
+from typing import Any, Dict
 
 from ...core.base import BaseProcessingStep
 from ...core.caching import reuse_enabled
 from ...core.types import ImageFile
 from ...core.utils import get_nifti_stem
 from ...interfaces.nifreeze import run_nifreeze
+
 
 class NiiFreezeStep(BaseProcessingStep):
     """
@@ -19,7 +20,7 @@ class NiiFreezeStep(BaseProcessingStep):
         self.model = config.get("model", "b0")
         self.strategy = config.get("strategy", "random")
         self.seed = config.get("seed", 2021)
-        
+
     def run(self, context: Dict[str, Any], output_dir: Path, **kwargs) -> Dict[str, Any]:
         """
         Run NiiFreeze on the input DWI.
@@ -30,30 +31,30 @@ class NiiFreezeStep(BaseProcessingStep):
             return context
 
         corrected_files = []
-        
+
         for idx, dwi in enumerate(dwi_files):
             stem = get_nifti_stem(dwi.img)
             out_prefix = f"{stem}_desc-niifreeze"
-            
+
             # Subdir for this run
             step_dir = output_dir / "motion_correction" / stem
             step_dir.mkdir(parents=True, exist_ok=True)
-            
+
             # Check skip
             final_dwi = step_dir / f"{out_prefix}_corrected.nii.gz"
             final_bvec = step_dir / f"{out_prefix}_corrected.bvec"
             final_bval = step_dir / f"{out_prefix}_corrected.bval"
-            
+
             if final_dwi.exists() and reuse_enabled(
                 self.config,
                 explicit_force=kwargs.get("force", False),
                 force_keys=(),
             ):
                 self.logger.info(f"Skipping NiiFreeze (Output exists): {final_dwi}")
-                
+
                 # Create ImageFile wrapper
                 corrected = ImageFile(
-                    path=final_dwi, 
+                    path=final_dwi,
                     bids_dir=dwi.bids_dir,
                     entities=dwi.entities.copy()
                 )
@@ -65,7 +66,7 @@ class NiiFreezeStep(BaseProcessingStep):
                 continue
 
             self.logger.info(f"Running NiiFreeze on {dwi.img.name}")
-            
+
             if not dwi.bval or not dwi.bvec:
                  self.logger.error(f"Missing bval/bvec for {dwi.img.name}. Skipping NiiFreeze.")
                  corrected_files.append(dwi) # Fallback to input?
@@ -90,7 +91,7 @@ class NiiFreezeStep(BaseProcessingStep):
                     strategy=self.strategy,
                     seed=self.seed
                 )
-                
+
                 # Wrap
                 corrected = ImageFile(
                     path=out_d,
@@ -100,7 +101,7 @@ class NiiFreezeStep(BaseProcessingStep):
                 corrected.bvec = out_v
                 corrected.bval = out_l
                 corrected.entities['desc'] = 'motion'
-                
+
                 # Propagate Sidecar JSON
                 if dwi.json:
                      dest_json = out_d.parent / (out_d.name.replace('.nii.gz', '.json').replace('.nii', '.json'))
@@ -108,16 +109,16 @@ class NiiFreezeStep(BaseProcessingStep):
                      corrected.json = dest_json
 
                 corrected_files.append(corrected)
-                
+
             except ImportError:
                  self.logger.error("NiiFreeze is not installed. Skipping motion correction.")
                  corrected_files.append(dwi)
             except Exception as e:
                 self.logger.error(f"NiiFreeze failed for {dwi.img.name}: {e}")
                 corrected_files.append(dwi) # Fallback
-                
+
         # Update Context
         context['dwi_files'] = corrected_files
-        
+
         # Cleanup if needed?
         return context

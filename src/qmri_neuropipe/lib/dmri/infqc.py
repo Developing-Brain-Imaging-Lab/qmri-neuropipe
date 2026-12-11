@@ -4,8 +4,8 @@ from __future__ import annotations
 import csv
 import json
 from dataclasses import replace
-from tempfile import NamedTemporaryFile
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import nibabel as nib
 import numpy as np

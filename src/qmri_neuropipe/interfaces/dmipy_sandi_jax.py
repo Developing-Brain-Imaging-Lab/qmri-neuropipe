@@ -10,16 +10,15 @@ every voxel in a single ``vmap``.
 
 from __future__ import annotations
 
-from itertools import product
 import os
-from typing import Any, Mapping
 import warnings
+from itertools import product
+from typing import Any, Mapping
 
 import numpy as np
 
 from .dmipy_jax_gnl import corrected_scheme_arrays
 from .dmipy_jax_initialization import initialize_in_batches, is_out_of_memory
-
 
 _DIAMETER = (
     "BundleModel_1_S4SphereGaussianPhaseApproximation_1_diameter"

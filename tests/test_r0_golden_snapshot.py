@@ -143,7 +143,9 @@ def _run_pipeline(output_dir: Path):
     elif PIPELINE == "anat":
         from qmri_neuropipe.workflows.pipelines.anat import AnatPipeline as P
     elif PIPELINE == "relaxometry":
-        from qmri_neuropipe.workflows.pipelines.relaxometry import RelaxometryPipeline as P
+        from qmri_neuropipe.workflows.pipelines.relaxometry import (
+            RelaxometryPipeline as P,
+        )
     else:
         raise ValueError(f"Unknown QMRI_R0_PIPELINE: {PIPELINE}")
 
