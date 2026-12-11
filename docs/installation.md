@@ -56,6 +56,11 @@ It is highly recommended to use a virtual environment to manage dependencies and
     Use `pip install -e .` to install the package in editable mode. Changes to the source code will be immediately reflected without re-installing.
 *   **Standard Install**:
     Use `pip install .` for a static installation.
+*   **Tested versions**:
+    Add `-c constraints.txt` (from the repository root) to install the exact
+    dependency versions the test suite last passed with, for example
+    `pip install -e ".[viewer]" -c constraints.txt`. On Python 3.10, pins
+    that need a newer Python are skipped and the ranges in `pyproject.toml` apply.
 
 ## Optional Extras
 

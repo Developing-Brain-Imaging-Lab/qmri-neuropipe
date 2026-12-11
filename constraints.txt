@@ -1,0 +1,42 @@
+# Tested versions of qmri-neuropipe's direct dependencies.
+#
+# Use with pip's -c flag to install the versions the test suite last passed with:
+#     pip install -e ".[dev,viewer]" -c constraints.txt
+#
+# A constraints file only pins packages that are being installed anyway; it adds
+# nothing. Pins whose release needs a newer Python carry a python_version marker,
+# so Python 3.10 installs fall back to the ranges in pyproject.toml.
+# Regenerate after upgrading: install, run pytest, then update the versions here.
+# Last tested: Python 3.13, 2026-12-10 (1,272 tests passed).
+
+# Core
+typer==0.29.3; python_version >= "3.11"
+rich==15.0.0
+pandas==3.1.2; python_version >= "3.11"
+pyyaml==6.0.4
+jinja2==3.1.6
+matplotlib==3.11.2; python_version >= "3.11"
+antspyx==0.6.3
+dmipy-fit==2.3.0
+nibabel==5.5.0; python_version >= "3.11"
+numpy==2.3.5; python_version >= "3.11"
+numba==0.68.1
+scipy==1.15.3
+dipy==1.12.1; python_version >= "3.11"
+pywavelets==1.10.0; python_version >= "3.12"
+pydicom==3.0.2
+threadpoolctl==3.8.0
+tqdm==4.70.1
+dcm2bids==3.3.1
+
+# Development (dev extra)
+pytest==9.2.0
+ruff==0.17.6
+
+# Workbench and viewer (viewer, tracker, print3d extras)
+dash==4.5.2
+plotly==7.1.0
+pywebview==6.2.1
+openpyxl==3.1.5
+streamlit==1.68.0; python_version >= "3.11"
+scikit-image==0.26.0; python_version >= "3.11"

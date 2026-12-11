@@ -117,6 +117,16 @@ pip install -e .[tracker]
 pip install -e .[reporting]
 ```
 
+To install the exact dependency versions the test suite last passed with, add
+the constraints file:
+
+```bash
+pip install -e ".[dev,viewer]" -c constraints.txt
+```
+
+CI installs with these constraints, and a separate `Dependency audit` workflow
+runs `pip-audit` on them on every push and weekly.
+
 The development extra installs the test and lint tools. Run the project checks
 with:
 
@@ -124,6 +134,10 @@ with:
 pytest                              # runs tests/
 ruff check src/qmri_neuropipe tests
 ```
+
+Ruff checks unused and undefined names, whitespace, import order, modern
+Python 3.10 syntax, and likely bugs (`B`, `SIM`); the rule list and the few
+rules left off are in `pyproject.toml`.
 
 Tests live in the top-level `tests/` folder (golden files in `tests/data/`),
 so they are not shipped in the installed package. HTCondor helpers live in

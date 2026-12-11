@@ -16,6 +16,22 @@ All notable changes to qmri-neuropipe are documented here.
 - Removed stray build and cache files from `src/` (an image in
   `generated_images/`, `.ruff_cache/`, `qmri_neuropipe.egg-info/`); none were
   tracked. CI lint now also checks `tests/`.
+- `qneuro container` runs a study through Apptainer/Singularity (same runner and
+  options as `qmri-neuropipe container`), so every command is now under `qneuro`.
+- `qmri-neuropipe` and `qmri-tools` still work unchanged. Run at a terminal, they
+  print one line on stderr naming the matching `qneuro` command (never in
+  scripts, logs, Condor jobs or containers; `QNEURO_NO_DEPRECATION_NOTE=1` hides
+  it). The docs now use `qneuro` throughout, with an old-to-new table in Usage.
+  Re-run `pip install -e .` to refresh the command entry points.
+- Wider Ruff rules: whitespace (`W`), import order (`I`), Python 3.10 syntax
+  (`UP`), likely bugs and simplifications (`B`, `SIM`). Fixes are code-quality
+  only: docstring whitespace, sorted imports, `list`/`dict`/`X | None` type
+  hints (with `from __future__ import annotations` where needed), unused loop
+  variables renamed, and list defaults replaced by `None` (same default values).
+  Line length and a few style-only rules stay off. `B904` (`raise ... from`)
+  and `B905` (`zip(..., strict=...)`) are parked for review.
+- `constraints.txt` records the tested dependency versions; CI installs with
+  it, and a new `Dependency audit` workflow runs `pip-audit` on push and weekly.
 
 ### Workbench and viewer (roadmap Phase 3)
 
