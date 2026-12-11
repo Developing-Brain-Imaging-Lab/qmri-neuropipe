@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable, Optional, Tuple
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -127,7 +128,7 @@ def _first_present(payload: dict[str, Any], keys: tuple[str, ...]) -> Any:
     return None
 
 
-def _dwi_volume_count(dwi: DWIFile) -> Optional[int]:
+def _dwi_volume_count(dwi: DWIFile) -> int | None:
     if dwi.bval and Path(dwi.bval).exists():
         values = np.loadtxt(dwi.bval)
         return int(np.atleast_1d(values).size)
@@ -137,7 +138,7 @@ def _dwi_volume_count(dwi: DWIFile) -> Optional[int]:
     return None
 
 
-def _coerce_timing_vector(value: Any, n_volumes: int) -> Optional[np.ndarray]:
+def _coerce_timing_vector(value: Any, n_volumes: int) -> np.ndarray | None:
     if value is None:
         return None
     try:
@@ -227,7 +228,7 @@ def build_dwi_path(root, sub_id, session=None, entities=None):
 def infer_phase_encoding_direction(
     dwi: DWIFile | None = None,
     json_path: Path | None = None,
-    entities: Optional[dict] = None,
+    entities: dict | None = None,
 ) -> str | None:
     """Resolve a signed voxel direction without guessing polarity for an axis."""
     sidecar = json_path or getattr(dwi, "json", None)
@@ -261,7 +262,7 @@ def phase_encoding_direction_to_vector(direction: str) -> np.ndarray:
 def infer_fsl_phase_encoding_direction(
     dwi: DWIFile | None = None,
     json_path: Path | None = None,
-    entities: Optional[dict] = None,
+    entities: dict | None = None,
 ) -> str | None:
     """
     Resolve a phase-encoding direction usable by FSL topup/eddy acqparams.
@@ -384,9 +385,9 @@ def transform_acqparams_file(
 def build_acqp_index(
     json_path: Path | None,
     dwi_path: Path,
-    entities: Optional[dict] = None,
+    entities: dict | None = None,
     support_dir: Path | None = None,
-) -> Tuple[Path | None, Path | None]:
+) -> tuple[Path | None, Path | None]:
     """
     Build minimal FSL acqp.txt and index.txt from BIDS JSON.
     This is a stub that writes a single PE dir/ro time line if JSON is present.

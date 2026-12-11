@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 import logging
 import os
 import shutil
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -95,11 +97,11 @@ class NeuroimagingTracker:
 
         return NeuroimagingTracker(path)
 
-    def __init__(self, excel_path: Path, logger: Optional[logging.Logger] = None, auto_save: bool = True):
+    def __init__(self, excel_path: Path, logger: logging.Logger | None = None, auto_save: bool = True):
         self.excel_path = Path(excel_path)
         self.logger = logger or logging.getLogger("Tracker")
         self.auto_save = auto_save
-        self._data: Dict[str, pd.DataFrame] = {}
+        self._data: dict[str, pd.DataFrame] = {}
 
         if self.excel_path.exists():
             self.load()
@@ -148,7 +150,7 @@ class NeuroimagingTracker:
             except FileExistsError:
                 # Check for stale lock
                 try:
-                    with open(lock_path, 'r') as f:
+                    with open(lock_path) as f:
                         lock_pid = int(f.read().strip())
 
                     # Check if process is still running
@@ -324,7 +326,7 @@ class NeuroimagingTracker:
                 finally:
                     self._release_lock(lock_path)
 
-    def _ensure_row(self, sheet_name: str, subject_id: str, session: str, study: Optional[str] = None, extra_keys: Optional[Dict[str, Any]] = None) -> int:
+    def _ensure_row(self, sheet_name: str, subject_id: str, session: str, study: str | None = None, extra_keys: dict[str, Any] | None = None) -> int:
         """
         Ensure a row exists for the subject/session/study and optional extra keys.
         Returns the index of the row.
@@ -384,7 +386,7 @@ class NeuroimagingTracker:
             self._data[sheet_name] = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
             return len(self._data[sheet_name]) - 1
 
-    def update_status(self, subject_id: str, session: str, module: str, status: str, study: Optional[str] = None, modality: Optional[str] = None):
+    def update_status(self, subject_id: str, session: str, module: str, status: str, study: str | None = None, modality: str | None = None):
         """
         Update the status of a specific processing module.
         If modality is provided (e.g. 'Anatomical'), updates the modality-specific status sheet.
@@ -431,7 +433,7 @@ class NeuroimagingTracker:
 
         self._data[sheet_name] = df.copy()
 
-    def add_metrics(self, subject_id: str, session: str, metrics: Dict[str, Any], study: Optional[str] = None):
+    def add_metrics(self, subject_id: str, session: str, metrics: dict[str, Any], study: str | None = None):
         """Add QC or biological metrics to the tracker."""
         idx = self._ensure_row('Quality_Metrics', subject_id, session, study)
         df = self._data['Quality_Metrics']
@@ -452,7 +454,7 @@ class NeuroimagingTracker:
         # De-fragment
         self._data['Quality_Metrics'] = df.copy()
 
-    def add_roi_stats(self, subject_id: str, session: str, tsv_path: Path, atlas_name: str, study: Optional[str] = None):
+    def add_roi_stats(self, subject_id: str, session: str, tsv_path: Path, atlas_name: str, study: str | None = None):
         """
         Parse an ROI stats CSV/TSV and update the tracker in a 'Wide-ROI' format.
         Each Atlas gets its own sheet (e.g., HarvardOxford_Metrics).
@@ -528,7 +530,7 @@ class NeuroimagingTracker:
 
             self._data[sheet_name] = merged.drop_duplicates(subset=subset, keep='last')
 
-    def update_metadata(self, subject_id: str, session: str, metadata: Dict[str, Any], study: Optional[str] = None):
+    def update_metadata(self, subject_id: str, session: str, metadata: dict[str, Any], study: str | None = None):
         """Update subject demographic or scan metadata."""
         idx = self._ensure_row('Subject_Metadata', subject_id, session, study)
         df = self._data['Subject_Metadata']
@@ -546,7 +548,7 @@ class NeuroimagingTracker:
 
         self._data['Subject_Metadata'] = df.copy()
 
-    def log_error(self, subject_id: str, session: str, module: str, error_msg: str, study: Optional[str] = None):
+    def log_error(self, subject_id: str, session: str, module: str, error_msg: str, study: str | None = None):
         """Log a processing error."""
         idx = self._ensure_row('Errors_Notes', subject_id, session, study)
         df = self._data['Errors_Notes']
@@ -559,14 +561,14 @@ class NeuroimagingTracker:
         df.at[idx, 'Error_Message'] = error_msg
         df.at[idx, 'Error_Timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    def log_time(self, subject_id: str, session: str, module: str, time_min: float, study: Optional[str] = None):
+    def log_time(self, subject_id: str, session: str, module: str, time_min: float, study: str | None = None):
         """Log processing time for a module."""
         idx = self._ensure_row('Processing_Times', subject_id, session, study)
         col_name = f"{module}_Time_Min"
         self._data['Processing_Times'].at[idx, col_name] = time_min
 
     def log_processing_step(self, subject_id: str, session: str, modality: str, step_name: str,
-                            details: Dict[str, Any], study: Optional[str] = None):
+                            details: dict[str, Any], study: str | None = None):
         """
         Log fine-grained processing step details (mirrors PDF report data).
         Each parameter in 'details' becomes a separate row for flexible querying.
@@ -627,10 +629,10 @@ class NeuroimagingTracker:
         self,
         subject_id: str,
         session: str,
-        volumes: Dict[str, float],
+        volumes: dict[str, float],
         method: str = 'freesurfer',
-        icv: Optional[float] = None,
-        study: Optional[str] = None
+        icv: float | None = None,
+        study: str | None = None
     ):
         """
         Log anatomical volume statistics to the tracker.
@@ -690,7 +692,7 @@ class NeuroimagingTracker:
         subject_id: str,
         session: str,
         roi_metrics: pd.DataFrame,
-        study: Optional[str] = None
+        study: str | None = None
     ):
         """
         Log ROI metrics (cross-modal extraction) to the tracker in Wide-ROI format.
@@ -731,7 +733,7 @@ class NeuroimagingTracker:
                  subset = ['Subject_ID', 'Session', 'Study'] + actual_index
                  self._data[sheet_name] = merged.drop_duplicates(subset=subset, keep='last')
 
-    def export_cohort_csvs(self, csv_dir: Optional[Path] = None) -> List[Path]:
+    def export_cohort_csvs(self, csv_dir: Path | None = None) -> list[Path]:
         """Export key tracker sheets as CSVs for cross-subject/session review.
 
         Writes one CSV per exported sheet into ``tracker_reports/`` (a
@@ -766,7 +768,7 @@ class NeuroimagingTracker:
             'Quality_Metrics',
         ]
         metric_sheets = [s for s in self._data if s.endswith('_Metrics')]
-        exported: List[Path] = []
+        exported: list[Path] = []
 
         for sheet in priority + metric_sheets:
             df = self._data.get(sheet)
@@ -783,7 +785,7 @@ class NeuroimagingTracker:
             self.logger.info(f"Exported {len(exported)} cohort CSV(s) to {csv_dir}")
         return exported
 
-    def export_cohort_tsvs(self, output_dir: Optional[Path] = None) -> List[Path]:
+    def export_cohort_tsvs(self, output_dir: Path | None = None) -> list[Path]:
         """Export operational tracker sheets without changing the workbook or CSV API."""
         output_dir = Path(output_dir or self.excel_path.parent / "tracker_reports")
         output_dir.mkdir(parents=True, exist_ok=True)

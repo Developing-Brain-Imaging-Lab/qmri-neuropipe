@@ -4,9 +4,11 @@ TractSeg interface wrapper.
 Handles calls to the TractSeg CLI tools for tract segmentation and analysis.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 from ..core import ensure_dir
 from ..core.run import quote_arg, run_cmd
@@ -14,14 +16,14 @@ from ..core.run import quote_arg, run_cmd
 logger = logging.getLogger(__name__)
 
 def run_tractseg(
-    input_file: Union[Path, str],
-    output_dir: Union[Path, str],
+    input_file: Path | str,
+    output_dir: Path | str,
     input_type: str = "peaks",
     output_type: str = "bundle_masks",
-    brain_mask: Optional[Union[Path, str]] = None,
-    raw_diffusion: Optional[Union[Path, str]] = None,
-    bvals: Optional[Union[Path, str]] = None,
-    bvecs: Optional[Union[Path, str]] = None,
+    brain_mask: Path | str | None = None,
+    raw_diffusion: Path | str | None = None,
+    bvals: Path | str | None = None,
+    bvecs: Path | str | None = None,
     preview: bool = False,
     single_output_file: bool = False,
     bundle_specific_threshold: bool = False,
@@ -35,8 +37,8 @@ def run_tractseg(
     uncertainty: bool = False,
     tract_definition: str = "TractSeg",
     preprocess: bool = False,
-    bundle_names: Optional[List[str]] = None,
-    extra_args: Optional[Dict[str, Any]] = None,
+    bundle_names: list[str] | None = None,
+    extra_args: dict[str, Any] | None = None,
 ) -> Path:
     """
     Run TractSeg.
@@ -159,10 +161,10 @@ def run_tractseg(
     return output_dir
 
 def run_tractometry(
-    bundle_mask_file: Union[Path, str],
-    metric_file: Union[Path, str],
-    output_file: Union[Path, str],
-    tom_trackings: Optional[Union[Path, str]] = None,
+    bundle_mask_file: Path | str,
+    metric_file: Path | str,
+    output_file: Path | str,
+    tom_trackings: Path | str | None = None,
     tracking_format: str = "tck",
     nr_points: int = 100,
     dilate_bundle_masks: bool = False,

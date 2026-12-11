@@ -13,9 +13,9 @@ which it used.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional
 
 import nibabel as nib
 import numpy as np
@@ -151,7 +151,7 @@ def _load_maps_cached(entries, first, units):
     return tuple(data.items()), reference, tuple(notes)
 
 
-def load_maps(sequence: str, maps: Mapping[str, Optional[str]], units: str = "auto") -> LoadedMaps:
+def load_maps(sequence: str, maps: Mapping[str, str | None], units: str = "auto") -> LoadedMaps:
     """Load the maps ``sequence`` uses (required, optional given ones, and M0 if given).
 
     Loads are cached by file path, modification time and size.
@@ -188,8 +188,8 @@ def compute_signal(sequence: str, data: Mapping[str, np.ndarray], values: Mappin
     return np.nan_to_num(np.asarray(signal, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
 
 
-def synthesize(sequence: str, maps: Mapping[str, Optional[str]], parameters: Mapping[str, float],
-               units: str = "auto", notes: Optional[list] = None):
+def synthesize(sequence: str, maps: Mapping[str, str | None], parameters: Mapping[str, float],
+               units: str = "auto", notes: list | None = None):
     """Return a float32 NIfTI of ``sequence`` computed from ``maps``.
 
     ``maps`` holds paths for ``t1``, ``t2``, ``m0`` and ``adc`` (unused ones
@@ -230,7 +230,7 @@ class Preview:
     shape: tuple = ()    # volume size on each display axis (voxels)
 
 
-def preview_slices(sequence: str, maps: Mapping[str, Optional[str]], parameters: Mapping[str, float],
+def preview_slices(sequence: str, maps: Mapping[str, str | None], parameters: Mapping[str, float],
                    units: str = "auto", positions=(0.5, 0.5, 0.5), planes=(0, 1, 2)) -> Preview:
     """The synthetic image on a few slices only, for a fast live preview.
 

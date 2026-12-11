@@ -2,7 +2,7 @@
 
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated
 
 import typer
 
@@ -17,10 +17,10 @@ _Params = Annotated[Path, typer.Option(exists=True, dir_okay=False, help="Fitter
 _Output = Annotated[Path, typer.Option("--output-dir", "-o", file_okay=False, help="Output directory for maps.")]
 _T1 = Annotated[Path, typer.Option(exists=True, dir_okay=False, help="T1 map on the input grid.")]
 _B1 = Annotated[Path, typer.Option(exists=True, dir_okay=False, help="B1 flip-angle scale map on the input grid.")]
-_OptionalB1 = Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="B1 flip-angle scale map.")]
-_F0 = Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="Off-resonance map in Hz.")]
-_Mask = Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="Mask on the input grid.")]
-_Basename = Annotated[Optional[str], typer.Option(help="Output filename prefix. Defaults to the model name.")]
+_OptionalB1 = Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="B1 flip-angle scale map.")]
+_F0 = Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="Off-resonance map in Hz.")]
+_Mask = Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="Mask on the input grid.")]
+_Basename = Annotated[str | None, typer.Option(help="Output filename prefix. Defaults to the model name.")]
 _Algorithm = Annotated[str, typer.Option(help="Optimizer supported by the installed fitter.")]
 _Threads = Annotated[int, typer.Option("--nthreads", "-n", min=1, help="Worker threads.")]
 
@@ -32,7 +32,7 @@ class FitDevice(str, Enum):
     METAL = "metal"
 
 
-_Device = Annotated[Optional[FitDevice], typer.Option(help="Execution device. Defaults to CPU.")]
+_Device = Annotated[FitDevice | None, typer.Option(help="Execution device. Defaults to CPU.")]
 
 
 class PoolModel(str, Enum):
@@ -128,8 +128,8 @@ def mcdespot(
     algo: _Algorithm = "SRC", nthreads: _Threads = 1, device: _Device = None,
     model: Annotated[PoolModel, typer.Option(help="Compartment model.")] = PoolModel.TWO,
     cuda: Annotated[bool, typer.Option("--cuda", help="Use an installed CUDA fitter.")] = False,
-    n_gpus: Annotated[Optional[int], typer.Option("--n-gpus", min=1, help="Number of GPUs for a CUDA fit.")] = None,
-    t1: Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="T1 map for the legacy standalone CPU fitter.")] = None,
+    n_gpus: Annotated[int | None, typer.Option("--n-gpus", min=1, help="Number of GPUs for a CUDA fit.")] = None,
+    t1: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="T1 map for the legacy standalone CPU fitter.")] = None,
 ):
     """Fit two- or three-pool mcDESPOT from prepared SPGR and bSSFP."""
     if n_gpus is not None and not (cuda or device == FitDevice.CUDA):

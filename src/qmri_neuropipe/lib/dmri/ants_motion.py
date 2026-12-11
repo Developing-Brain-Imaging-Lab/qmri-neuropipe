@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -112,15 +111,15 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
         *,
         mode: str = "motion",
         slice_to_volume: bool = False,
-        reference_selection: Optional[dict] = None,
-        transform_type: Optional[str] = None,
+        reference_selection: dict | None = None,
+        transform_type: str | None = None,
         interpolator: str = "linear",
-        registration_options: Optional[dict] = None,
+        registration_options: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         if mode not in {"motion", "motion_eddy"}:

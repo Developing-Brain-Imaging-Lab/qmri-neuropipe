@@ -1,8 +1,9 @@
+from __future__ import annotations
+
 import os
 import shlex
 import subprocess
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -23,7 +24,7 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
 
 # Lazy import ants inside functions to allow thread setting
 
-def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: Optional[int] = 2, iters=[50,50,30,20], mask: Optional[Path]=None, bias_field: Optional[Path]=None):
+def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: int | None = 2, iters=[50,50,30,20], mask: Path | None=None, bias_field: Path | None=None):
 
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
@@ -90,7 +91,7 @@ def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink:
     return str(out_p), (str(bf_p) if bf_p else None)
 
 
-def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = "Rician", nthreads: int = 1, mask: Optional[Path]=None, noise_map: Optional[Path]=None):
+def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = "Rician", nthreads: int = 1, mask: Path | None=None, noise_map: Path | None=None):
 
     set_thread_env(nthreads, ITK_THREAD_VARS)
     import ants
@@ -110,7 +111,7 @@ def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = 
 
     return out_p, (nm_p if nm_p else None)
 
-def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, mask_out: Optional[Path] = None):
+def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, mask_out: Path | None = None):
     """
     Wrapper for antsBrainExtraction.sh
     """

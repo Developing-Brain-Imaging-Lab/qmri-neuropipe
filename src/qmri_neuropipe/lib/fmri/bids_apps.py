@@ -2,9 +2,11 @@
 fMRI processing steps leveraging BIDS App containers or pipelines.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from ...core.base import BaseProcessingStep, ValidationError
 from ...interfaces.fmriprep import run_fmriprep
@@ -17,7 +19,7 @@ class FmriPrepStep(BaseProcessingStep):
     preprocessing workloads for BOLD data.
     """
 
-    def __init__(self, config: Any, logger: Optional[logging.Logger] = None, provenance=None):
+    def __init__(self, config: Any, logger: logging.Logger | None = None, provenance=None):
         super().__init__(config, logger, provenance)
 
         fmriprep_cfg = self.config.get("fmriprep", {})

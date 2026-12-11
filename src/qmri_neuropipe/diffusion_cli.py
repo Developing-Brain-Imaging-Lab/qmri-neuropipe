@@ -2,7 +2,7 @@
 
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated
 
 import typer
 
@@ -17,10 +17,10 @@ app = typer.Typer(help="Run an individual diffusion preprocessing step.", no_arg
 
 Input = Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False, help="Input DWI NIfTI.")]
 Output = Annotated[Path, typer.Option("--output-dir", "-o", file_okay=False, help="Output root for this step.")]
-Bval = Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="Defaults to the input's .bval sidecar.")]
-Bvec = Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="Defaults to the input's .bvec sidecar.")]
-Sidecar = Annotated[Optional[Path], typer.Option("--json", exists=True, dir_okay=False, help="Defaults to the input's .json sidecar.")]
-Mask = Annotated[Optional[Path], typer.Option("--mask", "-m", exists=True, dir_okay=False)]
+Bval = Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="Defaults to the input's .bval sidecar.")]
+Bvec = Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="Defaults to the input's .bvec sidecar.")]
+Sidecar = Annotated[Path | None, typer.Option("--json", exists=True, dir_okay=False, help="Defaults to the input's .json sidecar.")]
+Mask = Annotated[Path | None, typer.Option("--mask", "-m", exists=True, dir_okay=False)]
 Threads = Annotated[int, typer.Option("--nthreads", "-n", min=1)]
 
 
@@ -45,7 +45,7 @@ class GibbsMethod(str, Enum):
     dipy = "dipy"
 
 
-def _input_dwi(image: Path, bval: Optional[Path], bvec: Optional[Path], sidecar: Optional[Path]) -> DWIFile:
+def _input_dwi(image: Path, bval: Path | None, bvec: Path | None, sidecar: Path | None) -> DWIFile:
     stem = get_nifti_stem(image)
     gradients = {}
     for kind, override in (("bval", bval), ("bvec", bvec)):
@@ -132,7 +132,7 @@ def degibbs(
 def topup(
     inputs: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="DWI or EPI NIfTIs, in acquisition order.")],
     output_prefix: Annotated[Path, typer.Option("--output-prefix", "-o", help="Prefix to pass to eddy --topup-base.")],
-    config: Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="Custom FSL TOPUP configuration file.")] = None,
+    config: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="Custom FSL TOPUP configuration file.")] = None,
     nthreads: Threads = 1,
     force: Annotated[bool, typer.Option(help="Recompute even if the output already exists.")] = False,
 ):
@@ -171,9 +171,9 @@ def eddy(
     mask: Mask = None,
     method: EddyMethod = EddyMethod.eddy,
     nthreads: Threads = 1,
-    acqp: Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="FSL acquisition parameters. Supply with --index.")] = None,
-    index: Annotated[Optional[Path], typer.Option(exists=True, dir_okay=False, help="FSL volume-to-acquisition index. Supply with --acqp.")] = None,
-    topup_base: Annotated[Optional[str], typer.Option(help="Prefix of an existing TOPUP result.")] = None,
+    acqp: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="FSL acquisition parameters. Supply with --index.")] = None,
+    index: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, help="FSL volume-to-acquisition index. Supply with --acqp.")] = None,
+    topup_base: Annotated[str | None, typer.Option(help="Prefix of an existing TOPUP result.")] = None,
     cuda: Annotated[bool, typer.Option(help="Use FSL CUDA eddy when available.")] = False,
     force: Annotated[bool, typer.Option(help="Recompute even if the output already exists.")] = False,
 ):

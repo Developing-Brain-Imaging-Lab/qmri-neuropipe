@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 import pandas as pd
 
 
-def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
+def flatten_dict(d: dict[str, Any], parent_key: str = '', sep: str = '_') -> dict[str, Any]:
     """
     Recursively flatten a nested dictionary.
     """
@@ -17,7 +19,7 @@ def flatten_dict(d: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dic
             items.append((new_key, v))
     return dict(items)
 
-def save_qc_metrics_csv(qc_data_list: List[Dict[str, Any]], output_file: Path):
+def save_qc_metrics_csv(qc_data_list: list[dict[str, Any]], output_file: Path):
     """
     Save a list of QC metrics (dictionaries) to a CSV/TSV file.
 

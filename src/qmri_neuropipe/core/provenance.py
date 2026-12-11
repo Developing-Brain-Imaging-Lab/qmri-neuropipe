@@ -13,6 +13,8 @@ Classes:
     ProvenanceTracker: Main class for tracking provenance
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import logging
@@ -23,7 +25,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +55,10 @@ def sha256_json(value: Any) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def _git_state(directory: Path) -> Dict[str, Any]:
+def _git_state(directory: Path) -> dict[str, Any]:
     """Return the commit and dirty flag of the git checkout holding ``directory``."""
 
-    def _git(*args: str) -> Optional[str]:
+    def _git(*args: str) -> str | None:
         try:
             result = subprocess.run(
                 ["git", "-C", str(directory), *args],
@@ -73,12 +75,12 @@ def _git_state(directory: Path) -> Dict[str, Any]:
     return {"git_commit": commit, "git_dirty": bool(status) if status is not None else None}
 
 
-def runtime_identity() -> Dict[str, Any]:
+def runtime_identity() -> dict[str, Any]:
     """Describe the code and container a run executes in."""
     from qmri_neuropipe import __version__ as package_version
 
     code = {"package_version": package_version, **_git_state(Path(__file__).resolve().parent)}
-    identity: Dict[str, Any] = {"code": code, "container": container_identity()}
+    identity: dict[str, Any] = {"code": code, "container": container_identity()}
     scheduler = os.environ.get(SCHEDULER_ENV)
     if scheduler:
         # Set by the parallel runner when parallel.retries / timeout_hours are used.
@@ -89,7 +91,7 @@ def runtime_identity() -> Dict[str, Any]:
     return identity
 
 
-def container_identity() -> Optional[Dict[str, Any]]:
+def container_identity() -> dict[str, Any] | None:
     """Describe the Apptainer image this process runs in, or ``None`` outside one."""
     image = (
         os.environ.get(CONTAINER_IMAGE_ENV)
@@ -173,7 +175,7 @@ class ProvenanceTracker:
 
         logger.debug(f"Initialized provenance tracker for {pipeline_name} v{pipeline_version}")
 
-    def _get_environment(self) -> Dict[str, Any]:
+    def _get_environment(self) -> dict[str, Any]:
         """
         Capture execution environment details.
 
@@ -198,7 +200,7 @@ class ProvenanceTracker:
 
         return env
 
-    def _get_dependencies(self) -> Dict[str, str]:
+    def _get_dependencies(self) -> dict[str, str]:
         """
         Get versions of key dependencies.
 
@@ -248,11 +250,11 @@ class ProvenanceTracker:
     def log_step(
         self,
         step_name: str,
-        inputs: Dict[str, Any],
-        outputs: Dict[str, Any],
-        parameters: Dict[str, Any],
-        duration: Optional[float] = None,
-        commands: Optional[list[dict]] = None,
+        inputs: dict[str, Any],
+        outputs: dict[str, Any],
+        parameters: dict[str, Any],
+        duration: float | None = None,
+        commands: list[dict] | None = None,
     ) -> None:
         """
         Log a processing step with full provenance.
@@ -291,7 +293,7 @@ class ProvenanceTracker:
 
         logger.debug(f"Logged provenance for step: {step_name}")
 
-    def _process_io_dict(self, io_dict: Dict[str, Any]) -> Dict[str, Any]:
+    def _process_io_dict(self, io_dict: dict[str, Any]) -> dict[str, Any]:
         """
         Process input/output dictionary to add file checksums.
 
@@ -344,7 +346,7 @@ class ProvenanceTracker:
             logger.warning(f"Failed to compute checksum for {filepath}: {e}")
             return 'checksum_failed'
 
-    def set_config(self, config: Dict[str, Any]) -> None:
+    def set_config(self, config: dict[str, Any]) -> None:
         """Record the resolved run configuration and its SHA-256."""
         self.provenance['config'] = config
         self.provenance['config_sha256'] = sha256_json(config)
@@ -358,11 +360,11 @@ class ProvenanceTracker:
         path: Path,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         status: str,
         started: datetime,
         first_step: int = 0,
-        error: Optional[str] = None,
+        error: str | None = None,
     ) -> Path:
         """
         Write the provenance of one subject/session run to ``path``.
@@ -446,7 +448,7 @@ class ProvenanceTracker:
         logger.info(f"Saved provenance to {provenance_file}")
 
     @staticmethod
-    def load(provenance_file: Path) -> Dict[str, Any]:
+    def load(provenance_file: Path) -> dict[str, Any]:
         """
         Load provenance record from file.
 
@@ -465,9 +467,9 @@ class ProvenanceTracker:
 
     @staticmethod
     def compare_provenance(
-        prov1: Dict[str, Any],
-        prov2: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        prov1: dict[str, Any],
+        prov2: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Compare two provenance records.
 

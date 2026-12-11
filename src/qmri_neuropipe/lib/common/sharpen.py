@@ -1,9 +1,12 @@
 """
 Image Sharpening Step
 """
+
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import ImageFile
@@ -16,11 +19,11 @@ class SharpeningStep(BaseProcessingStep):
     Step to sharpen image using ANTs iMath SharpenImage.
     """
 
-    def __init__(self, config, logger: Optional[logging.Logger] = None, provenance=None, method='ants'):
+    def __init__(self, config, logger: logging.Logger | None = None, provenance=None, method='ants'):
         super().__init__(config, logger, provenance)
         self.method = method
 
-    def run(self, first_arg, output_dir: Path, options: Optional[Dict[str, Any]]=None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, options: dict[str, Any] | None=None, **kwargs) -> Any:
         context, input_image = self.unpack_input(first_arg)
 
         if not input_image:

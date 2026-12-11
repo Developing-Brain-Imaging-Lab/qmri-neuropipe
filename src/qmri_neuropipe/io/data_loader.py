@@ -16,7 +16,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +32,10 @@ class DataTypeFiles:
         additional_files: Dictionary of additional files (e.g., bval, bvec)
     """
     main_file: Path
-    json_file: Optional[Path] = None
-    additional_files: Dict[str, Path] = field(default_factory=dict)
+    json_file: Path | None = None
+    additional_files: dict[str, Path] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             'main_file': str(self.main_file),
@@ -77,9 +77,9 @@ class SubjectData:
         }
     """
     subject: str
-    session: Optional[str] = None
-    bids_dir: Optional[Path] = None
-    data: Dict[str, Dict[str, List[DataTypeFiles]]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(list)))
+    session: str | None = None
+    bids_dir: Path | None = None
+    data: dict[str, dict[str, list[DataTypeFiles]]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(list)))
 
     @property
     def subject_dir(self) -> Path:
@@ -102,7 +102,7 @@ class SubjectData:
                 datatype in self.data[modality] and
                 len(self.data[modality][datatype]) > 0)
 
-    def get_files(self, modality: str, datatype: str, run: Optional[int] = None) -> Optional[DataTypeFiles]:
+    def get_files(self, modality: str, datatype: str, run: int | None = None) -> DataTypeFiles | None:
         """
         Get files for a specific modality and datatype.
 
@@ -128,7 +128,7 @@ class SubjectData:
         # Return first available if no run specified
         return files[0] if files else None
 
-    def get_all_files(self, modality: str, datatype: str) -> List[DataTypeFiles]:
+    def get_all_files(self, modality: str, datatype: str) -> list[DataTypeFiles]:
         """
         Get all files for a specific modality and datatype (all runs).
 
@@ -143,17 +143,17 @@ class SubjectData:
             return []
         return self.data[modality][datatype]
 
-    def list_modalities(self) -> List[str]:
+    def list_modalities(self) -> list[str]:
         """Get list of available modalities."""
         return sorted(self.data.keys())
 
-    def list_datatypes(self, modality: str) -> List[str]:
+    def list_datatypes(self, modality: str) -> list[str]:
         """Get list of available datatypes for a modality."""
         if modality not in self.data:
             return []
         return sorted(self.data[modality].keys())
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         """
         Generate summary of available data.
 
@@ -174,7 +174,7 @@ class SubjectData:
 
         return summary
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """
         Convert to dictionary for serialization.
 
@@ -250,7 +250,7 @@ class DataLoader:
         'asl': ['aslcontext'],
     }
 
-    def __init__(self, bids_dir: Union[str, Path], validate: bool = True):
+    def __init__(self, bids_dir: str | Path, validate: bool = True):
         """
         Initialize DataLoader.
 
@@ -292,7 +292,7 @@ class DataLoader:
     def load_subject(
         self,
         subject: str,
-        session: Optional[str] = None
+        session: str | None = None
     ) -> SubjectData:
         """
         Load all available data for a subject/session.
@@ -389,7 +389,7 @@ class DataLoader:
         self,
         directory: Path,
         suffix: str
-    ) -> List[Path]:
+    ) -> list[Path]:
         """
         Find all files with a specific BIDS suffix.
 
@@ -415,7 +415,7 @@ class DataLoader:
 
         return sorted(set(files))  # Remove duplicates and sort
 
-    def _find_json_sidecar(self, main_file: Path) -> Optional[Path]:
+    def _find_json_sidecar(self, main_file: Path) -> Path | None:
         """
         Find JSON sidecar for a given file.
 
@@ -436,8 +436,8 @@ class DataLoader:
     def _find_additional_files(
         self,
         main_file: Path,
-        extensions: List[str]
-    ) -> Dict[str, Path]:
+        extensions: list[str]
+    ) -> dict[str, Path]:
         """
         Find additional files associated with main file.
 
@@ -466,10 +466,10 @@ class DataLoader:
 
     def load_multiple_subjects(
         self,
-        subjects: Optional[List[str]] = None,
-        sessions: Optional[List[str]] = None,
-        pairs: Optional[List[Tuple[str, Optional[str]]]] = None
-    ) -> Dict[Tuple[str, Optional[str]], SubjectData]:
+        subjects: list[str] | None = None,
+        sessions: list[str] | None = None,
+        pairs: list[tuple[str, str | None]] | None = None
+    ) -> dict[tuple[str, str | None], SubjectData]:
         """
         Load data for multiple subjects/sessions.
 
@@ -504,8 +504,8 @@ class DataLoader:
 
     def load_from_subjects_file(
         self,
-        subjects_file: Union[str, Path]
-    ) -> Dict[Tuple[str, Optional[str]], SubjectData]:
+        subjects_file: str | Path
+    ) -> dict[tuple[str, str | None], SubjectData]:
         """
         Load data for specific subject/session pairs listed in a text file.
 
@@ -523,7 +523,7 @@ class DataLoader:
             raise FileNotFoundError(f"Subjects file not found: {subjects_file}")
 
         pairs = []
-        with open(subjects_file, 'r') as f:
+        with open(subjects_file) as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith('#'):
@@ -557,9 +557,9 @@ class DataLoader:
 
     def get_dataset_summary(
         self,
-        subjects: Optional[List[str]] = None,
-        sessions: Optional[List[str]] = None
-    ) -> Dict[str, Any]:
+        subjects: list[str] | None = None,
+        sessions: list[str] | None = None
+    ) -> dict[str, Any]:
         """
         Generate summary of entire dataset.
 
@@ -594,9 +594,9 @@ class DataLoader:
 
 
 def load_subject_data(
-    bids_dir: Union[str, Path],
+    bids_dir: str | Path,
     subject: str,
-    session: Optional[str] = None
+    session: str | None = None
 ) -> SubjectData:
     """
     Convenience function to load subject data.

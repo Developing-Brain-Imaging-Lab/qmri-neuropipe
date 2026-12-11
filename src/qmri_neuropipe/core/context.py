@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterator, Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any
 
 _KNOWN_CONTEXT_KEYS = frozenset(
     {
@@ -86,7 +86,7 @@ _KNOWN_CONTEXT_KEYS = frozenset(
 class _ExtraContextView(MutableMapping[str, Any]):
     """Live mapping view over keys not declared on PipelineContext."""
 
-    def __init__(self, context: "PipelineContext") -> None:
+    def __init__(self, context: PipelineContext) -> None:
         self._context = context
 
     def __getitem__(self, key: str) -> Any:
@@ -117,80 +117,80 @@ class _ExtraContextView(MutableMapping[str, Any]):
 class PipelineContext(dict[str, Any]):
     """Pipeline state with typed common fields and full ``dict`` compatibility."""
 
-    subject: Optional[str]
-    session: Optional[str]
-    study_name: Optional[str]
+    subject: str | None
+    session: str | None
+    study_name: str | None
     current_image: Any
     current_mask: Any
-    dwi_files: Optional[list[Any]]
-    t1w_files: Optional[list[Any]]
-    t2w_files: Optional[list[Any]]
-    relax_files: Optional[list[Any]]
+    dwi_files: list[Any] | None
+    t1w_files: list[Any] | None
+    t2w_files: list[Any] | None
+    relax_files: list[Any] | None
     t1w_file: Any
-    topup_groups: Optional[list[Any]]
+    topup_groups: list[Any] | None
     topup_base: Any
     topup_map: Any
     acqp: Any
     index: Any
-    preprocessed_dwis: Optional[list[Any]]
-    preprocessed_masks: Optional[list[Any]]
+    preprocessed_dwis: list[Any] | None
+    preprocessed_masks: list[Any] | None
     preprocessed_t1w: Any
     preprocessed_t2w: Any
     preprocessed_t2w_coreg: Any
     preprocessed_t1w_brain: Any
     preprocessed_t2w_brain: Any
-    processed_spgr: Optional[list[Any]]
-    processed_ssfp: Optional[list[Any]]
+    processed_spgr: list[Any] | None
+    processed_ssfp: list[Any] | None
     relax_reference: Any
     spgr_ref: Any
     brain_mask: Any
     structural_mask: Any
     b1_map: Any
-    fitted_maps: Optional[dict[str, Any]]
-    modeling_results: Optional[dict[str, dict[str, Path]]]
-    model_fits: Optional[dict[str, Any]]
-    models_fitted: Optional[list[str]]
-    normalized_results: Optional[dict[str, Any]]
-    normalized_results_by_model: Optional[dict[str, Any]]
+    fitted_maps: dict[str, Any] | None
+    modeling_results: dict[str, dict[str, Path]] | None
+    model_fits: dict[str, Any] | None
+    models_fitted: list[str] | None
+    normalized_results: dict[str, Any] | None
+    normalized_results_by_model: dict[str, Any] | None
     template_transform: Any
-    template_transform_type: Optional[str]
+    template_transform_type: str | None
     spatial_transform: Any
     normalization_transform_manifest: Any
     gnl_map: Any
-    gnl_maps: Optional[list[Any]]
-    gnl_map_by_image: Optional[dict[Any, Any]]
-    gnl_transform_map: Optional[dict[Any, Any]]
-    outlier_stats: Optional[dict[str, Any]]
-    super_synth_outputs: Optional[dict[str, Any]]
-    super_synth_volumes: Optional[dict[str, Any]]
-    super_synth_volumes_csv: Optional[Path]
-    freesurfer_dir: Optional[Path]
-    analysis_cfg: Optional[dict[str, Any]]
-    analysis_modality: Optional[str]
-    spgr_exclude_indices: Optional[set[int]]
-    ssfp_exclude_indices: Optional[set[int]]
+    gnl_maps: list[Any] | None
+    gnl_map_by_image: dict[Any, Any] | None
+    gnl_transform_map: dict[Any, Any] | None
+    outlier_stats: dict[str, Any] | None
+    super_synth_outputs: dict[str, Any] | None
+    super_synth_volumes: dict[str, Any] | None
+    super_synth_volumes_csv: Path | None
+    freesurfer_dir: Path | None
+    analysis_cfg: dict[str, Any] | None
+    analysis_modality: str | None
+    spgr_exclude_indices: set[int] | None
+    ssfp_exclude_indices: set[int] | None
     segmentation: Any
-    segmentations: Optional[dict[str, Any]]
-    segmentation_stats: Optional[list[Any]]
-    roi_stats: Optional[dict[str, Any]]
-    roi_stats_files: Optional[dict[str, Path]]
-    roi_stats_combined_csv: Optional[Path]
-    roi_stats_combined_tsv: Optional[Path]
-    qc_metrics: Optional[dict[str, Any]]
-    qc_registry: Optional[dict[str, Any]]
-    qc_report: Optional[Path]
-    processing_steps: Optional[list[str]]
-    processing_steps_detail: Optional[list[Any]]
-    preprocessing_steps: Optional[list[str]]
-    preprocessing_skipped: Optional[bool]
-    anat_preprocessing_skipped: Optional[bool]
-    errors: Optional[list[str]]
+    segmentations: dict[str, Any] | None
+    segmentation_stats: list[Any] | None
+    roi_stats: dict[str, Any] | None
+    roi_stats_files: dict[str, Path] | None
+    roi_stats_combined_csv: Path | None
+    roi_stats_combined_tsv: Path | None
+    qc_metrics: dict[str, Any] | None
+    qc_registry: dict[str, Any] | None
+    qc_report: Path | None
+    processing_steps: list[str] | None
+    processing_steps_detail: list[Any] | None
+    preprocessing_steps: list[str] | None
+    preprocessing_skipped: bool | None
+    anat_preprocessing_skipped: bool | None
+    errors: list[str] | None
     reference_image: Any
     extra: MutableMapping[str, Any]
 
     def __init__(
         self,
-        initial: Optional[Mapping[str, Any]] = None,
+        initial: Mapping[str, Any] | None = None,
         **values: Any,
     ) -> None:
         dict.__init__(self)
@@ -226,9 +226,9 @@ class PipelineContext(dict[str, Any]):
     @classmethod
     def ensure(
         cls,
-        context: Optional[Mapping[str, Any]] = None,
+        context: Mapping[str, Any] | None = None,
         **values: Any,
-    ) -> "PipelineContext":
+    ) -> PipelineContext:
         """Return an existing typed context or wrap a plain mapping."""
         if isinstance(context, cls):
             if values:
@@ -236,7 +236,7 @@ class PipelineContext(dict[str, Any]):
             return context
         return cls(context, **values)
 
-    def copy(self) -> "PipelineContext":
+    def copy(self) -> PipelineContext:
         return PipelineContext(self)
 
     def to_dict(self) -> dict[str, Any]:

@@ -14,9 +14,11 @@ Classes:
     denoise_image: Convenience function for quick denoising without full pipeline setup.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Literal, Optional, Tuple
+from typing import Literal
 
 import nibabel as nib
 import numpy as np
@@ -65,7 +67,7 @@ class DenoisingStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['mrtrix', 'ants', 'mppca', 'patch2self', 'nlmeans', 'wavelets', 'gaussian'] = 'mrtrix',
         patch_radius: int = 2,
@@ -189,7 +191,7 @@ class DenoisingStep(BaseProcessingStep):
         self._validate_result_image(image)
 
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, noise_map: Optional[Path]=None, **kwargs) -> Tuple[Path, Optional[Path]]:
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, noise_map: Path | None=None, **kwargs) -> tuple[Path, Path | None]:
         """
         Run denoising on input image.
         """
@@ -470,7 +472,7 @@ class DenoisingStep(BaseProcessingStep):
     def _run_wavelets(
         self,
         data: np.ndarray,
-        mask: Optional[np.ndarray] = None,
+        mask: np.ndarray | None = None,
         **kwargs
     ) -> np.ndarray:
         """
@@ -538,7 +540,7 @@ class DenoisingStep(BaseProcessingStep):
     def _run_gaussian(
         self,
         data: np.ndarray,
-        mask: Optional[np.ndarray] = None,
+        mask: np.ndarray | None = None,
         **kwargs
     ) -> np.ndarray:
         """

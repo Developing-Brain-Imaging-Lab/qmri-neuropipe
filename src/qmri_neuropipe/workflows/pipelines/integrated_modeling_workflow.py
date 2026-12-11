@@ -5,10 +5,11 @@ This module contains the ModelingWorkflow class with integrated
 batch validation and ExecutionEngine support.
 """
 
+from __future__ import annotations
+
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext
 from qmri_neuropipe.core.step_control import (
@@ -440,7 +441,7 @@ class ModelingWorkflow(BaseWorkflow):
         work_dir: Path,
         context: dict,
         reporter=None,
-        final_output_dir: Optional[Path] = None
+        final_output_dir: Path | None = None
     ) -> PipelineContext:
         """
         Run the modeling workflow with batch validation.

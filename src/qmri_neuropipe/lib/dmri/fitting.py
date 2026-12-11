@@ -12,9 +12,10 @@ Supports multiple backends (DIPY, FSL, MRtrix3, AMICO, Dmipy).
 Refactored to delegate logic to interface modules.
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
-from typing import Optional
 
 from ...core import BaseProcessingStep
 from ...core.caching import force_requested
@@ -59,7 +60,7 @@ def model_metric_name(path: Path, model_name: str) -> str:
     return stem.rsplit("_", 1)[-1]
 
 
-def _resolve_context_gnl_map(context: dict | object, dwi: object | None = None) -> Optional[Path]:
+def _resolve_context_gnl_map(context: dict | object, dwi: object | None = None) -> Path | None:
     """Resolve the best GNL tensor for the current DWI, preferring image-specific mappings."""
     if not isinstance(context, dict):
         return None
@@ -167,7 +168,7 @@ class DTIFittingStep(BaseProcessingStep):
 
     # Removed separate should_skip to ensure context is populated during skip logic in run()
 
-    def _resolve_requested_metrics(self, override_metrics: Optional[list[str]] = None) -> list[str]:
+    def _resolve_requested_metrics(self, override_metrics: list[str] | None = None) -> list[str]:
         requested_metrics = override_metrics
         if not requested_metrics:
             if isinstance(self.config, dict):
@@ -284,7 +285,7 @@ class DTIFittingStep(BaseProcessingStep):
                   if sidecar_path and self.method == 'dipy':
                        try:
                             import json
-                            with open(sidecar_path, 'r') as f:
+                            with open(sidecar_path) as f:
                                  meta = json.load(f)
 
                             prev_method = meta.get('FittingMethod')
@@ -528,7 +529,7 @@ class DKIFittingStep(BaseProcessingStep):
                   if sidecar_path:
                        try:
                             import json
-                            with open(sidecar_path, 'r') as f:
+                            with open(sidecar_path) as f:
                                  meta = json.load(f)
 
                             prev_method = meta.get('FittingMethod')
@@ -1027,8 +1028,8 @@ class DmipyModelFittingStep(BaseProcessingStep):
         nthreads: int = 1,
         solver: str = "brute2fine",
         device: str = "auto",
-        factory_kwargs: Optional[dict] = None,
-        solver_options: Optional[dict] = None,
+        factory_kwargs: dict | None = None,
+        solver_options: dict | None = None,
         **kwargs,
     ):
         super().__init__(config, logger, provenance)

@@ -2,8 +2,10 @@
 FreeSurfer Recon-all step.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -60,7 +62,7 @@ class ReconAllStep(BaseProcessingStep):
         return "_t2w" in name
 
     @staticmethod
-    def _select_recon_input(context: Optional[dict], input_image: Any) -> Any:
+    def _select_recon_input(context: dict | None, input_image: Any) -> Any:
         if not context:
             return input_image
         pre_t1 = context.get("preprocessed_t1w")
@@ -96,7 +98,7 @@ class ReconAllStep(BaseProcessingStep):
         ]
 
     @classmethod
-    def has_complete_recon(cls, subj_dir: Path, method: Optional[str] = None) -> bool:
+    def has_complete_recon(cls, subj_dir: Path, method: str | None = None) -> bool:
         method = str(method or "").lower()
         standard_complete = all(path.exists() for path in cls.critical_outputs(subj_dir))
         clinical_complete = (
@@ -114,7 +116,7 @@ class ReconAllStep(BaseProcessingStep):
         return f"{timepoint_id}.long.{base_id}"
 
     @staticmethod
-    def longitudinal_base_id(subject: str, configured: Optional[str] = None) -> str:
+    def longitudinal_base_id(subject: str, configured: str | None = None) -> str:
         value = str(configured or "sub-{subject}_base")
         try:
             return value.format(subject=subject)
@@ -131,7 +133,7 @@ class ReconAllStep(BaseProcessingStep):
     def _timepoint_specs(
         self,
         subject: str,
-        current_session: Optional[str],
+        current_session: str | None,
         current_input: Any,
     ) -> list[dict[str, Any]]:
         """Resolve configured or BIDS-discovered longitudinal timepoints."""
@@ -218,7 +220,7 @@ class ReconAllStep(BaseProcessingStep):
         self,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         current_input: Any,
         subjects_dir: Path,
         n_threads: int,
@@ -316,7 +318,7 @@ class ReconAllStep(BaseProcessingStep):
         self,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         current_input: Any,
         subjects_dir: Path,
         n_threads: int,
@@ -558,7 +560,7 @@ def parse_freesurfer_stats(stats_file: Path) -> pd.DataFrame:
 
     try:
         # Read entire file at once (faster than line-by-line)
-        with open(stats_file, 'r') as f:
+        with open(stats_file) as f:
             content = f.read()
 
         lines = content.splitlines()

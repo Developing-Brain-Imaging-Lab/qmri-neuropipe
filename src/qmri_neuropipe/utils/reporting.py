@@ -5,8 +5,9 @@ This module contains helper functions for generating reports,
 creating visualizations, and exporting metrics.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Dict, Optional
 
 from qmri_neuropipe.core.utils import get_nifti_stem
 from qmri_neuropipe.io.bids import build_bids_name
@@ -20,7 +21,7 @@ def report_preprocessing_step(
     current_arg,
     target_img,
     figures_dir: Path,
-    step_kwargs: Optional[Dict] = None
+    step_kwargs: dict | None = None
 ):
     """
     Report results for a preprocessing step.
@@ -264,7 +265,7 @@ def report_preprocessing_step(
         report_metrics_summary(reporter, dwi, current_arg)
 
 
-def report_metrics_summary(reporter, dwi, current_arg: Dict):
+def report_metrics_summary(reporter, dwi, current_arg: dict):
     """
     Report QC metrics and outlier statistics.
 
@@ -354,7 +355,7 @@ def report_modeling_step(
     step,
     dwi,
     output_dir: Path,
-    report_output_dir: Optional[Path] = None
+    report_output_dir: Path | None = None
 ):
     """
     Report results for a modeling step.
@@ -488,8 +489,8 @@ def find_metric_file(
     base_dir: Path,
     key: str,
     suffix: str,
-    entities: Dict
-) -> Optional[Path]:
+    entities: dict
+) -> Path | None:
     """
     Find a metric file in a directory with robust matching.
 

@@ -4,9 +4,11 @@ Gradient Check Module.
 This module provides a step to check and correct gradient tables using MRtrix3 dwigradcheck.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile
@@ -24,9 +26,9 @@ class GradientCheckStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
-        suffix: Optional[str] = None
+        suffix: str | None = None
     ):
         super().__init__(config, logger, provenance)
         self.suffix = suffix

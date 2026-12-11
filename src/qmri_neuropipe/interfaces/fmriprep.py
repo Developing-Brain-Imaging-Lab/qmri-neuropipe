@@ -3,10 +3,11 @@ fMRIPrep interface wrapper.
 Handles the execution of the fmriprep container (Singularity or Docker).
 """
 
+from __future__ import annotations
+
 import logging
 import shlex
 from pathlib import Path
-from typing import List, Optional
 
 from ..core.run import run_cmd
 
@@ -15,14 +16,14 @@ def run_fmriprep(
     bids_dir: Path,
     output_dir: Path,
     participant_label: str,
-    container_path: Optional[Path] = None,
-    docker_image: Optional[str] = None,
-    fs_license_file: Optional[Path] = None,
-    work_dir: Optional[Path] = None,
+    container_path: Path | None = None,
+    docker_image: str | None = None,
+    fs_license_file: Path | None = None,
+    work_dir: Path | None = None,
     nthreads: int = 1,
     omp_nthreads: int = 1,
-    custom_args: Optional[List[str]] = None,
-    logger: Optional[logging.Logger] = None
+    custom_args: list[str] | None = None,
+    logger: logging.Logger | None = None
 ) -> None:
     """
     Executes the fMRIPrep BIDS app via Singularity or Docker.

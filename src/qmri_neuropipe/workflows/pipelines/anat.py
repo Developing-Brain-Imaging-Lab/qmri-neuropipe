@@ -12,12 +12,14 @@ Anatomical Processing Pipeline (anat_proc).
 9) Nonlinear Registration (to template)
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import shutil
 import time
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -89,7 +91,7 @@ from .anat_config import (
 )
 
 
-def _update_progress(reporter, *, description: Optional[str] = None, advance: bool = False) -> None:
+def _update_progress(reporter, *, description: str | None = None, advance: bool = False) -> None:
     """Update a Rich progress reporter without hiding reporter failures."""
     if Progress is None or not isinstance(reporter, Progress):
         return
@@ -279,7 +281,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         if self.anat_config.super_synth.enabled:
             self.add_step(SuperSynthStep(self.config, self.logger, self.provenance))
 
-    def _validate_outputs(self, context: dict, step_metrics: List[dict], reporter=None) -> None:
+    def _validate_outputs(self, context: dict, step_metrics: list[dict], reporter=None) -> None:
         """
         Validate the presence of expected outputs and record errors.
 
@@ -334,7 +336,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             error_rows = [{"Error": err} for err in errors]
             reporter.add_anat_summary("Validation Errors", error_rows)
 
-    def _run_mriqc_qc(self, images: List[ImageFile], output_dir: Path, context: dict, reporter=None):
+    def _run_mriqc_qc(self, images: list[ImageFile], output_dir: Path, context: dict, reporter=None):
         """
         Run MRIQC on given images if QC enabled and modality matches.
 
@@ -398,11 +400,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         self,
         output_dir: Path,
         context: dict,
-        final_output_dir: Optional[Path],
+        final_output_dir: Path | None,
         reporter,
         figures_dir: Path,
-        step_metrics: Optional[List[dict]] = None,
-    ) -> tuple[dict, List[dict]]:
+        step_metrics: list[dict] | None = None,
+    ) -> tuple[dict, list[dict]]:
         """Preprocess the required T1w input using the shared modality engine."""
         return self._preprocess_modality(
             "T1w",
@@ -420,11 +422,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         self,
         output_dir: Path,
         context: dict,
-        final_output_dir: Optional[Path],
+        final_output_dir: Path | None,
         reporter,
         figures_dir: Path,
-        step_metrics: Optional[List[dict]] = None,
-    ) -> tuple[dict, List[dict]]:
+        step_metrics: list[dict] | None = None,
+    ) -> tuple[dict, list[dict]]:
         """Preprocess optional T2w input using the shared modality engine."""
         return self._preprocess_modality(
             "T2w",
@@ -444,13 +446,13 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         skip_types: tuple[type, ...],
         output_dir: Path,
         context: dict,
-        final_output_dir: Optional[Path],
+        final_output_dir: Path | None,
         reporter,
         figures_dir: Path,
-        step_metrics: Optional[List[dict]],
+        step_metrics: list[dict] | None,
         *,
         required: bool,
-    ) -> tuple[dict, List[dict]]:
+    ) -> tuple[dict, list[dict]]:
         """Run the behavior-compatible anatomical preprocessing loop."""
         if step_metrics is None:
             step_metrics = []
@@ -562,11 +564,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         processed: ImageFile,
         output_dir: Path,
         context: dict,
-        final_output_dir: Optional[Path],
+        final_output_dir: Path | None,
         reporter,
         figures_dir: Path,
-        step_metrics: List[dict],
-        errors: List[str],
+        step_metrics: list[dict],
+        errors: list[str],
         save_inter: bool,
         skip_existing: bool,
         force_run: bool,
@@ -859,7 +861,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         config: dict,
         options: dict,
         *,
-        method: Optional[str] = None,
+        method: str | None = None,
     ) -> CoregistrationStep:
         step = CoregistrationStep(
             self.config,
@@ -883,7 +885,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         output_dir: Path,
         options: dict,
         force: bool,
-    ) -> Optional[ImageFile]:
+    ) -> ImageFile | None:
         """Execute one registration and normalize its result contract."""
         result = step(
             moving,
@@ -1098,7 +1100,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             ),
         )
 
-    def _run_coregistration(self, output_dir: Path, context: dict, final_output_dir: Optional[Path], reporter, figures_dir: Path, step_metrics: List[dict]) -> (dict, List[dict]):
+    def _run_coregistration(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, figures_dir: Path, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Run coregistration step between T1w and T2w if enabled.
 
@@ -1274,7 +1276,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         return context, step_metrics
 
-    def _run_brain_masking(self, output_dir: Path, context: dict, final_output_dir: Optional[Path], reporter, figures_dir: Path, step_metrics: List[dict]) -> (dict, List[dict]):
+    def _run_brain_masking(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, figures_dir: Path, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Generate brain mask using the configured step if enabled.
 
@@ -1326,7 +1328,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         if force_masking:
             self.logger.info("Forcing Brain Masking because rerun_from_step has been reached.")
 
-        def _store_skull_stripped_preproc(img_key: str, img_obj: Optional[ImageFile], mask_obj: Optional[ImageFile]) -> None:
+        def _store_skull_stripped_preproc(img_key: str, img_obj: ImageFile | None, mask_obj: ImageFile | None) -> None:
             if not skull_stripped_outputs:
                 return
             if not img_obj or not mask_obj:
@@ -1463,11 +1465,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         *,
         desc: str,
         suffix: str,
-        errors: List[str],
+        errors: list[str],
         reporter=None,
         label: str = "BrainMaskedImage",
         force: bool = False,
-    ) -> Optional[ImageFile]:
+    ) -> ImageFile | None:
         """Write an anatomical image with all voxels outside ``mask_obj`` set to zero."""
         if not (
             img_obj
@@ -1587,9 +1589,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         output_dir: Path,
         *,
         force_norm: bool,
-        errors: List[str],
+        errors: list[str],
         reporter,
-    ) -> tuple[dict, Optional[str], bool]:
+    ) -> tuple[dict, str | None, bool]:
         primary_img = context.get("preprocessed_t1w")
         primary_key = "preprocessed_t1w"
         primary_suffix = "T1w"
@@ -1655,10 +1657,10 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         norm_space: str,
         output_dir: Path,
         *,
-        primary_suffix: Optional[str],
+        primary_suffix: str | None,
         force_norm: bool,
         skip_existing: bool,
-        errors: List[str],
+        errors: list[str],
         reporter,
     ) -> None:
         transform = context.get("template_transform")
@@ -1787,9 +1789,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         *,
         force_norm: bool,
         skip_existing: bool,
-        errors: List[str],
+        errors: list[str],
         reporter,
-    ) -> Optional[ImageFile]:
+    ) -> ImageFile | None:
         """Normalize the anatomical brain mask using the primary transform."""
         mask_obj = context.get("brain_mask")
         if not (mask_obj and hasattr(mask_obj, "img") and Path(mask_obj.img).exists()):
@@ -1880,10 +1882,10 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
     def _publish_normalized_image(
         self,
-        image: Optional[ImageFile],
+        image: ImageFile | None,
         suffix: str,
         final_output_dir: Path,
-        errors: List[str],
+        errors: list[str],
         reporter,
     ) -> None:
         if not (
@@ -1924,7 +1926,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         self,
         context: dict,
         final_output_dir: Path,
-        errors: List[str],
+        errors: list[str],
         reporter,
     ) -> None:
         transform = context.get("template_transform")
@@ -1979,8 +1981,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
     def _publish_normalization_outputs(
         self,
         context: dict,
-        final_output_dir: Optional[Path],
-        errors: List[str],
+        final_output_dir: Path | None,
+        errors: list[str],
         reporter,
     ) -> None:
         if not final_output_dir:
@@ -2006,7 +2008,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             reporter,
         )
 
-    def _run_normalization(self, output_dir: Path, context: dict, final_output_dir: Optional[Path], reporter, figures_dir: Path, step_metrics: List[dict]) -> (dict, List[dict]):
+    def _run_normalization(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, figures_dir: Path, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Run nonlinear normalization if enabled.
 
@@ -2114,7 +2116,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         return context, step_metrics
 
-    def _run_freesurfer(self, output_dir: Path, context: dict, final_output_dir: Optional[Path], reporter, step_metrics: List[dict]) -> (dict, List[dict]):
+    def _run_freesurfer(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Run FreeSurfer stats extraction if enabled.
 
@@ -2192,9 +2194,9 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         self,
         output_dir: Path,
         context: dict,
-        final_output_dir: Optional[Path],
+        final_output_dir: Path | None,
         reporter,
-        step_metrics: List[dict],
+        step_metrics: list[dict],
     ) -> tuple:
         """Run SuperSynth segmentation (and optional volume extraction) if enabled."""
         ss_step = next((s for s in self.steps if isinstance(s, SuperSynthStep)), None)
@@ -2253,7 +2255,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         return context, step_metrics
 
-    def _run_segmentation(self, output_dir: Path, context: dict, final_output_dir: Optional[Path], reporter, step_metrics: List[dict]) -> (dict, List[dict]):
+    def _run_segmentation(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Run segmentation step if enabled.
 
@@ -2347,7 +2349,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         return context, step_metrics
 
-    def _handle_reporting_and_outputs(self, context: dict, final_output_dir: Optional[Path], reporter, step_metrics: List[dict]):
+    def _handle_reporting_and_outputs(self, context: dict, final_output_dir: Path | None, reporter, step_metrics: list[dict]):
         """
         Handle final reporting, summaries and gathering output paths.
 
@@ -2434,7 +2436,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         if reporter:
             reporter.add_anat_summary("Anatomical Execution Summary", step_metrics)
 
-    def _load_preprocessed_from_output(self, context: dict, final_output_dir: Optional[Path]) -> Optional[dict]:
+    def _load_preprocessed_from_output(self, context: dict, final_output_dir: Path | None) -> dict | None:
         """Load existing preprocessed anatomical outputs from the final output directory."""
         if not final_output_dir:
             return None
@@ -2591,7 +2593,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         )
         return False
 
-    def run(self, output_dir: Path, context: dict, final_output_dir: Optional[Path] = None, reporter=None) -> PipelineContext:
+    def run(self, output_dir: Path, context: dict, final_output_dir: Path | None = None, reporter=None) -> PipelineContext:
         """
         Execute the anatomical preprocessing workflow.
         """
@@ -2625,7 +2627,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         figures_dir.mkdir(parents=True, exist_ok=True)
 
         context = PipelineContext(context)
-        step_metrics: List[dict] = []
+        step_metrics: list[dict] = []
 
         if context.get("t1w_files"):
             context, step_metrics = self._preprocess_t1w(
@@ -2723,7 +2725,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         data = {}
         if json_path.exists():
             try:
-                with open(json_path, 'r') as f:
+                with open(json_path) as f:
                     data = json.load(f)
             except Exception as exc:
                 self.logger.warning(f"Could not read {json_path}; starting a new history: {exc}")
@@ -2853,7 +2855,7 @@ class AnatPipeline(BasePipeline):
     def __init__(
         self,
         config: PipelineConfig,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
     ):
         super().__init__(config, logger=logger)
 
@@ -2893,25 +2895,25 @@ class AnatPipeline(BasePipeline):
             t1w = []
         return t1w, t2w
 
-    def _get_work_dir(self, subject: str, session: Optional[str] = None) -> Path:
+    def _get_work_dir(self, subject: str, session: str | None = None) -> Path:
         """Get working directory for subject/session."""
         work_root = Path(self.config.get('work_dir'))
         if session:
             return work_root / f'sub-{subject}' / f'ses-{session}' / 'anat'
         return work_root / f'sub-{subject}' / 'anat'
 
-    def _get_output_dir(self, subject: str, session: Optional[str] = None) -> Path:
+    def _get_output_dir(self, subject: str, session: str | None = None) -> Path:
         """Get output directory for subject/session."""
         out_root = Path(self.config.get('output_dir'))
         if session:
             return out_root / f'sub-{subject}' / f'ses-{session}'
         return out_root / f'sub-{subject}'
 
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         # Let the workflow check anatomical outputs and resume incomplete stages.
         return False
 
-    def process_subject(self, subject: str, session: Optional[str] = None):
+    def process_subject(self, subject: str, session: str | None = None):
         """Process a single subject/session."""
         ses = f"ses-{session}" if session else ""
 
@@ -3015,7 +3017,7 @@ class AnatPipeline(BasePipeline):
             if self.config.stop_on_error:
                 raise e
 
-def run_anatomical_workflow(config: PipelineConfig, subject: str, session: Optional[str] = None, reporter=None) -> PipelineContext:
+def run_anatomical_workflow(config: PipelineConfig, subject: str, session: str | None = None, reporter=None) -> PipelineContext:
     """
     Convenience function to run the anatomical workflow standalone.
 

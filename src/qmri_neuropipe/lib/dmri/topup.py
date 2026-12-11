@@ -4,10 +4,12 @@ Topup field estimation module for dMRI data.
 Encapsulates FSL topup functionality as a processing step.
 """
 
+from __future__ import annotations
+
 import logging
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...interfaces import fsl
@@ -25,9 +27,9 @@ class TopupStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
-        topup_config: Optional[str] = None,
+        topup_config: str | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.topup_config = topup_config
@@ -47,7 +49,7 @@ class TopupStep(BaseProcessingStep):
         """
         pass
 
-    def run(self, first_arg, output_dir: Path, **kwargs) -> Dict[str, Any]:
+    def run(self, first_arg, output_dir: Path, **kwargs) -> dict[str, Any]:
         """
         Run Topup on groups of reversed phase encoding images.
 
@@ -90,7 +92,7 @@ class TopupStep(BaseProcessingStep):
 
         topup_dir = self.get_step_output_dir(output_dir)
 
-        topup_map: Dict[Path, str] = context.get("topup_map", {})
+        topup_map: dict[Path, str] = context.get("topup_map", {})
 
         self.logger.info(f"Running Topup on {len(topup_groups)} groups...")
 

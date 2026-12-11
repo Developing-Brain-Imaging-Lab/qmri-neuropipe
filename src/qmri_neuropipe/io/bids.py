@@ -1,10 +1,10 @@
+from __future__ import annotations
 
 import json
 import logging
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Tuple
 
 import pandas as pd
 
@@ -185,17 +185,17 @@ def _normalize_bids_label(label: str | None, prefix: str) -> str | None:
     return value or None
 
 
-def _normalize_bids_labels(labels: List[str] | None, prefix: str) -> List[str] | None:
+def _normalize_bids_labels(labels: list[str] | None, prefix: str) -> list[str] | None:
     if labels is None:
         return None
-    normalized: List[str] = []
+    normalized: list[str] = []
     for label in labels:
         value = _normalize_bids_label(label, prefix)
         if value:
             normalized.append(value)
     return normalized or None
 
-def select_participants_sessions(bids_dir: Path, participants: List[str]|None, sessions: List[str]|None, skip_validation: bool=False) -> List[Tuple[str, str|None]]:
+def select_participants_sessions(bids_dir: Path, participants: list[str]|None, sessions: list[str]|None, skip_validation: bool=False) -> list[tuple[str, str|None]]:
     participants = _normalize_bids_labels(participants, "sub-")
     sessions = _normalize_bids_labels(sessions, "ses-")
     out=[]

@@ -1,8 +1,10 @@
+from __future__ import annotations
+
 import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -48,7 +50,7 @@ EDDY_QUAD_METRICS = (
 DIFFUSION_MODEL_DIRS = (('dti', 'DTI'), ('dki', 'DKI'), ('noddi', 'NODDI'))
 
 
-def _infer_modality(output_dir: Path) -> Optional[str]:
+def _infer_modality(output_dir: Path) -> str | None:
     """Guess the tracker modality sheet from the output path."""
     out_str = str(output_dir).lower()
     if 'dwi' in out_str or 'diffusion' in out_str:
@@ -65,7 +67,7 @@ def _session_root(output_dir: Path) -> Path:
     return output_dir.parent if output_dir.name in SESSION_SUBDIRS else output_dir
 
 
-def _atlas_from_name(name: str) -> Optional[str]:
+def _atlas_from_name(name: str) -> str | None:
     """Atlas label from a stats file's ``desc-`` entity, or ``None``."""
     if 'desc-' not in name:
         return None
@@ -98,7 +100,7 @@ class TrackingStep(BaseProcessingStep):
     list from BIDS ``desc-`` entities in the filenames.
     """
 
-    def __init__(self, config, logger: Optional[logging.Logger] = None, provenance = None):
+    def __init__(self, config, logger: logging.Logger | None = None, provenance = None):
         super().__init__(config, logger, provenance)
         self.tracker_path = (
             self.config.get('tracker_file') or
@@ -113,7 +115,7 @@ class TrackingStep(BaseProcessingStep):
         else:
             self.tracker_path = Path(self.tracker_path)
 
-    def run(self, context: Dict[str, Any], output_dir: Path, **kwargs) -> Dict[str, Any]:
+    def run(self, context: dict[str, Any], output_dir: Path, **kwargs) -> dict[str, Any]:
         """
         Aggregate data from the current context and update the tracker.
         """
@@ -171,7 +173,7 @@ class TrackingStep(BaseProcessingStep):
             self.config.tracker = tracker
         return tracker
 
-    def _resolve_study(self, context: Dict[str, Any]):
+    def _resolve_study(self, context: dict[str, Any]):
         study = (
             context.get('study_name') or
             self.config.get('study_name') or
@@ -306,9 +308,9 @@ class TrackingStep(BaseProcessingStep):
     # QC metrics                                                         #
     # ------------------------------------------------------------------ #
 
-    def _collect_qc_metrics(self, context, output_dir) -> Dict[str, Any]:
+    def _collect_qc_metrics(self, context, output_dir) -> dict[str, Any]:
         """Gather QC metrics from disk, report data and context, in priority order."""
-        qc_metrics: Dict[str, Any] = {}
+        qc_metrics: dict[str, Any] = {}
         self._add_outlier_file_metrics(qc_metrics, output_dir)
         self._add_eddy_quad_metrics(qc_metrics, output_dir)
         if not qc_metrics or 'DWI_Motion_Abs_mm' not in qc_metrics:
@@ -327,7 +329,7 @@ class TrackingStep(BaseProcessingStep):
         """Sum ``*desc-outliers_stats.json`` files (removed volumes, per-shell counts)."""
         total_removed = 0
         total_vols = 0
-        bval_stats_agg: Dict[Any, Dict[str, int]] = {}
+        bval_stats_agg: dict[Any, dict[str, int]] = {}
 
         for out_json in output_dir.glob("*desc-outliers_stats.json"):
             try:
@@ -359,7 +361,7 @@ class TrackingStep(BaseProcessingStep):
         """Average eddy_quad metrics over ``qc/eddy_quad*/qc.json`` and ``qc_summary.json``."""
         quad_files = list(output_dir.glob("qc/eddy_quad*/qc.json")) + \
             list(output_dir.glob("qc/eddy_quad*/qc_summary.json"))
-        all_quad_metrics: Dict[str, list] = {}
+        all_quad_metrics: dict[str, list] = {}
 
         for q_json in quad_files:
             try:
@@ -593,7 +595,7 @@ class TrackingStep(BaseProcessingStep):
         for atlas_name, tsv_path in roi_files.items():
             tracker.add_roi_stats(subject, session, Path(tsv_path), atlas_name, study)
 
-    def _detect_existing_outputs(self, output_dir: Path, subject: str, session: Optional[str]) -> Dict[str, Dict[str, str]]:
+    def _detect_existing_outputs(self, output_dir: Path, subject: str, session: str | None) -> dict[str, dict[str, str]]:
         """Scan the output directory and associated derivatives to see what has already been completed."""
         results = {'Anatomical': {}, 'Diffusion': {}, 'Relaxometry': {}}
         # Normalize session - strip ses- prefix if present to avoid double-prefix

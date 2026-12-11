@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 from qmri_neuropipe.core.types import ImageFile
 
@@ -26,7 +25,7 @@ def _selector_values_match(found, expected) -> bool:
     return _normalized_selector_value(found) == _normalized_selector_value(expected)
 
 
-def _load_sidecar_payload(path: Optional[Path]) -> dict:
+def _load_sidecar_payload(path: Path | None) -> dict:
     if not path or not Path(path).exists():
         return {}
     with Path(path).open() as f:
@@ -60,9 +59,9 @@ def _anat_match(image: ImageFile, selector: dict) -> bool:
 
 def select_anatomical_candidates(
     candidates: list[ImageFile],
-    selector: Optional[dict],
+    selector: dict | None,
     modality: str,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> list[ImageFile]:
     if not selector:
         return candidates

@@ -8,7 +8,6 @@ same implementation usable by standalone and integrated workflows.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 import numpy as np
 
@@ -18,8 +17,8 @@ class Calibration:
     """Conversion from a myelin-sensitive marker to myelin volume fraction."""
 
     mode: str = "identity"
-    slope: Optional[float] = None
-    intercept: Optional[float] = None
+    slope: float | None = None
+    intercept: float | None = None
 
     def __post_init__(self) -> None:
         mode = str(self.mode).strip().lower()
@@ -67,9 +66,9 @@ def _clip_tolerance(values: np.ndarray, tolerance: float) -> tuple[np.ndarray, n
 def compute_aggregate_gratio(
     myelin_marker: np.ndarray,
     intracellular_fraction: np.ndarray,
-    isotropic_fraction: Optional[np.ndarray] = None,
+    isotropic_fraction: np.ndarray | None = None,
     *,
-    calibration: Optional[Calibration] = None,
+    calibration: Calibration | None = None,
     axonal_input_is_avf: bool = False,
     epsilon: float = 1e-6,
     clipping_tolerance: float = 1e-6,
@@ -162,10 +161,10 @@ def compute_myelin_thickness(
 
 def compute_conduction_measures(
     gratio: np.ndarray,
-    inner_diameter: Optional[np.ndarray] = None,
+    inner_diameter: np.ndarray | None = None,
     *,
-    rushton_coefficient: Optional[float] = None,
-    waxman_bennett_coefficient: Optional[float] = None,
+    rushton_coefficient: float | None = None,
+    waxman_bennett_coefficient: float | None = None,
 ) -> dict[str, np.ndarray]:
     """Compute conduction factor, diameter-dependent indices, and optional CV.
 

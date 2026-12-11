@@ -5,6 +5,8 @@ Uses dipy.nn.tf.synb0 to estimate an undistorted (or reverse PE) b0 signal
 from a distorted b0 and a T1w image.
 """
 
+from __future__ import annotations
+
 import gzip
 import json
 import logging
@@ -13,7 +15,7 @@ import sys
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional, Tuple
+from typing import Literal
 
 import nibabel as nib
 import numpy as np
@@ -121,9 +123,9 @@ class Synb0EstimationStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
-        synb0_config: Optional[dict] = None,
+        synb0_config: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.method = 'dipy-dl'
@@ -228,8 +230,8 @@ class Synb0EstimationStep(BaseProcessingStep):
         registration_ref_path: Path,
         output_dir: Path,
         *,
-        moving_apply_path: Optional[Path] = None,
-    ) -> Tuple[_LinearTransform, _LinearTransform]:
+        moving_apply_path: Path | None = None,
+    ) -> tuple[_LinearTransform, _LinearTransform]:
         """Estimate rigid T1w↔DWI transforms using the selected fixed contrast."""
         # SuperSynth commonly writes SynthT1.mgz. Normalize both sides of the
         # registration boundary to NIfTI so FSL and ANTs see identical inputs.
@@ -355,8 +357,8 @@ class Synb0EstimationStep(BaseProcessingStep):
         transform_type: Literal["Rigid", "Affine"],
         dof: int,
         output_image: Path,
-        artifact_tag: Optional[str] = None,
-    ) -> Tuple[_LinearTransform, _LinearTransform]:
+        artifact_tag: str | None = None,
+    ) -> tuple[_LinearTransform, _LinearTransform]:
         """
         Estimate on registration proxies and resample the original moving image.
 
@@ -518,7 +520,7 @@ class Synb0EstimationStep(BaseProcessingStep):
         t1w_brain_path: Path,
         mni_atlas_path: Path,
         output_dir: Path,
-    ) -> Tuple[_LinearTransform, _LinearTransform]:
+    ) -> tuple[_LinearTransform, _LinearTransform]:
         """Estimate the affine T1w↔MNI transform with the selected backend."""
         moving_registration_path = t1w_norm_path
         fixed_registration_path = mni_atlas_path
@@ -706,7 +708,7 @@ class Synb0EstimationStep(BaseProcessingStep):
         output_dir: Path,
         *,
         force: bool = False,
-    ) -> Optional[ImageFile]:
+    ) -> ImageFile | None:
         """Return an acquired T1w or synthesize one from another anatomy scan."""
         t1w_files = context.get("t1w_files", [])
         if t1w_files:
@@ -801,10 +803,10 @@ class Synb0EstimationStep(BaseProcessingStep):
         context: dict,
         output_dir: Path,
         *,
-        input_dwi: Optional[DWIFile] = None,
-        b0_path: Optional[Path] = None,
+        input_dwi: DWIFile | None = None,
+        b0_path: Path | None = None,
         force: bool = False,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """
         Generate a DWI-derived T1-like image used only for T1w-to-DWI registration.
 
@@ -915,7 +917,7 @@ class Synb0EstimationStep(BaseProcessingStep):
         *,
         t1w_path: Path,
         force: bool = False,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """Create a T1-like moving proxy to match the fixed SuperSynth contrast."""
         if not self._uses_supersynth_registration():
             return None

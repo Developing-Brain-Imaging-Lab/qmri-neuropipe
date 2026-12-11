@@ -2,11 +2,13 @@
 Segmentation utilities for anatomical processing.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 import shutil
 from pathlib import Path
-from typing import Literal, Union
+from typing import Literal
 
 from ...core.run import quote_arg, run_cmd
 from ...core.types import ImageLike
@@ -27,7 +29,7 @@ def _supersynth_available() -> bool:
 
 
 def generate_wm_segmentation(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
     method: Literal['fast', 'synthseg', 'supersynth'] = 'fast',
     nthreads: int = 1,

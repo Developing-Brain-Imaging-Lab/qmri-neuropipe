@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import shutil
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from ...core.base import BaseProcessingStep
 from ...core.caching import reuse_enabled
@@ -14,14 +16,14 @@ class NiiFreezeStep(BaseProcessingStep):
     Motion correction using NiiFreeze (ShoreLine).
     Alternative to FSL Eddy.
     """
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.b0_thresh = config.get("b0_thresh", 5)
         self.model = config.get("model", "b0")
         self.strategy = config.get("strategy", "random")
         self.seed = config.get("seed", 2021)
 
-    def run(self, context: Dict[str, Any], output_dir: Path, **kwargs) -> Dict[str, Any]:
+    def run(self, context: dict[str, Any], output_dir: Path, **kwargs) -> dict[str, Any]:
         """
         Run NiiFreeze on the input DWI.
         """

@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 import json
 import logging
 import multiprocessing
 import warnings
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple, Union
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -29,7 +31,7 @@ warnings.filterwarnings("ignore", message=".*Solution may be inaccurate.*", cate
 # Try to import optional dependencies
 # Moved to local scope to optimize import time
 
-def _load_timings(Delta_file: Optional[Path], delta_file: Optional[Path]) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+def _load_timings(Delta_file: Path | None, delta_file: Path | None) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Helper to load diffusion timing files."""
     import numpy as np
     big_delta = None
@@ -88,7 +90,7 @@ def _tensor_matrices_to_mrtrix_components(tensor_matrices: np.ndarray) -> np.nda
     return out
 
 
-def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: Optional[int] = None, model: str = "ridge", nthreads: int = 1):
+def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: int | None = None, model: str = "ridge", nthreads: int = 1):
     """
         Run Patch2Self denoising.
 
@@ -129,14 +131,14 @@ def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: Opt
 def mppca(
     in_file: Path,
     out_file: Path,
-    mask: Optional[Path] = None,
-    noise_map: Optional[Path] = None,
+    mask: Path | None = None,
+    noise_map: Path | None = None,
     patch_radius: int = 2,
     pca_method: str = "eig",
     preserve_outside_mask: bool = False,
     nthreads: int = 1,
     **kwargs,
-) -> Tuple[Path, Optional[Path]]:
+) -> tuple[Path, Path | None]:
         """
         Run Marchenko-Pastur PCA denoising.
 
@@ -201,7 +203,7 @@ def mppca(
 
         return out_file, noise_map
 
-def nlmeans(in_file: Path, out_file: Path, mask: Optional[Path]=None, sigma: float=None, patch_radius: int=1, block_radius: int=5, nthreads: int = 1, **kwargs):
+def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=None, patch_radius: int=1, block_radius: int=5, nthreads: int = 1, **kwargs):
     """
     Run Non-Local Means denoising.
     """
@@ -263,7 +265,7 @@ def gibbs_unring(in_file: Path, out_file: Path, nthreads: int = 1, **kwargs):
 
 
 
-def synb0_estimation(in_file: Path, t1_file: Path, out_file: Path, b0_mask_path: Optional[Path] = None, t1_mask_path: Optional[Path] = None) -> Path:
+def synb0_estimation(in_file: Path, t1_file: Path, out_file: Path, b0_mask_path: Path | None = None, t1_mask_path: Path | None = None) -> Path:
     """
     Estimate synthetic b0 with reversed phase encoding using DIPY's Deep Learning Synb0.
 
@@ -1165,18 +1167,18 @@ def _normalize_dki_fit_method(fit_method: str) -> str:
     return aliases.get(normalized, normalized)
 
 def fit_dti(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     fit_method: str = "WLLS",
     metrics: list[str] = ["fa", "md", "ad", "rd", "color_fa", "evals", "evecs"],
     nthreads: int = 1,
-    Delta_file: Optional[Path] = None,
-    delta_file: Optional[Path] = None,
+    Delta_file: Path | None = None,
+    delta_file: Path | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit Diffusion Tensor Imaging (DTI) model using DIPY.
 
@@ -1358,7 +1360,7 @@ def fit_dti(
         "Metrics": metrics
     }
 
-    def _write_sidecar(path: Path, output_metric: str, extras: Optional[Dict[str, Any]] = None) -> None:
+    def _write_sidecar(path: Path, output_metric: str, extras: dict[str, Any] | None = None) -> None:
         payload = dict(sidecar)
         payload["OutputMetric"] = output_metric
         if extras:
@@ -1460,18 +1462,18 @@ def fit_dti(
 
 
 def fit_dki(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     fit_method: str = "WLLS",
     metrics: list[str] = ["mk", "ak", "rk", "fa", "md"],
     nthreads: int = 1,
-    Delta_file: Optional[Path] = None,
-    delta_file: Optional[Path] = None,
+    Delta_file: Path | None = None,
+    delta_file: Path | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit Diffusion Kurtosis Imaging (DKI) model.
     """
@@ -1677,20 +1679,20 @@ def fit_dki(
     return output_files
 
 def fit_mapmri(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     laplacian: bool = True,
     positivity: bool = True,
     global_constraints: bool = False,
     metrics: list[str] = ["rtop", "rtap", "rtpp", "qiv", "msd", "ng"],
     nthreads: int = 1,
-    Delta_file: Optional[Path] = None,
-    delta_file: Optional[Path] = None,
+    Delta_file: Path | None = None,
+    delta_file: Path | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit MAP-MRI model.
     """
@@ -1919,16 +1921,16 @@ def fit_mapmri(
 
 
 def fit_fwe_dti(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     fit_method: str = "NLLS",
     metrics: list[str] = ["fa", "md", "ad", "rd", "f"],
     nthreads: int = 1,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit Free-Water Elimination DTI (FWE-DTI) model using DIPY.
     """

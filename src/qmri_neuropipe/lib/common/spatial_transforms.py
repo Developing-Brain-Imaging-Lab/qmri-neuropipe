@@ -3,10 +3,9 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from pathlib import Path
-from typing import Optional
 
 
-def normalize_transform_chain(transform: Optional[dict | list[dict]]) -> list[dict]:
+def normalize_transform_chain(transform: dict | list[dict] | None) -> list[dict]:
     if transform is None:
         return []
     if isinstance(transform, list):
@@ -16,21 +15,21 @@ def normalize_transform_chain(transform: Optional[dict | list[dict]]) -> list[di
     return []
 
 
-def append_transform(chain: Optional[dict | list[dict]], transform: Optional[dict]) -> list[dict]:
+def append_transform(chain: dict | list[dict] | None, transform: dict | None) -> list[dict]:
     out = normalize_transform_chain(chain)
     if isinstance(transform, dict):
         out.append(deepcopy(transform))
     return out
 
 
-def latest_usable_linear_transform(chain: Optional[dict | list[dict]]) -> Optional[dict]:
+def latest_usable_linear_transform(chain: dict | list[dict] | None) -> dict | None:
     for item in reversed(normalize_transform_chain(chain)):
         if item.get("usable_for_gnl_mapping") and item.get("type") == "linear":
             return item
     return None
 
 
-def write_transform_chain_to_sidecar(json_path: Optional[Path], chain: Optional[dict | list[dict]]) -> None:
+def write_transform_chain_to_sidecar(json_path: Path | None, chain: dict | list[dict] | None) -> None:
     if not json_path:
         return
     json_path = Path(json_path)

@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -368,11 +367,11 @@ def create_native_ge_gnl_map(
     input_image: ImageLike,
     output_path: Path,
     grad_coeffs: Path,
-    native_reference: Optional[ImageLike] = None,
-    spatial_transform: Optional[dict] = None,
+    native_reference: ImageLike | None = None,
+    spatial_transform: dict | None = None,
     nthreads: int = 1,
     force: bool = False,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
 ) -> Path:
     logger = logger or LOGGER
     if nb is None:

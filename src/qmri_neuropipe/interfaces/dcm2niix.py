@@ -1,6 +1,6 @@
+from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from ..core import ensure_dir
 from ..core.run import quote_arg, run_cmd
@@ -9,7 +9,7 @@ from ..core.run import quote_arg, run_cmd
 def dcm2niix(
     in_dir: Path,
     out_dir: Path,
-    filename: Optional[str] = None,
+    filename: str | None = None,
     compress: bool = True,
     bids: bool = True,
     verbose: bool = False,

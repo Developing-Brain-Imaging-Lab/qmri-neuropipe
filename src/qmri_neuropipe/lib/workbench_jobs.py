@@ -20,7 +20,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from secrets import token_hex
 from threading import Condition, Thread
-from typing import Optional
 
 HISTORY_SUBDIR = Path("logs") / "workbench"
 LOG_TAIL_BYTES = 64_000
@@ -41,15 +40,15 @@ class Job:
     id: str
     command: list[str]
     dry_run: bool
-    subject: Optional[str]
-    session: Optional[str]
+    subject: str | None
+    session: str | None
     history_dir: str
     stem: str
     state: str = QUEUED
     created_at: str = field(default_factory=_now)
-    started_at: Optional[str] = None
-    ended_at: Optional[str] = None
-    exit_code: Optional[int] = None
+    started_at: str | None = None
+    ended_at: str | None = None
+    exit_code: int | None = None
     kind: str = "pipeline"
 
     @property
@@ -78,7 +77,7 @@ class Job:
         temp.replace(path)
 
 
-def _job_from_record(path: Path) -> Optional[Job]:
+def _job_from_record(path: Path) -> Job | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return Job(**{key: data[key] for key in Job.__dataclass_fields__ if key in data})
@@ -108,8 +107,8 @@ class JobQueue:
         self._cv = Condition()
         self._queue: deque[Job] = deque()
         self._jobs: dict[str, Job] = {}
-        self._current: Optional[Job] = None
-        self._process: Optional[subprocess.Popen] = None
+        self._current: Job | None = None
+        self._process: subprocess.Popen | None = None
         self._worker = Thread(target=self._run_forever, daemon=True, name="workbench-jobs")
         self._worker.start()
 
@@ -188,11 +187,11 @@ class JobQueue:
         with self._cv:
             return self._current is not None or bool(self._queue)
 
-    def counts(self) -> tuple[Optional[Job], int]:
+    def counts(self) -> tuple[Job | None, int]:
         with self._cv:
             return self._current, len(self._queue)
 
-    def find(self, job_id, output_dir=None) -> Optional[Job]:
+    def find(self, job_id, output_dir=None) -> Job | None:
         return next((job for job in self.jobs(output_dir) if job.id == job_id), None)
 
     def status_line(self) -> str:

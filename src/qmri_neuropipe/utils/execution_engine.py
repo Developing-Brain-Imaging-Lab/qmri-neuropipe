@@ -5,9 +5,12 @@ This module provides a generic execution framework for running pipeline steps
 with progress tracking, error handling, and state management.
 """
 
+from __future__ import annotations
+
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from ..core.step_control import get_rerun_from_step, step_force_active
 from ..core.types import DWIFile, ImageFile
@@ -41,12 +44,12 @@ class ExecutionEngine:
 
     def execute_steps(
         self,
-        steps: List,
-        context: Dict,
+        steps: list,
+        context: dict,
         output_dir: Path,
         reporter=None,
-        progress_callback: Optional[Callable] = None
-    ) -> Dict:
+        progress_callback: Callable | None = None
+    ) -> dict:
         """
         Execute a list of processing steps.
 
@@ -149,8 +152,8 @@ class ExecutionEngine:
             self.logger.warning(f"Could not import step types: {e}")
             return tuple()
 
-    def _build_image_mapping(self, old_dwis: List, new_dwis: List) -> Dict[Any, Any]:
-        image_mapping: Dict[Any, Any] = {}
+    def _build_image_mapping(self, old_dwis: list, new_dwis: list) -> dict[Any, Any]:
+        image_mapping: dict[Any, Any] = {}
 
         for old_dwi, new_dwi in zip(old_dwis, new_dwis):
             old_img = getattr(old_dwi, "img", None)
@@ -161,8 +164,8 @@ class ExecutionEngine:
 
         return image_mapping
 
-    def _remap_group_images(self, items: List[Any], image_mapping: Dict[Any, Any]) -> List[Any]:
-        remapped: List[Any] = []
+    def _remap_group_images(self, items: list[Any], image_mapping: dict[Any, Any]) -> list[Any]:
+        remapped: list[Any] = []
         seen = set()
 
         for item in items or []:
@@ -182,7 +185,7 @@ class ExecutionEngine:
 
         return remapped
 
-    def _remap_topup_groups(self, context: Dict, image_mapping: Dict[Any, Any]) -> None:
+    def _remap_topup_groups(self, context: dict, image_mapping: dict[Any, Any]) -> None:
         topup_groups = context.get("topup_groups")
         if not topup_groups:
             return
@@ -209,7 +212,7 @@ class ExecutionEngine:
 
         context["topup_groups"] = remapped_groups
 
-    def _remap_topup_map(self, context: Dict, image_mapping: Dict[Any, Any]) -> None:
+    def _remap_topup_map(self, context: dict, image_mapping: dict[Any, Any]) -> None:
         topup_map = context.get("topup_map")
         if not topup_map:
             return
@@ -236,13 +239,13 @@ class ExecutionEngine:
     def _execute_global_step(
         self,
         step,
-        context: Dict,
-        current_dwis: List,
+        context: dict,
+        current_dwis: list,
         output_dir: Path,
         reporter=None,
-        progress_callback: Optional[Callable] = None,
+        progress_callback: Callable | None = None,
         force_from_step: bool = False,
-    ) -> Dict:
+    ) -> dict:
         """Execute a global step (operates on all files at once)."""
         step_name = step.__class__.__name__
 
@@ -304,12 +307,12 @@ class ExecutionEngine:
     def _execute_per_image_step(
         self,
         step,
-        context: Dict,
-        current_dwis: List,
-        current_masks: List,
+        context: dict,
+        current_dwis: list,
+        current_masks: list,
         output_dir: Path,
         reporter=None,
-        progress_callback: Optional[Callable] = None,
+        progress_callback: Callable | None = None,
         force_from_step: bool = False,
     ) -> tuple:
         """Execute a per-image step (processes each file separately)."""
@@ -521,7 +524,7 @@ class ExecutionEngine:
 
         return new_dwis, new_masks
 
-    def _prepare_step_kwargs(self, step, context: Dict) -> Optional[Dict]:
+    def _prepare_step_kwargs(self, step, context: dict) -> dict | None:
         """
         Prepare keyword arguments for a step based on its type.
 
@@ -638,12 +641,12 @@ class ExecutionEngine:
 
     def _prepare_dmri_supersynth_coregistration(
         self,
-        context: Dict,
-        options: Dict,
+        context: dict,
+        options: dict,
         *,
         backend: str,
         multivariate: bool,
-    ) -> Optional[tuple[Path, str, Dict]]:
+    ) -> tuple[Path, str, dict] | None:
         """Prepare synthetic fixed/moving contrasts for dMRI coregistration."""
         from qmri_neuropipe.core.utils import get_nifti_stem
         from qmri_neuropipe.lib.anat.super_synth import (
@@ -752,7 +755,7 @@ class ExecutionEngine:
         )
         return Path(anatomical.img), modality, prepared_options
 
-    def _find_structural_mask(self, context: Dict) -> Optional[Path]:
+    def _find_structural_mask(self, context: dict) -> Path | None:
         """Find structural brain mask if available."""
         from qmri_neuropipe.io.bids import build_bids_name
 
@@ -800,7 +803,7 @@ class ExecutionEngine:
 
         return None
 
-    def _update_qc_metrics(self, context: Dict, result: Dict, out_dwi):
+    def _update_qc_metrics(self, context: dict, result: dict, out_dwi):
         """Update QC metrics registry from step results."""
         if not isinstance(result, dict):
             return
@@ -832,7 +835,7 @@ class ExecutionEngine:
         # Update list view
         context["all_qc_metrics"] = list(context["qc_registry"].values())
 
-    def _save_global_intermediate(self, step, output_dir: Path, context: Dict):
+    def _save_global_intermediate(self, step, output_dir: Path, context: dict):
         """Save global step intermediate results."""
         import shutil
 
@@ -858,7 +861,7 @@ class ExecutionEngine:
             shutil.copytree(src, dest_inter / src.name, dirs_exist_ok=True)
             self.logger.info(f"Saved intermediate: {dest_inter / src.name}")
 
-    def _save_image_intermediate(self, output_dir: Path, context: Dict, current_arg):
+    def _save_image_intermediate(self, output_dir: Path, context: dict, current_arg):
         """Save per-image step intermediate results."""
         import shutil
 

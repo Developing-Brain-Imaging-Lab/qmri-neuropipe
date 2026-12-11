@@ -14,6 +14,8 @@ Classes:
     BasePipeline: Base class for complete pipelines
 """
 
+from __future__ import annotations
+
 import logging
 import os
 import re
@@ -22,7 +24,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Dict, List, Optional, Tuple, Type, Union
+from typing import Any
 
 from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.exceptions import (
@@ -89,8 +91,8 @@ class BaseProcessingStep(ABC):
     def __init__(
         self,
         config: PipelineConfig,
-        logger: Optional[logging.Logger] = None,
-        provenance: Optional[ProvenanceTracker] = None
+        logger: logging.Logger | None = None,
+        provenance: ProvenanceTracker | None = None
     ):
         """
         Initialize processing step.
@@ -105,11 +107,11 @@ class BaseProcessingStep(ABC):
         self.provenance = provenance
 
         # Timing information
-        self.start_time: Optional[datetime] = None
-        self.end_time: Optional[datetime] = None
+        self.start_time: datetime | None = None
+        self.end_time: datetime | None = None
 
         self.step_name = self.__class__.__name__
-        self.modality: Optional[str] = None # Set by workflow if needed
+        self.modality: str | None = None # Set by workflow if needed
 
     @staticmethod
     def normalize_tracker_module(step_name: str) -> str:
@@ -418,7 +420,7 @@ class BaseProcessingStep(ABC):
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    def unpack_input(self, first_arg: Any) -> Tuple[Optional[Dict], Any]:
+    def unpack_input(self, first_arg: Any) -> tuple[dict | None, Any]:
         """
         Unpack the first argument to separate context from direct input.
 
@@ -483,8 +485,8 @@ class BaseWorkflow(ABC):
     def __init__(
         self,
         config: PipelineConfig,
-        logger: Optional[logging.Logger] = None,
-        provenance: Optional[ProvenanceTracker] = None
+        logger: logging.Logger | None = None,
+        provenance: ProvenanceTracker | None = None
     ):
         """
         Initialize workflow.
@@ -499,8 +501,8 @@ class BaseWorkflow(ABC):
         self.provenance = provenance
 
         self.workflow_name = self.__class__.__name__
-        self.modality: Optional[str] = None # Set by subclass
-        self.steps: List[BaseProcessingStep] = []
+        self.modality: str | None = None # Set by subclass
+        self.steps: list[BaseProcessingStep] = []
 
         # Initialize steps (implemented by subclass)
         self._initialize_steps()
@@ -510,7 +512,7 @@ class BaseWorkflow(ABC):
         )
 
 
-    def add_step(self, step: BaseProcessingStep, position: Optional[int] = None) -> None:
+    def add_step(self, step: BaseProcessingStep, position: int | None = None) -> None:
         """
         Add a processing step to the workflow.
 
@@ -589,7 +591,7 @@ class BaseWorkflow(ABC):
             self.logger.info(f"Recovered intermediate cache: {target}")
         return recovered
 
-    def insert_step_before(self, target: Union[Type[BaseProcessingStep], str], step: BaseProcessingStep) -> None:
+    def insert_step_before(self, target: type[BaseProcessingStep] | str, step: BaseProcessingStep) -> None:
         """
         Insert a step before a target step (by class or name).
 
@@ -600,7 +602,7 @@ class BaseWorkflow(ABC):
         idx = self._find_step_index(target)
         self.add_step(step, position=idx)
 
-    def insert_step_after(self, target: Union[Type[BaseProcessingStep], str], step: BaseProcessingStep) -> None:
+    def insert_step_after(self, target: type[BaseProcessingStep] | str, step: BaseProcessingStep) -> None:
         """
         Insert a step after a target step (by class or name).
 
@@ -611,7 +613,7 @@ class BaseWorkflow(ABC):
         idx = self._find_step_index(target)
         self.add_step(step, position=idx + 1)
 
-    def remove_step(self, target: Union[Type[BaseProcessingStep], str]) -> None:
+    def remove_step(self, target: type[BaseProcessingStep] | str) -> None:
         """
         Remove a step from the workflow (by class or name).
         """
@@ -622,7 +624,7 @@ class BaseWorkflow(ABC):
             f"from {self.workflow_name}"
         )
 
-    def _find_step_index(self, target: Union[Type[BaseProcessingStep], str]) -> int:
+    def _find_step_index(self, target: type[BaseProcessingStep] | str) -> int:
         """
         Find index of a step by class or name.
 
@@ -817,7 +819,7 @@ class BasePipeline(ABC):
         ...         pass
     """
 
-    def __init__(self, config: PipelineConfig, logger: Optional[logging.Logger] = None):
+    def __init__(self, config: PipelineConfig, logger: logging.Logger | None = None):
         """
         Initialize pipeline.
 
@@ -909,7 +911,7 @@ class BasePipeline(ABC):
     def process_subject(
         self,
         subject: str,
-        session: Optional[str] = None
+        session: str | None = None
     ) -> None:
         """
         Process a single subject.
@@ -928,10 +930,10 @@ class BasePipeline(ABC):
 
     def run(
         self,
-        subjects: Optional[List[str]] = None,
-        sessions: Optional[List[str]] = None,
-        pairs: Optional[List[Tuple[str, Optional[str]]]] = None
-    ) -> Dict[str, Any]:
+        subjects: list[str] | None = None,
+        sessions: list[str] | None = None,
+        pairs: list[tuple[str, str | None]] | None = None
+    ) -> dict[str, Any]:
         """
         Run pipeline on specified subjects.
 
@@ -1048,7 +1050,7 @@ class BasePipeline(ABC):
             'failures': failed_subjects,
         }
 
-    def _subject_log_file(self, subject: str, session: Optional[str]) -> Path:
+    def _subject_log_file(self, subject: str, session: str | None) -> Path:
         """Return a per-subject derivative log path for this pipeline run."""
         log_dir = self._get_output_dir(subject, session) / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -1058,7 +1060,7 @@ class BasePipeline(ABC):
             name += f"_ses-{session}"
         return log_dir / f"{name}_{timestamp}.log"
 
-    def _process_subject_with_subject_log(self, subject: str, session: Optional[str]) -> None:
+    def _process_subject_with_subject_log(self, subject: str, session: str | None) -> None:
         """
         Process one subject while teeing logs into that subject's derivative folder.
 
@@ -1098,8 +1100,8 @@ class BasePipeline(ABC):
             handler.close()
 
     def _save_subject_provenance(
-        self, provenance, log_file: Path, subject: str, session: Optional[str],
-        started: datetime, first_step: int, error: Optional[str],
+        self, provenance, log_file: Path, subject: str, session: str | None,
+        started: datetime, first_step: int, error: str | None,
     ) -> None:
         """Write ``<log stem>_provenance.json`` beside the subject log; never raises."""
         path = log_file.with_name(f"{log_file.stem}_provenance.json")
@@ -1160,7 +1162,7 @@ class BasePipeline(ABC):
         subjects_entries = []
         if self.config.subjects_file and self.config.subjects_file.exists():
             self.logger.info(f"Using custom subjects list from: {self.config.subjects_file}")
-            with open(self.config.subjects_file, 'r') as f:
+            with open(self.config.subjects_file) as f:
                 for line in f:
                     parts = [p.strip() for p in line.strip().split(',')]
                     if parts and parts[0]:
@@ -1335,7 +1337,7 @@ getenv = True{concurrency_directive}
 
         return logger
 
-    def _get_all_subjects(self) -> List[str]:
+    def _get_all_subjects(self) -> list[str]:
         """
         Get all subjects from BIDS dataset.
 
@@ -1348,7 +1350,7 @@ getenv = True{concurrency_directive}
         subjects = sorted(list(set(p[0] for p in pairs)))
         return subjects
 
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         """
         Check if subject/session should be skipped.
 
@@ -1376,7 +1378,7 @@ getenv = True{concurrency_directive}
     def _get_output_dir(
         self,
         subject: str,
-        session: Optional[str] = None
+        session: str | None = None
     ) -> Path:
         """
         Get output directory for subject/session.

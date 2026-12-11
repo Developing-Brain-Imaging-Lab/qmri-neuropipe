@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 import nibabel as nib
@@ -217,7 +219,7 @@ class SegmentationStep(BaseProcessingStep):
         if self.atlas_labels and self.atlas_labels.exists():
             try:
                 if self.atlas_labels.suffix in ['.csv', '.tsv', '.txt']:
-                    with open(self.atlas_labels, 'r') as f:
+                    with open(self.atlas_labels) as f:
                         lines = f.readlines()
                     for line in lines:
                         parts = line.strip().split()

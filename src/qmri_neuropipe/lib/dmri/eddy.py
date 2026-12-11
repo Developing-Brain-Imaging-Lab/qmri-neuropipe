@@ -12,10 +12,12 @@ Classes:
     eddy_current_correction: Convenience function for quick eddy current correction without full pipeline setup.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal, Optional, Tuple
+from typing import Literal
 
 import nibabel as nib
 import numpy as np
@@ -53,7 +55,7 @@ class EddyCorrectionStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['eddy-correct', 'eddy', 'two-pass'] = 'eddy',
         mask_dilation: int = 3, # Default 3 passes for eddy to ensure coverage
@@ -167,7 +169,7 @@ class EddyCorrectionStep(BaseProcessingStep):
             return fsl.maths(bet_mask, destination, args=" -dilM" * max(dilation, 0) + " -fillh -bin -fillh")
 
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Tuple[Path, Optional[Path]]:
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, **kwargs) -> tuple[Path, Path | None]:
         """
         Run eddy-current correction on input image.
         """

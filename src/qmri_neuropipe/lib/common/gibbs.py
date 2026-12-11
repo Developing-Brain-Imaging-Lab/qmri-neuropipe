@@ -14,10 +14,12 @@ Classes:
 
 """
 
+from __future__ import annotations
+
 import logging
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal
 
 import nibabel as nib
 import numpy as np
@@ -65,7 +67,7 @@ class GibbsUnringingStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['dipy', 'mrtrix'] = 'dipy',
     ):
@@ -187,7 +189,7 @@ class GibbsUnringingStep(BaseProcessingStep):
         self._validate_result_image(image)
 
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Path:
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, **kwargs) -> Path:
         """
         Run gibbs unringing on input image.
         """
@@ -345,7 +347,7 @@ class GibbsUnringingStep(BaseProcessingStep):
 
 
 # Convenience function for quick denoising
-def gibbs_unringing(input_img: Path, output_img: Path, method: str = 'dipy', mask: Optional[Path] = None, **kwargs) -> Path:
+def gibbs_unringing(input_img: Path, output_img: Path, method: str = 'dipy', mask: Path | None = None, **kwargs) -> Path:
     """
     Convenience function for quick gibbs unringing without full pipeline setup.
 

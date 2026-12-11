@@ -5,9 +5,11 @@ This module provides a wrapper around the pyAFQ API for automated fiber quantifi
 It supports both adult (default) and pediatric (BabyAFQ) profiles.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 # We delay import of AFQ to runtime to avoid hard dependency if not installed
 # import AFQ.api.group as afq_grp
@@ -16,15 +18,15 @@ from typing import Any, Dict, Optional, Union
 logger = logging.getLogger(__name__)
 
 def run_afq(
-    dwi_file: Union[Path, str],
-    bval_file: Union[Path, str],
-    bvec_file: Union[Path, str],
-    output_dir: Union[Path, str],
-    brain_mask: Optional[Union[Path, str]] = None,
+    dwi_file: Path | str,
+    bval_file: Path | str,
+    bvec_file: Path | str,
+    output_dir: Path | str,
+    brain_mask: Path | str | None = None,
     profile: str = "default",  # 'default' or 'baby'
     tractography_method: str = "probabilistic",
-    segmentation_params: Optional[Dict[str, Any]] = None,
-    cleaning_params: Optional[Dict[str, Any]] = None,
+    segmentation_params: dict[str, Any] | None = None,
+    cleaning_params: dict[str, Any] | None = None,
     overwrite: bool = False,
     n_cpus: int = 1,
     **kwargs

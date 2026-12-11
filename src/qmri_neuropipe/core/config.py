@@ -13,12 +13,14 @@ Classes:
     ConfigLoader: Utility for loading and merging configurations
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import yaml
 
@@ -115,15 +117,15 @@ class PipelineConfig:
     """
 
     # Core paths
-    bids_dir: Optional[Path]
-    output_dir: Optional[Path]
-    models_dir: Optional[Path]
-    work_dir: Optional[Path]
+    bids_dir: Path | None
+    output_dir: Path | None
+    models_dir: Path | None
+    work_dir: Path | None
 
     # Subject/session selection
-    participant_label: Optional[List[str]]
-    session_label: Optional[List[str]]
-    subjects_file: Optional[Path]
+    participant_label: list[str] | None
+    session_label: list[str] | None
+    subjects_file: Path | None
 
     # Computational resources
     n_cpus: int
@@ -140,17 +142,17 @@ class PipelineConfig:
     verbose: bool
 
     # GPU Configuration
-    gpu_ids: Optional[List[int]]
+    gpu_ids: list[int] | None
 
     # Custom Input Configuration (e.g. non-standard Anatomical)
-    anat_input: Optional[Dict[str, Any]]
+    anat_input: dict[str, Any] | None
 
     # Live tracker instance (to avoid circular imports, type is Any). Kept
     # apart from the YAML ``tracker:`` section, which stays in the store.
-    tracker: Optional[Any]
+    tracker: Any | None
 
     # Additional configuration
-    config_data: Dict[str, Any]
+    config_data: dict[str, Any]
 
     def __init__(
         self,
@@ -171,7 +173,7 @@ class PipelineConfig:
         gpu_ids=_UNSET,
         anat_input=_UNSET,
         tracker=_UNSET,
-        config_data: Optional[Dict[str, Any]] = None,
+        config_data: dict[str, Any] | None = None,
         models_dir=_UNSET,
     ) -> None:
         """Build typed attribute views over one canonical configuration store."""
@@ -298,7 +300,7 @@ class PipelineConfig:
         lambda self, value: self._set_standard_field("anat_input", value),
     )
     @property
-    def tracker(self) -> Optional[Any]:
+    def tracker(self) -> Any | None:
         """The live ``NeuroimagingTracker``, or ``None``.
 
         Stored outside the configuration store, so setting it never replaces
@@ -308,16 +310,16 @@ class PipelineConfig:
         return self.__dict__.get("_tracker_instance")
 
     @tracker.setter
-    def tracker(self, value: Optional[Any]) -> None:
+    def tracker(self, value: Any | None) -> None:
         object.__setattr__(self, "_tracker_instance", value)
 
     @property
-    def config_data(self) -> Dict[str, Any]:
+    def config_data(self) -> dict[str, Any]:
         """Live compatibility view of the canonical configuration store."""
         return self._data
 
     @config_data.setter
-    def config_data(self, value: Optional[Dict[str, Any]]) -> None:
+    def config_data(self, value: dict[str, Any] | None) -> None:
         data = dict(value or {})
         for key, default in _STANDARD_CONFIG_DEFAULTS.items():
             data.setdefault(key, default)
@@ -335,9 +337,9 @@ class PipelineConfig:
     @classmethod
     def from_file(
         cls,
-        config_file: Union[str, Path],
-        overrides: Optional[Dict[str, Any]] = None
-    ) -> 'PipelineConfig':
+        config_file: str | Path,
+        overrides: dict[str, Any] | None = None
+    ) -> PipelineConfig:
         """
         Load configuration from YAML or JSON file.
 
@@ -385,7 +387,7 @@ class PipelineConfig:
         return config
 
     @classmethod
-    def from_dict(cls, config_dict: Dict[str, Any]) -> 'PipelineConfig':
+    def from_dict(cls, config_dict: dict[str, Any]) -> PipelineConfig:
         """
         Create configuration from dictionary.
 
@@ -446,7 +448,7 @@ class PipelineConfig:
         else:
             self._set_nested(self._data, key, value)
 
-    def _get_nested(self, d: Dict, key: str, default: Any = None) -> Any:
+    def _get_nested(self, d: dict, key: str, default: Any = None) -> Any:
         """Get nested dictionary value using dot notation."""
         keys = key.split('.')
         current = d
@@ -459,7 +461,7 @@ class PipelineConfig:
 
         return current
 
-    def _set_nested(self, d: Dict, key: str, value: Any) -> None:
+    def _set_nested(self, d: dict, key: str, value: Any) -> None:
         """Set nested dictionary value using dot notation."""
         keys = key.split('.')
         current = d
@@ -517,7 +519,7 @@ class PipelineConfig:
                 "\n".join(f"  - {e}" for e in errors)
             )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """
         Convert configuration to dictionary.
 
@@ -530,7 +532,7 @@ class PipelineConfig:
                 result[key] = str(result[key])
         return result
 
-    def save(self, output_file: Union[str, Path], format: str = 'yaml') -> None:
+    def save(self, output_file: str | Path, format: str = 'yaml') -> None:
         """
         Save configuration to file.
 
@@ -570,7 +572,7 @@ class ConfigLoader:
     """
 
     @staticmethod
-    def load(config_file: Path) -> Dict[str, Any]:
+    def load(config_file: Path) -> dict[str, Any]:
         """
         Load configuration from file.
 
@@ -602,7 +604,7 @@ class ConfigLoader:
         return config
 
     @staticmethod
-    def merge_configs(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    def merge_configs(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
         """
         Recursively merge two configuration dictionaries.
 
@@ -637,7 +639,7 @@ class ConfigLoader:
         return merged
 
     @staticmethod
-    def _expand_env_vars(config: Dict[str, Any]) -> Dict[str, Any]:
+    def _expand_env_vars(config: dict[str, Any]) -> dict[str, Any]:
         """
         Recursively expand environment variables in configuration.
 
@@ -662,7 +664,7 @@ class ConfigLoader:
             return config
 
 
-def create_default_config(modality: str = 'dmri') -> Dict[str, Any]:
+def create_default_config(modality: str = 'dmri') -> dict[str, Any]:
     """
     Create default configuration for a modality.
 

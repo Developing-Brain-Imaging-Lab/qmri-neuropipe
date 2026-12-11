@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -41,7 +41,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         provenance=None,
         transform_type: str = "SyNOnly",
         interpolator: str = "linear",
-        registration_options: Optional[dict[str, Any]] = None,
+        registration_options: dict[str, Any] | None = None,
         symmetric_pairwise: bool = True,
         pe_axis_constraint: float = 1.0,
     ):
@@ -67,7 +67,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
             self.logger.info("Native DRBUDDI skipped (do_drbuddi=False).")
             return context
 
-        dwi_files: List[DWIFile] = context.get("dwi_files", [])
+        dwi_files: list[DWIFile] = context.get("dwi_files", [])
         if len(dwi_files) != 1:
             self.logger.warning(
                 "Native DRBUDDI expects a single merged DWI after Eddy; found %d input files. Skipping.",
@@ -129,7 +129,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         input_dwi: DWIFile,
         grouped_infos: list[dict[str, Any]],
         output_dir: Path,
-    ) -> Tuple[DWIFile, list[dict[str, Any]]]:
+    ) -> tuple[DWIFile, list[dict[str, Any]]]:
         merged_img = nib.load(str(input_dwi.img))
         merged_data = merged_img.get_fdata(dtype=np.float32)
         corrected_data = np.array(merged_data, copy=True)
@@ -255,7 +255,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         data: np.ndarray,
         bvals: np.ndarray,
         b0_threshold: float = 50.0,
-    ) -> Optional[np.ndarray]:
+    ) -> np.ndarray | None:
         b0_idx = np.where(np.asarray(bvals) < b0_threshold)[0]
         if b0_idx.size == 0:
             return None
@@ -267,7 +267,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         merged_bvals: np.ndarray,
         infos: list[dict[str, Any]],
         b0_threshold: float = 50.0,
-    ) -> Optional[np.ndarray]:
+    ) -> np.ndarray | None:
         b0_volumes = []
         for info in infos:
             start = int(info["start"])
@@ -290,7 +290,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         midpoint_path: Path,
         axis: str,
         output_dir: Path,
-    ) -> Tuple[list[Path], list[Path]]:
+    ) -> tuple[list[Path], list[Path]]:
         if self.symmetric_pairwise:
             try:
                 return self._build_symmetric_halfway_transforms(
@@ -326,7 +326,7 @@ class NativeDrbuddiStep(BaseProcessingStep):
         neg_mean_path: Path,
         axis: str,
         output_dir: Path,
-    ) -> Tuple[list[Path], list[Path]]:
+    ) -> tuple[list[Path], list[Path]]:
         set_thread_env(self.config.get("n_cpus", 1), ITK_THREAD_VARS)
         import ants as ants_lib
 

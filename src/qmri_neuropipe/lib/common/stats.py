@@ -1,6 +1,6 @@
+from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Optional
 
 import nibabel as nib
 import numpy as np
@@ -21,7 +21,7 @@ class ROIStatsStep(BaseProcessingStep):
             segmentation: ImageFile,
             output_dir: Path,
             force: bool = False,
-            label_map: Optional[Dict[int, str]] = None
+            label_map: dict[int, str] | None = None
            ) -> Path:
 
         output_dir = ensure_dir(output_dir)

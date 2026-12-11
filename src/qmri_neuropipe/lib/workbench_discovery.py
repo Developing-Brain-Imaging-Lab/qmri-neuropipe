@@ -8,18 +8,18 @@ the results, and labels each option ``"<root label> · <relative path>"``.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable, Iterable, Optional, Union
 
-Match = Union[str, Iterable[str], Callable[[Path], bool]]
+Match = str | Iterable[str] | Callable[[Path], bool]
 
 
-def session_dir(root, subject: str, session: Optional[str]) -> Path:
+def session_dir(root, subject: str, session: str | None) -> Path:
     directory = Path(root).expanduser().resolve() / f"sub-{subject}"
     return directory / f"ses-{session}" if session else directory
 
 
-def session_files(root, subject: str, session: Optional[str], match: Match = "*") -> list[Path]:
+def session_files(root, subject: str, session: str | None, match: Match = "*") -> list[Path]:
     """Files under the participant/session folder of ``root``.
 
     ``match`` is a glob pattern, a list of patterns, or a predicate on the
@@ -40,7 +40,7 @@ def session_files(root, subject: str, session: Optional[str], match: Match = "*"
     return sorted(found)
 
 
-def session_file_options(roots, subject: str, session: Optional[str], match: Match = "*") -> list[dict]:
+def session_file_options(roots, subject: str, session: str | None, match: Match = "*") -> list[dict]:
     """Dropdown options for files under each ``(label, root)``; first root wins for duplicates."""
     options = {}
     for label, root in roots:

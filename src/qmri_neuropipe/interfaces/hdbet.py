@@ -1,6 +1,6 @@
+from __future__ import annotations
 
 from pathlib import Path
-from typing import Union
 
 from ..core.run import run_cmd
 from ..core.types import ImageLike
@@ -8,7 +8,7 @@ from ..core.utils import extract_image_path
 
 
 def hd_bet(
-    in_file: Union[ImageLike, Path],
+    in_file: ImageLike | Path,
     out_file: Path,
     device: str = 'cuda',
     disable_tta: bool = False,

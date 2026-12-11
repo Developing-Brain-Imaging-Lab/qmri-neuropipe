@@ -1,6 +1,6 @@
+from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from ..core import ensure_dir
 from ..core.run import quote_arg, run_cmd
@@ -11,7 +11,7 @@ def dcm2bids(
     participant_id: str,
     config_file: Path,
     output_dir: Path,
-    session_id: Optional[str] = None,
+    session_id: str | None = None,
     clobber: bool = False,
     force_dcm2bids: bool = False,
     force_dccm: bool = False,

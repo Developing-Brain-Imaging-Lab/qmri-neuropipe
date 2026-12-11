@@ -4,12 +4,14 @@ Tractography and Bundle Segmentation Module.
 This module provides processing steps for tractography (TractSeg, PyAFQ).
 """
 
+from __future__ import annotations
+
 import csv
 import json
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -731,7 +733,7 @@ class TractSegStep(BaseProcessingStep):
 
         return context
 
-    def _apply_ants_warp(self, in_path: Union[Path, str], out_path: Union[Path, str], transform_list: Union[list, str, Path], reference: Union[Path, str], interp: str = 'linear'):
+    def _apply_ants_warp(self, in_path: Path | str, out_path: Path | str, transform_list: list | str | Path, reference: Path | str, interp: str = 'linear'):
         """Helper to apply ANTs warping."""
         try:
             import ants

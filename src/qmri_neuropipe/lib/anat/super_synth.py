@@ -2,10 +2,12 @@
 FreeSurfer SuperSynth (mri_super_synth) processing step.
 """
 
+from __future__ import annotations
+
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -99,7 +101,7 @@ def extract_mean_b0_for_supersynth(
     return output_path
 
 
-def _load_freesurfer_lut() -> Dict[int, str]:
+def _load_freesurfer_lut() -> dict[int, str]:
     """Load FreeSurferColorLUT.txt from $FREESURFER_HOME.
 
     Returns a dict mapping integer label IDs to region name strings.
@@ -111,7 +113,7 @@ def _load_freesurfer_lut() -> Dict[int, str]:
     lut_path = Path(fs_home) / "FreeSurferColorLUT.txt"
     if not lut_path.exists():
         return {}
-    lut: Dict[int, str] = {}
+    lut: dict[int, str] = {}
     with open(lut_path) as f:
         for line in f:
             line = line.strip()
@@ -126,7 +128,7 @@ def _load_freesurfer_lut() -> Dict[int, str]:
     return lut
 
 
-def _compute_volumes(seg_path: Path) -> Dict[int, Tuple[str, float, int]]:
+def _compute_volumes(seg_path: Path) -> dict[int, tuple[str, float, int]]:
     """Compute per-region volumes from a segmentation NIfTI.
 
     Returns a dict keyed by integer label ID:
@@ -142,7 +144,7 @@ def _compute_volumes(seg_path: Path) -> Dict[int, Tuple[str, float, int]]:
 
     lut = _load_freesurfer_lut()
 
-    result: Dict[int, Tuple[str, float, int]] = {}
+    result: dict[int, tuple[str, float, int]] = {}
     labels, counts = np.unique(data, return_counts=True)
     for label, count in zip(labels.tolist(), counts.tolist()):
         if label == 0:
@@ -185,7 +187,7 @@ class SuperSynthStep(BaseProcessingStep):
         self.enabled = ss_cfg.get("enabled", False)
         self.mode = ss_cfg.get("mode", "invivo")
         self.sharpen_synths = ss_cfg.get("sharpen_synths", False)
-        self.device: Optional[str] = ss_cfg.get("device", None)
+        self.device: str | None = ss_cfg.get("device", None)
         self.compute_volumes: bool = bool(ss_cfg.get("compute_volumes", False))
 
     # ------------------------------------------------------------------
@@ -271,8 +273,8 @@ class SuperSynthStep(BaseProcessingStep):
         # Optional: compute and save anatomical volumes from segmentation
         # ----------------------------------------------------------------
         compute_vols = kwargs.get("compute_volumes", self.compute_volumes)
-        volumes_tsv: Optional[Path] = None
-        volumes_dict: Dict[str, float] = {}
+        volumes_tsv: Path | None = None
+        volumes_dict: dict[str, float] = {}
 
         if compute_vols and "seg" in outputs:
             try:
@@ -346,14 +348,14 @@ def ensure_supersynth_t1w(
     logger: logging.Logger,
     *,
     input_preference: str = "auto",
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     b0_threshold: float = 50.0,
     reuse_context_outputs: bool = True,
     force: bool = False,
     subdir: str = "supersynth",
-) -> Optional[ImageFile]:
+) -> ImageFile | None:
     """
     Generate or reuse a SuperSynth synthetic T1w image for downstream steps.
 
@@ -460,11 +462,11 @@ def ensure_supersynth_outputs_for_image(
     config,
     logger: logging.Logger,
     *,
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     force: bool = False,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Run SuperSynth for a specific image and return recognized outputs."""
     in_path = Path(input_image.img if hasattr(input_image, "img") else input_image)
     out_dir = Path(output_dir)
@@ -501,11 +503,11 @@ def ensure_matched_supersynth_registration_inputs(
     required_contrasts: tuple[str, ...] = ("synth_t1w",),
     fixed_subdir: str = "fixed",
     moving_subdir: str = "moving",
-    mode: Optional[str] = None,
-    device: Optional[str] = None,
-    sharpen_synths: Optional[bool] = None,
+    mode: str | None = None,
+    device: str | None = None,
+    sharpen_synths: bool | None = None,
     force: bool = False,
-) -> tuple[Dict[str, Path], Dict[str, Path]]:
+) -> tuple[dict[str, Path], dict[str, Path]]:
     """
     Create contrast-matched synthetic images for registration estimation.
 

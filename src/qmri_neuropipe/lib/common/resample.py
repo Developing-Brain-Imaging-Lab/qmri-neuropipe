@@ -2,8 +2,10 @@
 Resampling step.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from ...core import BaseProcessingStep, ValidationError
 from ...core.types import DWIFile, ImageFile
@@ -17,7 +19,7 @@ class ResampleStep(BaseProcessingStep):
     Uses `mri_convert` (FreeSurfer) or other tools if implemented.
     """
 
-    def __init__(self, config, logger=None, provenance=None, resolution: Optional[float] = None):
+    def __init__(self, config, logger=None, provenance=None, resolution: float | None = None):
         super().__init__(config, logger, provenance)
         self.resolution = resolution or config.get("resolution")
 

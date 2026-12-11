@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 from .spatial_transforms import normalize_transform_chain
 
@@ -21,7 +20,7 @@ def sanitize_metadata_payload(payload: dict) -> dict:
     return sanitized
 
 
-def _load_metadata_payload(src_json: Optional[Path | dict]) -> Optional[dict]:
+def _load_metadata_payload(src_json: Path | dict | None) -> dict | None:
     if not src_json:
         return None
 
@@ -35,7 +34,7 @@ def _load_metadata_payload(src_json: Optional[Path | dict]) -> Optional[dict]:
     return sanitize_metadata_payload(json.loads(src_path.read_text()))
 
 
-def write_sanitized_json_copy(src_json: Optional[Path | dict], dst_json: Path) -> Optional[Path]:
+def write_sanitized_json_copy(src_json: Path | dict | None, dst_json: Path) -> Path | None:
     src_payload = _load_metadata_payload(src_json)
     if src_payload is None:
         return None
@@ -47,7 +46,7 @@ def write_sanitized_json_copy(src_json: Optional[Path | dict], dst_json: Path) -
     return dst_json
 
 
-def copy_json_with_metadata(src_json: Optional[Path | dict], dst_json: Path) -> Optional[Path]:
+def copy_json_with_metadata(src_json: Path | dict | None, dst_json: Path) -> Path | None:
     src_payload = _load_metadata_payload(src_json)
     if src_payload is None:
         return None

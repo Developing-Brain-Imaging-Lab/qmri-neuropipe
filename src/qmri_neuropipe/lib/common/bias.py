@@ -4,9 +4,11 @@ Bias field correction module.
 Supports ANTs N4BiasFieldCorrection and MRtrix3 dwibiascorrect.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...core.types import DWIFile, ImageFile
@@ -26,7 +28,7 @@ class BiasCorrectionStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['ants', 'mrtrix', 'dipy'] = 'ants'
     ):
@@ -42,7 +44,7 @@ class BiasCorrectionStep(BaseProcessingStep):
 
     # _extract_image logic replaced by self.unpack_input in base class
 
-    def run(self, first_arg, output_dir: Path, mask: Optional[Path]=None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, mask: Path | None=None, **kwargs) -> Any:
         context, input_img = self.unpack_input(first_arg)
         if input_img is None:
              raise ProcessingError("No input image provided")

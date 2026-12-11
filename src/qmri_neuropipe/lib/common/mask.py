@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Brain masking / skull‑stripping utilities.
 
@@ -17,9 +16,11 @@ The step validates inputs, runs the chosen tool, and returns an ``ImageFile``
 containing the brain‑masked image.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Literal, Optional, Tuple
+from typing import Any, Literal
 
 import nibabel as nib
 import numpy as np
@@ -48,13 +49,13 @@ class BrainMaskingStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
         method: Literal["fsl", "mrtrix", "ants", "freesurfer", "synthstrip", "hd-bet"] = "fsl",
         nthreads: int = 1,
         mask_input: Literal["b0", "average"] = "b0",
         apply_mask: bool = True,
-        use_gpu: Optional[bool] = None,
+        use_gpu: bool | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.method = method
@@ -102,7 +103,7 @@ class BrainMaskingStep(BaseProcessingStep):
     # ---------------------------------------------------------------------
     # Core execution
     # ---------------------------------------------------------------------
-    def run(self, first_arg, output_dir: Path, return_mask: bool = False, structural_mask: Optional[ImageLike | Path] = None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, return_mask: bool = False, structural_mask: ImageLike | Path | None = None, **kwargs) -> Any:
         """Run the selected brain‑extraction tool.
 
         Parameters
@@ -474,9 +475,9 @@ def mask_brain(
     method: Literal["fsl", "mrtrix", "ants", "freesurfer", "synthstrip", "hd-bet"] = "fsl",
     nthreads: int = 1,
     return_mask: bool = False,
-    structural_mask: Optional[ImageLike | Path] = None,
+    structural_mask: ImageLike | Path | None = None,
     use_gpu: bool = False,
-) -> ImageFile | Tuple[ImageFile, ImageFile]:
+) -> ImageFile | tuple[ImageFile, ImageFile]:
     """Quick brain‑masking without building a full pipeline.
 
     This mirrors the pattern used by ``denoise_image`` and ``gibbs_unring`` –

@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import json
 import logging
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -62,7 +65,7 @@ class DespotSpec:
 
     name: str
     cfg_attr: str
-    fit_fn: Callable[..., Dict[str, Path]]
+    fit_fn: Callable[..., dict[str, Path]]
     default_algo: str
     extra_excludes: frozenset[str] = frozenset()
     include_spgr: bool = False
@@ -101,11 +104,11 @@ class RelaxometryWorkflow(BaseWorkflow):
     """
 
     def __init__(self, config: PipelineConfig, logger: logging.Logger, provenance: dict,
-                 relax_config: Optional[RelaxometryConfig] = None):
+                 relax_config: RelaxometryConfig | None = None):
         self.relax_config = relax_config or RelaxometryConfig()
         super().__init__(config, logger, provenance)
         self.modality = "Relaxometry"
-        self._rerun_from_step: Optional[str] = None
+        self._rerun_from_step: str | None = None
         self._force_from_step_active = False
 
     def _initialize_steps(self):
@@ -220,7 +223,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         return "".join(ch for ch in str(value or "").lower() if ch.isalnum())
 
     @classmethod
-    def _relax_model_specs(cls) -> Dict[str, Dict[str, Any]]:
+    def _relax_model_specs(cls) -> dict[str, dict[str, Any]]:
         return {
             "DESPOT1": {
                 "aliases": {"despot1"},
@@ -257,7 +260,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         }
 
     @classmethod
-    def _resolve_relax_model_name(cls, value: Any) -> Optional[str]:
+    def _resolve_relax_model_name(cls, value: Any) -> str | None:
         token = cls._normalize_analysis_token(value)
         if not token:
             return None
@@ -268,7 +271,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         return None
 
     @classmethod
-    def _resolve_relax_metric_name(cls, value: Any) -> Optional[str]:
+    def _resolve_relax_metric_name(cls, value: Any) -> str | None:
         token = cls._normalize_analysis_token(value)
         if not token:
             return None
@@ -310,9 +313,9 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         *,
         model_name: str,
-        raw_results: Dict[str, Path],
-        fitted_maps: Dict[str, ImageFile],
-        modeling_results: Dict[str, Dict[str, Path]],
+        raw_results: dict[str, Path],
+        fitted_maps: dict[str, ImageFile],
+        modeling_results: dict[str, dict[str, Path]],
     ) -> None:
         spec = self._relax_model_specs()[model_name]
         model_bucket = modeling_results.setdefault(model_name, {})
@@ -338,8 +341,8 @@ class RelaxometryWorkflow(BaseWorkflow):
     def _backfill_model_results(
         self,
         fit_out_dir: Path,
-        fitted_maps: Dict[str, ImageFile],
-        modeling_results: Dict[str, Dict[str, Path]],
+        fitted_maps: dict[str, ImageFile],
+        modeling_results: dict[str, dict[str, Path]],
     ) -> None:
         """
         Populate relaxometry modeling results from files already present on disk.
@@ -388,7 +391,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             )
             fitted_maps.setdefault(str(raw_metric or canonical_metric).lower(), image_file)
 
-    def _candidate_model_dirs(self, primary_fit_out_dir: Path, context: dict) -> List[Path]:
+    def _candidate_model_dirs(self, primary_fit_out_dir: Path, context: dict) -> list[Path]:
         """
         Return model-output directories to inspect for already completed DESPOT fits.
 
@@ -398,7 +401,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         not trigger another expensive model fit just because work files are
         absent or stale.
         """
-        candidates: List[Path] = [Path(primary_fit_out_dir)]
+        candidates: list[Path] = [Path(primary_fit_out_dir)]
 
         subj = context.get("subject")
         sess = context.get("session")
@@ -418,7 +421,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             work_models = work_models / "anat" / "models"
             candidates.append(work_models)
 
-        deduped: List[Path] = []
+        deduped: list[Path] = []
         seen: set[Path] = set()
         for path in candidates:
             resolved = path.resolve() if path.exists() else path.absolute()
@@ -430,9 +433,9 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _select_analysis_parameters(
         self,
-        modeling_results: Dict[str, Dict[str, Path]],
-        analysis_cfg: Dict[str, Any],
-    ) -> Dict[str, Dict[str, Path]]:
+        modeling_results: dict[str, dict[str, Path]],
+        analysis_cfg: dict[str, Any],
+    ) -> dict[str, dict[str, Path]]:
         raw_selection = analysis_cfg.get("parameters")
         if raw_selection in (None, "", [], {}):
             raw_selection = analysis_cfg.get("metrics")
@@ -440,10 +443,10 @@ class RelaxometryWorkflow(BaseWorkflow):
         if raw_selection in (None, "", [], {}):
             return modeling_results
 
-        selected_by_model: Dict[str, set[str]] = {}
+        selected_by_model: dict[str, set[str]] = {}
         global_metrics: set[str] = set()
 
-        def _add_metric(model_name: Optional[str], metric_name: Optional[str]) -> None:
+        def _add_metric(model_name: str | None, metric_name: str | None) -> None:
             if not metric_name:
                 return
             if model_name:
@@ -503,7 +506,7 @@ class RelaxometryWorkflow(BaseWorkflow):
                     continue
                 _add_metric(None, canonical_metric)
 
-        filtered: Dict[str, Dict[str, Path]] = {}
+        filtered: dict[str, dict[str, Path]] = {}
         for model_name, metrics in modeling_results.items():
             allowed = set(selected_by_model.get(model_name, set()))
             for metric_name, metric_path in metrics.items():
@@ -518,7 +521,7 @@ class RelaxometryWorkflow(BaseWorkflow):
 
         return filtered
 
-    def _default_analysis_registration_metric(self, modeling_results: Dict[str, Dict[str, Path]]) -> Optional[str]:
+    def _default_analysis_registration_metric(self, modeling_results: dict[str, dict[str, Path]]) -> str | None:
         preferred_metrics = ["T1", "VFm", "T2", "M0", "T1f", "T1m"]
         for preferred in preferred_metrics:
             for metrics in modeling_results.values():
@@ -533,7 +536,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         context: dict,
         ref_img: ImageFile,
-        modeling_results: Dict[str, Dict[str, Path]],
+        modeling_results: dict[str, dict[str, Path]],
     ) -> PipelineContext:
         analysis_cfg = dict(self.relax_config.analysis or {})
         selected_results = self._select_analysis_parameters(modeling_results, analysis_cfg)
@@ -565,7 +568,7 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _build_spgr_reference(
         self,
-        spgr_images: List[ImageFile],
+        spgr_images: list[ImageFile],
         anat_out_dir: Path,
         context: dict,
     ) -> ImageFile:
@@ -593,8 +596,8 @@ class RelaxometryWorkflow(BaseWorkflow):
         mode = str(ref_cfg.get("mode", "max_flip") or "max_flip").strip().lower()
         volume_index = ref_cfg.get("index", ref_cfg.get("volume_index"))
 
-        def _logical_volumes(images: List[ImageFile]) -> List[tuple[ImageFile, int]]:
-            volumes: List[tuple[ImageFile, int]] = []
+        def _logical_volumes(images: list[ImageFile]) -> list[tuple[ImageFile, int]]:
+            volumes: list[tuple[ImageFile, int]] = []
             for img in images:
                 shape = nib.load(str(img.img)).shape
                 count = int(shape[3]) if len(shape) >= 4 and shape[3] > 1 else 1
@@ -747,7 +750,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         return ImageFile(img=out_path, entities=out_entities, json=final_json)
 
     def _parse_inputs(self, context: dict):
-        relax_files: List[ImageFile] = context.get("relax_files", [])
+        relax_files: list[ImageFile] = context.get("relax_files", [])
 
         spgr_files = []
         ssfp_files = []
@@ -778,7 +781,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         return spgr_files, ssfp_files, irspgr_files, b1_files
 
     @staticmethod
-    def _normalize_exclude_indices(raw_value: Any, label: str) -> List[int]:
+    def _normalize_exclude_indices(raw_value: Any, label: str) -> list[int]:
         if raw_value in (None, "", []):
             return []
         if isinstance(raw_value, str):
@@ -788,7 +791,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         else:
             raise ValueError(f"{label} exclude indices must be a list or comma-separated string.")
 
-        normalized: List[int] = []
+        normalized: list[int] = []
         for value in values:
             try:
                 idx = int(value)
@@ -824,7 +827,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         return out
 
     @staticmethod
-    def _aggregate_payload_dicts(payloads: List[dict[str, Any]]) -> dict[str, Any]:
+    def _aggregate_payload_dicts(payloads: list[dict[str, Any]]) -> dict[str, Any]:
         payloads = [payload for payload in payloads if payload]
         if not payloads:
             return {}
@@ -867,12 +870,12 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _expand_modality_exclusions(
         self,
-        images: List[ImageFile],
+        images: list[ImageFile],
         *,
         modality_label: str,
-        exclude_indices: List[int],
+        exclude_indices: list[int],
         derived_dir: Path,
-    ) -> List[ImageFile]:
+    ) -> list[ImageFile]:
         if not images or not exclude_indices:
             return images
 
@@ -894,7 +897,7 @@ class RelaxometryWorkflow(BaseWorkflow):
 
         exclude_set = set(exclude_indices)
         derived_dir.mkdir(parents=True, exist_ok=True)
-        excluded_paths: List[str] = []
+        excluded_paths: list[str] = []
         kept_volumes: list[tuple[ImageFile, int, int, int]] = []
 
         for img, start_idx, count in logical_ranges:
@@ -980,8 +983,8 @@ class RelaxometryWorkflow(BaseWorkflow):
         return [ImageFile(img=out_path, entities=out_entities, json=out_json if out_json.exists() else None)]
 
     def _setup_directories(
-        self, output_dir: Path, context: dict, final_output_dir: Optional[Path] = None
-    ) -> Dict[str, Path]:
+        self, output_dir: Path, context: dict, final_output_dir: Path | None = None
+    ) -> dict[str, Path]:
         """
         Setup final output and intermediate directories.
 
@@ -1016,7 +1019,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             intermediate_dir=intermediate_dir,
         )
 
-    def _aggregate_series_json_payload(self, images: List[ImageFile]) -> dict[str, Any]:
+    def _aggregate_series_json_payload(self, images: list[ImageFile]) -> dict[str, Any]:
         payloads = [self._load_json_payload(getattr(img, "json", None)) for img in images]
         merged = self._aggregate_payload_dicts(payloads)
         if not merged:
@@ -1024,7 +1027,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         merged["Sources"] = [str(img.img) for img in images]
         return merged
 
-    def _cleanup_paths(self, paths: List[Path]) -> None:
+    def _cleanup_paths(self, paths: list[Path]) -> None:
         for path in paths:
             try:
                 if path.is_dir():
@@ -1082,7 +1085,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         *,
         modality_label: str,
         context: dict,
-    ) -> List[ImageFile]:
+    ) -> list[ImageFile]:
         """
         Locate cached preprocessed relaxometry series that can feed modeling.
 
@@ -1144,7 +1147,7 @@ class RelaxometryWorkflow(BaseWorkflow):
                 seen.add(path)
                 candidates.append(path)
 
-        existing: List[ImageFile] = []
+        existing: list[ImageFile] = []
         for path in candidates:
             try:
                 entities = get_entities_from_path(path)
@@ -1214,18 +1217,18 @@ class RelaxometryWorkflow(BaseWorkflow):
             self._cleanup_paths(sorted(targets, key=lambda path: len(path.parts), reverse=True))
 
     @staticmethod
-    def _chunk_sidecar_artifacts(img_path: Path) -> List[Path]:
+    def _chunk_sidecar_artifacts(img_path: Path) -> list[Path]:
         prefix = img_path.parent / f"{get_nifti_stem(img_path)}_ants_"
         return sorted(prefix.parent.glob(f"{prefix.name}*"), key=lambda path: len(path.parts), reverse=True)
 
     def _collapse_chunked_series(
         self,
-        images: List[ImageFile],
+        images: list[ImageFile],
         *,
         output_dir: Path,
         modality_label: str,
         force_merge: bool = False,
-    ) -> List[ImageFile]:
+    ) -> list[ImageFile]:
         if not images:
             return images
 
@@ -1266,7 +1269,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         consolidated = ImageFile(img=out_path, entities=out_entities, json=result_json)
 
         if not self.config.get("save_intermediates", False):
-            cleanup_targets: List[Path] = []
+            cleanup_targets: list[Path] = []
             for img in source_images:
                 if img.img != out_path:
                     cleanup_targets.append(img.img)
@@ -1284,7 +1287,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         )
         return [consolidated]
 
-    def _preprocess_images(self, img_list: List[ImageFile], modality_name: str, output_dir: Path) -> List[ImageFile]:
+    def _preprocess_images(self, img_list: list[ImageFile], modality_name: str, output_dir: Path) -> list[ImageFile]:
         """
         Apply preprocessing steps (reorient, denoise, degibbs) to a list of images.
         """
@@ -1325,7 +1328,7 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     @staticmethod
     def _joint_series_was_used(
-        images: List[ImageFile], signature: Optional[dict[str, str]] = None
+        images: list[ImageFile], signature: dict[str, str] | None = None
     ) -> bool:
         """Identify compatible cached products from the joint SPGR/SSFP path."""
         if not images:
@@ -1360,9 +1363,9 @@ class RelaxometryWorkflow(BaseWorkflow):
         spgr_count: int,
         ssfp_count: int,
         output_dir: Path,
-        operations: List[str],
+        operations: list[str],
         signature: dict[str, str],
-    ) -> tuple[List[ImageFile], List[ImageFile]]:
+    ) -> tuple[list[ImageFile], list[ImageFile]]:
         """Split a jointly processed stack at the original modality boundary."""
         processed_nii = nib.load(str(processed.img))
         expected = spgr_count + ssfp_count
@@ -1416,10 +1419,10 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _preprocess_joint_spgr_ssfp(
         self,
-        spgr_files: List[ImageFile],
-        ssfp_files: List[ImageFile],
+        spgr_files: list[ImageFile],
+        ssfp_files: list[ImageFile],
         output_dir: Path,
-    ) -> tuple[List[ImageFile], List[ImageFile]]:
+    ) -> tuple[list[ImageFile], list[ImageFile]]:
         """Jointly denoise/unring one native 4D SPGR stack and one SSFP stack."""
         if len(spgr_files) != 1 or len(ssfp_files) != 1:
             raise ValueError(
@@ -1536,17 +1539,17 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _publish_preprocessed_series(
         self,
-        images: List[ImageFile],
+        images: list[ImageFile],
         *,
         anat_out_dir: Path,
         modality_label: str,
-    ) -> List[ImageFile]:
+    ) -> list[ImageFile]:
         """Copy final relaxometry preprocessing products into derivatives/anat."""
         if not images:
             return []
 
         anat_out_dir.mkdir(parents=True, exist_ok=True)
-        published: List[ImageFile] = []
+        published: list[ImageFile] = []
         for image in images:
             entities = RelaxometryMotionCorrectionStep._preprocessed_entities(
                 image, modality_label
@@ -1591,9 +1594,9 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _run_motion_correction(
         self,
-        spgr_pre: List[ImageFile],
-        ssfp_pre: List[ImageFile],
-        ir_pre: List[ImageFile],
+        spgr_pre: list[ImageFile],
+        ssfp_pre: list[ImageFile],
+        ir_pre: list[ImageFile],
         intermediate_dir: Path,
         ref_img: ImageFile,
     ):
@@ -1741,9 +1744,9 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _generate_params(
         self,
-        spgr_moco: List[ImageFile],
-        ssfp_moco: List[ImageFile],
-        ir_final: List[ImageFile],
+        spgr_moco: list[ImageFile],
+        ssfp_moco: list[ImageFile],
+        ir_final: list[ImageFile],
         anat_out_dir: Path,
         base_prefix: str,
     ) -> Path:
@@ -1779,12 +1782,12 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _run_b1_mapping(
         self,
-        b1_files: List[ImageFile],
-        b1_step: Optional[B1MappingStep],
+        b1_files: list[ImageFile],
+        b1_step: B1MappingStep | None,
         ref_img: ImageFile,
         fmap_out_dir: Path,
         fmap_inter_dir: Path,
-    ) -> Optional[ImageFile]:
+    ) -> ImageFile | None:
         """
         Run B1 mapping if B1 files and step exist, with resume check.
         """
@@ -1823,9 +1826,9 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         model_name: str,
         modeling_cfg: RelaxometryModelingConfig,
-        despot1_results: Dict[str, Path],
-        ssfp_stack: Optional[Path],
-        b1_path: Optional[Path],
+        despot1_results: dict[str, Path],
+        ssfp_stack: Path | None,
+        b1_path: Path | None,
     ) -> tuple[Path, Path]:
         """Resolve the shared SSFP, T1, and B1 requirements for a fit."""
         if ssfp_stack is None:
@@ -1866,7 +1869,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         has_ssfp: bool,
         has_irspgr: bool,
         has_b1: bool,
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> dict[str, dict[str, Any]]:
         """Describe which DESPOT-family fits the available acquisitions support."""
         despot1_enabled = bool(modeling_cfg.despot1.get("enabled", False))
         use_hifi = bool(modeling_cfg.despot1.get("use_hifi", False))
@@ -1898,7 +1901,7 @@ class RelaxometryWorkflow(BaseWorkflow):
                 "B1 or IR-SPGR": has_b1 or has_irspgr,
             },
         }
-        capabilities: Dict[str, Dict[str, Any]] = {}
+        capabilities: dict[str, dict[str, Any]] = {}
         for model_name, model_requirements in requirements.items():
             missing = [
                 name for name, available in model_requirements.items() if not available
@@ -1913,8 +1916,8 @@ class RelaxometryWorkflow(BaseWorkflow):
     def _skip_unavailable_model(
         self,
         model_name: str,
-        missing_requirements: List[str],
-        fit_checks: Optional[Dict[str, Dict[str, Any]]] = None,
+        missing_requirements: list[str],
+        fit_checks: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         """Record and report an enabled model that cannot be fit safely."""
         if fit_checks is not None:
@@ -1929,7 +1932,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         )
 
     @staticmethod
-    def _model_cli_options(config: Dict, exclude: set[str]) -> Dict:
+    def _model_cli_options(config: dict, exclude: set[str]) -> dict:
         return {
             key: value
             for key, value in (config or {}).items()
@@ -1941,7 +1944,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         value: Any,
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
     ) -> Path:
         """Expand subject/session and standard root placeholders in a model path."""
         template_values = {
@@ -1967,19 +1970,19 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _resolve_mcdespot_f0(
         self,
-        model_cfg: Dict,
-        modeling_results: Dict[str, Dict[str, Path]],
+        model_cfg: dict,
+        modeling_results: dict[str, dict[str, Path]],
         *,
         subject: str,
-        session: Optional[str],
+        session: str | None,
         reference_file: Path,
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """Resolve and validate an explicit or DESPOT2FM-derived F0 map."""
         configured = model_cfg.get("f0", model_cfg.get("f0_file"))
         fix_f0 = bool(model_cfg.get("fix-f0", model_cfg.get("fix_f0", False)))
 
         source = "configured"
-        f0_path: Optional[Path] = None
+        f0_path: Path | None = None
         if configured not in (None, ""):
             f0_path = self._expand_model_path(
                 configured,
@@ -2021,10 +2024,10 @@ class RelaxometryWorkflow(BaseWorkflow):
         self.logger.info("Using %s F0 map for mcDESPOT: %s", source, f0_path)
         return f0_path
 
-    def _model_nthreads(self, config: Dict) -> int:
+    def _model_nthreads(self, config: dict) -> int:
         return int((config or {}).get("nthreads", self.config.get("n_cpus", 1)))
 
-    def _required_model_metrics(self, model_name: str, model_cfg: Dict) -> List[str]:
+    def _required_model_metrics(self, model_name: str, model_cfg: dict) -> list[str]:
         metrics = dict.fromkeys(
             self._relax_model_specs()
             .get(model_name, {})
@@ -2053,8 +2056,8 @@ class RelaxometryWorkflow(BaseWorkflow):
     def _raw_results_from_existing(
         self,
         model_name: str,
-        modeling_results: Dict[str, Dict[str, Path]],
-    ) -> Dict[str, Path]:
+        modeling_results: dict[str, dict[str, Path]],
+    ) -> dict[str, Path]:
         spec = self._relax_model_specs().get(model_name, {})
         reverse_metrics = {
             canonical: raw
@@ -2074,9 +2077,9 @@ class RelaxometryWorkflow(BaseWorkflow):
     @staticmethod
     def _model_has_metrics(
         model_name: str,
-        required_metrics: List[str],
-        modeling_results: Dict[str, Dict[str, Path]],
-        dependencies: tuple[Optional[Path], ...] = (),
+        required_metrics: list[str],
+        modeling_results: dict[str, dict[str, Path]],
+        dependencies: tuple[Path | None, ...] = (),
     ) -> bool:
         existing = modeling_results.get(model_name, {})
         sources = [Path(path) for path in dependencies if path is not None]
@@ -2097,17 +2100,17 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         modeling_cfg,
         spgr_stack: Path,
-        irspgr_stack: Optional[Path],
-        b1_path: Optional[Path],
+        irspgr_stack: Path | None,
+        b1_path: Path | None,
         params_json: Path,
         fit_out_dir: Path,
-        mask_file: Optional[Path],
+        mask_file: Path | None,
         base_prefix: str,
         skip_existing: bool,
-        fitted_maps: Dict[str, ImageFile],
-        modeling_results: Dict[str, Dict[str, Path]],
-        fit_checks: Optional[Dict[str, Dict[str, Any]]] = None,
-    ) -> Dict[str, Path]:
+        fitted_maps: dict[str, ImageFile],
+        modeling_results: dict[str, dict[str, Path]],
+        fit_checks: dict[str, dict[str, Any]] | None = None,
+    ) -> dict[str, Path]:
         despot1_cfg = dict(modeling_cfg.despot1 or {})
         if not despot1_cfg.get("enabled", False):
             return {}
@@ -2209,18 +2212,18 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         modeling_cfg,
         spgr_stack: Path,
-        ssfp_stack: Optional[Path],
-        b1_path: Optional[Path],
-        despot1_results: Dict[str, Path],
+        ssfp_stack: Path | None,
+        b1_path: Path | None,
+        despot1_results: dict[str, Path],
         params_json: Path,
         fit_out_dir: Path,
-        mask_file: Optional[Path],
+        mask_file: Path | None,
         base_prefix: str,
         skip_existing: bool,
-        fitted_maps: Dict[str, ImageFile],
-        modeling_results: Dict[str, Dict[str, Path]],
-        context: Optional[dict] = None,
-        fit_checks: Optional[Dict[str, Dict[str, Any]]] = None,
+        fitted_maps: dict[str, ImageFile],
+        modeling_results: dict[str, dict[str, Path]],
+        context: dict | None = None,
+        fit_checks: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         for spec in DESPOT_SPECS:
             model_cfg = dict(getattr(modeling_cfg, spec.cfg_attr, {}) or {})
@@ -2238,7 +2241,7 @@ class RelaxometryWorkflow(BaseWorkflow):
             if not model_cfg.get("enabled", False):
                 continue
 
-            missing_requirements: List[str] = []
+            missing_requirements: list[str] = []
             if ssfp_stack is None:
                 missing_requirements.append("SSFP")
             if not despot1_results.get("t1"):
@@ -2343,24 +2346,24 @@ class RelaxometryWorkflow(BaseWorkflow):
     def _run_model_fitting(
         self,
         context: dict,
-        spgr_moco: List[ImageFile],
-        ssfp_moco: List[ImageFile],
-        ir_final: List[ImageFile],
+        spgr_moco: list[ImageFile],
+        ssfp_moco: list[ImageFile],
+        ir_final: list[ImageFile],
         params_json: Path,
         fit_out_dir: Path,
-        mask_file: Optional[Path],
-        b1_map: Optional[ImageFile],
+        mask_file: Path | None,
+        b1_map: ImageFile | None,
         base_prefix: str,
-    ) -> tuple[Dict[str, ImageFile], Dict[str, Dict[str, Path]]]:
+    ) -> tuple[dict[str, ImageFile], dict[str, dict[str, Path]]]:
         """
         Run model fitting for DESPOT1, DESPOT1 HIFI, DESPOT2, DESPOT2FM, mcDESPOT if enabled.
 
         Returns flat fitted map handles plus structured modeling results.
         """
-        fitted_maps: Dict[str, ImageFile] = {}
-        modeling_results: Dict[str, Dict[str, Path]] = {}
+        fitted_maps: dict[str, ImageFile] = {}
+        modeling_results: dict[str, dict[str, Path]] = {}
         modeling_cfg = self.relax_config.modeling
-        despot1_results: Dict[str, Path] = {}
+        despot1_results: dict[str, Path] = {}
         force_modeling = bool(
             self.config.get("force", False)
             or self.config.get("force_run", False)
@@ -2390,7 +2393,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         created_temp_inputs = False
         cleanup_temp_inputs = not self.config.get("save_intermediates", False)
 
-        def _stack_inputs(images: List[ImageFile], stem: str) -> Optional[Path]:
+        def _stack_inputs(images: list[ImageFile], stem: str) -> Path | None:
             nonlocal created_temp_inputs
             if not images:
                 return None
@@ -2474,9 +2477,9 @@ class RelaxometryWorkflow(BaseWorkflow):
         fit_out_dir: Path,
         analysis_out_dir: Path,
         ref_img: ImageFile,
-        modeling_results: Dict[str, Dict[str, Path]],
+        modeling_results: dict[str, dict[str, Path]],
         base_prefix: str,
-    ) -> Dict[str, Path]:
+    ) -> dict[str, Path]:
         """
         Run atlas registration and ROI statistics extraction for selected relaxometry maps.
 
@@ -2496,7 +2499,7 @@ class RelaxometryWorkflow(BaseWorkflow):
         alignment with brain-only MNI templates.  Falls back to the unmasked SPGR
         reference if masking fails or no mask exists.
         """
-        stats_results: Dict[str, Path] = {}
+        stats_results: dict[str, Path] = {}
         analysis_cfg = self.relax_config.analysis or {}
 
         if analysis_cfg.get("enabled", False):
@@ -2595,12 +2598,12 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _apply_configured_exclusions(
         self,
-        spgr_files: List[ImageFile],
-        ssfp_files: List[ImageFile],
+        spgr_files: list[ImageFile],
+        ssfp_files: list[ImageFile],
         preproc_cfg,
         intermediate_dir: Path,
         context: dict,
-    ) -> tuple[List[ImageFile], List[ImageFile], set[int], set[int]]:
+    ) -> tuple[list[ImageFile], list[ImageFile], set[int], set[int]]:
         exclude_cfg = getattr(preproc_cfg, "exclude_indices", {}) or {}
         spgr_exclude = self._normalize_exclude_indices(
             exclude_cfg.get("spgr"), "SPGR"
@@ -2629,15 +2632,15 @@ class RelaxometryWorkflow(BaseWorkflow):
 
     def _prepare_modeling_inputs(
         self,
-        spgr_files: List[ImageFile],
-        ssfp_files: List[ImageFile],
-        irspgr_files: List[ImageFile],
+        spgr_files: list[ImageFile],
+        ssfp_files: list[ImageFile],
+        irspgr_files: list[ImageFile],
         anat_out_dir: Path,
         intermediate_dir: Path,
         context: dict,
         spgr_exclude: set[int],
         ssfp_exclude: set[int],
-    ) -> tuple[List[ImageFile], List[ImageFile], List[ImageFile], ImageFile]:
+    ) -> tuple[list[ImageFile], list[ImageFile], list[ImageFile], ImageFile]:
         existing_spgr_moco = self._find_existing_preprocessed_series(
             intermediate_dir, modality_label="SPGR", context=context
         ) or self._find_existing_preprocessed_series(
@@ -2810,10 +2813,10 @@ class RelaxometryWorkflow(BaseWorkflow):
     @staticmethod
     def _compose_run_context(
         context: dict,
-        fit_maps: Dict[str, ImageFile],
-        modeling_results: Dict[str, Dict[str, Path]],
-        stats_results: Dict[str, Path],
-        b1_map: Optional[ImageFile],
+        fit_maps: dict[str, ImageFile],
+        modeling_results: dict[str, dict[str, Path]],
+        stats_results: dict[str, Path],
+        b1_map: ImageFile | None,
         spgr_ref: ImageFile,
     ) -> PipelineContext:
         context = PipelineContext.ensure(context)
@@ -2836,9 +2839,9 @@ class RelaxometryWorkflow(BaseWorkflow):
         self,
         output_dir: Path,
         subject: str,
-        session: Optional[str] = None,
-        context: Optional[dict] = None,
-        final_output_dir: Optional[Path] = None,
+        session: str | None = None,
+        context: dict | None = None,
+        final_output_dir: Path | None = None,
         reporter=None,
         **kwargs,
     ) -> PipelineContext:
@@ -3015,10 +3018,10 @@ class RelaxometryPipeline(BasePipeline):
         relax_config = parse_relaxometry_config(self.config)
         self.workflow = RelaxometryWorkflow(self.config, self.logger, self.provenance, relax_config=relax_config)
 
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         return False
 
-    def process_subject(self, subject: str, session: Optional[str]):
+    def process_subject(self, subject: str, session: str | None):
         ses_str = f"ses-{session}" if session else ""
         subj_dir = Path(self.config.bids_dir) / f"sub-{subject}"
         if session:
@@ -3076,8 +3079,8 @@ def run_relaxometry_workflow(
     config: PipelineConfig,
     output_dir: Path,
     subject: str,
-    session: Optional[str] = None,
-    relax_config: Optional[RelaxometryConfig] = None,
+    session: str | None = None,
+    relax_config: RelaxometryConfig | None = None,
     reporter=None,
     **kwargs,
 ) -> PipelineContext:

@@ -1,10 +1,11 @@
+from __future__ import annotations
 
 import argparse
 import multiprocessing
 import os
 import warnings
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -118,7 +119,7 @@ def _load_sandi_timing(delta_file, Delta_file, n_measurements):
 def _load_external_fiso(
     fiso_file: Path,
     dwi_img: nib.spatialimages.SpatialImage,
-    mask_data: Optional[np.ndarray],
+    mask_data: np.ndarray | None,
 ) -> np.ndarray:
     """Load and validate a voxelwise FISO map in the DWI grid."""
     fiso_img = nib.load(str(fiso_file))
@@ -152,9 +153,9 @@ def _load_external_fiso(
     return selected
 
 
-def _initialize_param_storage(model, n_voxels: int) -> Dict[str, np.ndarray]:
+def _initialize_param_storage(model, n_voxels: int) -> dict[str, np.ndarray]:
     cardinality = getattr(model, "parameter_cardinality", {}) or {}
-    storage: Dict[str, np.ndarray] = {}
+    storage: dict[str, np.ndarray] = {}
     for key in getattr(model, "parameter_names", []):
         card = int(cardinality.get(key, 1) or 1)
         shape = (n_voxels,) if card == 1 else (n_voxels, card)
@@ -162,7 +163,7 @@ def _initialize_param_storage(model, n_voxels: int) -> Dict[str, np.ndarray]:
     return storage
 
 
-def _store_param_result(storage: Dict[str, np.ndarray], index: int, params: Optional[Dict[str, Any]]) -> None:
+def _store_param_result(storage: dict[str, np.ndarray], index: int, params: dict[str, Any] | None) -> None:
     if not params:
         return
     for key, dest in storage.items():
@@ -204,7 +205,7 @@ def _safe_rotate_gradients_for_gnl(bvals, bvecs, vox_gnl):
         return bvals, bvecs
 
 
-def _build_noddi_model(model_config, fixed_params: Optional[Dict[str, Any]] = None):
+def _build_noddi_model(model_config, fixed_params: dict[str, Any] | None = None):
     from .dmipy_models import noddi_variant
 
     return noddi_variant(
@@ -289,16 +290,16 @@ def _save_noddi_outputs(
     out_dir: Path,
     in_path: Path,
     affine: np.ndarray,
-    metric_arrays: Dict[str, Optional[np.ndarray]],
+    metric_arrays: dict[str, np.ndarray | None],
     runtime: DmipyRuntime,
     *,
     model_type: str,
     distribution: str,
     parallel_diffusivity: float,
     iso_diffusivity: float,
-    solver_kwargs: Dict[str, Any],
+    solver_kwargs: dict[str, Any],
     fiso_constrained: bool,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Write NODDI maps and sidecars using the project BIDS derivative scheme."""
     aliases = {
         key: suffix
@@ -726,11 +727,11 @@ def _fit_sandi_chunk_gnl(args):
         raise e
 
 def fit_noddi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     metrics: list[str] = ["odi", "ficvf", "fiso"],
     nthreads: int = 1,
     parallel_diffusivity: float = 1.7e-9,
@@ -738,17 +739,17 @@ def fit_noddi(
     distribution: str = "Watson",
     solver: str = "brute2fine",
     device: str = "auto",
-    gpu_device: Optional[int] = None,
-    jax_cache_dir: Optional[Path] = None,
+    gpu_device: int | None = None,
+    jax_cache_dir: Path | None = None,
     jax_log_compiles: bool = False,
     heartbeat_interval: float = 30.0,
-    solver_kwargs: Optional[Dict] = None,
+    solver_kwargs: dict | None = None,
     # New options
     model_type: str = "standard", # 'standard' or 'smt'
-    fiso_file: Optional[Path] = None,
-    grad_nonlin: Optional[Path] = None,
+    fiso_file: Path | None = None,
+    grad_nonlin: Path | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit NODDI model using Dmipy.
 
@@ -1141,27 +1142,27 @@ def fit_noddi(
 
 
 def fit_sandi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    delta_file: Optional[Path] = None,
-    Delta_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    delta_file: Path | None = None,
+    Delta_file: Path | None = None,
+    mask_file: Path | None = None,
     nthreads: int = 1,
-    parallel_diffusivity: Optional[float] = None,
-    iso_diffusivity: Optional[float] = None,
+    parallel_diffusivity: float | None = None,
+    iso_diffusivity: float | None = None,
     solver: str = "brute2fine",
     device: str = "auto",
-    gpu_device: Optional[int] = None,
-    jax_cache_dir: Optional[Path] = None,
+    gpu_device: int | None = None,
+    jax_cache_dir: Path | None = None,
     jax_log_compiles: bool = False,
     heartbeat_interval: float = 30.0,
-    solver_kwargs: Optional[Dict] = None,
-    grad_nonlin: Optional[Path] = None,
-    soma_diffusivity: Optional[float] = None,
+    solver_kwargs: dict | None = None,
+    grad_nonlin: Path | None = None,
+    soma_diffusivity: float | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Fit a native dmipy SANDI model."""
     in_path = extract_image_path(in_file)
     out_dir = ensure_dir(out_dir)

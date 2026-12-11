@@ -1,9 +1,11 @@
+from __future__ import annotations
 
 import json
 import math
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Union
+from typing import Any
 
 # Optional dependencies imported locally
 from ..core import ProcessingError
@@ -34,7 +36,7 @@ def _positive_grid(name: str, values: Sequence[float]) -> tuple[float, ...]:
     return grid
 
 
-def _configure_sandi_model(model, **kwargs) -> Dict[str, Any]:
+def _configure_sandi_model(model, **kwargs) -> dict[str, Any]:
     """Configure an AMICO SANDI model using literature-friendly units."""
     settings = {**SANDI_AMICO_DEFAULTS, **kwargs}
     d_is = float(settings["soma_diffusivity"])
@@ -79,10 +81,10 @@ def _normalize_sandi_scheme_header(scheme_file: Path) -> None:
 def _move_amico_metric_outputs(
     res_dir: Path,
     out_dir: Path,
-    ent_base: Dict[str, str],
-    mapping: Dict[str, tuple[str, ...]],
-    sidecar: Dict[str, Any],
-) -> Dict[str, Path]:
+    ent_base: dict[str, str],
+    mapping: dict[str, tuple[str, ...]],
+    sidecar: dict[str, Any],
+) -> dict[str, Path]:
     output_files = {}
     for suffix, source_names in mapping.items():
         src = next((res_dir / name for name in source_names if (res_dir / name).exists()), None)
@@ -103,15 +105,15 @@ def _move_amico_metric_outputs(
 
 
 def fit_noddi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     subject_id: str = "subject",
     n_cpus: int = 1,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     try:
         import os
         os.environ["TQDM_DISABLE"] = "1"
@@ -187,15 +189,15 @@ def fit_noddi(
     return output_files
 
 def fit_sandi(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     subject_id: str = "subject",
     n_cpus: int = 1,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     try:
         import amico
     except ImportError:

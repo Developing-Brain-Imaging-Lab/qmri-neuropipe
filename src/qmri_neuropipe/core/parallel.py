@@ -12,10 +12,11 @@ import sys
 import threading
 import time
 from collections import deque
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Iterator, Optional
+from typing import Any
 
 from qmri_neuropipe.core.config import PipelineConfig
 
@@ -41,7 +42,7 @@ except ImportError:  # Rich remains optional for programmatic pipeline use.
     Live = None
 
 
-Task = tuple[str, Optional[str]]
+Task = tuple[str, str | None]
 Result = dict[str, Any]
 
 # Seconds a timed-out worker gets after SIGTERM before SIGKILL.
@@ -57,11 +58,11 @@ class ParallelSettings:
     default, so a failed subject is not run again.
     """
 
-    timeout_hours: Optional[float] = None
+    timeout_hours: float | None = None
     retries: int = 0
 
     @classmethod
-    def from_config(cls, config: PipelineConfig) -> "ParallelSettings":
+    def from_config(cls, config: PipelineConfig) -> ParallelSettings:
         timeout = config.get("parallel.timeout_hours")
         retries = config.get("parallel.retries", 0)
         if timeout is not None:
@@ -206,10 +207,10 @@ def run_pipeline_worker(
     pipeline_cls: type,
     config_dict: dict[str, Any],
     subject: str,
-    session: Optional[str],
+    session: str | None,
     log_queue=None,
     slot_queue=None,
-    scheduler: Optional[dict[str, Any]] = None,
+    scheduler: dict[str, Any] | None = None,
     job_id: int = 0,
 ) -> Result:
     """Process one subject/session pair in a pool worker.
@@ -413,7 +414,7 @@ class ParallelUIState:
             return layout
 
 
-def _failure(subject: str, session: Optional[str], error: Exception | str) -> Result:
+def _failure(subject: str, session: str | None, error: Exception | str) -> Result:
     return {
         "n_success": 0,
         "n_failed": 1,
@@ -450,7 +451,7 @@ def _aggregate_results(results: Iterable[Result], n_skipped: int) -> Result:
 
 def _partition_tasks(
     tasks: Iterable[Task],
-    should_skip: Optional[Callable[[str, Optional[str]], bool]],
+    should_skip: Callable[[str, str | None], bool] | None,
     logger: logging.Logger,
 ) -> tuple[list[Task], int, list[Result]]:
     runnable = []
@@ -489,9 +490,9 @@ def run_parallel(
     tasks: Iterable[Task],
     jobs: int,
     *,
-    should_skip: Optional[Callable[[str, Optional[str]], bool]] = None,
-    logger: Optional[logging.Logger] = None,
-    show_ui: Optional[bool] = None,
+    should_skip: Callable[[str, str | None], bool] | None = None,
+    logger: logging.Logger | None = None,
+    show_ui: bool | None = None,
 ) -> Result:
     """Run all non-cached pairs through the shared process-pool worker.
 
@@ -626,7 +627,7 @@ def _run_with_retries(run_round, tasks, settings, on_final, logger, **round_kwar
         attempt += 1
 
 
-def _scheduler_info(settings, attempt, history, task) -> Optional[dict[str, Any]]:
+def _scheduler_info(settings, attempt, history, task) -> dict[str, Any] | None:
     if not settings.active:
         return None
     return {

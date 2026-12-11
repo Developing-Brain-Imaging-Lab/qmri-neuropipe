@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -14,7 +16,7 @@ from ...io.bids import build_bids_name, get_entities_from_path
 from .grad_nonlin_native import _same_grid, create_native_ge_gnl_map
 
 
-def _normalize_gnl_method(method: Optional[str]) -> str:
+def _normalize_gnl_method(method: str | None) -> str:
     normalized = str(method or "tortoise").strip().lower().replace("-", "_")
     aliases = {
         "tortoise": "tortoise",
@@ -32,12 +34,12 @@ def create_gnl_map(
     input_image: ImageLike,
     output_path: Path,
     grad_coeffs: Path,
-    native_reference: Optional[ImageLike] = None,
+    native_reference: ImageLike | None = None,
     method: str = "tortoise",
-    spatial_transform: Optional[dict] = None,
+    spatial_transform: dict | None = None,
     nthreads: int = 1,
     force: bool = False,
-    logger: Optional[logging.Logger] = None
+    logger: logging.Logger | None = None
 ) -> Path:
     """
     Standalone function to calculate the Gradient Nonlinearity tensor map.
@@ -172,9 +174,9 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
-        grad_coeffs: Optional[Path] = None,
+        grad_coeffs: Path | None = None,
         is_resampled: bool = False
     ):
         super().__init__(config, logger, provenance)
@@ -294,7 +296,7 @@ class AlignFinalGNLTensorStep(BaseProcessingStep):
     preprocessed DWI space using a rigid-only transform.
     """
 
-    def __init__(self, config, logger: Optional[logging.Logger] = None, provenance = None):
+    def __init__(self, config, logger: logging.Logger | None = None, provenance = None):
         super().__init__(config, logger, provenance)
         self.logger.info("Initialized AlignFinalGNLTensorStep")
 

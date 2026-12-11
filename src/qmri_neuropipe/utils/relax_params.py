@@ -1,7 +1,8 @@
+from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import nibabel as nib
 
@@ -85,7 +86,7 @@ def _append_param_series(entry: dict, key: str, value: Any, n_expected: int) -> 
         entry[key].extend([float(value)] * max(int(n_expected), 1))
 
 
-def _collapse_constant_scalar_series(entry: dict, keys: List[str]) -> None:
+def _collapse_constant_scalar_series(entry: dict, keys: list[str]) -> None:
     for key in keys:
         values = entry.get(key)
         if not isinstance(values, list) or not values:
@@ -95,11 +96,11 @@ def _collapse_constant_scalar_series(entry: dict, keys: List[str]) -> None:
             entry[key] = first
 
 def generate_acq_params(
-    spgr_images: List[ImageFile],
-    ssfp_images: List[ImageFile] = [],
-    irspgr_images: List[ImageFile] = [],
-    output_path: Optional[Path] = None
-) -> Dict:
+    spgr_images: list[ImageFile],
+    ssfp_images: list[ImageFile] = [],
+    irspgr_images: list[ImageFile] = [],
+    output_path: Path | None = None
+) -> dict:
     """
     Generate acquisition parameter dictionary for qmri_fit_* binaries.
 

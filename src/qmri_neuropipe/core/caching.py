@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any
 
 import nibabel as nib
 
@@ -54,8 +55,8 @@ def reuse_path_if_exists(
     *,
     force: bool = False,
     readable: bool = False,
-    json_path: Optional[Path] = None,
-) -> Optional[ImageFile]:
+    json_path: Path | None = None,
+) -> ImageFile | None:
     """Return an existing derivative as an ``ImageFile`` when reusable."""
     path = Path(path)
     if force or not path.exists():
@@ -78,11 +79,11 @@ def reuse_if_exists(
     entities: Mapping[str, str],
     out_dir: Path,
     *,
-    suffix: Optional[str] = None,
+    suffix: str | None = None,
     force: bool = False,
     readable: bool = False,
-    json_path: Optional[Path] = None,
-) -> Optional[ImageFile]:
+    json_path: Path | None = None,
+) -> ImageFile | None:
     """Build the canonical BIDS name and reuse it when present and valid."""
     path = Path(out_dir) / build_bids_name(dict(entities), suffix=suffix)
     return reuse_path_if_exists(

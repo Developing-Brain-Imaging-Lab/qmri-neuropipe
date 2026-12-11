@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -65,7 +64,7 @@ def _find_matching_dwi(dwi_root: Path, entities: dict) -> tuple[Path, Path]:
     return best[0][1], best[0][2]
 
 
-def _find_subject_wm_mask(subject_root: Path) -> Optional[Path]:
+def _find_subject_wm_mask(subject_root: Path) -> Path | None:
     patterns = ("**/*label-WM*_probseg.nii.gz", "**/*_wmseg.nii.gz", "**/*desc-wm*_mask.nii.gz")
     candidates = []
     for pattern in patterns:
@@ -86,19 +85,19 @@ class AggregateGRatioPipeline(BasePipeline):
     def _initialize_pipeline(self):
         self.workflow = AggregateGRatioWorkflow(self.config, self.logger)
 
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         return False
 
-    def process_subject(self, subject: str, session: Optional[str]):
+    def process_subject(self, subject: str, session: str | None):
         return run_aggregate_gratio_subject(self.config, subject, session, logger=self.logger)
 
 
 def run_aggregate_gratio_subject(
     config,
     subject: str,
-    session: Optional[str] = None,
+    session: str | None = None,
     logger=None,
-    entity_filter: Optional[dict] = None,
+    entity_filter: dict | None = None,
 ):
     logger = logger or logging.getLogger("AggregateGRatioWorkflow")
     cfg = dict(config.get("gratio", {}) or {})

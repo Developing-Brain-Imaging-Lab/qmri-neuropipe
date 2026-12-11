@@ -1,11 +1,14 @@
+from __future__ import annotations
+
 import gzip
 import json
 import os
 import re
 import shlex
 import shutil
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence, Union
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -22,7 +25,7 @@ _OUTPUT_DATA_COMBINATIONS = {
 }
 
 
-def normalize_output_data_combination(value: Optional[str]) -> Optional[str]:
+def normalize_output_data_combination(value: str | None) -> str | None:
     """Return TORTOISE's canonical spelling for a final-data combination mode."""
     if value is None or not str(value).strip():
         return None
@@ -49,9 +52,9 @@ def build_tortoise_v4_command(
     dwi_file: DWIFile,
     out_file: Path,
     *,
-    down_file: Optional[DWIFile] = None,
-    structural_file: Optional[Path | Sequence[Path]] = None,
-    reorientation_file: Optional[Path] = None,
+    down_file: DWIFile | None = None,
+    structural_file: Path | Sequence[Path] | None = None,
+    reorientation_file: Path | None = None,
     b0_id: int = -1,
     correction_mode: str = "quadratic",
     slice_to_volume: bool = False,
@@ -61,15 +64,15 @@ def build_tortoise_v4_command(
     gibbs: bool = False,
     drift: str = "off",
     epi: str = "off",
-    output_orientation: Optional[str] = None,
-    output_res: Optional[Sequence[float]] = None,
-    output_voxels: Optional[Sequence[int]] = None,
-    output_data_combination: Optional[str] = None,
-    output_signal_redist_method: Optional[str] = None,
-    temp_folder: Optional[Path] = None,
+    output_orientation: str | None = None,
+    output_res: Sequence[float] | None = None,
+    output_voxels: Sequence[int] | None = None,
+    output_data_combination: str | None = None,
+    output_signal_redist_method: str | None = None,
+    temp_folder: Path | None = None,
     executable: str = "TORTOISEProcess",
     do_qc: bool = True,
-    extra_options: Optional[Mapping[str, Any]] = None,
+    extra_options: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """Build the TORTOISEV4 motion/eddy command for an existing DWI.
 
@@ -138,9 +141,9 @@ def tortoise_v4_motion_eddy(
     dwi_file: DWIFile,
     out_file: Path,
     *,
-    down_file: Optional[DWIFile] = None,
-    structural_file: Optional[Path | Sequence[Path]] = None,
-    reorientation_file: Optional[Path] = None,
+    down_file: DWIFile | None = None,
+    structural_file: Path | Sequence[Path] | None = None,
+    reorientation_file: Path | None = None,
     b0_id: int = -1,
     correction_mode: str = "quadratic",
     slice_to_volume: bool = False,
@@ -150,17 +153,17 @@ def tortoise_v4_motion_eddy(
     gibbs: bool = False,
     drift: str = "off",
     epi: str = "off",
-    output_orientation: Optional[str] = None,
-    output_res: Optional[Sequence[float]] = None,
-    output_voxels: Optional[Sequence[int]] = None,
-    output_data_combination: Optional[str] = None,
-    output_signal_redist_method: Optional[str] = None,
-    temp_folder: Optional[Path] = None,
-    executable: Optional[str] = None,
+    output_orientation: str | None = None,
+    output_res: Sequence[float] | None = None,
+    output_voxels: Sequence[int] | None = None,
+    output_data_combination: str | None = None,
+    output_signal_redist_method: str | None = None,
+    temp_folder: Path | None = None,
+    executable: str | None = None,
     use_gpu: bool = False,
     nthreads: int = 1,
     do_qc: bool = True,
-    extra_options: Optional[Mapping[str, Any]] = None,
+    extra_options: Mapping[str, Any] | None = None,
 ) -> DWIFile:
     """Run TORTOISEV4 and return its corrected gradients to the pipeline."""
     out_file = Path(out_file)
@@ -554,16 +557,16 @@ def _validate_tortoise_v4_slice_timing(dwi_file: DWIFile, label: str) -> None:
         )
 
 def diffprep(
-    dwi_file: Union[Path, DWIFile],
+    dwi_file: Path | DWIFile,
     out_dir: Path,
-    structural_file: Optional[Path] = None,
-    bvecs: Optional[Path] = None,
-    bvals: Optional[Path] = None,
+    structural_file: Path | None = None,
+    bvecs: Path | None = None,
+    bvals: Path | None = None,
     phase: str = 'vertical', # 'vertical' or 'horizontal'
     will_be_drbuddied: bool = True,
     do_gibbs: bool = True,
     do_denoise: bool = True,
-    settings_file: Optional[Path] = None,
+    settings_file: Path | None = None,
     nthreads: int = 1,
     force: bool = False
 ) -> Path:
@@ -637,7 +640,7 @@ def drbuddi(
     down_data: Path, # Blip down (or reverse)
     out_dir: Path,
     structural_file: Path,
-    fieldmap: Optional[Path] = None,
+    fieldmap: Path | None = None,
     tensor_fit: bool = False,
     nthreads: int = 1
 ) -> Path:
@@ -665,13 +668,13 @@ def drbuddi(
     return out_dir
 
 def apply_grad_nonlin(
-    initial_image: Optional[Path],
+    initial_image: Path | None,
     final_image: Path,
     grad_coeffs: Path,
     nthreads: int = 1,
     force: bool = False,
     is_ge: bool = True,
-    cwd: Optional[Path] = None
+    cwd: Path | None = None
 ) -> None:
     """
     Apply gradient nonlinearity correction using CreateGradientNonlinearityBMatrix.

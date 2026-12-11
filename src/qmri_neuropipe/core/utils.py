@@ -1,9 +1,10 @@
+from __future__ import annotations
+
 import gzip
 import shutil
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Optional, Union
 
 from .types import ImageLike
 
@@ -52,7 +53,7 @@ def resolve_freesurfer_subjects_dir(config, explicit=None) -> Path:
         "anat.preprocessing.recon_all.subjects_dir or output_dir."
     )
 
-def ensure_path(path_like: Union[str, Path, None]) -> Union[Path, None]:
+def ensure_path(path_like: str | Path | None) -> Path | None:
     """
     Ensure the input is a Path object or None.
 
@@ -66,7 +67,7 @@ def ensure_path(path_like: Union[str, Path, None]) -> Union[Path, None]:
         return None
     return Path(path_like)
 
-def ensure_dir(path_like: Union[str, Path], is_file: Optional[bool] = None) -> Path:
+def ensure_dir(path_like: str | Path, is_file: bool | None = None) -> Path:
     """
     Ensure the directory for the given file path exists.
 
@@ -104,7 +105,7 @@ def extract_image_path(curr: ImageLike) -> Path:
          return Path(curr.path)
     return Path(curr)
 
-def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
+def check_nifti_integrity(file_path: str | Path) -> bool:
     """
     Check if a NIfTI file is valid and not corrupt.
 
@@ -143,7 +144,7 @@ def check_nifti_integrity(file_path: Union[str, Path]) -> bool:
 
     return True
 
-def get_nifti_stem(file_path: Union[str, Path]) -> str:
+def get_nifti_stem(file_path: str | Path) -> str:
     """
     Get the stem of a NIfTI file, handling both .nii and .nii.gz.
 

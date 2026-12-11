@@ -1,8 +1,9 @@
+from __future__ import annotations
+
 import multiprocessing
 import os
 import warnings
 from pathlib import Path
-from typing import Dict, Optional, Union
 
 import nibabel as nib
 import numpy as np
@@ -401,13 +402,13 @@ def _fit_microglia_chunk_gnl(args):
         raise e
 
 def fit_microglia(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    delta_file: Optional[Path] = None,
-    Delta_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    delta_file: Path | None = None,
+    Delta_file: Path | None = None,
+    mask_file: Path | None = None,
     nthreads: int = 1,
     parallel_diffusivity: float = 1.0e-9,
     iso_diffusivity: float = 3.0e-9,
@@ -417,17 +418,17 @@ def fit_microglia(
     large_diameter_bounds=(12e-6, 18e-6),
     solver: str = "brute2fine",
     device: str = "auto",
-    gpu_device: Optional[int] = None,
-    jax_cache_dir: Optional[Path] = None,
+    gpu_device: int | None = None,
+    jax_cache_dir: Path | None = None,
     jax_log_compiles: bool = False,
     heartbeat_interval: float = 30.0,
-    solver_kwargs: Optional[Dict] = None,
+    solver_kwargs: dict | None = None,
     Ns: int = 5,
     maxiter: int = 300,
     N_sphere_samples: int = 30,
-    grad_nonlin: Optional[Path] = None,
+    grad_nonlin: Path | None = None,
     **kwargs
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit the 4-compartment Microglia model using Dmipy.
     """

@@ -1,14 +1,14 @@
+from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import List
 
 from ...core.types import ImageFile
 from ..bids import BIDS_ENTITY_REGEX, _load_json_field, _sidecar, bids_sort_key
 
 logger = logging.getLogger(__name__)
 
-def bids_find_relax(search_dir: Path) -> List[ImageFile]:
+def bids_find_relax(search_dir: Path) -> list[ImageFile]:
     """
     Find Relaxometry (VFA/DESPOT) files in valid BIDS subdirectories.
     Looks for SPGR, SSFP, IR-SPGR, B1 maps in 'anat' (and 'fmap').

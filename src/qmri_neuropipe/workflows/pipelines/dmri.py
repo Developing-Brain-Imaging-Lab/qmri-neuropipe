@@ -12,9 +12,10 @@ Module Structure:
     - segmentation_workflow.py: ROI analysis
 """
 
+from __future__ import annotations
+
 import glob
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -212,7 +213,7 @@ def _validate_dwi_gradient_tables(dwi_files) -> None:
         )
 
 
-def _cached_preprocessing_is_model_ready(cached: Optional[dict]) -> bool:
+def _cached_preprocessing_is_model_ready(cached: dict | None) -> bool:
     """Return whether cached preprocessing has images and core gradient sidecars."""
     if not cached:
         return False
@@ -258,7 +259,7 @@ class DMRIPipeline(BasePipeline):
         self.segmentation = SegmentationWorkflow(self.config, self.logger, self.provenance)
         self.anat_preprocessing = AnatPreprocessingWorkflow(self.config, self.logger, self.provenance)
 
-    def _should_skip(self, subject: str, session: Optional[str]) -> bool:
+    def _should_skip(self, subject: str, session: str | None) -> bool:
         """
         Override default skip logic for multi-stage pipeline.
 
@@ -266,7 +267,7 @@ class DMRIPipeline(BasePipeline):
         """
         return False
 
-    def process_subject(self, subject: str, session: Optional[str]):
+    def process_subject(self, subject: str, session: str | None):
         """
         Process a single subject through all enabled workflows.
 
@@ -532,7 +533,7 @@ class DMRIPipeline(BasePipeline):
 
         self.logger.info(f"Processing complete for sub-{subject} {ses}. Results in {output_dir}")
 
-    def _find_anat_files(self, subject: str, session: Optional[str], modality: str = 'T1w') -> list[ImageFile]:
+    def _find_anat_files(self, subject: str, session: str | None, modality: str = 'T1w') -> list[ImageFile]:
         """Find anatomical files using config overrides or standard BIDS search."""
         # Check for custom inputs
         anat_section = self.config.get('anat') or {}
@@ -567,7 +568,7 @@ class DMRIPipeline(BasePipeline):
         return select_anatomical_candidates(files, selector, modality, logger=self.logger)
 
     def _find_other_anat_files(
-        self, subject: str, session: Optional[str]
+        self, subject: str, session: str | None
     ) -> list[ImageFile]:
         """Expose other undistorted BIDS anatomical scans to SuperSynth/Synb0."""
         search_dir = self.config.bids_dir / f"sub-{subject}"
@@ -575,8 +576,8 @@ class DMRIPipeline(BasePipeline):
             search_dir /= f"ses-{session}"
         return bids_find_other_anat(search_dir / "anat")
 
-    def _find_custom_files(self, subject: str, session: Optional[str], modality: str,
-                          custom_path: Optional[str], custom_pattern: Optional[str]) -> list[ImageFile]:
+    def _find_custom_files(self, subject: str, session: str | None, modality: str,
+                          custom_path: str | None, custom_pattern: str | None) -> list[ImageFile]:
         """Find files using custom paths or patterns."""
         results = []
 
@@ -613,7 +614,7 @@ class DMRIPipeline(BasePipeline):
 
         return results
 
-    def _run_mriqc(self, subject: str, session: Optional[str]):
+    def _run_mriqc(self, subject: str, session: str | None):
         """Run MRIQC quality control."""
         qc_cfg = self.config.get("qc", {}).get("mriqc", {})
         target_mods = qc_cfg.get("modalities", ['dwi', 'T1w', 'T2w'])
@@ -636,7 +637,7 @@ class DMRIPipeline(BasePipeline):
                 if self.config.stop_on_error:
                     raise
 
-    def _run_anatomical_preprocessing(self, subject: str, session: Optional[str],
+    def _run_anatomical_preprocessing(self, subject: str, session: str | None,
                                      t1w_files: list, t2w_files: list,
                                      anat_work_dir: Path, reporter) -> tuple:
         """Run anatomical preprocessing workflow."""
@@ -672,10 +673,10 @@ class DMRIPipeline(BasePipeline):
 
         return t1w_files, t2w_files
 
-    def _build_initial_context(self, subject: str, session: Optional[str],
+    def _build_initial_context(self, subject: str, session: str | None,
                                dwi_files: list, t1w_files: list, t2w_files: list,
-                               other_anat_files: Optional[list] = None,
-                               topup_groups: Optional[list] = None) -> PipelineContext:
+                               other_anat_files: list | None = None,
+                               topup_groups: list | None = None) -> PipelineContext:
         """Build initial processing context."""
         if topup_groups is None:
             topup_groups = find_reversed_phase_groups(dwi_files)
@@ -788,7 +789,7 @@ class DMRIPipeline(BasePipeline):
         except Exception as e:
             self.logger.warning(f"Tracker update failed: {e}")
 
-    def _load_preprocessed_from_output(self, context: dict, output_dir: Path) -> Optional[dict]:
+    def _load_preprocessed_from_output(self, context: dict, output_dir: Path) -> dict | None:
         """Load existing preprocessed DWIs from the final output directory."""
         dwi_files = context.get("dwi_files", [])
         if not dwi_files:
@@ -951,7 +952,7 @@ class DMRIPipeline(BasePipeline):
         dmri_cfg = (self.config.get("dmri") or {}).get("preprocessing", {}) or {}
         return self.preprocessing.should_merge(dmri_cfg, context)
 
-    def _find_saved_gnl_tensor(self, dwi_img: Path, entities: Optional[dict] = None) -> Optional[Path]:
+    def _find_saved_gnl_tensor(self, dwi_img: Path, entities: dict | None = None) -> Path | None:
         """Find the canonical saved GNL tensor that corresponds to a cached preprocessed DWI."""
         image_entities = (entities or {}).copy()
         if image_entities:

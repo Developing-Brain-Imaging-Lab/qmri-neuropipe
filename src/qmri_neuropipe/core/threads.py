@@ -7,7 +7,7 @@ the same way. The groups match what each call site set before.
 from __future__ import annotations
 
 import os
-from typing import Iterable, MutableMapping, Optional
+from collections.abc import Iterable, MutableMapping
 
 # OpenMP plus the two BLAS libraries NumPy/SciPy are usually built against.
 BLAS_THREAD_VARS = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
@@ -29,7 +29,7 @@ def thread_env(n_threads, names: Iterable[str] = BLAS_THREAD_VARS) -> dict[str, 
 def set_thread_env(
     n_threads,
     names: Iterable[str] = BLAS_THREAD_VARS,
-    environ: Optional[MutableMapping[str, str]] = None,
+    environ: MutableMapping[str, str] | None = None,
 ) -> None:
     """Set each thread variable in ``environ`` (default: this process's environment).
 

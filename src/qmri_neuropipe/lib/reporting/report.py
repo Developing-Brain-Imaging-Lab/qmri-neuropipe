@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import base64
 import contextlib
 import json
@@ -5,7 +7,7 @@ import logging
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -98,7 +100,7 @@ class ReportGenerator:
         """Load data from JSON file if it exists."""
         if self.data_file.exists():
             try:
-                with open(self.data_file, 'r') as f:
+                with open(self.data_file) as f:
                     loaded_data = json.load(f)
                     # Deep merge or just update top-level keys?
                     # For a robust merge, we update keys that exist.
@@ -126,7 +128,7 @@ class ReportGenerator:
         except Exception as e:
             self.logger.warning(f"Failed to save report data: {e}")
 
-    def set_header_info(self, subject: str, session: Optional[str] = None, bids_dir: str = "", work_dir: str = ""):
+    def set_header_info(self, subject: str, session: str | None = None, bids_dir: str = "", work_dir: str = ""):
         """Update header information."""
         self.data["header"]["subject"] = subject
         self.data["header"]["session"] = session or ""
@@ -134,7 +136,7 @@ class ReportGenerator:
         self.data["header"]["work_dir"] = work_dir
         self._save_data()
 
-    def set_participant_summary(self, summary: str, details: Optional[Dict[str, Any]] = None):
+    def set_participant_summary(self, summary: str, details: dict[str, Any] | None = None):
         """Set participant summary information."""
         self.data["participant"]["summary"] = summary
         if details:
@@ -143,7 +145,7 @@ class ReportGenerator:
 
     # --- Anatomical Reporting Methods ---
 
-    def add_anat_input(self, modality: str, path: Path, figure_path: Optional[Path] = None, caption: str = ""):
+    def add_anat_input(self, modality: str, path: Path, figure_path: Path | None = None, caption: str = ""):
         """Add anatomical input image info."""
         # Avoid duplicates based on modality
         self.data["anat"]["inputs"] = [item for item in self.data["anat"]["inputs"] if item.get("modality") != modality]
@@ -157,7 +159,7 @@ class ReportGenerator:
         self.data["anat"]["inputs"].append(item)
         self._save_data()
 
-    def add_anat_step(self, step_name: str, details: Dict[str, Any], figures: List[Dict[str, str]] = None, commands: List[Dict[str, Any]] = None):
+    def add_anat_step(self, step_name: str, details: dict[str, Any], figures: list[dict[str, str]] = None, commands: list[dict[str, Any]] = None):
         """
         Add an anatomical processing step.
         figures: List of dicts with keys 'path', 'title', 'caption'
@@ -193,7 +195,7 @@ class ReportGenerator:
 
         self._save_data()
 
-    def add_anat_summary(self, title: str, data: List[Dict[str, str]]):
+    def add_anat_summary(self, title: str, data: list[dict[str, str]]):
         """Add anatomical summary table."""
         if not data: return
         self.data["anat"]["summary_table"] = {
@@ -216,7 +218,7 @@ class ReportGenerator:
              self.data["dmri"]["inputs"]["figures"].append(self._create_figure_obj(path, "dMRI Input", caption))
         self._save_data()
 
-    def add_dmri_step(self, step_name: str, details: Dict[str, Any], figures: List[Dict[str, str]] = None, tables: List[Dict[str, Any]] = None, commands: List[Dict[str, Any]] = None):
+    def add_dmri_step(self, step_name: str, details: dict[str, Any], figures: list[dict[str, str]] = None, tables: list[dict[str, Any]] = None, commands: list[dict[str, Any]] = None):
         """
         Add a dMRI processing step.
         tables: List of dicts {title: str, data: List[Dict]}
@@ -290,7 +292,7 @@ class ReportGenerator:
 
         self._save_data()
 
-    def add_dmri_summary(self, title: str, data: List[Dict[str, str]]):
+    def add_dmri_summary(self, title: str, data: list[dict[str, str]]):
         if not data: return
         self.data["dmri"]["summary_table"] = {
             "title": title,
@@ -299,19 +301,19 @@ class ReportGenerator:
         }
         self._save_data()
 
-    def set_dmri_outputs(self, outputs: List[Dict[str, str]]):
+    def set_dmri_outputs(self, outputs: list[dict[str, str]]):
         """Set final dMRI output files list."""
         self.data["dmri"]["outputs"] = outputs
         self._save_data()
 
-    def set_anat_outputs(self, outputs: List[Dict[str, str]]):
+    def set_anat_outputs(self, outputs: list[dict[str, str]]):
         """Set final anatomical output files list."""
         self.data["anat"]["outputs"] = outputs
         self._save_data()
 
     # --- Generic/Helpers ---
 
-    def _create_figure_obj(self, path: Path, title: str, caption: str) -> Dict[str, str]:
+    def _create_figure_obj(self, path: Path, title: str, caption: str) -> dict[str, str]:
         """Read image and create base64 src object."""
         try:
             with open(path, "rb") as img_f:

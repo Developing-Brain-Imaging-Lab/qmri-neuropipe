@@ -1,10 +1,10 @@
+from __future__ import annotations
 
 import json
 import logging
 import shlex
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Union
 
 from ..core.run import quote_arg, run_cmd
 from ..core.types import ImageLike
@@ -14,8 +14,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 def synthmorph_transform_extension(
-    model: Optional[str] = None,
-    requested: Optional[str] = None,
+    model: str | None = None,
+    requested: str | None = None,
 ) -> str:
     """Resolve a SynthMorph transform extension compatible with its model."""
     model_name = str(model or "joint").strip().lower()
@@ -84,7 +84,7 @@ def mri_normalize(in_file: ImageLike | Path, out_file: Path):
     run_cmd(f"mri_normalize -g 1 -mprage {quote_arg(in_p)} {quote_arg(out_file)}")
 
 
-def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: Optional[int] = None, mask_out: Optional[Path] = None, gpu: bool = False):
+def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: int | None = None, mask_out: Path | None = None, gpu: bool = False):
     """
     Run FreeSurfer mri_synthstrip (SynthStrip).
 
@@ -125,9 +125,9 @@ def mri_synthmorph_register(
     moving: ImageLike | Path,
     target: ImageLike | Path,
     transform_out: Path,
-    output_image: Optional[Path] = None,
-    inverse_transform_out: Optional[Path] = None,
-    model: Optional[str] = None,
+    output_image: Path | None = None,
+    inverse_transform_out: Path | None = None,
+    model: str | None = None,
     extra_args: str = "",
     overwrite: bool = False
 ):
@@ -234,10 +234,10 @@ def mri_concatenate_lta(
 def mri_warp_convert_to_itk(
     in_transform: Path,
     out_file: Path,
-    src_geom: Optional[ImageLike | Path] = None,
-    lta1: Optional[Path] = None,
+    src_geom: ImageLike | Path | None = None,
+    lta1: Path | None = None,
     lta1_inv: bool = False,
-    lta2: Optional[Path] = None,
+    lta2: Path | None = None,
     lta2_inv: bool = False,
 ):
     tx_p = Path(in_transform)
@@ -514,7 +514,7 @@ def recon_all_clinical(in_file: ImageLike | Path, subject_id: str, subjects_dir:
 
 
 def mri_synthseg(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
     nthreads: int = 1,
     robust: bool = True,
@@ -559,11 +559,11 @@ def mri_synthseg(
 
 
 def mri_super_synth(
-    in_file: Union[Path, ImageLike, str],
+    in_file: Path | ImageLike | str,
     out_dir: Path,
     mode: str = "invivo",
     threads: int = -1,
-    device: Optional[str] = None,
+    device: str | None = None,
     sharpen_synths: bool = False,
     overwrite: bool = False,
 ) -> Path:
@@ -645,7 +645,7 @@ def mri_super_synth(
     return out_p
 
 
-def mri_binarize(in_file: Union[Path, ImageLike], out_file: Path, min_val: float = 1, match: Optional[list] = None):
+def mri_binarize(in_file: Path | ImageLike, out_file: Path, min_val: float = 1, match: list | None = None):
     """
     Run FreeSurfer mri_binarize.
     """

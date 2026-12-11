@@ -1,7 +1,8 @@
+from __future__ import annotations
+
 import json
 import logging
 from pathlib import Path
-from typing import List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -45,7 +46,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
         return "Motion_Correction"
 
     @staticmethod
-    def _preprocessed_entities(img: ImageFile, modality: Optional[str]) -> dict:
+    def _preprocessed_entities(img: ImageFile, modality: str | None) -> dict:
         """Return output entities without repeating a modality in ``desc``."""
         entities = dict(img.entities)
         acquisition = str(entities.get("acq", "") or "").strip().lower()
@@ -119,7 +120,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             return {"enabled": raw}
         return dict(raw or {})
 
-    def _ssfp_two_stage_enabled(self, modality: Optional[str]) -> bool:
+    def _ssfp_two_stage_enabled(self, modality: str | None) -> bool:
         return (
             str(modality or "").strip().upper() == "SSFP"
             and bool(self._ssfp_two_stage_config().get("enabled", False))
@@ -553,12 +554,12 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
 
     def _run_two_stage_ssfp(
         self,
-        volumes: List[Path],
+        volumes: list[Path],
         ssfp_reference: Path,
         spgr_reference: Path,
         split_dir: Path,
-        cross_reference: Optional[Path] = None,
-    ) -> List[Path]:
+        cross_reference: Path | None = None,
+    ) -> list[Path]:
         """Compose volume-to-SSFP and SSFP-to-SPGR transforms per volume."""
         if self.method not in {"ants", "fsl", "synthmorph"}:
             raise ValueError(
@@ -618,7 +619,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 cross_options,
             )
 
-            corrected: List[Path] = []
+            corrected: list[Path] = []
             for index, (volume, within_transforms) in enumerate(
                 zip(volumes, within_transform_sets)
             ):
@@ -643,13 +644,13 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                     self._cleanup_ants_outputs(prefix)
 
     def run(self,
-            images: List[ImageFile],
+            images: list[ImageFile],
             output_dir: Path,
             force: bool = False,
-            reference_image: Optional[ImageFile] = None,
-            modality: Optional[str] = None,
-            cross_reference_image: Optional[ImageFile] = None,
-           ) -> List[ImageFile]:
+            reference_image: ImageFile | None = None,
+            modality: str | None = None,
+            cross_reference_image: ImageFile | None = None,
+           ) -> list[ImageFile]:
 
 
         output_dir = ensure_dir(output_dir)

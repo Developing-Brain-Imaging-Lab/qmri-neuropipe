@@ -7,7 +7,6 @@ This module exposes internal library functions as standalone CLI commands.
 import json
 import logging
 from pathlib import Path
-from typing import List, Optional
 
 import typer
 
@@ -29,7 +28,7 @@ def _setup_threading(nthreads: int):
     set_thread_env(nthreads, BLAS_THREAD_VARS + EXTRA_MATH_THREAD_VARS + ITK_THREAD_VARS)
 
 
-def _parse_metric_list(metrics: List[str]) -> List[str]:
+def _parse_metric_list(metrics: list[str]) -> list[str]:
     """Support both multiple --metrics flags and comma-separated strings."""
     final = []
     for m in metrics:
@@ -40,7 +39,7 @@ def _parse_metric_list(metrics: List[str]) -> List[str]:
     return final
 
 
-def _require_gnl_backend(model_name: str, backend: str, grad_nonlin: Optional[Path], supported_backend: str) -> None:
+def _require_gnl_backend(model_name: str, backend: str, grad_nonlin: Path | None, supported_backend: str) -> None:
     """Fail fast when a CLI backend cannot apply a requested GNL correction."""
     if grad_nonlin and backend.lower() != supported_backend.lower():
         raise ValueError(
@@ -56,11 +55,11 @@ def build_template(
     image_type: str = typer.Option(..., help="Input contrast or map, such as T1w, T1, or FA."),
     method: str = typer.Option("ants", help="ants, fireants, synthmorph, fsl (fnirt), or mmorf (mmorph)."),
     iterations: int = typer.Option(4, min=1),
-    initial_template: Optional[Path] = typer.Option(None),
+    initial_template: Path | None = typer.Option(None),
     initial_registration: str = typer.Option(
         "none", help="Optional seed alignment pass: none, rigid, or affine.",
     ),
-    registration_options: Optional[Path] = typer.Option(None, help="JSON object of backend options."),
+    registration_options: Path | None = typer.Option(None, help="JSON object of backend options."),
     nthreads: int = typer.Option(1, min=1),
 ):
     """Build a population template from a cohort of scalar images."""
@@ -111,7 +110,7 @@ def register_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="New directory for the warped image and transforms."),
     method: str = typer.Option("ants", help="ants, fsl, flirt, fnirt, mmorf, fireants, synthmorph, or freesurfer."),
     transform: str = typer.Option("rigid", "--transform", "--transform-type", help="rigid, affine, or nonlinear, depending on method."),
-    registration_options: Optional[Path] = typer.Option(
+    registration_options: Path | None = typer.Option(
         None, exists=True, dir_okay=False, help="JSON file of backend settings. The method and transform flags select the registration model.",
     ),
     nthreads: int = typer.Option(1, min=1),
@@ -140,8 +139,8 @@ def register_cli(
 @app.command("enrich-gnl-metadata")
 def enrich_gnl_metadata_cli(
     dicom_dir: Path = typer.Option(..., "--dicom-dir", help="Directory containing source GE DICOMs.", exists=True),
-    search_root: Optional[Path] = typer.Option(None, "--search-root", help="Root directory under which to find existing *_dwi.json sidecars.", exists=True),
-    json_paths: List[Path] = typer.Option([], "--json", help="Specific DWI JSON sidecar(s) or directories containing them."),
+    search_root: Path | None = typer.Option(None, "--search-root", help="Root directory under which to find existing *_dwi.json sidecars.", exists=True),
+    json_paths: list[Path] = typer.Option([], "--json", help="Specific DWI JSON sidecar(s) or directories containing them."),
     strict: bool = typer.Option(False, "--strict", help="Fail if any target sidecar cannot be matched to a DICOM series."),
     fix_phase_encoding: bool = typer.Option(False, "--fix-phase-encoding", help="Rewrite AP/PA DWI PhaseEncodingDirection to BIDS j/j-."),
     phase_from: str = typer.Option("dir", "--phase-from", help="Preferred source for phase sign: dir, existing, or polarity."),
@@ -184,8 +183,8 @@ def enrich_gnl_metadata_cli(
 
 @app.command("patch-ge-dwi-sidecars")
 def patch_ge_dwi_sidecars_cli(
-    search_root: Optional[Path] = typer.Option(None, "--search-root", help="Root directory under which to find *_dwi.json sidecars.", exists=True),
-    json_paths: List[Path] = typer.Option([], "--json", help="Specific DWI JSON sidecar(s) or directories containing them."),
+    search_root: Path | None = typer.Option(None, "--search-root", help="Root directory under which to find *_dwi.json sidecars.", exists=True),
+    json_paths: list[Path] = typer.Option([], "--json", help="Specific DWI JSON sidecar(s) or directories containing them."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Print summary without modifying files."),
     no_backup: bool = typer.Option(False, "--no-backup", help="Do not create .bak backups before overwriting JSON files."),
     no_fix_phase_encoding: bool = typer.Option(False, "--no-fix-phase-encoding", help="Do not rewrite PhaseEncodingDirection."),
@@ -253,12 +252,12 @@ def fit_dti_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     method: str = typer.Option("WLLS", "--method", help="Fitting method (WLLS, OLS, NLLS, RESTORE)"),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads for fitting"),
-    smoothing: Optional[float] = typer.Option(None, help="Gaussian smoothing FWHM (mm)."),
-    metrics: List[str] = typer.Option(["fa", "md", "ad", "rd", "color_fa", "tensor"], help="Metrics to calculate."),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    smoothing: float | None = typer.Option(None, help="Gaussian smoothing FWHM (mm)."),
+    metrics: list[str] = typer.Option(["fa", "md", "ad", "rd", "color_fa", "tensor"], help="Metrics to calculate."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit Diffusion Tensor Imaging (DTI) model.
@@ -303,17 +302,17 @@ def fit_dki_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     method: str = typer.Option(
         "WLLS",
         "--method",
         help="Fitting method (WLLS, OLS, NLLS, RESTORE, IRLS, CLS, or CWLS).",
     ),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
-    smoothing: Optional[float] = typer.Option(None, "--smoothing", help="Sigma/FWHM for smoothing (optional)"),
+    smoothing: float | None = typer.Option(None, "--smoothing", help="Sigma/FWHM for smoothing (optional)"),
     mean_signal: bool = typer.Option(False, "--mean-signal", help="Use Mean Signal DKI (MSDKI)."),
-    metrics: List[str] = typer.Option(["mk", "ak", "rk", "fa", "md"], help="Metrics to calculate."),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    metrics: list[str] = typer.Option(["mk", "ak", "rk", "fa", "md"], help="Metrics to calculate."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit Diffusion Kurtosis Imaging (DKI) model.
@@ -359,7 +358,7 @@ def fit_noddi_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     backend: str = typer.Option("dmipy", "--backend", help="Backend implementation (dmipy or amico)"),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
     parallel_diff: float = typer.Option(1.7e-9, "--parallel-diff", help="Parallel diffusivity"),
@@ -367,17 +366,17 @@ def fit_noddi_cli(
     # Dmipy specific defaults
     solver: str = typer.Option("brute2fine", "--solver", help="Optimization solver (brute2fine, mix, or jax)"),
     device: str = typer.Option("auto", "--device", help="Execution device (auto, cpu, or gpu; gpu requires jax)."),
-    gpu_device: Optional[int] = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
-    jax_cache_dir: Optional[Path] = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
+    gpu_device: int | None = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
+    jax_cache_dir: Path | None = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
     jax_log_compiles: bool = typer.Option(False, "--jax-log-compiles", help="Print JAX tracing and compilation diagnostics."),
     heartbeat_interval: float = typer.Option(30.0, "--heartbeat-interval", min=1.0, help="Seconds between JAX worker heartbeat messages."),
     grid_samples: int = typer.Option(5, "--grid-samples", help="Brute-grid samples per non-orientation parameter."),
     orientation_samples: int = typer.Option(30, "--orientation-samples", help="Brute-grid spherical orientation samples."),
     maxiter: int = typer.Option(300, "--maxiter", help="Maximum optimizer iterations."),
-    batch_size: Optional[int] = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
+    batch_size: int | None = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
     distribution: str = typer.Option("Watson", "--distribution", help="Distribution type (Watson, Bingham)"),
     model_type: str = typer.Option("standard", "--model-type", help="Model structure (standard, smt)"),
-    fiso: Optional[Path] = typer.Option(
+    fiso: Path | None = typer.Option(
         None,
         "--fiso",
         help="External voxelwise FISO map to fix during dmipy NODDI fitting.",
@@ -385,7 +384,7 @@ def fit_noddi_cli(
         dir_okay=False,
         readable=True,
     ),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit NODDI model.
@@ -460,29 +459,29 @@ def fit_sandi_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     backend: str = typer.Option("dmipy", "--backend", help="Backend implementation (dmipy or amico)"),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
     dmipy_soma_diff: float = typer.Option(3.0e-9, "--dmipy-soma-diff", help="DMIPY fixed intra-soma diffusivity in m^2/s."),
     solver: str = typer.Option("brute2fine", "--solver", help="Optimization solver (brute2fine, mix, or jax)"),
     device: str = typer.Option("auto", "--device", help="Execution device (auto, cpu, or gpu; gpu requires jax)."),
-    gpu_device: Optional[int] = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
-    jax_cache_dir: Optional[Path] = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
+    gpu_device: int | None = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
+    jax_cache_dir: Path | None = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
     jax_log_compiles: bool = typer.Option(False, "--jax-log-compiles", help="Print JAX tracing and compilation diagnostics."),
     heartbeat_interval: float = typer.Option(30.0, "--heartbeat-interval", min=1.0, help="Seconds between JAX worker heartbeat messages."),
     grid_samples: int = typer.Option(5, "--grid-samples", help="Brute-grid samples per non-orientation parameter."),
     orientation_samples: int = typer.Option(30, "--orientation-samples", help="Brute-grid spherical orientation samples."),
     maxiter: int = typer.Option(300, "--maxiter", help="Maximum optimizer iterations."),
-    batch_size: Optional[int] = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
-    delta: Optional[Path] = typer.Option(None, "--delta", help="Path to small-delta timing file.", exists=True),
-    big_delta: Optional[Path] = typer.Option(None, "--big-delta", help="Path to big-Delta timing file.", exists=True),
+    batch_size: int | None = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
+    delta: Path | None = typer.Option(None, "--delta", help="Path to small-delta timing file.", exists=True),
+    big_delta: Path | None = typer.Option(None, "--big-delta", help="Path to big-Delta timing file.", exists=True),
     soma_diffusivity: float = typer.Option(3.0, "--soma-diffusivity", help="AMICO intra-soma diffusivity in um^2/ms."),
-    soma_radius: Optional[list[float]] = typer.Option(None, "--soma-radius", help="AMICO soma radius in um; repeat for each dictionary value."),
-    neurite_diffusivity: Optional[list[float]] = typer.Option(None, "--neurite-diffusivity", help="AMICO intra-neurite diffusivity in um^2/ms; repeatable."),
-    extra_diffusivity: Optional[list[float]] = typer.Option(None, "--extra-diffusivity", help="AMICO extra-cellular diffusivity in um^2/ms; repeatable."),
+    soma_radius: list[float] | None = typer.Option(None, "--soma-radius", help="AMICO soma radius in um; repeat for each dictionary value."),
+    neurite_diffusivity: list[float] | None = typer.Option(None, "--neurite-diffusivity", help="AMICO intra-neurite diffusivity in um^2/ms; repeatable."),
+    extra_diffusivity: list[float] | None = typer.Option(None, "--extra-diffusivity", help="AMICO extra-cellular diffusivity in um^2/ms; repeatable."),
     l1_regularization: float = typer.Option(0.0, "--l1-regularization", help="AMICO SANDI L1 regularization."),
     l2_regularization: float = typer.Option(7.5e-4, "--l2-regularization", help="AMICO SANDI L2 regularization."),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit SANDI model.
@@ -557,7 +556,7 @@ def fit_microglia_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
     parallel_diff: float = typer.Option(1.0e-9, "--parallel-diff", help="Restricted/parallel diffusivity in m^2/s"),
     iso_diff: float = typer.Option(3.0e-9, "--iso-diff", help="Isotropic diffusivity"),
@@ -571,10 +570,10 @@ def fit_microglia_cli(
         "--large-diameter",
         help="Initial astrocyte-sphere diameter in meters (fitted within bounds).",
     ),
-    small_diameter_bound: Optional[list[float]] = typer.Option(
+    small_diameter_bound: list[float] | None = typer.Option(
         None, "--small-diameter-bound", help="Small-sphere diameter bound in meters; provide twice."
     ),
-    large_diameter_bound: Optional[list[float]] = typer.Option(
+    large_diameter_bound: list[float] | None = typer.Option(
         None, "--large-diameter-bound", help="Large-sphere diameter bound in meters; provide twice."
     ),
     grid_samples: int = typer.Option(5, "--grid-samples", help="Dmipy brute-force samples per parameter."),
@@ -582,14 +581,14 @@ def fit_microglia_cli(
     maxiter: int = typer.Option(300, "--maxiter", help="Maximum MIX optimizer iterations."),
     solver: str = typer.Option("brute2fine", "--solver", help="Optimization solver (brute2fine, mix, or jax)"),
     device: str = typer.Option("auto", "--device", help="Execution device (auto, cpu, or gpu; gpu requires jax)."),
-    gpu_device: Optional[int] = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
-    jax_cache_dir: Optional[Path] = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
+    gpu_device: int | None = typer.Option(None, "--gpu-device", min=0, help="CUDA device index exposed to JAX (within scheduler visibility)."),
+    jax_cache_dir: Path | None = typer.Option(None, "--jax-cache-dir", help="Private directory for JAX's persistent compilation cache."),
     jax_log_compiles: bool = typer.Option(False, "--jax-log-compiles", help="Print JAX tracing and compilation diagnostics."),
     heartbeat_interval: float = typer.Option(30.0, "--heartbeat-interval", min=1.0, help="Seconds between JAX worker heartbeat messages."),
-    batch_size: Optional[int] = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
-    delta: Optional[Path] = typer.Option(None, "--delta", help="Path to small-delta timing file.", exists=True),
-    big_delta: Optional[Path] = typer.Option(None, "--big-delta", help="Path to big-Delta timing file.", exists=True),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    batch_size: int | None = typer.Option(None, "--batch-size", help="JAX voxel batch size; omit for automatic sizing."),
+    delta: Path | None = typer.Option(None, "--delta", help="Path to small-delta timing file.", exists=True),
+    big_delta: Path | None = typer.Option(None, "--big-delta", help="Path to big-Delta timing file.", exists=True),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit the 4-compartment Microglia model.
@@ -780,26 +779,26 @@ def fit_dmipy_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory."),
     bval: Path = typer.Option(..., "--bval", help="FSL b-values in s/mm^2.", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="FSL b-vectors.", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Brain mask.", exists=True),
-    grad_nonlin: Optional[Path] = typer.Option(
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Brain mask.", exists=True),
+    grad_nonlin: Path | None = typer.Option(
         None,
         "--grad-nonlin",
         help="Voxelwise 3 x 3 gradient-nonlinearity tensor map.",
         exists=True,
     ),
-    delta: Optional[Path] = typer.Option(
+    delta: Path | None = typer.Option(
         None,
         "--delta",
         help="Small-delta file in seconds (one value or one per volume).",
         exists=True,
     ),
-    big_delta: Optional[Path] = typer.Option(
+    big_delta: Path | None = typer.Option(
         None,
         "--big-delta",
         help="Big-Delta file in seconds (one value or one per volume).",
         exists=True,
     ),
-    te: Optional[Path] = typer.Option(
+    te: Path | None = typer.Option(
         None,
         "--te",
         help="Echo-time file in seconds (one value or one per volume).",
@@ -816,13 +815,13 @@ def fit_dmipy_cli(
         "--device",
         help="Execution device (auto, cpu, or gpu; gpu requires jax).",
     ),
-    gpu_device: Optional[int] = typer.Option(
+    gpu_device: int | None = typer.Option(
         None,
         "--gpu-device",
         min=0,
         help="CUDA device index within scheduler visibility.",
     ),
-    jax_cache_dir: Optional[Path] = typer.Option(
+    jax_cache_dir: Path | None = typer.Option(
         None,
         "--jax-cache-dir",
         help="Private JAX persistent compilation-cache directory.",
@@ -856,7 +855,7 @@ def fit_dmipy_cli(
         min=1,
         help="Maximum optimizer iterations.",
     ),
-    batch_size: Optional[int] = typer.Option(
+    batch_size: int | None = typer.Option(
         None,
         "--batch-size",
         min=1,
@@ -909,7 +908,7 @@ def fit_nexi_cli(
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     td_file: Path = typer.Option(..., "--td-file", help="Path to diffusion time file.", exists=True),
     lowb_noisemap: Path = typer.Option(..., "--lowb-noisemap", help="Path to low-b noise map.", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     debug: bool = typer.Option(False, "--debug", help="Enable NEXI debug mode."),
 ):
     """
@@ -945,11 +944,11 @@ def fit_fwe_dti_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     method: str = typer.Option("NLLS", "--method", help="Fitting method (WLS or NLLS)."),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
-    metrics: List[str] = typer.Option(["fa", "md", "ad", "rd", "f"], help="Metrics to calculate."),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    metrics: list[str] = typer.Option(["fa", "md", "ad", "rd", "f"], help="Metrics to calculate."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit free-water elimination DTI model.
@@ -987,12 +986,12 @@ def fit_mapmri_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
     laplacian: bool = typer.Option(True, "--laplacian/--no-laplacian", help="Use Laplacian regularization"),
     positivity: bool = typer.Option(True, help="Enforce positivity constraint."),
-    metrics: List[str] = typer.Option(["rtop", "rtap", "rtpp", "qiv", "msd"], help="Metrics to calculate."),
-    grad_nonlin: Optional[Path] = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
+    metrics: list[str] = typer.Option(["rtop", "rtap", "rtpp", "qiv", "msd"], help="Metrics to calculate."),
+    grad_nonlin: Path | None = typer.Option(None, help="Path to gradient nonlinearity tensor file for correction."),
 ):
     """
     Fit MAP-MRI model.
@@ -1029,10 +1028,10 @@ def fit_csd_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
     bval: Path = typer.Option(..., "--bval", help="Path to bval file", exists=True),
     bvec: Path = typer.Option(..., "--bvec", help="Path to bvec file", exists=True),
-    mask: Optional[Path] = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
+    mask: Path | None = typer.Option(None, "--mask", "-m", help="Path to brain mask", exists=True),
     method: str = typer.Option("msmt_csd", "--method", help="FOD algorithm (msmt_csd or csd)."),
     response_algorithm: str = typer.Option("dhollander", "--response-algorithm", help="Response estimation algorithm."),
-    lmax: Optional[str] = typer.Option(None, "--lmax", help="Optional lmax (single value or comma-separated list)."),
+    lmax: str | None = typer.Option(None, "--lmax", help="Optional lmax (single value or comma-separated list)."),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
     force: bool = typer.Option(False, "--force", help="Overwrite existing outputs."),
 ):
@@ -1071,7 +1070,7 @@ def fit_csd_cli(
             force=force,
         )
 
-        lmax_value: Optional[object] = None
+        lmax_value: object | None = None
         if lmax:
             lmax_value = [int(x.strip()) for x in lmax.split(",")] if "," in lmax else int(lmax)
 
@@ -1132,13 +1131,13 @@ def fit_csd_cli(
 @app.command("run-relaxometry")
 def run_relaxometry_cli(
     output_dir: Path = typer.Option(..., "--output-dir", "-o", help="Output directory"),
-    spgr: List[Path] = typer.Option(..., "--spgr", help="SPGR Input(s) (4D or multiple 3D)."),
-    ssfp: List[Path] = typer.Option([], "--ssfp", help="SSFP Input(s)."),
-    irspgr: List[Path] = typer.Option([], "--irspgr", help="IR-SPGR Input(s) for HIFI."),
-    b1: List[Path] = typer.Option([], "--b1", help="B1 Map/AFI Inputs."),
-    t1w: Optional[Path] = typer.Option(None, "--t1w", help="Structural T1w for coregistration."),
+    spgr: list[Path] = typer.Option(..., "--spgr", help="SPGR Input(s) (4D or multiple 3D)."),
+    ssfp: list[Path] = typer.Option([], "--ssfp", help="SSFP Input(s)."),
+    irspgr: list[Path] = typer.Option([], "--irspgr", help="IR-SPGR Input(s) for HIFI."),
+    b1: list[Path] = typer.Option([], "--b1", help="B1 Map/AFI Inputs."),
+    t1w: Path | None = typer.Option(None, "--t1w", help="Structural T1w for coregistration."),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads"),
-    config_file: Optional[Path] = typer.Option(None, "--config", "-c", help="Configuration YAML file."),
+    config_file: Path | None = typer.Option(None, "--config", "-c", help="Configuration YAML file."),
 ):
     """
     Run Relaxometry Pipeline (DESPOT1/2/HIFI/mcDESPOT).
@@ -1202,12 +1201,12 @@ def create_gnl_map_cli(
     input: Path = typer.Option(..., "--input", "-i", help="Input NIfTI file (processed/final grid).", exists=True),
     coeffs: Path = typer.Option(..., "--coeffs", "-c", help="Gradient nonlinearity coefficients file (.dat).", exists=True),
     output: Path = typer.Option(..., "--output", "-o", help="Output path for the .nii.gz tensor map."),
-    initial_image: Optional[Path] = typer.Option(None, "--initial-image", help="Optional native space image (for resampled inputs).", exists=True),
+    initial_image: Path | None = typer.Option(None, "--initial-image", help="Optional native space image (for resampled inputs).", exists=True),
     method: str = typer.Option("tortoise", "--method", help="GNL backend: tortoise, native_ge, native, or latest_native."),
-    bval: Optional[Path] = typer.Option(None, "--bval", help="Path to bval file (required if input is 4D).", exists=True),
-    bvec: Optional[Path] = typer.Option(None, "--bvec", help="Path to bvec file (required if input is 4D).", exists=True),
-    initial_bval: Optional[Path] = typer.Option(None, "--initial-bval", help="Path to bval file for initial image (if different).", exists=True),
-    initial_bvec: Optional[Path] = typer.Option(None, "--initial-bvec", help="Path to bvec file for initial image (if different).", exists=True),
+    bval: Path | None = typer.Option(None, "--bval", help="Path to bval file (required if input is 4D).", exists=True),
+    bvec: Path | None = typer.Option(None, "--bvec", help="Path to bvec file (required if input is 4D).", exists=True),
+    initial_bval: Path | None = typer.Option(None, "--initial-bval", help="Path to bval file for initial image (if different).", exists=True),
+    initial_bvec: Path | None = typer.Option(None, "--initial-bvec", help="Path to bvec file for initial image (if different).", exists=True),
     nthreads: int = typer.Option(1, "--nthreads", "-n", help="Number of threads."),
     force: bool = typer.Option(False, "--force", help="Force overwrite existing output."),
 ):
@@ -1260,10 +1259,10 @@ def create_gnl_map_cli(
 
 @app.command("create-print-model")
 def create_print_model_cli(
-    inputs: List[Path] = typer.Argument(..., help="Input 3D NIfTI mask/segmentation image(s)."),
+    inputs: list[Path] = typer.Argument(..., help="Input 3D NIfTI mask/segmentation image(s)."),
     output: Path = typer.Option(..., "--output", "-o", help="Output mesh path (.stl or .obj)."),
     threshold: float = typer.Option(0.5, "--threshold", help="Voxel threshold for binary masks."),
-    labels: Optional[str] = typer.Option(None, "--labels", help="Comma-separated integer labels to extract from segmentation images."),
+    labels: str | None = typer.Option(None, "--labels", help="Comma-separated integer labels to extract from segmentation images."),
     smooth_sigma: float = typer.Option(0.5, "--smooth-sigma", help="Gaussian smoothing sigma before surface extraction. Use 0 to disable."),
     fill_holes: bool = typer.Option(True, "--fill-holes/--no-fill-holes", help="Fill internal binary holes before meshing."),
     closing_iterations: int = typer.Option(0, "--closing-iterations", help="Binary closing iterations before meshing."),
@@ -1310,7 +1309,7 @@ def create_tract_print_model_cli(
     output: Path = typer.Option(..., "--output", "-o", help="Output tube mesh path (.stl or .obj)."),
     radius: float = typer.Option(0.4, "--radius", help="Tube radius in tractogram/world millimeters."),
     sides: int = typer.Option(8, "--sides", help="Number of sides around each tube."),
-    max_streamlines: Optional[int] = typer.Option(2000, "--max-streamlines", help="Maximum streamlines to convert. Use 0 for no limit."),
+    max_streamlines: int | None = typer.Option(2000, "--max-streamlines", help="Maximum streamlines to convert. Use 0 for no limit."),
     every_n: int = typer.Option(1, "--every-n", help="Use every Nth streamline before max-streamlines sampling."),
     random_sample: bool = typer.Option(False, "--random-sample", help="Randomly sample streamlines when limiting."),
     seed: int = typer.Option(1, "--seed", help="Random seed for --random-sample."),
@@ -1378,8 +1377,8 @@ def tracker_init_cli(
 
 @app.command("tracker-dashboard")
 def tracker_dashboard_cli(
-    tracker: Optional[Path] = typer.Option(None, "--tracker", "-t", help="Path to tracker Excel file."),
-    config: Optional[Path] = typer.Option(None, "--config", "-c", help="Path to pipeline config file (to read tracker_file from)."),
+    tracker: Path | None = typer.Option(None, "--tracker", "-t", help="Path to tracker Excel file."),
+    config: Path | None = typer.Option(None, "--config", "-c", help="Path to pipeline config file (to read tracker_file from)."),
     port: int = typer.Option(8501, "--port", "-p", help="Port to run Streamlit on."),
 ):
     """
@@ -1408,7 +1407,7 @@ def tracker_dashboard_cli(
 
         if config_path and config_path.exists():
             try:
-                with open(config_path, 'r') as f:
+                with open(config_path) as f:
                     cfg_data = yaml.safe_load(f)
                     t_file = cfg_data.get('tracker_file')
                     if t_file:
@@ -1438,10 +1437,10 @@ def tracker_dashboard_cli(
 @app.command("workbench")
 def workbench_cli(
     port: int = typer.Option(8051, min=1, max=65535, help="Local browser port."),
-    meshes: Optional[List[Path]] = typer.Option(
+    meshes: list[Path] | None = typer.Option(
         None, "--mesh", exists=True, dir_okay=False, help="Open an STL or OBJ in 3D Print. Repeat to add more meshes.",
     ),
-    images: Optional[List[Path]] = typer.Option(
+    images: list[Path] | None = typer.Option(
         None, "--image", exists=True, dir_okay=False, help="Open a NIfTI, FreeSurfer, or MRtrix volume. Repeat for more images.",
     ),
     browser: bool = typer.Option(False, "--browser", help="Serve Workbench in a web browser."),
@@ -1463,11 +1462,11 @@ def workbench_cli(
 
 @app.command("viewer")
 def viewer_cli(
-    images: List[Path] = typer.Argument(None, help="NIfTI, FreeSurfer, or MRtrix volumes to load into the viewer"),
-    t1: Optional[Path] = typer.Option(None, "--t1", help="T1 map for synthetic generation"),
-    t2: Optional[Path] = typer.Option(None, "--t2", help="T2 map for synthetic generation"),
-    m0: Optional[Path] = typer.Option(None, "--m0", help="M0 (PD) map for synthetic generation"),
-    adc: Optional[Path] = typer.Option(None, "--adc", help="ADC or MD map for synthetic diffusion"),
+    images: list[Path] = typer.Argument(None, help="NIfTI, FreeSurfer, or MRtrix volumes to load into the viewer"),
+    t1: Path | None = typer.Option(None, "--t1", help="T1 map for synthetic generation"),
+    t2: Path | None = typer.Option(None, "--t2", help="T2 map for synthetic generation"),
+    m0: Path | None = typer.Option(None, "--m0", help="M0 (PD) map for synthetic generation"),
+    adc: Path | None = typer.Option(None, "--adc", help="ADC or MD map for synthetic diffusion"),
     port: int = typer.Option(8050, min=1, max=65535, help="Local port for the image viewer."),
     browser: bool = typer.Option(False, "--browser", help="Serve the NIfTI Viewer in a web browser."),
 ):

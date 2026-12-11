@@ -5,10 +5,11 @@ This module provides functions for file copying, validation,
 recovery of intermediate results, and output management.
 """
 
+from __future__ import annotations
+
 import json
 import shutil
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -44,7 +45,7 @@ class DataIOManager:
         self.config = config
         self.logger = logger
 
-    def _configured_derivative_drop_entities(self) -> List[str]:
+    def _configured_derivative_drop_entities(self) -> list[str]:
         """Entities to omit from final derivative names when doing so is collision-safe."""
         dmri_cfg = self.config.get("dmri", {}) if hasattr(self.config, "get") else {}
         derivatives_cfg = dmri_cfg.get("derivatives", {}) or {}
@@ -62,12 +63,12 @@ class DataIOManager:
 
     def derivative_entities_for_dwis(
         self,
-        dwis: List[DWIFile],
-        context: Dict,
+        dwis: list[DWIFile],
+        context: dict,
         *,
         desc: str = "preproc",
         suffix: str = "dwi",
-    ) -> List[Dict[str, str]]:
+    ) -> list[dict[str, str]]:
         """
         Build final derivative entities and drop configured entities only if
         filenames remain unique across the DWI set.
@@ -107,7 +108,7 @@ class DataIOManager:
 
         return prepared
 
-    def normalize_context_derivative_entities(self, context: Dict) -> None:
+    def normalize_context_derivative_entities(self, context: dict) -> None:
         """Mutate preprocessed DWI entities so downstream derivatives share clean names."""
         dwis = context.get("preprocessed_dwis", []) or []
         if not dwis:
@@ -133,11 +134,11 @@ class DataIOManager:
 
     def copy_raw_data_to_workdir(
         self,
-        dwi_files: List[DWIFile],
+        dwi_files: list[DWIFile],
         work_dir: Path,
         subject: str,
-        session: Optional[str] = None
-    ) -> List[DWIFile]:
+        session: str | None = None
+    ) -> list[DWIFile]:
         """
         Copy raw DWI data to working directory.
 
@@ -199,7 +200,7 @@ class DataIOManager:
         self.logger.info("Raw data copying complete")
         return copied_dwi_files
 
-    def _copy_sidecar(self, src: Optional[Path], dest_dir: Path) -> Optional[Path]:
+    def _copy_sidecar(self, src: Path | None, dest_dir: Path) -> Path | None:
         """Copy a sidecar file if it exists."""
         if not src or not src.exists():
             return None
@@ -214,8 +215,8 @@ class DataIOManager:
         self,
         img: Path,
         extension: str,
-        search_dirs: Optional[List[Path]] = None
-    ) -> Optional[Path]:
+        search_dirs: list[Path] | None = None
+    ) -> Path | None:
         """Find a sidecar file based on an image path and extension."""
         if not img or not img.exists():
             return None
@@ -259,8 +260,8 @@ class DataIOManager:
     def _find_mask_for_image(
         self,
         img: Path,
-        search_dirs: Optional[List[Path]] = None
-    ) -> Optional[Path]:
+        search_dirs: list[Path] | None = None
+    ) -> Path | None:
         """Find a mask file that corresponds to an image path."""
         if not img or not img.exists():
             return None
@@ -305,7 +306,7 @@ class DataIOManager:
 
     def save_final_outputs(
         self,
-        context: Dict,
+        context: dict,
         output_dir: Path,
         skip_existing: bool = True
     ):
@@ -537,10 +538,10 @@ class DataIOManager:
 
     def _mark_json_mask_applied(self, json_path: Path, mask_path: Path) -> None:
         """Record final-output mask application in the saved JSON sidecar."""
-        payload: Dict[str, object] = {}
+        payload: dict[str, object] = {}
         if json_path.exists():
             try:
-                with open(json_path, "r") as f:
+                with open(json_path) as f:
                     payload = json.load(f)
             except Exception:
                 payload = {}
@@ -553,10 +554,10 @@ class DataIOManager:
 
     def _copy_sidecar_with_new_name(
         self,
-        src: Optional[Path],
+        src: Path | None,
         target_img: Path,
         extension: str
-    ) -> Optional[Path]:
+    ) -> Path | None:
         """Copy sidecar with new name matching target image."""
         if not src or not src.exists():
             return None
@@ -572,16 +573,16 @@ class DataIOManager:
         self,
         json_path: Path,
         steps: list,
-        step_details: Optional[List[Dict]] = None
+        step_details: list[dict] | None = None
     ) -> None:
         """Update JSON sidecar with processing history."""
         if not json_path:
             return
 
-        data: Dict[str, object] = {}
+        data: dict[str, object] = {}
         if json_path.exists():
             try:
-                with open(json_path, "r") as f:
+                with open(json_path) as f:
                     data = json.load(f)
             except Exception:
                 data = {}
@@ -602,7 +603,7 @@ class DataIOManager:
 
     def _save_gnl_maps(
         self,
-        context: Dict,
+        context: dict,
         base_out: Path,
         skip_existing: bool
     ):
@@ -755,7 +756,7 @@ class DataIOManager:
     def validate_outputs(
         self,
         expected_preproc_path: Path,
-        config: Dict
+        config: dict
     ) -> tuple:
         """
         Validate that all expected preprocessing outputs exist and are valid.

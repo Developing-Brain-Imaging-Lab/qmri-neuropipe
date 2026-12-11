@@ -15,6 +15,7 @@ import os
 import sys
 import time
 import warnings
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -72,7 +73,7 @@ class DmipyRuntime:
         gpu_device: int | None = None,
         jax_cache_dir: str | os.PathLike[str] | None = None,
         jax_log_compiles: bool = False,
-    ) -> "DmipyRuntime":
+    ) -> DmipyRuntime:
         solver = str(solver).lower()
         device = str(device).lower()
         if solver not in SUPPORTED_SOLVERS:

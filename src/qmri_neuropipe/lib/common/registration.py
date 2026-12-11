@@ -5,12 +5,14 @@ Supports coregistration of any two images using ANTs, FSL, FreeSurfer, or
 SynthMorph.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal
 
 import nibabel as nib
 import numpy as np
@@ -74,7 +76,7 @@ def _normalize_skull_strip_method(method: Any) -> str:
 def _preserve_header_only_bvec(
     input_bvec: Path,
     output_dir: Path,
-    entities: Dict[str, Any],
+    entities: dict[str, Any],
     description: str,
 ) -> Path:
     """Copy unchanged image-space gradients for header-only registration."""
@@ -87,7 +89,7 @@ def _preserve_header_only_bvec(
     return output_bvec
 
 
-def _flatten_registration_options(options: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _flatten_registration_options(options: dict[str, Any] | None) -> dict[str, Any]:
     flattened = dict(options or {})
     nested = flattened.pop("options", None)
     if isinstance(nested, dict):
@@ -98,7 +100,7 @@ def _flatten_registration_options(options: Optional[Dict[str, Any]]) -> Dict[str
 
 
 def _bbregister_contrast(
-    options: Dict[str, Any],
+    options: dict[str, Any],
     *,
     is_dwi: bool,
     target_modality: str,
@@ -114,7 +116,7 @@ def _bbregister_contrast(
     return "t1"
 
 
-def _synthmorph_coregistration_model(options: Dict[str, Any]) -> str:
+def _synthmorph_coregistration_model(options: dict[str, Any]) -> str:
     """Resolve a linear SynthMorph model suitable for DWI coregistration."""
     requested = options.get("synthmorph_model", options.get("transform_type", "rigid"))
     model = str(requested or "rigid").strip().lower()
@@ -169,7 +171,7 @@ def _anatomical_spacing_reference(
 def _mrtrix_coregistration_grid_options(
     output_grid_ref: Path,
     output_resolution: str | float,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Return MRtrix grid options without reslicing native-space DWI data."""
     grid_options = {"strides": Path(output_grid_ref)}
     if str(output_resolution).lower() not in {"native", "dwi"}:
@@ -185,7 +187,7 @@ def _first_config_value(config, keys, default=None):
     return default
 
 
-def _build_multivariate_extras(options: Dict[str, Any]) -> Optional[list[tuple]]:
+def _build_multivariate_extras(options: dict[str, Any]) -> list[tuple] | None:
     fixed_extras = options.get("registration_fixed_extras") or []
     moving_extras = options.get("registration_moving_extras") or []
     if not fixed_extras or not moving_extras:
@@ -204,7 +206,7 @@ def _build_multivariate_extras(options: Dict[str, Any]) -> Optional[list[tuple]]
     ]
 
 
-def _registration_skull_strip_config(options: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _registration_skull_strip_config(options: dict[str, Any] | None) -> dict[str, Any] | None:
     options = _flatten_registration_options(options)
     raw = None
     for key in _SKULL_STRIP_OPTION_KEYS:
@@ -251,7 +253,7 @@ def _strip_for_registration(
     image_path: Path,
     output_dir: Path,
     label: str,
-    skull_cfg: Dict[str, Any],
+    skull_cfg: dict[str, Any],
     nthreads: int,
     force: bool = False,
 ) -> Path:
@@ -293,7 +295,7 @@ def prepare_registration_images(
     moving: Path,
     fixed: Path,
     output_dir: Path,
-    options: Optional[Dict[str, Any]],
+    options: dict[str, Any] | None,
     nthreads: int,
     force: bool = False,
 ) -> tuple[Path, Path, bool]:
@@ -329,7 +331,7 @@ def prepare_multivariate_registration_images(
     fixed_images: list[Path],
     moving_images: list[Path],
     output_dir: Path,
-    options: Optional[Dict[str, Any]],
+    options: dict[str, Any] | None,
     nthreads: int,
     force: bool = False,
 ) -> tuple[list[Path], list[Path]]:
@@ -399,7 +401,7 @@ def _ensure_fsl_registration_nifti(
 def _coregistration_output_reference(
     input_image: Path,
     registration_target: Path,
-    application_fixed: Optional[Path],
+    application_fixed: Path | None,
     output_resolution: str | float,
 ) -> Path:
     """Resolve the grid used when applying a coregistration transform."""
@@ -545,7 +547,7 @@ def _apply_mrtrix_header_transform(
     )
 
 
-def _candidate_freesurfer_subject_ids(context: Optional[dict], input_image=None, options: Optional[Dict[str, Any]] = None):
+def _candidate_freesurfer_subject_ids(context: dict | None, input_image=None, options: dict[str, Any] | None = None):
     options = options or {}
     explicit = options.get("subject_id") or options.get("fs_subject_id") or options.get("freesurfer_subject_id")
     if explicit:
@@ -575,7 +577,7 @@ def _candidate_freesurfer_subject_ids(context: Optional[dict], input_image=None,
             yield value
 
 
-def _resolve_freesurfer_subject(config, context: Optional[dict], input_image=None, options: Optional[Dict[str, Any]] = None):
+def _resolve_freesurfer_subject(config, context: dict | None, input_image=None, options: dict[str, Any] | None = None):
     options = options or {}
 
     if context and context.get("freesurfer_dir"):
@@ -622,7 +624,7 @@ def _resolve_freesurfer_subject(config, context: Optional[dict], input_image=Non
     return subjects_dir, candidates[-1] if candidates else None
 
 
-def _resolve_freesurfer_anatomical_mgz(subject_dir: Path) -> Optional[Path]:
+def _resolve_freesurfer_anatomical_mgz(subject_dir: Path) -> Path | None:
     """Return the best FreeSurfer anatomical MGZ for registration reference."""
     mri_dir = Path(subject_dir) / "mri"
     for name in ("orig.mgz", "native.mgz"):
@@ -632,7 +634,7 @@ def _resolve_freesurfer_anatomical_mgz(subject_dir: Path) -> Optional[Path]:
     return None
 
 
-def _ensure_freesurfer_orig_mgz(subject_dir: Path, logger: logging.Logger) -> Optional[Path]:
+def _ensure_freesurfer_orig_mgz(subject_dir: Path, logger: logging.Logger) -> Path | None:
     """Ensure bbregister can read mri/orig.mgz for recon-all-clinical subjects."""
     mri_dir = Path(subject_dir) / "mri"
     orig = mri_dir / "orig.mgz"
@@ -690,11 +692,11 @@ class NonlinearRegistrationStep(BaseProcessingStep):
         config,
         logger=None,
         provenance=None,
-        template: Optional[Path] = None,
+        template: Path | None = None,
         method: str = "ants",
-        options: Optional[Dict[str, Any]] = None,
+        options: dict[str, Any] | None = None,
         save_transforms: bool = True,
-        space_entity: Optional[str] = None,
+        space_entity: str | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.template = template # If None, must be in config or passed in run
@@ -703,7 +705,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
         self.save_transforms = save_transforms
         self.space_entity = str(space_entity or "Standard")
 
-    def run(self, first_arg, output_dir: Path, template: Optional[Path]=None, **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, template: Path | None=None, **kwargs) -> Any:
         context, input_image = self.unpack_input(first_arg)
         if not input_image:
              raise ValidationError("No input image for nonlinear registration.")
@@ -739,7 +741,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
         options.update(_flatten_registration_options(kwargs.get("options", {}) or {}))
         nthreads = kwargs.get("nthreads", getattr(self.config, "n_cpus", 1))
 
-        transform_ref: Optional[Path] = None
+        transform_ref: Path | None = None
         transform_kind = method
         legacy_transform = output_transform
         extension = ".nii.gz"
@@ -854,7 +856,7 @@ class NonlinearRegistrationStep(BaseProcessingStep):
                  flirt_out = output_img
                  if registration_inputs_stripped:
                      flirt_out = output_dir / f"{output_img.stem}_registration_estimate.nii.gz"
-                 flirt_opts: Dict[str, Any] = {}
+                 flirt_opts: dict[str, Any] = {}
                  if "interpolation" in options:
                      flirt_opts["interp"] = options["interpolation"]
                  for key, value in options.items():
@@ -926,43 +928,43 @@ class _CoregRun:
     that produces them ran; later phases test them for ``None``.
     """
 
-    context: Optional[dict]
+    context: dict | None
     input_image: Any
     in_path: Path
     is_dwi: bool
-    entities: Dict[str, Any]
+    entities: dict[str, Any]
     target: Any
     target_path: Path
     target_modality: str
-    options: Dict[str, Any]
-    kwargs: Dict[str, Any]
+    options: dict[str, Any]
+    kwargs: dict[str, Any]
     new_desc: str = "coreg"
 
-    fs_subjects_dir: Optional[Path] = None
-    fs_subject_id: Optional[str] = None
-    fs_reference_mgz: Optional[Path] = None
-    fs_registration_target: Optional[Path] = None
+    fs_subjects_dir: Path | None = None
+    fs_subject_id: str | None = None
+    fs_reference_mgz: Path | None = None
+    fs_registration_target: Path | None = None
 
-    output_dir: Optional[Path] = None
+    output_dir: Path | None = None
     apply_method: str = "native"
     application_mode: str = "resample"
-    output_img: Optional[Path] = None
-    output_bvec: Optional[Path] = None
-    output_bval: Optional[Path] = None
+    output_img: Path | None = None
+    output_bvec: Path | None = None
+    output_bval: Path | None = None
     source_space: str = ""
     target_space: str = ""
-    output_transform: Optional[Path] = None
-    output_mat: Optional[Path] = None
-    mrtrix_transform: Optional[Path] = None
-    reg_lta: Optional[Path] = None
+    output_transform: Path | None = None
+    output_mat: Path | None = None
+    mrtrix_transform: Path | None = None
+    reg_lta: Path | None = None
 
-    moving_for_reg: Optional[Path] = None
+    moving_for_reg: Path | None = None
     out_res: Any = "anatomical"
     registration_target: Any = None
-    application_fixed: Optional[Path] = None
-    registration_moving: Optional[Path] = None
-    registration_fixed: Optional[Path] = None
-    output_grid_ref: Optional[Path] = None
+    application_fixed: Path | None = None
+    registration_moving: Path | None = None
+    registration_fixed: Path | None = None
+    output_grid_ref: Path | None = None
     mrtrix_native_header_alignment: bool = False
 
     should_run: bool = True
@@ -970,20 +972,20 @@ class _CoregRun:
     registration_inputs_stripped: bool = False
     dof: Any = 6
     cost: str = "normmi"
-    fsl_opts: Dict[str, Any] = field(default_factory=dict)
+    fsl_opts: dict[str, Any] = field(default_factory=dict)
 
     # set only on some paths
-    transform_file: Optional[Path] = None
-    ants_native_affine: Optional[Path] = None
-    prefix: Optional[list] = None
-    header_mrtrix_transform: Optional[Path] = None
-    header_world_transform: Optional[np.ndarray] = None
-    output_dat: Optional[Path] = None
-    synthmorph_lta: Optional[Path] = None
-    estimate_mat: Optional[Path] = None
-    itk_transform: Optional[Path] = None
-    mrtrix_rotated_bvecs: Optional[Path] = None
-    rotated_bvecs: Optional[Path] = None
+    transform_file: Path | None = None
+    ants_native_affine: Path | None = None
+    prefix: list | None = None
+    header_mrtrix_transform: Path | None = None
+    header_world_transform: np.ndarray | None = None
+    output_dat: Path | None = None
+    synthmorph_lta: Path | None = None
+    estimate_mat: Path | None = None
+    itk_transform: Path | None = None
+    mrtrix_rotated_bvecs: Path | None = None
+    rotated_bvecs: Path | None = None
     chk_img: Any = None
 
     @property
@@ -1036,7 +1038,7 @@ def _strip_nifti_extension(name: str) -> str:
     return name
 
 
-def _find_structural_mask_near(target_img_path: Path) -> Optional[Path]:
+def _find_structural_mask_near(target_img_path: Path) -> Path | None:
     """A brain mask stored beside the target, e.g. sub-01_T1w_mask.nii.gz."""
     parent = target_img_path.parent
     t_stem = target_img_path.name.split(".nii")[0]
@@ -1066,10 +1068,10 @@ class CoregistrationStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
         method: Literal['ants', 'fsl', 'freesurfer', 'synthmorph'] = 'ants',
-        options: Optional[Dict[str, Any]] = None,
+        options: dict[str, Any] | None = None,
     ):
         super().__init__(config, logger, provenance)
         normalized_method = str(method).strip().lower()
@@ -1085,7 +1087,7 @@ class CoregistrationStep(BaseProcessingStep):
     def validate_outputs(self, result) -> None:
         pass
 
-    def run(self, first_arg, output_dir: Path, target: Optional[Path]=None, options: Optional[Dict[str, Any]]=None, target_modality: str = "T1w", **kwargs) -> Any:
+    def run(self, first_arg, output_dir: Path, target: Path | None=None, options: dict[str, Any] | None=None, target_modality: str = "T1w", **kwargs) -> Any:
         """Estimate a moving -> fixed transform and apply it to the input image.
 
         The work runs in phases that share one ``_CoregRun`` state object:
@@ -1128,7 +1130,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: inputs -------------------------------------------------------
 
-    def _resolve_inputs(self, first_arg, target, options, target_modality, kwargs) -> "_CoregRun":
+    def _resolve_inputs(self, first_arg, target, options, target_modality, kwargs) -> _CoregRun:
         context, input_image = self.unpack_input(first_arg)
 
         if input_image is None:
@@ -1173,7 +1175,7 @@ class CoregistrationStep(BaseProcessingStep):
             kwargs=kwargs,
         )
 
-    def _resolve_freesurfer_reference(self, s: "_CoregRun") -> None:
+    def _resolve_freesurfer_reference(self, s: _CoregRun) -> None:
         """For bbregister, find the FreeSurfer subject and its anatomical MGZ."""
         uses_arbitrary_registration_pair = bool(
             s.options.get("registration_moving") and s.options.get("registration_fixed")
@@ -1207,7 +1209,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: output names -------------------------------------------------
 
-    def _plan_outputs(self, s: "_CoregRun", output_dir: Path) -> None:
+    def _plan_outputs(self, s: _CoregRun, output_dir: Path) -> None:
         from ...core.utils import get_nifti_stem
         from ...io.bids import get_entities_from_path
 
@@ -1249,7 +1251,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: estimation images --------------------------------------------
 
-    def _prepare_estimation_images(self, s: "_CoregRun") -> None:
+    def _prepare_estimation_images(self, s: _CoregRun) -> None:
         """Pick the moving image used to estimate the transform.
 
         Runs even when outputs are current: the mask transform may need it.
@@ -1289,7 +1291,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: output grid --------------------------------------------------
 
-    def _plan_output_grid(self, s: "_CoregRun") -> None:
+    def _plan_output_grid(self, s: _CoregRun) -> None:
         """Validate the mode/resolution pair and resolve the estimation pair and output grid."""
         options = s.options
         s.out_res = parse_coregistration_resolution(options.get('output_resolution', 'anatomical'))
@@ -1379,7 +1381,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: skip check ---------------------------------------------------
 
-    def _outputs_need_update(self, s: "_CoregRun") -> bool:
+    def _outputs_need_update(self, s: _CoregRun) -> bool:
         """Return False only when the existing output is intact and current."""
         output_img = s.output_img
         if not output_img.exists() or s.force:
@@ -1462,7 +1464,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: registration inputs and options ------------------------------
 
-    def _prepare_registration_inputs(self, s: "_CoregRun") -> None:
+    def _prepare_registration_inputs(self, s: _CoregRun) -> None:
         """Optional skull stripping, multivariate channels, and FSL-readable copies."""
         options = s.options
         if self.method in {"ants", "fsl", "synthmorph"}:
@@ -1509,7 +1511,7 @@ class CoregistrationStep(BaseProcessingStep):
                 force=s.force,
             )
 
-    def _resolve_registration_options(self, s: "_CoregRun") -> None:
+    def _resolve_registration_options(self, s: _CoregRun) -> None:
         """dof, cost (with optional BBR white-matter segmentation) and backend pass-through options."""
         options = s.options
         s.dof = options.get("dof", 6)
@@ -1535,7 +1537,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: register and apply via MRtrix --------------------------------
 
-    def _register_and_apply_with_mrtrix(self, s: "_CoregRun") -> None:
+    def _register_and_apply_with_mrtrix(self, s: _CoregRun) -> None:
         """Estimate an FSL-format transform, then apply it with MRtrix (4D and gradients)."""
         self.logger.info(f"Executing Coregistration via MRtrix (Resolution: {s.out_res})...")
 
@@ -1606,7 +1608,7 @@ class CoregistrationStep(BaseProcessingStep):
 
         s.mrtrix_rotated_bvecs = s.output_bvec
 
-    def _estimate_fsl_matrix_freesurfer(self, s: "_CoregRun"):
+    def _estimate_fsl_matrix_freesurfer(self, s: _CoregRun):
         s.transform_file = s.output_mat
         if s.registration_moving and s.registration_fixed:
             freesurfer.mri_coreg(
@@ -1657,7 +1659,7 @@ class CoregistrationStep(BaseProcessingStep):
                  )
         return s.registration_target, s.moving_for_reg
 
-    def _estimate_fsl_matrix_ants(self, s: "_CoregRun"):
+    def _estimate_fsl_matrix_ants(self, s: _CoregRun):
         out_prefix = s.transform_path("coregAnts", "")
         s.transform_file = Path(str(out_prefix) + "0GenericAffine.mat")
 
@@ -1679,7 +1681,7 @@ class CoregistrationStep(BaseProcessingStep):
         s.transform_file = fsl_mat
         return s.registration_target, s.moving_for_reg
 
-    def _estimate_fsl_matrix_synthmorph(self, s: "_CoregRun"):
+    def _estimate_fsl_matrix_synthmorph(self, s: _CoregRun):
         self._run_synthmorph(s)
         s.transform_file = s.output_mat
         freesurfer.lta_to_fsl(
@@ -1691,7 +1693,7 @@ class CoregistrationStep(BaseProcessingStep):
         )
         return s.output_grid_ref, s.in_path
 
-    def _estimate_fsl_matrix_flirt(self, s: "_CoregRun"):
+    def _estimate_fsl_matrix_flirt(self, s: _CoregRun):
         s.transform_file = s.output_mat
         temp_reg_out = s.output_dir / "temp_flirt_calc.nii.gz"
         fsl.flirt(
@@ -1706,7 +1708,7 @@ class CoregistrationStep(BaseProcessingStep):
         if temp_reg_out.exists(): temp_reg_out.unlink()
         return s.registration_target, s.moving_for_reg
 
-    def _run_synthmorph(self, s: "_CoregRun") -> None:
+    def _run_synthmorph(self, s: _CoregRun) -> None:
         """Estimate SynthMorph's linear LTA (shared by both backends)."""
         model = _synthmorph_coregistration_model(s.options)
         s.synthmorph_lta = s.output_transform.with_suffix(".lta")
@@ -1726,7 +1728,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: register and apply with each tool's own resampler ------------
 
-    def _register_and_apply_natively(self, s: "_CoregRun") -> None:
+    def _register_and_apply_natively(self, s: _CoregRun) -> None:
         appliers = {
             "ants": self._apply_native_ants,
             "fsl": self._apply_native_fsl,
@@ -1738,7 +1740,7 @@ class CoregistrationStep(BaseProcessingStep):
             raise ValueError(f"Unknown coregistration method: {self.method}")
         apply(s)
 
-    def _flirt_apply(self, s: "_CoregRun", reference: Path) -> None:
+    def _flirt_apply(self, s: _CoregRun, reference: Path) -> None:
         """Resample a 3D input onto ``reference`` with the FSL matrix in ``output_mat``."""
         fsl.flirt(
             in_file=s.in_path,
@@ -1747,7 +1749,7 @@ class CoregistrationStep(BaseProcessingStep):
             extra_args=f"-applyxfm -init {quote_arg(s.output_mat)} -interp {s.options.get('interpolation', 'trilinear')}",
         )
 
-    def _apply_xfm_4d(self, s: "_CoregRun", reference: Path) -> None:
+    def _apply_xfm_4d(self, s: _CoregRun, reference: Path) -> None:
         """Resample a 4D input onto ``reference`` with the FSL matrix in ``output_mat``."""
         fsl.apply_xfm_4d(
             in_file=s.in_path,
@@ -1757,7 +1759,7 @@ class CoregistrationStep(BaseProcessingStep):
             interp=s.options.get("interpolation", "trilinear")
         )
 
-    def _apply_native_ants(self, s: "_CoregRun") -> None:
+    def _apply_native_ants(self, s: _CoregRun) -> None:
         options = s.options
         transform_type = options.get("transform_type", "Rigid")
         warped, s.prefix = ants.registration(
@@ -1805,7 +1807,7 @@ class CoregistrationStep(BaseProcessingStep):
         elif warped and Path(warped).exists():
              shutil.copy(warped, s.output_img)
 
-    def _apply_native_fsl(self, s: "_CoregRun") -> None:
+    def _apply_native_fsl(self, s: _CoregRun) -> None:
         output_dir, output_img = s.output_dir, s.output_img
         s.output_mat = s.output_transform.with_suffix(".mat")
         s.estimate_mat = s.output_mat
@@ -1851,7 +1853,7 @@ class CoregistrationStep(BaseProcessingStep):
         elif s.registration_inputs_stripped:
             self._flirt_apply(s, s.output_grid_ref)
 
-    def _reexpress_fsl_matrix(self, s: "_CoregRun", apply_ref: Path) -> None:
+    def _reexpress_fsl_matrix(self, s: _CoregRun, apply_ref: Path) -> None:
         """Move an FSL matrix estimated on proxy images onto the input -> ``apply_ref`` pair.
 
         FSL matrices depend on the voxel grids they were estimated with, so
@@ -1870,7 +1872,7 @@ class CoregistrationStep(BaseProcessingStep):
             s.output_mat,
         )
 
-    def _apply_native_freesurfer(self, s: "_CoregRun") -> None:
+    def _apply_native_freesurfer(self, s: _CoregRun) -> None:
         s.output_dat = s.output_transform.with_suffix(".dat")
         if s.registration_moving and s.registration_fixed:
             freesurfer.mri_coreg(
@@ -1911,7 +1913,7 @@ class CoregistrationStep(BaseProcessingStep):
         else:
             self._flirt_apply(s, s.output_grid_ref)
 
-    def _apply_native_synthmorph(self, s: "_CoregRun") -> None:
+    def _apply_native_synthmorph(self, s: _CoregRun) -> None:
         self._run_synthmorph(s)
         freesurfer.lta_to_fsl(
             s.synthmorph_lta,
@@ -1927,7 +1929,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: b-vectors -----------------------------------------------------
 
-    def _rotate_bvecs(self, s: "_CoregRun") -> None:
+    def _rotate_bvecs(self, s: _CoregRun) -> None:
         input_image = s.input_image
         s.rotated_bvecs = input_image.bvec
 
@@ -1971,7 +1973,7 @@ class CoregistrationStep(BaseProcessingStep):
         elif self.method == 'ants':
             self._rotate_bvecs_ants(s, new_bvec_path)
 
-    def _rotate_bvecs_ants(self, s: "_CoregRun", new_bvec_path: Path) -> None:
+    def _rotate_bvecs_ants(self, s: _CoregRun, new_bvec_path: Path) -> None:
         # Search for ANTs affine if consistent
         input_image = s.input_image
         ants_affine = None
@@ -2011,7 +2013,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: result --------------------------------------------------------
 
-    def _build_result(self, s: "_CoregRun"):
+    def _build_result(self, s: _CoregRun):
         if not s.is_dwi:
             return ImageFile(img=s.output_img, entities=s.entities)
 
@@ -2054,7 +2056,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: verification --------------------------------------------------
 
-    def _verify_output(self, s: "_CoregRun") -> None:
+    def _verify_output(self, s: _CoregRun) -> None:
         output_img, in_path = s.output_img, s.in_path
         if not output_img.exists():
              raise ProcessingError(f"Coregistration step finished but output not found: {output_img}")
@@ -2118,7 +2120,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: brain mask ----------------------------------------------------
 
-    def _carry_mask(self, s: "_CoregRun") -> None:
+    def _carry_mask(self, s: _CoregRun) -> None:
         """Move the context's current mask into the coregistered space."""
         context = s.context
         if context is None or not context.get("current_mask"):
@@ -2162,7 +2164,7 @@ class CoregistrationStep(BaseProcessingStep):
         if mask_out_path.exists():
             context["current_mask"] = ImageFile(img=mask_out_path, entities=mask_entities)
 
-    def _mask_needs_update(self, s: "_CoregRun", mask_out_path: Path) -> bool:
+    def _mask_needs_update(self, s: _CoregRun, mask_out_path: Path) -> bool:
         if not mask_out_path.exists():
             return True
         try:
@@ -2178,7 +2180,7 @@ class CoregistrationStep(BaseProcessingStep):
             return True
         return s.should_run
 
-    def _apply_transform_to_mask(self, s: "_CoregRun", mask_in_path: Path, mask_out_path: Path, is_anatomical: bool) -> None:
+    def _apply_transform_to_mask(self, s: _CoregRun, mask_in_path: Path, mask_out_path: Path, is_anatomical: bool) -> None:
         if s.application_mode == "header":
             if s.header_world_transform is None:
                 raise ProcessingError(
@@ -2227,7 +2229,7 @@ class CoregistrationStep(BaseProcessingStep):
         else:
             self.logger.warning("Could not identify transform to apply to mask. Mask might be misaligned.")
 
-    def _flirt_mask(self, s: "_CoregRun", mask_in_path: Path, mask_out_path: Path) -> None:
+    def _flirt_mask(self, s: _CoregRun, mask_in_path: Path, mask_out_path: Path) -> None:
         fsl.flirt(
             in_file=mask_in_path,
             ref_file=s.output_grid_ref,
@@ -2241,7 +2243,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: transform records --------------------------------------------
 
-    def _describe_transforms(self, s: "_CoregRun") -> None:
+    def _describe_transforms(self, s: _CoregRun) -> None:
         """Write JSON sidecars for BIDS-named transforms and publish ANTs components."""
         for name, method in (
             ("output_mat", "FSL format"), ("transform_file", "FSL format"),
@@ -2269,7 +2271,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     # --- Phase: context -------------------------------------------------------
 
-    def _update_context(self, s: "_CoregRun", result):
+    def _update_context(self, s: _CoregRun, result):
         context = s.context
         if context is None:
             return result
@@ -2283,7 +2285,7 @@ class CoregistrationStep(BaseProcessingStep):
              gnl_transforms[str(s.in_path)] = spatial_transform
         return context
 
-    def _spatial_transform_record(self, s: "_CoregRun") -> Optional[Dict[str, Any]]:
+    def _spatial_transform_record(self, s: _CoregRun) -> dict[str, Any] | None:
         """The transform record used to map gradient-nonlinearity fields into this space."""
         transform_list = []
         if s.prefix:

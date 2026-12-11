@@ -1,10 +1,12 @@
 """
 dMRI Outlier Removal Step
 """
+
+from __future__ import annotations
+
 import glob
 import json
 from pathlib import Path
-from typing import List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -17,7 +19,7 @@ from ...io.dmri.bids import build_bids_name
 def _resolve_volumes_file(
     volumes_file: str,
     entities: dict,
-) -> Optional[Path]:
+) -> Path | None:
     """Resolve BIDS entity placeholders and globs for a manual index file."""
     template_values = {
         str(key): str(value)
@@ -66,7 +68,7 @@ class OutlierRemovalStep(BaseProcessingStep):
     Identifies and removes outlier volumes from DWI data.
     """
 
-    def __init__(self, config, logger, provenance, method: str = "manual", threshold: float = 0.05, manual_indices: Optional[List[int]] = None, volumes_file: Optional[str] = None):
+    def __init__(self, config, logger, provenance, method: str = "manual", threshold: float = 0.05, manual_indices: list[int] | None = None, volumes_file: str | None = None):
         super().__init__(config, logger, provenance)
         self.method = method
         self.threshold = threshold
@@ -77,7 +79,7 @@ class OutlierRemovalStep(BaseProcessingStep):
         """
         Run outlier removal.
         """
-        dwi_files: List[DWIFile] = context.get("dwi_files", [])
+        dwi_files: list[DWIFile] = context.get("dwi_files", [])
         if not dwi_files:
              return context
 

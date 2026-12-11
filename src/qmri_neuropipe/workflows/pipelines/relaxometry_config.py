@@ -1,10 +1,13 @@
 """Typed configuration and compatibility parsing for relaxometry workflows."""
 
+from __future__ import annotations
+
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Optional
+from typing import Any
 
 
-def canonicalize_model_options(options: Optional[dict]) -> dict:
+def canonicalize_model_options(options: dict | None) -> dict:
     """Return model options with legacy thread spelling pinned to nthreads."""
     canonical = dict(options or {})
     if "nthreads" not in canonical and "threads" in canonical:
@@ -16,7 +19,7 @@ def canonicalize_model_options(options: Optional[dict]) -> dict:
     return canonical
 
 
-def canonicalize_normalization_options(options: Optional[dict]) -> dict:
+def canonicalize_normalization_options(options: dict | None) -> dict:
     """Pin supported normalization aliases while preserving precedence."""
     canonical = dict(options or {})
 

@@ -1,7 +1,7 @@
+from __future__ import annotations
 
 import tarfile
 from pathlib import Path
-from typing import Optional
 
 from qmri_neuropipe.core import BaseWorkflow, PipelineContext, ProcessingError
 from qmri_neuropipe.lib.common.importing import (
@@ -106,7 +106,7 @@ class ImportWorkflow(BaseWorkflow):
             f"the requested subject/session tokens {tokens}."
         )
 
-    def _resolve_import_source(self, dicom_dir: Path, context: Optional[dict] = None) -> Path:
+    def _resolve_import_source(self, dicom_dir: Path, context: dict | None = None) -> Path:
         """
         Resolve an import source directory from either:
         - a directory containing DICOM files

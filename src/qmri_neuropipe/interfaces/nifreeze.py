@@ -1,15 +1,16 @@
+from __future__ import annotations
+
 import logging
 import shutil
 from pathlib import Path
-from typing import Tuple, Union
 
 logger = logging.getLogger(__name__)
 
 def run_nifreeze(
-    in_dwi: Union[str, Path],
-    in_bval: Union[str, Path],
-    in_bvec: Union[str, Path],
-    out_dir: Union[str, Path],
+    in_dwi: str | Path,
+    in_bval: str | Path,
+    in_bvec: str | Path,
+    out_dir: str | Path,
     out_prefix: str = "niifreeze",
     b0_thresh: int = 5,
     nthreads: int = 1,
@@ -17,7 +18,7 @@ def run_nifreeze(
     model: str = "b0",
     strategy: str = "random",
     seed: int = 2021,  # Fixed seed for reproducibility
-) -> Tuple[Path, Path, Path]:
+) -> tuple[Path, Path, Path]:
     """
     Run NiiFreeze using Python API.
 

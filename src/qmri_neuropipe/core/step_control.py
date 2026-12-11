@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Iterable, Optional
+from collections.abc import Iterable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def _config_get(config: Any, key: str, default: Any = None) -> Any:
     return default
 
 
-def get_rerun_from_step(config: Any, *scopes: str) -> Optional[str]:
+def get_rerun_from_step(config: Any, *scopes: str) -> str | None:
     keys = ("rerun_from_step", "force_from_step", "start_at_step", "resume_from_step")
     for scope in scopes:
         if not scope:

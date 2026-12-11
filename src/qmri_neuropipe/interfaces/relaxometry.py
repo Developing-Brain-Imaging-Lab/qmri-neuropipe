@@ -1,10 +1,11 @@
+from __future__ import annotations
 
 import platform
 import shlex
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..core.run import run_cmd
 from ..core.types import ImageLike
@@ -16,8 +17,8 @@ _V4_METAL_FITTER = "qmri_metal"
 
 
 def _get_qmri_fit_command(
-    subcommand: str, legacy_binary: Optional[str] = None, *,
-    cuda: bool = False, device: Optional[str] = None,
+    subcommand: str, legacy_binary: str | None = None, *,
+    cuda: bool = False, device: str | None = None,
 ) -> list[str]:
     """Resolve the qMRI v4 backend, with legacy fallbacks where supported."""
     requested = str(device or ("cuda" if cuda else "cpu")).lower()
@@ -77,7 +78,7 @@ def _is_v4(command: list[str]) -> bool:
     return Path(command[0]).name in ("qmri", _V4_METAL_FITTER, *_V4_CUDA_FITTERS)
 
 
-def _append_cli_options(cmd_parts: list[str], options: Optional[Dict[str, Any]] = None) -> None:
+def _append_cli_options(cmd_parts: list[str], options: dict[str, Any] | None = None) -> None:
     if not options:
         return
     for key, value in options.items():
@@ -106,7 +107,7 @@ def _append_cli_options(cmd_parts: list[str], options: Optional[Dict[str, Any]] 
 
 def _run_fit(
     cmd_parts: list[str], label: str, algo: str, verbose: bool,
-    extra_options: Optional[Dict[str, Any]],
+    extra_options: dict[str, Any] | None,
 ) -> None:
     binary = Path(cmd_parts[0]).name
     # The workflow's historical LSQ spelling means nonlinear least squares.
@@ -137,7 +138,7 @@ def _resolve_output_path(out_dir: Path, out_base: str, metric: str) -> Path:
     return canonical
 
 
-def _normalize_legacy_outputs(out_dir: Path, out_base: str, metrics: List[str]) -> None:
+def _normalize_legacy_outputs(out_dir: Path, out_base: str, metrics: list[str]) -> None:
     for metric in metrics:
         _resolve_output_path(out_dir, out_base, metric)
 
@@ -145,16 +146,16 @@ def fit_despot1(
     spgr_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    irspgr_file: Optional[ImageLike | Path] = None,
-    b1_file: Optional[ImageLike | Path] = None,
-    mask_file: Optional[ImageLike | Path] = None,
+    irspgr_file: ImageLike | Path | None = None,
+    b1_file: ImageLike | Path | None = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "despot1",
     algo: str = "lsq",
-    log_json: Optional[Path] = None,
+    log_json: Path | None = None,
     nthreads: int = 1,
     verbose: bool = False,
-    extra_options: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Path]:
+    extra_options: dict[str, Any] | None = None,
+) -> dict[str, Path]:
     """
     Wrapper for `qmri_fit despot1`.
     """
@@ -198,15 +199,15 @@ def fit_despot1_hifi(
     irspgr_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    mask_file: Optional[ImageLike | Path] = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "despot1_hifi",
     algo: str = "lsq",
     nthreads: int = 1,
     verbose: bool = False,
-    extra_options: Optional[Dict[str, Any]] = None,
+    extra_options: dict[str, Any] | None = None,
     b1_smoothing_fwhm: float = 0.0,
-    work_dir: Optional[Path] = None,
-) -> Dict[str, Path]:
+    work_dir: Path | None = None,
+) -> dict[str, Path]:
     """
     Fit T1 and B1 jointly from SPGR and IR-SPGR.
     """
@@ -308,14 +309,14 @@ def fit_despot2(
     b1_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    f0_file: Optional[ImageLike | Path] = None,
-    mask_file: Optional[ImageLike | Path] = None,
+    f0_file: ImageLike | Path | None = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "despot2",
     algo: str = "lsq",
     nthreads: int = 1,
     verbose: bool = False,
-    extra_options: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Path]:
+    extra_options: dict[str, Any] | None = None,
+) -> dict[str, Path]:
     """
     Wrapper for `qmri_fit despot2`.
     """
@@ -357,14 +358,14 @@ def fit_despot2_fm(
     b1_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    f0_file: Optional[ImageLike | Path] = None,
-    mask_file: Optional[ImageLike | Path] = None,
+    f0_file: ImageLike | Path | None = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "despot2_fm",
     algo: str = "src", # SRC is specific to despot2_fm?
     nthreads: int = 1,
     verbose: bool = False,
-    extra_options: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Path]:
+    extra_options: dict[str, Any] | None = None,
+) -> dict[str, Path]:
     """
     Wrapper for `qmri_fit despot2fm`.
 
@@ -415,14 +416,14 @@ def fit_jsr(
     ssfp_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    b1_file: Optional[ImageLike | Path] = None,
-    f0_file: Optional[ImageLike | Path] = None,
-    mask_file: Optional[ImageLike | Path] = None,
+    b1_file: ImageLike | Path | None = None,
+    f0_file: ImageLike | Path | None = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "jsr",
     algo: str = "CERES",
     nthreads: int = 1,
-    extra_options: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Path]:
+    extra_options: dict[str, Any] | None = None,
+) -> dict[str, Path]:
     """Fit single-pool joint system relaxometry using the installed qMRI fitter."""
     command = _get_qmri_fit_command("jsr", device=(extra_options or {}).get("device"))
     if not _is_v4(command):
@@ -456,19 +457,19 @@ def fit_jsr(
 def fit_mcdespot(
     spgr_file: ImageLike | Path,
     ssfp_file: ImageLike | Path,
-    t1_file: Optional[ImageLike | Path],
+    t1_file: ImageLike | Path | None,
     b1_file: ImageLike | Path,
     params_file: Path,
     out_dir: Path,
-    f0_file: Optional[ImageLike | Path] = None,
-    mask_file: Optional[ImageLike | Path] = None,
+    f0_file: ImageLike | Path | None = None,
+    mask_file: ImageLike | Path | None = None,
     out_base: str = "mcdespot",
     algo: str = "src",
     nthreads: int = 1,
     verbose: bool = False,
     cuda: bool = False,
-    extra_options: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Path]:
+    extra_options: dict[str, Any] | None = None,
+) -> dict[str, Path]:
     """
     Wrapper for `qmri_fit mcdespot`.
 

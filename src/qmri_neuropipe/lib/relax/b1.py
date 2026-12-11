@@ -1,6 +1,6 @@
+from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Optional
 
 import nibabel as nib
 import numpy as np
@@ -34,7 +34,7 @@ class B1MappingStep(BaseProcessingStep):
         provenance,
         method="afi",
         smoothing_fwhm: float = 0.0,
-        registration: Optional[Dict] = None,
+        registration: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.method = method # 'afi', 'external', 'hifi'
@@ -99,7 +99,7 @@ class B1MappingStep(BaseProcessingStep):
         value = str(self.registration.get("transform_type", "Rigid") or "Rigid").strip()
         return mapping.get(value.lower(), value)
 
-    def _ants_registration_kwargs(self) -> Dict:
+    def _ants_registration_kwargs(self) -> dict:
         reserved = {
             "method",
             "transform_type",
@@ -291,7 +291,7 @@ class B1MappingStep(BaseProcessingStep):
             reference_image: ImageFile,
             output_dir: Path,
             force: bool = False,
-            b1_ref_image: Optional[ImageFile] = None
+            b1_ref_image: ImageFile | None = None
            ) -> ImageFile:
 
         output_dir = ensure_dir(output_dir)

@@ -15,7 +15,6 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import List, Optional
 
 import typer
 from rich.table import Table
@@ -41,7 +40,7 @@ _PIPELINE_NAMES = ("anat", "dmri", "relaxometry", "fmri", "gratio")
 _PIPELINE_ALIASES = {"anatomical": "anat", "diffusion": "dmri"}
 
 
-def _resolve_pipeline_plan(config: PipelineConfig, pipeline: Optional[str]) -> list[str]:
+def _resolve_pipeline_plan(config: PipelineConfig, pipeline: str | None) -> list[str]:
     selected = config.get("pipelines")
     single = pipeline or (config.get("pipeline") if selected is None else None)
     if single:
@@ -292,7 +291,7 @@ def _print_inventory(inventory, *, details: bool = False) -> None:
 @app.command("inspect")
 def inspect_command(
     bids_dir: Path = typer.Argument(..., help="BIDS dataset directory.", exists=True, file_okay=False),
-    rawdata_dir: Optional[Path] = typer.Option(
+    rawdata_dir: Path | None = typer.Option(
         None,
         "--rawdata-dir",
         help="Raw BIDS data directory, absolute or relative to BIDS_DIR (for example: rawdata).",
@@ -309,10 +308,10 @@ def inspect_command(
         help="Break raw and derivative coverage counts out by session label.",
     ),
     details: bool = typer.Option(False, "--details", help="Show per-model derivative coverage."),
-    participant_label: Optional[List[str]] = typer.Option(None, "--participant-label", "-p", help="Participant label to include; repeat for multiple labels."),
-    session_label: Optional[List[str]] = typer.Option(None, "--session-label", "-s", help="Session label to include; repeat for multiple labels."),
+    participant_label: list[str] | None = typer.Option(None, "--participant-label", "-p", help="Participant label to include; repeat for multiple labels."),
+    session_label: list[str] | None = typer.Option(None, "--session-label", "-s", help="Session label to include; repeat for multiple labels."),
     output_format: str = typer.Option("text", "--format", help="Output format: text or json."),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write the report to a file."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Write the report to a file."),
 ):
     """Inspect raw BIDS contents and available derivative datasets."""
     from qmri_neuropipe.io.bids_inventory import inspect_bids_dataset
@@ -415,7 +414,7 @@ def _print_args(config: PipelineConfig, **extra_kwargs):
 
 
 def merge_cli_and_config(
-    config_file: Optional[Path],
+    config_file: Path | None,
     cli_args: dict
 ) -> PipelineConfig:
     """
@@ -527,7 +526,7 @@ def validate_required_arguments(config: PipelineConfig) -> None:
         )
 
 
-def _normalize_optional_bids_label(value: Optional[str], prefix: str) -> Optional[str]:
+def _normalize_optional_bids_label(value: str | None, prefix: str) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
@@ -538,7 +537,7 @@ def _normalize_optional_bids_label(value: Optional[str], prefix: str) -> Optiona
     return text.removeprefix(prefix)
 
 
-def _parse_csv_int_option(value: Optional[str], option_name: str) -> Optional[list[int]]:
+def _parse_csv_int_option(value: str | None, option_name: str) -> list[int] | None:
     if value is None:
         return None
     parts = [part.strip() for part in str(value).split(",") if part.strip()]
@@ -557,7 +556,7 @@ def _parse_csv_int_option(value: Optional[str], option_name: str) -> Optional[li
     return parsed
 
 
-def _resolve_auto_import_subject_session(config: PipelineConfig) -> tuple[Optional[str], Optional[str]]:
+def _resolve_auto_import_subject_session(config: PipelineConfig) -> tuple[str | None, str | None]:
     import_subject = config.get("import.subject")
     import_session = config.get("import.session")
 
@@ -633,7 +632,7 @@ def import_command(
         dir_okay=True,
         writable=True,
     ),
-    config_file: Optional[Path] = typer.Option(
+    config_file: Path | None = typer.Option(
         None,
         "--config",
         "-c",
@@ -643,18 +642,18 @@ def import_command(
         dir_okay=False,
         readable=True,
     ),
-    work_dir: Optional[Path] = typer.Option(
+    work_dir: Path | None = typer.Option(
         None,
         "--work-dir",
         help="Optional working directory",
     ),
-    subject: Optional[str] = typer.Option(
+    subject: str | None = typer.Option(
         None,
         "--subject",
         "-p",
         help="Subject ID for import workflows that require it, such as dcm2bids",
     ),
-    session: Optional[str] = typer.Option(
+    session: str | None = typer.Option(
         None,
         "--session",
         "-s",
@@ -722,7 +721,7 @@ def import_command(
 
 
 
-def _load_tasks(config: PipelineConfig) -> list[tuple[str, Optional[str]]]:
+def _load_tasks(config: PipelineConfig) -> list[tuple[str, str | None]]:
     console.print(f"\n[blue]Loading BIDS dataset from:[/blue] {config.bids_dir}")
     loader = DataLoader(config.bids_dir)
 
@@ -874,7 +873,7 @@ def _execute_pipeline(pipeline_name, config, tasks, jobs, submit):
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
-    version: Optional[bool] = typer.Option(
+    version: bool | None = typer.Option(
         None,
         "--version",
         callback=_version_callback,
@@ -882,7 +881,7 @@ def main(
         help="Show the installed qmri-neuropipe version and exit.",
     ),
     # Core paths (can be provided via CLI or config)
-    dicom_dir: Optional[Path] = typer.Option(
+    dicom_dir: Path | None = typer.Option(
         None,
         "--dicom-dir",
         help="Optional DICOM source directory or archive for automatic import before processing",
@@ -891,7 +890,7 @@ def main(
         dir_okay=True,
         readable=True,
     ),
-    bids_dir: Optional[Path] = typer.Option(
+    bids_dir: Path | None = typer.Option(
         None,
         "--bids-dir",
         help="Path to BIDS dataset directory",
@@ -900,7 +899,7 @@ def main(
         dir_okay=True,
         readable=True
     ),
-    output_dir: Optional[Path] = typer.Option(
+    output_dir: Path | None = typer.Option(
         None,
         "--output-dir",
         help="Path to output directory for derivatives",
@@ -908,7 +907,7 @@ def main(
         dir_okay=True,
         writable=True
     ),
-    models_dir: Optional[Path] = typer.Option(
+    models_dir: Path | None = typer.Option(
         None,
         "--models-dir",
         help="Optional separate output root for diffusion model derivatives",
@@ -916,14 +915,14 @@ def main(
         dir_okay=True,
         writable=True,
     ),
-    work_dir: Optional[Path] = typer.Option(
+    work_dir: Path | None = typer.Option(
         None,
         "--work-dir",
         help="Path to working directory for temporary files"
     ),
 
     # Config file
-    config_file: Optional[Path] = typer.Option(
+    config_file: Path | None = typer.Option(
         None,
         "--config", "-c",
         help="Path to YAML/JSON configuration file",
@@ -934,73 +933,73 @@ def main(
     ),
 
     # Pipeline selection
-    pipeline: Optional[str] = typer.Option(
+    pipeline: str | None = typer.Option(
         None,
         "--pipeline",
         help="Pipeline to run (e.g., dmri, fmri, anat)"
     ),
-    level: Optional[str] = typer.Option(
+    level: str | None = typer.Option(
         None,
         "--level",
         help="BIDS App analysis level: participant, group (default: participant)"
     ),
 
     # Subject/session selection
-    participant_label: Optional[str] = typer.Option(
+    participant_label: str | None = typer.Option(
         None,
         "--participant-label", "-p",
         help="Participant ID(s) to process, optionally comma-separated (e.g., 01,02)"
     ),
-    session_label: Optional[str] = typer.Option(
+    session_label: str | None = typer.Option(
         None,
         "--session-label", "-s",
         help="Session ID(s) to process, optionally comma-separated (e.g., 01,02,03)"
     ),
 
     # Computational resources
-    n_cpus: Optional[int] = typer.Option(
+    n_cpus: int | None = typer.Option(
         None,
         "--n-cpus",
         help="Number of CPUs to use"
     ),
-    memory_gb: Optional[float] = typer.Option(
+    memory_gb: float | None = typer.Option(
         None,
         "--memory-gb",
         help="Memory limit in GB"
     ),
-    use_gpu: Optional[bool] = typer.Option(
+    use_gpu: bool | None = typer.Option(
         None,
         "--use-gpu/--no-gpu",
         help="Enable GPU acceleration (if available)"
     ),
-    omp_nthreads: Optional[int] = typer.Option(
+    omp_nthreads: int | None = typer.Option(
         None,
         "--omp-nthreads",
         help="Number of OpenMP threads"
     ),
-    gpu_ids: Optional[str] = typer.Option(
+    gpu_ids: str | None = typer.Option(
         None,
         "--gpu-ids",
         help="GPU IDs to use (e.g. '0' or '0,1')"
     ),
 
     # Execution control
-    skip_existing: Optional[bool] = typer.Option(
+    skip_existing: bool | None = typer.Option(
         None,
         "--skip-existing/--no-skip-existing",
         help="Skip already processed subjects"
     ),
-    stop_on_error: Optional[bool] = typer.Option(
+    stop_on_error: bool | None = typer.Option(
         None,
         "--stop-on-error/--continue-on-error",
         help="Stop pipeline on first error"
     ),
-    output_resolution: Optional[str] = typer.Option(
+    output_resolution: str | None = typer.Option(
         None,
         "--output-resolution",
         help="DWI coregistration grid: isotropic voxel size in mm, dwi-spacing, native, or anatomical.",
     ),
-    rerun_from_step: Optional[str] = typer.Option(
+    rerun_from_step: str | None = typer.Option(
         None,
         "--rerun-from-step",
         help="Rerun the selected pipeline from this processing step onward (e.g., normalization)",
@@ -1012,7 +1011,7 @@ def main(
     ),
 
     # Logging
-    log_level: Optional[str] = typer.Option(
+    log_level: str | None = typer.Option(
         None,
         "--log-level",
         help="Logging level (DEBUG, INFO, WARNING, ERROR)"
@@ -1022,7 +1021,7 @@ def main(
         "--verbose", "-v",
         help="Enable verbose output"
     ),
-    debug: Optional[bool] = typer.Option(
+    debug: bool | None = typer.Option(
         None,
         "--debug",
         help="Enable debug mode"
@@ -1039,25 +1038,25 @@ def main(
         "--jobs", "-j",
         help="Number of parallel jobs (subjects) to run locally"
     ),
-    outlier_indices: Optional[str] = typer.Option(
+    outlier_indices: str | None = typer.Option(
         None,
         "--outlier-indices",
         help="Comma-separated list of volume indices to remove (e.g., '0,1,2')"
     ),
-    infqc_review: Optional[Path] = typer.Option(
+    infqc_review: Path | None = typer.Option(
         None, "--infqc-review", help="Apply saved Workbench QC decisions to one diffusion session."
     ),
-    spgr_exclude: Optional[str] = typer.Option(
+    spgr_exclude: str | None = typer.Option(
         None,
         "--spgr-exclude",
         help="Comma-separated list of logical SPGR acquisition indices to exclude (e.g., '0,1,3')"
     ),
-    ssfp_exclude: Optional[str] = typer.Option(
+    ssfp_exclude: str | None = typer.Option(
         None,
         "--ssfp-exclude",
         help="Comma-separated list of logical SSFP acquisition indices to exclude (e.g., '5,10')"
     ),
-    subjects_file: Optional[Path] = typer.Option(
+    subjects_file: Path | None = typer.Option(
         None,
         "--subjects-file",
         help="Path to text file containing 'subject,session' list (for HTCondor submission)",
@@ -1071,7 +1070,7 @@ def main(
         "--submit",
         help="Generate HTCondor submit file (saves to default location 'job.sub')"
     ),
-    submit_file: Optional[Path] = typer.Option(
+    submit_file: Path | None = typer.Option(
         None,
         "--submit-file",
         help="Generate HTCondor submit file at a specific path. Implies --submit.",

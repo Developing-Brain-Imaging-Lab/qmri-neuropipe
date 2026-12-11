@@ -7,6 +7,8 @@ anatomical, etc.).  The two main classes — ``AtlasRegistrationStep`` and
 registration and per-ROI statistics pipeline that is reused by every workflow.
 """
 
+from __future__ import annotations
+
 import shutil
 from pathlib import Path
 from typing import Any
@@ -537,7 +539,7 @@ class StatsExtractionStep(BaseProcessingStep):
             # Fallback for FS LUT (whitespace separated, # comments)
             if lut_path.suffix == '.txt' or 'FreeSurfer' in lut_path.name:
                  # Custom parser for FS LUT: id name r g b a
-                 with open(lut_path, 'r') as f:
+                 with open(lut_path) as f:
                      for line in f:
                          line = line.strip()
                          if not line or line.startswith('#'): continue

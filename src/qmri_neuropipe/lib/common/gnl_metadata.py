@@ -6,9 +6,10 @@ import logging
 import re
 import shutil
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -25,22 +26,22 @@ PDB_TAG = Tag(0x0025, 0x101B)
 @dataclass
 class GeDicomSeriesMetadata:
     dicom_path: Path
-    series_instance_uid: Optional[str]
-    series_number: Optional[int]
-    series_description: Optional[str]
-    protocol_name: Optional[str]
-    manufacturer: Optional[str]
+    series_instance_uid: str | None
+    series_number: int | None
+    series_description: str | None
+    protocol_name: str | None
+    manufacturer: str | None
     pdb_center_scanner_ras_rel_iso_mm: list[float]
     derivation_keys: list[str]
-    pdb_center_parsing: Optional[dict[str, Any]] = None
+    pdb_center_parsing: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
 class _PdbLocationValue:
     raw: str
     value: float
-    axis: Optional[int]
-    letter: Optional[str]
+    axis: int | None
+    letter: str | None
 
     @property
     def has_axis(self) -> bool:
@@ -101,7 +102,7 @@ def _kv_from_pdb(txt: str) -> dict[str, str]:
     return kv
 
 
-def _parse_position_token(token: str) -> tuple[Optional[str], float]:
+def _parse_position_token(token: str) -> tuple[str | None, float]:
     token = token.strip().strip('"').strip()
     token = token.replace("\x00", "")
     token = re.sub(r"\s+", " ", token)
@@ -331,7 +332,7 @@ def _format_ge_metadata_scan_summary(
 
 def collect_ge_series_metadata(
     dicom_dir: Path,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
     *,
     return_diagnostics: bool = False,
 ) -> list[GeDicomSeriesMetadata] | tuple[list[GeDicomSeriesMetadata], dict[str, Any]]:
@@ -416,7 +417,7 @@ def _ensure_nested_dict(payload: dict[str, Any], path: Sequence[str]) -> dict[st
     return current
 
 
-def _infer_dir_entity(payload: dict[str, Any], json_path: Path) -> Optional[str]:
+def _infer_dir_entity(payload: dict[str, Any], json_path: Path) -> str | None:
     candidates: list[str] = []
 
     entity_dir = _get_nested(payload, ["GradientTableOverride", "MatchingRule", "entities", "dir"])
@@ -453,7 +454,7 @@ def _infer_dir_entity(payload: dict[str, Any], json_path: Path) -> Optional[str]
     return None
 
 
-def _phase_from_existing(payload: dict[str, Any]) -> Optional[str]:
+def _phase_from_existing(payload: dict[str, Any]) -> str | None:
     existing = payload.get("PhaseEncodingDirection")
     if not isinstance(existing, str) or not existing:
         return None
@@ -462,7 +463,7 @@ def _phase_from_existing(payload: dict[str, Any]) -> Optional[str]:
     return "j-" if existing.endswith("-") else "j"
 
 
-def _phase_from_dir(dir_entity: Optional[str]) -> Optional[str]:
+def _phase_from_dir(dir_entity: str | None) -> str | None:
     if dir_entity is None:
         return None
     normalized = dir_entity.upper()
@@ -473,7 +474,7 @@ def _phase_from_dir(dir_entity: Optional[str]) -> Optional[str]:
     return None
 
 
-def _phase_from_polarity(payload: dict[str, Any]) -> Optional[str]:
+def _phase_from_polarity(payload: dict[str, Any]) -> str | None:
     polarity = payload.get("PhaseEncodingPolarityGE")
     if not isinstance(polarity, str):
         return None
@@ -485,7 +486,7 @@ def _phase_from_polarity(payload: dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _choose_phase_encoding_direction(payload: dict[str, Any], json_path: Path, mode: str = "dir") -> Optional[str]:
+def _choose_phase_encoding_direction(payload: dict[str, Any], json_path: Path, mode: str = "dir") -> str | None:
     dir_entity = _infer_dir_entity(payload, json_path)
     if mode == "dir":
         candidates = [_phase_from_dir(dir_entity), _phase_from_existing(payload), _phase_from_polarity(payload)]
@@ -523,7 +524,7 @@ def _apply_phase_encoding_fix(
     return True
 
 
-def _resolve_sidecar_nifti(json_path: Path) -> Optional[Path]:
+def _resolve_sidecar_nifti(json_path: Path) -> Path | None:
     base = str(json_path)
     if not base.endswith(".json"):
         return None
@@ -580,7 +581,7 @@ def _get_series_identifiers(sidecar: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _match_series(sidecar: dict[str, Any], series_meta: list[GeDicomSeriesMetadata]) -> Optional[GeDicomSeriesMetadata]:
+def _match_series(sidecar: dict[str, Any], series_meta: list[GeDicomSeriesMetadata]) -> GeDicomSeriesMetadata | None:
     ids = _get_series_identifiers(sidecar)
 
     uid = ids["SeriesInstanceUID"]
@@ -615,7 +616,7 @@ def _match_series(sidecar: dict[str, Any], series_meta: list[GeDicomSeriesMetada
     return None
 
 
-def _normalize_match_text(value: Any) -> Optional[str]:
+def _normalize_match_text(value: Any) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
@@ -651,7 +652,7 @@ def _sidecar_run_order_key(json_path: Path) -> tuple[Any, ...]:
     return (1, _natural_sort_key(str(json_path)))
 
 
-def _sidecar_series_signature(sidecar: dict[str, Any]) -> Optional[tuple[Optional[str], Optional[str]]]:
+def _sidecar_series_signature(sidecar: dict[str, Any]) -> tuple[str | None, str | None] | None:
     ids = _get_series_identifiers(sidecar)
     description = _normalize_match_text(ids["SeriesDescription"])
     protocol = _normalize_match_text(ids["ProtocolName"])
@@ -662,7 +663,7 @@ def _sidecar_series_signature(sidecar: dict[str, Any]) -> Optional[tuple[Optiona
 
 def _series_matches_signature(
     series_meta: GeDicomSeriesMetadata,
-    signature: tuple[Optional[str], Optional[str]],
+    signature: tuple[str | None, str | None],
 ) -> bool:
     description, protocol = signature
     if description is not None and _normalize_match_text(series_meta.series_description) != description:
@@ -687,7 +688,7 @@ def _match_unresolved_sidecars_by_order(
     ordered set of sidecars and the ordered set of GE DICOM series with the same
     description/protocol. This fallback is only applied when counts match.
     """
-    by_signature: dict[tuple[Optional[str], Optional[str]], list[tuple[Path, dict[str, Any]]]] = {}
+    by_signature: dict[tuple[str | None, str | None], list[tuple[Path, dict[str, Any]]]] = {}
     for item in unresolved:
         signature = _sidecar_series_signature(item[1])
         if signature is None:
@@ -726,7 +727,7 @@ def _match_unresolved_sidecars_by_order(
 def enrich_dwi_sidecar_with_ge_gnl(
     json_path: Path,
     series_meta: GeDicomSeriesMetadata,
-    logger: Optional[logging.Logger] = None,
+    logger: logging.Logger | None = None,
     *,
     fix_phase_encoding: bool = False,
     phase_from: str = "dir",
@@ -800,8 +801,8 @@ def _target_dwi_sidecars(search_root: Path, context: dict[str, Any]) -> list[Pat
 
 
 def _normalize_target_sidecars(
-    search_root: Optional[Path] = None,
-    json_paths: Optional[Sequence[Path]] = None,
+    search_root: Path | None = None,
+    json_paths: Sequence[Path] | None = None,
 ) -> list[Path]:
     targets: list[Path] = []
 
@@ -829,9 +830,9 @@ def _normalize_target_sidecars(
 def enrich_existing_dwi_sidecars_with_ge_gnl(
     dicom_dir: Path,
     *,
-    search_root: Optional[Path] = None,
-    json_paths: Optional[Sequence[Path]] = None,
-    logger: Optional[logging.Logger] = None,
+    search_root: Path | None = None,
+    json_paths: Sequence[Path] | None = None,
+    logger: logging.Logger | None = None,
     strict: bool = False,
     fix_phase_encoding: bool = False,
     phase_from: str = "dir",
@@ -950,9 +951,9 @@ def enrich_existing_dwi_sidecars_with_ge_gnl(
 
 def patch_existing_dwi_sidecars_from_representatives(
     *,
-    search_root: Optional[Path] = None,
-    json_paths: Optional[Sequence[Path]] = None,
-    logger: Optional[logging.Logger] = None,
+    search_root: Path | None = None,
+    json_paths: Sequence[Path] | None = None,
+    logger: logging.Logger | None = None,
     dry_run: bool = False,
     backup: bool = True,
     fix_phase_encoding: bool = True,
@@ -1004,7 +1005,7 @@ def patch_existing_dwi_sidecars_from_representatives(
             gnc.setdefault("Method", "native_ge")
             gnc.setdefault("Source", "dicom_import")
 
-            representative_nifti: Optional[Path] = None
+            representative_nifti: Path | None = None
             representative_nifti_raw = derivation.get("RepresentativeNifti")
             if isinstance(representative_nifti_raw, str) and representative_nifti_raw:
                 representative_nifti = Path(representative_nifti_raw).expanduser()

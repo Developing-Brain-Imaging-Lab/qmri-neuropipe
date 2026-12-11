@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import shlex
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Tuple, Union
+from typing import Any
 
 from ..core.run import _writable_tmpdir, quote_arg, run_cmd
 from ..core.types import DWIFile, ImageLike
@@ -79,7 +82,7 @@ def _run_mrtrix_str(cmd: str, *, label: str) -> None:
     run_cmd(configured_cmd, label=label)
 
 
-def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask: Optional[Path]=None, noise_map: Optional[Path]=None, force: bool=False) -> Tuple[Path, Optional[Path]]:
+def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask: Path | None=None, noise_map: Path | None=None, force: bool=False) -> tuple[Path, Path | None]:
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
     nm_p = ensure_dir(noise_map) if noise_map else None
@@ -102,7 +105,7 @@ def dwidenoise(in_file: ImageLike | Path, out_file: Path, nthreads: int=1, mask:
 
     return out_p, (nm_p if nm_p else None)
 
-def dwibiascorrect(in_file: ImageLike | Path, out_file: Path, in_bvec: Path = None, in_bval: Path = None, method: str = "ants", mask: Optional[Path]=None, bias_field: Optional[Path]=None, nthreads: int = 1, force: bool = False):
+def dwibiascorrect(in_file: ImageLike | Path, out_file: Path, in_bvec: Path = None, in_bval: Path = None, method: str = "ants", mask: Path | None=None, bias_field: Path | None=None, nthreads: int = 1, force: bool = False):
 
     in_p = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
@@ -195,7 +198,7 @@ def maskfilter(in_file: ImageLike | Path, out_file: Path, filter_type: str = 'di
     return out_p
 
 
-def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path = None, export_grad_fsl: Tuple[Path, Path] = None, nthreads: int = 1, force: bool = False):
+def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path = None, export_grad_fsl: tuple[Path, Path] = None, nthreads: int = 1, force: bool = False):
     """
     Wrapper for dwigradcheck.
 
@@ -243,14 +246,14 @@ def dwigradcheck(in_file: ImageLike | Path, in_bvec: Path = None, in_bval: Path 
 
 
 def fit_dti(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
-    mask_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
+    mask_file: Path | None = None,
     metrics: list[str] = ['fa', 'adc', 'ad', 'rd'],
     nthreads: int = 1
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Fit DTI using MRtrix3.
 
@@ -278,7 +281,7 @@ def fit_dti(
 
     metrics_norm = [metric.strip().lower() for metric in metrics]
 
-    def _write_sidecar(path: Path, output_metric: str, extras: Optional[dict] = None) -> None:
+    def _write_sidecar(path: Path, output_metric: str, extras: dict | None = None) -> None:
         payload = dict(sidecar)
         payload["OutputMetric"] = output_metric
         if extras:
@@ -394,13 +397,13 @@ def fit_dti(
 
 
 def mrconvert(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
     stride: str = None,
     datatype: str = None,
     in_bvec: Path = None,
     in_bval: Path = None,
-    export_grad_fsl: Tuple[Path, Path] = None,
+    export_grad_fsl: tuple[Path, Path] = None,
     json_import: Path = None,
     json_export: Path = None,
     nthreads: int = 1,
@@ -454,7 +457,7 @@ def mrconvert(
     _run_mrtrix(cmd, label="mrconvert")
 
 def dwi2response(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
     in_bvec: Path = None,
     in_bval: Path = None,
@@ -462,7 +465,7 @@ def dwi2response(
     algorithm: str = "dhollander",
     nthreads: int = 1,
     force: bool = False
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Wrapper for dwi2response.
     """
@@ -513,17 +516,17 @@ def dwi2response(
     return responses
 
 def dwi2fod(
-    in_file: Union[Path, ImageLike],
-    response_files: Dict[str, Path],
+    in_file: Path | ImageLike,
+    response_files: dict[str, Path],
     out_dir: Path,
     in_bvec: Path = None,
     in_bval: Path = None,
     mask_file: Path = None,
     algorithm: str = "msmt_csd",
-    lmax: Optional[Union[int, str, list[int], tuple[int, ...]]] = None,
+    lmax: int | str | list[int] | tuple[int, ...] | None = None,
     nthreads: int = 1,
     force: bool = False
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Wrapper for dwi2fod.
     """
@@ -606,8 +609,8 @@ def transformconvert(
     in_transform: Path,
     out_mrtrix_transform: Path,
     operation: str = 'flirt_import',
-    ref_image: Optional[Path] = None,
-    in_image: Optional[Path] = None,
+    ref_image: Path | None = None,
+    in_image: Path | None = None,
     force: bool = False
 ):
     """
@@ -649,14 +652,14 @@ def transformconvert(
 
 
 def mrtransform(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
-    linear_transform: Optional[Path] = None,
-    warp_image: Optional[Path] = None,
-    template: Optional[Path] = None,
+    linear_transform: Path | None = None,
+    warp_image: Path | None = None,
+    template: Path | None = None,
     interp: str = "cubic",
     datatype: str = None,
-    strides: Optional[Union[Path, str]] = None,
+    strides: Path | str | None = None,
     nthreads: int = 1,
     force: bool = False,
     **kwargs
@@ -721,15 +724,15 @@ def mrtransform(
 
 
 def apply_mrtrix_transform(
-    dwi_file: Union[Path, DWIFile],
+    dwi_file: Path | DWIFile,
     out_dwi: Path,
     transform_file: Path,
     transform_type: str = "flirt", # 'flirt' or 'mrtrix'
-    ref_image: Optional[Path] = None,
+    ref_image: Path | None = None,
     interp: str = "cubic",
     nthreads: int = 1,
     force: bool = False
-) -> Tuple[Path, Path, Path]:
+) -> tuple[Path, Path, Path]:
     """
     Apply a registration transform to a DWI file using MRTrix.
 
@@ -846,15 +849,15 @@ def apply_mrtrix_transform(
 
 
 def dwiextract(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
     bzero: bool = False,
     no_bzero: bool = False,
     singleshell: bool = False,
-    shells: Optional[list] = None,
+    shells: list | None = None,
     in_bvec: Path = None,
     in_bval: Path = None,
-    export_grad_fsl: Tuple[Path, Path] = None,
+    export_grad_fsl: tuple[Path, Path] = None,
     nthreads: int = 1,
     force: bool = False
 ):
@@ -907,8 +910,8 @@ def dwiextract(
 
 
 def mrcalc(
-    in_file1: Union[Path, ImageLike],
-    operation_or_file2: Union[str, Path, ImageLike],
+    in_file1: Path | ImageLike,
+    operation_or_file2: str | Path | ImageLike,
     out_file: Path,
     *args,
     axis: int = None,
@@ -973,7 +976,7 @@ def mrcalc(
 
 
 def mrmath(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     operation: str,
     out_file: Path,
     axis: int = 3,
@@ -1006,7 +1009,7 @@ def mrmath(
 
 
 def sh2peaks(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_file: Path,
     nthreads: int = 1,
     force: bool = False,
@@ -1042,7 +1045,7 @@ def sh2peaks(
     return out_p
 
 
-def _append_options(cmd: list[str], options: Optional[Dict[str, Any]]) -> None:
+def _append_options(cmd: list[str], options: dict[str, Any] | None) -> None:
     """Append MRtrix-style options from a mapping.
 
     ``True`` emits a flag, ``False``/``None`` omit it, and sequences emit one
@@ -1067,7 +1070,7 @@ def five_tt_gen(
     in_file: ImageLike | Path,
     out_file: Path,
     *,
-    options: Optional[Dict[str, Any]] = None,
+    options: dict[str, Any] | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -1117,13 +1120,13 @@ def tckgen(
     *,
     algorithm: str = "iFOD2",
     select: int = 10_000_000,
-    act: Optional[Path] = None,
-    seed_gmwmi: Optional[Path] = None,
-    seed_image: Optional[Path] = None,
-    mask: Optional[Path] = None,
-    include: Optional[Iterable[Path]] = None,
-    exclude: Optional[Iterable[Path]] = None,
-    options: Optional[Dict[str, Any]] = None,
+    act: Path | None = None,
+    seed_gmwmi: Path | None = None,
+    seed_image: Path | None = None,
+    mask: Path | None = None,
+    include: Iterable[Path] | None = None,
+    exclude: Iterable[Path] | None = None,
+    options: dict[str, Any] | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -1160,10 +1163,10 @@ def tckedit(
     in_file: Path,
     out_file: Path,
     *,
-    include: Optional[Iterable[Path]] = None,
-    exclude: Optional[Iterable[Path]] = None,
+    include: Iterable[Path] | None = None,
+    exclude: Iterable[Path] | None = None,
     ends_only: bool = False,
-    options: Optional[Dict[str, Any]] = None,
+    options: dict[str, Any] | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -1193,8 +1196,8 @@ def tcksift2(
     fod: ImageLike | Path,
     out_weights: Path,
     *,
-    act: Optional[Path] = None,
-    options: Optional[Dict[str, Any]] = None,
+    act: Path | None = None,
+    options: dict[str, Any] | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -1220,9 +1223,9 @@ def tcksift(
     fod: ImageLike | Path,
     out_file: Path,
     *,
-    act: Optional[Path] = None,
-    term_number: Optional[int] = None,
-    options: Optional[Dict[str, Any]] = None,
+    act: Path | None = None,
+    term_number: int | None = None,
+    options: dict[str, Any] | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -1246,8 +1249,8 @@ def tcksift(
 
 
 def tckmap(
-    tracks: Path, out_file: Path, *, template: Optional[Path] = None,
-    weights: Optional[Path] = None, options: Optional[Dict[str, Any]] = None,
+    tracks: Path, out_file: Path, *, template: Path | None = None,
+    weights: Path | None = None, options: dict[str, Any] | None = None,
     nthreads: int = 1, force: bool = False,
 ) -> Path:
     """Create a track-density image."""
@@ -1271,7 +1274,7 @@ def tckmap(
 
 def tcksample(
     tracks: Path, image: ImageLike | Path, out_file: Path, *,
-    statistic_tck: Optional[str] = None, options: Optional[Dict[str, Any]] = None,
+    statistic_tck: str | None = None, options: dict[str, Any] | None = None,
     nthreads: int = 1, force: bool = False,
 ) -> Path:
     """Sample an image along streamlines."""
@@ -1311,9 +1314,9 @@ def tckresample(
 
 def tck2connectome(
     tracks: Path, nodes: ImageLike | Path, out_file: Path, *,
-    weights: Optional[Path] = None, scale_file: Optional[Path] = None,
+    weights: Path | None = None, scale_file: Path | None = None,
     statistic: str = "sum", symmetric: bool = True, zero_diagonal: bool = True,
-    options: Optional[Dict[str, Any]] = None, nthreads: int = 1,
+    options: dict[str, Any] | None = None, nthreads: int = 1,
     force: bool = False,
 ) -> Path:
     """Generate a connectome matrix from a tractogram and node image."""

@@ -5,9 +5,11 @@ Merges multiple DWI files into a single 4D volume, concatenating bvals, bvecs,
 and generating index/acqparams files for Topup/Eddy.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -40,12 +42,12 @@ class MergeStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance = None,
     ):
         super().__init__(config, logger, provenance)
 
-    def run(self, first_arg, output_dir: Path, **kwargs) -> Dict[str, Any]:
+    def run(self, first_arg, output_dir: Path, **kwargs) -> dict[str, Any]:
         """
         Merge DWI files found in context.
         """
@@ -53,7 +55,7 @@ class MergeStep(BaseProcessingStep):
         if context is None:
             raise ProcessingError("MergeStep must run in pipeline context mode.")
 
-        dwi_files: List[DWIFile] = context.get("dwi_files", [])
+        dwi_files: list[DWIFile] = context.get("dwi_files", [])
 
         if len(dwi_files) < 2:
             self.logger.info("Fewer than 2 DWI files. Skipping MergeStep.")
@@ -321,7 +323,7 @@ class MergeStep(BaseProcessingStep):
 
         return context
 
-    def _build_merge_source_info(self, dwi_files: List[DWIFile]) -> list[dict[str, Any]]:
+    def _build_merge_source_info(self, dwi_files: list[DWIFile]) -> list[dict[str, Any]]:
         source_info: list[dict[str, Any]] = []
         start = 0
 
@@ -349,7 +351,7 @@ class MergeStep(BaseProcessingStep):
 
         return source_info
 
-    def _propagate_topup_mapping(self, context: Dict[str, Any], source_dwis: List[DWIFile], merged_dwi: DWIFile) -> None:
+    def _propagate_topup_mapping(self, context: dict[str, Any], source_dwis: list[DWIFile], merged_dwi: DWIFile) -> None:
         topup_map = context.get("topup_map", {})
         merged_base = None
 
@@ -379,11 +381,11 @@ class MergeStep(BaseProcessingStep):
 
     def _configure_merged_topup_groups(
         self,
-        context: Dict[str, Any],
+        context: dict[str, Any],
         merged_dwi: DWIFile,
         acqp: Path,
         index: Path,
-        merge_source_info: List[Dict[str, Any]],
+        merge_source_info: list[dict[str, Any]],
     ) -> None:
         source_paths = {str(item["img"]) for item in merge_source_info}
         for group in context.get("topup_groups", []):
@@ -411,8 +413,8 @@ class MergeStep(BaseProcessingStep):
             "index": index,
         }]
 
-    def _has_reverse_phase_sources(self, merge_source_info: List[Dict[str, Any]]) -> bool:
-        axis_signs: Dict[str, set[int]] = {}
+    def _has_reverse_phase_sources(self, merge_source_info: list[dict[str, Any]]) -> bool:
+        axis_signs: dict[str, set[int]] = {}
 
         for source in merge_source_info:
             ped = source.get("phase_encoding_direction")

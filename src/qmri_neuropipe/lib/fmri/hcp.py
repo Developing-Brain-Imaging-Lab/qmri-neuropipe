@@ -3,9 +3,11 @@ Skeleton for HCP-style fMRI workflows.
 Falls back to native execution if fMRIPrep containers are not utilized.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from ...core.base import BaseProcessingStep
 
@@ -17,7 +19,7 @@ class HCPfMRIStep(BaseProcessingStep):
     is pending full implementation.
     """
 
-    def __init__(self, config: Dict[str, Any], logger: Optional[logging.Logger] = None, provenance=None):
+    def __init__(self, config: dict[str, Any], logger: logging.Logger | None = None, provenance=None):
         super().__init__(config, logger, provenance)
         self.workflow_type = self.config.get("hcp_workflow_type", "Volume")
 

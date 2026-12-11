@@ -1,5 +1,6 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import List, Optional
 
 from ..core.run import quote_arg, run_cmd
 from ..core.utils import ensure_dir
@@ -9,10 +10,10 @@ def run_mriqc(
     bids_dir: Path,
     output_dir: Path,
     participant_label: str,
-    session_id: Optional[str] = None,
+    session_id: str | None = None,
     n_procs: int = 1,
-    mem_gb: Optional[float] = None,
-    modalities: Optional[List[str]] = None,
+    mem_gb: float | None = None,
+    modalities: list[str] | None = None,
     verbose_reports: bool = False,
     extra_args: str = ""
 ) -> Path:

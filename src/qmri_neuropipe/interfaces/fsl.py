@@ -6,8 +6,9 @@ import os
 import shlex
 import shutil
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Union
+from typing import Any
 
 import nibabel as nib
 import numpy as np
@@ -19,7 +20,7 @@ from ..io.dmri.bids import build_acqp_index
 
 logger = logging.getLogger(__name__)
 
-def _format_extra_opts(extra_opts: Optional[Dict[str, Any]], prefix: str = "--") -> list[str]:
+def _format_extra_opts(extra_opts: dict[str, Any] | None, prefix: str = "--") -> list[str]:
     opts: list[str] = []
     if not extra_opts:
         return opts
@@ -37,7 +38,7 @@ def _format_extra_opts(extra_opts: Optional[Dict[str, Any]], prefix: str = "--")
                  opts.append(f"{prefix}{key} {quote_arg(val)}")
     return opts
 
-def _ensure_acqp_index(in_dwi: DWIFile, support_dir: Optional[Path] = None) -> tuple[Path | None, Path | None]:
+def _ensure_acqp_index(in_dwi: DWIFile, support_dir: Path | None = None) -> tuple[Path | None, Path | None]:
     """
     Create acqp/index files if possible from BIDS metadata.
     """
@@ -89,7 +90,7 @@ def _read_numeric_rows(path: Path) -> list[list[str]]:
         return []
 
 
-def _count_bval_dirs(path: Optional[Path]) -> Optional[int]:
+def _count_bval_dirs(path: Path | None) -> int | None:
     if not path:
         return None
     rows = _read_numeric_rows(Path(path))
@@ -98,7 +99,7 @@ def _count_bval_dirs(path: Optional[Path]) -> Optional[int]:
     return sum(len(row) for row in rows)
 
 
-def valid_fsl_bvec(path: Path, bval: Optional[Path]) -> bool:
+def valid_fsl_bvec(path: Path, bval: Path | None) -> bool:
     """Check the FSL 3-by-N layout and reject non-finite gradients."""
     count = _count_bval_dirs(bval)
     if not count:
@@ -110,7 +111,7 @@ def valid_fsl_bvec(path: Path, bval: Optional[Path]) -> bool:
         return False
 
 
-def eddy_gradients_verified(out_bvec: Path, bval: Optional[Path]) -> bool:
+def eddy_gradients_verified(out_bvec: Path, bval: Path | None) -> bool:
     """Require the original Eddy output to distinguish old fallback tables."""
     rotated = out_bvec.with_suffix(".eddy_rotated_bvecs")
     return (
@@ -120,7 +121,7 @@ def eddy_gradients_verified(out_bvec: Path, bval: Optional[Path]) -> bool:
     )
 
 
-def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool = True, robust: bool = True) -> tuple[Path, Optional[Path]]:
+def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool = True, robust: bool = True) -> tuple[Path, Path | None]:
     """
     Wrapper for FSL BET. Accepts ImageLike or Path.
     """
@@ -154,7 +155,7 @@ def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool
 
     return out_p, None
 
-def flirt(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: Path, omat: Path = None, dof: int = 6, cost: str = "normmi", extra_args: str = "", extra_opts: Optional[Dict[str, Any]] = None, *, force: bool = False):
+def flirt(in_file: ImageLike | Path, ref_file: ImageLike | Path, out_file: Path, omat: Path = None, dof: int = 6, cost: str = "normmi", extra_args: str = "", extra_opts: dict[str, Any] | None = None, *, force: bool = False):
     """
     Wrapper for FSL FLIRT.
     """
@@ -334,10 +335,10 @@ def topup_outputs_current(
     in_dwis: Iterable[DWIFile],
     out_base: Path,
     *,
-    config: Optional[Path | str] = None,
+    config: Path | str | None = None,
     field_output: bool = False,
-    acqp: Optional[Path] = None,
-    index: Optional[Path] = None,
+    acqp: Path | None = None,
+    index: Path | None = None,
 ) -> bool:
     """Check TOPUP artifacts and their original inputs without loading DWI data."""
     suffixes = ["_movpar.txt", "_fieldcoef.nii.gz"]
@@ -361,10 +362,10 @@ def topup(
     in_dwis: Iterable[DWIFile],
     out_base: Path,
     *,
-    config: Optional[Path | str] = None,
+    config: Path | str | None = None,
     field_output: bool = False,
-    acqp: Optional[Path] = None,
-    index: Optional[Path] = None,
+    acqp: Path | None = None,
+    index: Path | None = None,
     nthreads: int = 1,
     force: bool = False,
 ) -> Path:
@@ -383,8 +384,8 @@ def topup(
     hdr = None
     acqp_lines: list[str] = []
 
-    reference_shape: Optional[tuple[int, int, int]] = None
-    reference_affine: Optional[np.ndarray] = None
+    reference_shape: tuple[int, int, int] | None = None
+    reference_affine: np.ndarray | None = None
 
     for dwi in in_dwis:
         acqp_path, index_path = (acqp, index) if acqp and index else _ensure_acqp_index(
@@ -661,11 +662,11 @@ def eddy_correct(in_file: DWIFile, out_file: Path, force: bool = False) -> DWIFi
 import re
 
 
-def _which(cmd: str) -> Optional[str]:
+def _which(cmd: str) -> str | None:
     """Return path to command if found."""
     return shutil.which(cmd)
 
-def _find_eddy_cuda() -> Optional[str]:
+def _find_eddy_cuda() -> str | None:
     """Find the best available eddy_cuda executable."""
     # 1. Check for generic symlink/binary first
     if shutil.which("eddy_cuda"):
@@ -708,7 +709,7 @@ def _find_eddy_cuda() -> Optional[str]:
     return candidates[0]
 
 # Cache for capability checks
-_EDDY_HAS_NTHR: Dict[str, bool] = {}
+_EDDY_HAS_NTHR: dict[str, bool] = {}
 
 def _check_eddy_supports_nthr(eddy_bin: str) -> bool:
     """Check if eddy binary supports --nthr flag."""
@@ -762,16 +763,16 @@ def eddy(
     in_file: DWIFile,
     out_file: Path,
     *,
-    mask: Optional[Path] = None,
-    topup_base: Optional[str] = None,
-    external_field: Optional[Path] = None,
+    mask: Path | None = None,
+    topup_base: str | None = None,
+    external_field: Path | None = None,
     cuda: bool = False,
     cuda_device: int = 0,
     nthreads: int = 1,
-    acqp: Optional[Path] = None,
-    index: Optional[Path] = None,
-    json_file: Optional[Path] = None,
-    extra_opts: Optional[Dict[str, Any]] = None,
+    acqp: Path | None = None,
+    index: Path | None = None,
+    json_file: Path | None = None,
+    extra_opts: dict[str, Any] | None = None,
     force: bool = False,
 ) -> DWIFile:
     """
@@ -1002,8 +1003,8 @@ def eddy_quad(
     bvals: Path,
     bvecs: Path,
     output_dir: Path,
-    field: Optional[Path] = None,
-    slspec: Optional[Path] = None,
+    field: Path | None = None,
+    slspec: Path | None = None,
     verbose: bool = False
 ):
     """
@@ -1090,15 +1091,15 @@ def rotate_bvecs(bvecs: Path, mat: Path, out_bvecs: Path):
 
 
 def fit_dti(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
     mask_file: Path,
-    bval_file: Optional[Path] = None,
-    bvec_file: Optional[Path] = None,
+    bval_file: Path | None = None,
+    bvec_file: Path | None = None,
     save_tensor: bool = False,
-    grad_nonlin: Optional[Path] = None,
-    metrics: Optional[list[str]] = None,
-) -> Dict[str, Path]:
+    grad_nonlin: Path | None = None,
+    metrics: list[str] | None = None,
+) -> dict[str, Path]:
     """
     Fit DTI using FSL dtifit.
     """
@@ -1160,7 +1161,7 @@ def fit_dti(
 
     metrics_norm = {metric.strip().lower() for metric in (metrics or ['fa', 'md', 'ad', 'rd', 'color_fa', 'tensor'])}
 
-    def _write_sidecar(path: Path, output_metric: str, extras: Optional[dict] = None) -> None:
+    def _write_sidecar(path: Path, output_metric: str, extras: dict | None = None) -> None:
         payload = {
             "ModelName": "Diffusion Tensor Imaging",
             "FittingSoftware": "FSL dtifit",
@@ -1173,8 +1174,8 @@ def fit_dti(
             json.dump(payload, f, indent=4)
 
     prefix_str = str(prefix_path)
-    output_files: Dict[str, Path] = {}
-    produced: Dict[str, Path] = {
+    output_files: dict[str, Path] = {}
+    produced: dict[str, Path] = {
         'fa': Path(f"{prefix_str}_FA.nii.gz"),
         'md': Path(f"{prefix_str}_MD.nii.gz"),
         'l1': Path(f"{prefix_str}_L1.nii.gz"),
@@ -1264,7 +1265,7 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
 
 
 def fast(
-    in_files: Union[Path, ImageLike, list[Union[Path, ImageLike]]],
+    in_files: Path | ImageLike | list[Path | ImageLike],
     out_base: Path,
     img_type: int = 1, # 1=T1, 2=T2, 3=PD
     num_classes: int = 3,
@@ -1311,13 +1312,13 @@ def fast(
 
 
 def first(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
     structures: str = "all",
     method: str = "auto",
-    affine_mat: Optional[Path] = None,
+    affine_mat: Path | None = None,
     verbose: bool = False,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Wrapper for FSL FIRST (subcortical structure segmentation).
 
@@ -1369,7 +1370,7 @@ def first(
     return _parse_first_outputs(out_dir, stem)
 
 
-def _parse_first_outputs(out_dir: Path, stem: str) -> Dict[str, Path]:
+def _parse_first_outputs(out_dir: Path, stem: str) -> dict[str, Path]:
     """Parse FIRST output files and return mapping of structure -> file path."""
     outputs = {}
 
@@ -1403,7 +1404,7 @@ def _parse_first_outputs(out_dir: Path, stem: str) -> Dict[str, Path]:
 
 
 def fsl_anat(
-    in_file: Union[Path, ImageLike],
+    in_file: Path | ImageLike,
     out_dir: Path,
     img_type: str = "T1",
     nobias: bool = False,
@@ -1416,7 +1417,7 @@ def fsl_anat(
     noreorient: bool = False,
     nocrop: bool = False,
     clobber: bool = False,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """
     Wrapper for FSL fsl_anat (comprehensive anatomical processing).
 
@@ -1473,7 +1474,7 @@ def fsl_anat(
     return _parse_fsl_anat_outputs(anat_dir)
 
 
-def _parse_fsl_anat_outputs(anat_dir: Path) -> Dict[str, Path]:
+def _parse_fsl_anat_outputs(anat_dir: Path) -> dict[str, Path]:
     """Parse fsl_anat output directory and return mapping of output type -> file path."""
     outputs = {}
 
@@ -1513,9 +1514,9 @@ def _parse_fsl_anat_outputs(anat_dir: Path) -> Dict[str, Path]:
 # ============================================================================
 
 def extract_fast_volumes(
-    pve_files: Dict[str, Path],
-    affine: Optional[np.ndarray] = None,
-) -> Dict[str, float]:
+    pve_files: dict[str, Path],
+    affine: np.ndarray | None = None,
+) -> dict[str, float]:
     """
     Extract tissue volumes from FSL FAST partial volume estimates.
 
@@ -1558,8 +1559,8 @@ def extract_fast_volumes(
 
 def extract_first_volumes(
     first_seg: Path,
-    structure_labels: Optional[Dict[str, int]] = None,
-) -> Dict[str, float]:
+    structure_labels: dict[str, int] | None = None,
+) -> dict[str, float]:
     """
     Extract subcortical structure volumes from FSL FIRST segmentation.
 
@@ -1614,7 +1615,7 @@ def extract_first_volumes(
 def extract_freesurfer_volumes(
     subjects_dir: Path,
     subject_id: str,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """
     Extract volumes from FreeSurfer aseg.stats file.
 
@@ -1633,7 +1634,7 @@ def extract_freesurfer_volumes(
     volumes = {}
 
     try:
-        with open(stats_file, 'r') as f:
+        with open(stats_file) as f:
             for line in f:
                 line = line.strip()
 
@@ -1670,7 +1671,7 @@ def extract_freesurfer_volumes(
 
 
 def save_volumes_to_file(
-    volumes: Dict[str, float],
+    volumes: dict[str, float],
     out_path: Path,
     subject_id: str = "",
     session: str = "",

@@ -6,7 +6,6 @@ import json
 import logging
 import shutil
 from pathlib import Path
-from typing import Optional
 
 import nibabel as nib
 import numpy as np
@@ -26,9 +25,9 @@ class SyntheticReversePEStep(BaseProcessingStep):
     def __init__(
         self,
         config,
-        logger: Optional[logging.Logger] = None,
+        logger: logging.Logger | None = None,
         provenance=None,
-        options: Optional[dict] = None,
+        options: dict | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.options = dict(options or {})
