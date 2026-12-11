@@ -144,7 +144,7 @@ qneuro-condor = "qmri_neuropipe.hpc.condor.qneuro_condor:console_main"
 [tool.setuptools.package-data]
 "qmri_neuropipe.lib.reporting" = ["*.html"]
 "qmri_neuropipe.lib.dmri" = ["data/*"]
-"qmri_neuropipe.lib" = ["assets/*.js", "assets/*.txt", "assets/*.svg", "assets/*.png", "assets/*.ico"]
+"qmri_neuropipe.lib" = ["assets/*.js", "assets/*.txt", "assets/*.svg", "assets/*.png", "assets/*.ico", "assets/*.json"]
 
 [tool.setuptools.dynamic]
 version = {attr = "qmri_neuropipe.__version__"}

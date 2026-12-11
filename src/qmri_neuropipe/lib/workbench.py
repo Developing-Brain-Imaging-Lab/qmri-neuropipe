@@ -389,6 +389,11 @@ padding-bottom:6px;border-bottom:1px solid #2a323d}
 .viewer-region-key ul{padding:0;list-style:none}.viewer-region-key li{display:flex;align-items:center;gap:8px;margin-bottom:5px}
 .viewer-region-chip{display:inline-block;width:14px;height:14px;flex:none;border-radius:3px;border:1px solid #8695a5}
 .yaml-diff{max-height:340px}.diff-add{color:#9ee7b8}.diff-remove{color:#ffb3ac}
+.yaml-reference{max-height:280px;overflow:auto;margin:6px 0}
+.yaml-reference table{width:100%;border-collapse:collapse;font-size:12px}
+.yaml-reference th{position:sticky;top:0;background:#151d29;text-align:left}
+.yaml-reference th,.yaml-reference td{padding:3px 6px;border-bottom:1px solid #263243;vertical-align:top}
+.yaml-reference td:first-child{white-space:nowrap}
 .sliders,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .note{color:#a5b6c8;overflow-wrap:anywhere;font-size:12px;padding:8px 12px;min-height:32px}
 .controls{display:grid;gap:10px}.choices{display:flex;gap:10px;flex-wrap:wrap}.choices label{margin:4px 0;color:#d8e6ee}

@@ -36,6 +36,29 @@ Status values: `queued`, `running`, `finished`, `failed`, `cancelled`, and
 The list shows these saved jobs too, so earlier runs stay visible after the
 Workbench restarts. Jobs started from the QC tab are listed the same way.
 
+## YAML Builder tab
+
+The form sets the common choices for each workflow: pipelines and resources
+(threads, GPU, intermediates), masking, diffusion preprocessing (Eddy, TOPUP
+and Synb0, TORTOISE v4), models (DTI, NODDI, CSD, MAP-MRI), tractography, and
+anatomical and relaxometry steps. Every step accepts more settings than the
+form shows, including options passed straight to FSL Eddy, MRtrix, ANTs, DIPY,
+dmipy and TORTOISE.
+
+Under **All settings for a step**, choose a step to see every documented
+setting with its type, default and description. **Insert all settings as
+comments** writes them into the step editor as commented YAML, nested the way
+the file needs them. Uncomment the lines you want, set the values, and choose
+**Apply step settings** to merge them into the main YAML. The list comes from
+the [Pipeline Option Reference](options_reference.md), so the two always match.
+
+When you open or validate a YAML, the Builder names any key that the option
+reference does not list, for example a misspelt key or
+`dmri.preprocessing.eddy.use_gpu` (Eddy follows the global `use_gpu` and
+`gpu_ids`). The pipeline may ignore such keys. Keys inside pass-through blocks
+such as `eddy.options` or `solver_kwargs` are not checked, because the backend
+defines them.
+
 ## QC tab: infQC decisions
 
 Record Keep or Exclude, with a reason, for flagged diffusion volumes, then

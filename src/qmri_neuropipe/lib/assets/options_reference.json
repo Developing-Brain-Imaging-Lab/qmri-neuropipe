@@ -1,0 +1,5392 @@
+[
+ {
+  "path": "bids_dir",
+  "type": "path",
+  "default": "required",
+  "description": "Input BIDS dataset.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "output_dir",
+  "type": "path",
+  "default": "required",
+  "description": "Derivatives root.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "work_dir",
+  "type": "path",
+  "default": "required",
+  "description": "Scratch and resumable intermediate files.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "participant_label",
+  "type": "string/list",
+  "default": "all",
+  "description": "Subject IDs, with or without `sub-`.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "session_label",
+  "type": "string/list",
+  "default": "all",
+  "description": "Session IDs, with or without `ses-`.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "subjects_file",
+  "type": "path",
+  "default": "null",
+  "description": "Text/CSV subject selection file.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "n_cpus",
+  "type": "integer",
+  "default": "`1`",
+  "description": "Process/thread budget supplied to supporting tools.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "memory_gb",
+  "type": "number",
+  "default": "`8.0`",
+  "description": "Requested memory budget in GiB.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Global GPU preference; a step-specific value wins.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "gpu_ids",
+  "type": "integer/list/string",
+  "default": "null",
+  "description": "Visible GPU IDs. JAX fits use one selected GPU per fit.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "skip_existing",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Reuse complete, valid derivatives.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "save_intermediates",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Publish intermediate derivatives. Legacy alias: `save_intermediate`.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "stop_on_error",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Abort the subject batch after the first error.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "log_level",
+  "type": "string",
+  "default": "`INFO`",
+  "description": "`DEBUG`, `INFO`, `WARNING`, or `ERROR`.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "level",
+  "type": "string",
+  "default": "`participant`",
+  "description": "Analysis level; a `--level` command-line value wins.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "debug",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Increase diagnostic output.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "verbose",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Increase diagnostic output.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "study_name",
+  "type": "string",
+  "default": "null",
+  "description": "Name recorded by the study tracker and reports.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "force",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Force execution despite reusable outputs.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "qc.mriqc.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run MRIQC on raw inputs when supported.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "qc.mriqc.modalities",
+  "type": "list",
+  "default": "workflow defaults",
+  "description": "MRIQC modalities; dMRI defaults to `dwi`, `T1w`, and `T2w` when available.",
+  "section": "Global execution options"
+ },
+ {
+  "path": "dmri.preprocessing.resample.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable voxel-size resampling with FreeSurfer `mri_convert`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "anat.preprocessing.resample.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable voxel-size resampling with FreeSurfer `mri_convert`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "relaxometry.preprocessing.resample.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable voxel-size resampling with FreeSurfer `mri_convert`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "dmri.preprocessing.resample.resolution",
+  "type": "number/list",
+  "default": "null",
+  "description": "Isotropic millimetres as one number, or three target voxel sizes.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "anat.preprocessing.resample.resolution",
+  "type": "number/list",
+  "default": "null",
+  "description": "Isotropic millimetres as one number, or three target voxel sizes.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "relaxometry.preprocessing.resample.resolution",
+  "type": "number/list",
+  "default": "null",
+  "description": "Isotropic millimetres as one number, or three target voxel sizes.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "dmri.preprocessing.reorient.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Reorient to a standard orientation. dMRI also rotates/preserves gradient sidecars.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "anat.preprocessing.reorient.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Reorient to a standard orientation. dMRI also rotates/preserves gradient sidecars.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "relaxometry.preprocessing.reorient.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Reorient to a standard orientation. dMRI also rotates/preserves gradient sidecars.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "dmri.preprocessing.reorient.orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "anat.preprocessing.reorient.orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "relaxometry.preprocessing.reorient.orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "dmri.preprocessing.reorient.target_orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "anat.preprocessing.reorient.target_orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "relaxometry.preprocessing.reorient.target_orientation",
+  "type": "string",
+  "default": "`RAS`",
+  "description": "dMRI target orientation. Alias: `target_orientation`.",
+  "section": "Resampling and reorientation"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable denoising.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable denoising.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable denoising.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, or `gaussian`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, or `gaussian`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, or `gaussian`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.patch_radius",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Spatial patch radius for MP-PCA/NLMeans. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.patch_radius",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Spatial patch radius for MP-PCA/NLMeans. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.patch_radius",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Spatial patch radius for MP-PCA/NLMeans. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.block_radius",
+  "type": "integer",
+  "default": "`5`",
+  "description": "NLMeans search-block radius. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.block_radius",
+  "type": "integer",
+  "default": "`5`",
+  "description": "NLMeans search-block radius. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.block_radius",
+  "type": "integer",
+  "default": "`5`",
+  "description": "NLMeans search-block radius. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.mask_dilation",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Number of temporary-mask dilation passes.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.mask_dilation",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Number of temporary-mask dilation passes.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.mask_dilation",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Number of temporary-mask dilation passes.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.pca_method",
+  "type": "string",
+  "default": "`eig`",
+  "description": "MP-PCA decomposition: `eig` or `svd`. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.pca_method",
+  "type": "string",
+  "default": "`eig`",
+  "description": "MP-PCA decomposition: `eig` or `svd`. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.pca_method",
+  "type": "string",
+  "default": "`eig`",
+  "description": "MP-PCA decomposition: `eig` or `svd`. May also appear under `parameters`.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.model",
+  "type": "string",
+  "default": "`ridge`",
+  "description": "Patch2Self regression model.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.model",
+  "type": "string",
+  "default": "`ridge`",
+  "description": "Patch2Self regression model.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.model",
+  "type": "string",
+  "default": "`ridge`",
+  "description": "Patch2Self regression model.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.sigma",
+  "type": "number/null",
+  "default": "estimated",
+  "description": "NLMeans noise standard deviation.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.sigma",
+  "type": "number/null",
+  "default": "estimated",
+  "description": "NLMeans noise standard deviation.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.sigma",
+  "type": "number/null",
+  "default": "estimated",
+  "description": "NLMeans noise standard deviation.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.wavelet",
+  "type": "string",
+  "default": "`db4`",
+  "description": "PyWavelets wavelet family.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.wavelet",
+  "type": "string",
+  "default": "`db4`",
+  "description": "PyWavelets wavelet family.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.wavelet",
+  "type": "string",
+  "default": "`db4`",
+  "description": "PyWavelets wavelet family.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.denoising.threshold_method",
+  "type": "string",
+  "default": "`BayesShrink`",
+  "description": "Wavelet threshold rule.",
+  "section": "Denoising"
+ },
+ {
+  "path": "anat.preprocessing.denoising.threshold_method",
+  "type": "string",
+  "default": "`BayesShrink`",
+  "description": "Wavelet threshold rule.",
+  "section": "Denoising"
+ },
+ {
+  "path": "relaxometry.preprocessing.denoising.threshold_method",
+  "type": "string",
+  "default": "`BayesShrink`",
+  "description": "Wavelet threshold rule.",
+  "section": "Denoising"
+ },
+ {
+  "path": "dmri.preprocessing.degibbs.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable Gibbs-ringing removal. `gibbs` is an anatomical compatibility alias.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.degibbs.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable Gibbs-ringing removal. `gibbs` is an anatomical compatibility alias.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.degibbs.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable Gibbs-ringing removal. `gibbs` is an anatomical compatibility alias.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.degibbs.method",
+  "type": "string",
+  "default": "`mrtrix`",
+  "description": "`mrtrix` or `dipy`.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.degibbs.method",
+  "type": "string",
+  "default": "`mrtrix`",
+  "description": "`mrtrix` or `dipy`.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.degibbs.method",
+  "type": "string",
+  "default": "`mrtrix`",
+  "description": "`mrtrix` or `dipy`.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.bias_correction.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable bias-field correction.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.bias_correction.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable bias-field correction.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.bias_correction.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable bias-field correction.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.bias_correction.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants` (N4) or `mrtrix` (`dwibiascorrect`; DWI needs gradients).",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.bias_correction.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants` (N4) or `mrtrix` (`dwibiascorrect`; DWI needs gradients).",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.bias_correction.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants` (N4) or `mrtrix` (`dwibiascorrect`; DWI needs gradients).",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.sharpen.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable anatomical sharpening.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.sharpen.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable anatomical sharpening.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.sharpen.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable anatomical sharpening.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.sharpen.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "Currently only ANTs sharpening is implemented.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "anat.preprocessing.sharpen.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "Currently only ANTs sharpening is implemented.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "relaxometry.preprocessing.sharpen.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "Currently only ANTs sharpening is implemented.",
+  "section": "Gibbs unringing, bias correction, and sharpening"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable mask generation.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable mask generation.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable mask generation.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.method",
+  "type": "string",
+  "default": "workflow-specific",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "For 4D/DWI input, build the mask from `b0` or `average`.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "For 4D/DWI input, build the mask from `b0` or `average`.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "For 4D/DWI input, build the mask from `b0` or `average`.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.apply_mask",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Also write a skull-stripped image, not only the binary mask.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.apply_mask",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Also write a skull-stripped image, not only the binary mask.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.apply_mask",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Also write a skull-stripped image, not only the binary mask.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.use_gpu",
+  "type": "boolean/null",
+  "default": "global setting",
+  "description": "GPU selection for a GPU-capable backend.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.use_gpu",
+  "type": "boolean/null",
+  "default": "global setting",
+  "description": "GPU selection for a GPU-capable backend.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.use_gpu",
+  "type": "boolean/null",
+  "default": "global setting",
+  "description": "GPU selection for a GPU-capable backend.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.output_skull_stripped",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Anatomical alias that enables final skull-stripped derivative export.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.output_skull_stripped",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Anatomical alias that enables final skull-stripped derivative export.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.output_skull_stripped",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Anatomical alias that enables final skull-stripped derivative export.",
+  "section": "Brain masking"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable alignment to an anatomical reference.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable alignment to an anatomical reference.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants`, `fsl`, `freesurfer`, or `synthmorph`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants`, `fsl`, `freesurfer`, or `synthmorph`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.reference_image",
+  "type": "string",
+  "default": "`T1w`",
+  "description": "`T1w`, `T2w`, `supersynth`, or `supersynth_multivariate`; dMRI also accepts `synthT1w` and `synthetic_t1w`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.reference_image",
+  "type": "string",
+  "default": "`T1w`",
+  "description": "`T1w`, `T2w`, `supersynth`, or `supersynth_multivariate`; dMRI also accepts `synthT1w` and `synthetic_t1w`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.transform_type",
+  "type": "string",
+  "default": "`Rigid`",
+  "description": "ANTs transform (`Rigid`, `Affine`, `SyN`, `SyNOnly`, or another ANTsPy transform name).",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.transform_type",
+  "type": "string",
+  "default": "`Rigid`",
+  "description": "ANTs transform (`Rigid`, `Affine`, `SyN`, `SyNOnly`, or another ANTsPy transform name).",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.interpolation",
+  "type": "string",
+  "default": "`linear`",
+  "description": "ANTs interpolation, such as `linear`, `nearestNeighbor`, `bSpline`, or `genericLabel`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.interpolation",
+  "type": "string",
+  "default": "`linear`",
+  "description": "ANTs interpolation, such as `linear`, `nearestNeighbor`, `bSpline`, or `genericLabel`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.dof",
+  "type": "integer",
+  "default": "`6`",
+  "description": "FSL FLIRT degrees of freedom.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.dof",
+  "type": "integer",
+  "default": "`6`",
+  "description": "FSL FLIRT degrees of freedom.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.cost",
+  "type": "string",
+  "default": "`normmi`",
+  "description": "FSL cost function, for example `normmi`, `mutualinfo`, or `corratio`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.cost",
+  "type": "string",
+  "default": "`normmi`",
+  "description": "FSL cost function, for example `normmi`, `mutualinfo`, or `corratio`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.apply_method",
+  "type": "string",
+  "default": "`native`",
+  "description": "`native` or `mrtrix`; the latter applies a DWI transform with MRtrix gradient handling.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.apply_method",
+  "type": "string",
+  "default": "`native`",
+  "description": "`native` or `mrtrix`; the latter applies a DWI transform with MRtrix gradient handling.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.application_mode",
+  "type": "string",
+  "default": "`resample`",
+  "description": "`resample` changes voxel data; `header` updates only geometry and requires native/DWI output resolution.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.application_mode",
+  "type": "string",
+  "default": "`resample`",
+  "description": "`resample` changes voxel data; `header` updates only geometry and requires native/DWI output resolution.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.output_resolution",
+  "type": "string",
+  "default": "`anatomical`",
+  "description": "`anatomical`, `dwi`, or `native` output grid.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.output_resolution",
+  "type": "string",
+  "default": "`anatomical`",
+  "description": "`anatomical`, `dwi`, or `native` output grid.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.registration_moving",
+  "type": "path",
+  "default": "normal moving image",
+  "description": "Alternate contrast used only to estimate the transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.registration_moving",
+  "type": "path",
+  "default": "normal moving image",
+  "description": "Alternate contrast used only to estimate the transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.registration_fixed",
+  "type": "path",
+  "default": "selected target",
+  "description": "Alternate fixed contrast used only to estimate the transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.registration_fixed",
+  "type": "path",
+  "default": "selected target",
+  "description": "Alternate fixed contrast used only to estimate the transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.application_fixed",
+  "type": "path",
+  "default": "selected target",
+  "description": "Reference grid used when applying the estimated transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.application_fixed",
+  "type": "path",
+  "default": "selected target",
+  "description": "Reference grid used when applying the estimated transform.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.registration_moving_extras",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Extra moving channels for multivariate ANTs registration.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.registration_moving_extras",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Extra moving channels for multivariate ANTs registration.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.registration_fixed_extras",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Extra fixed channels paired with the moving extras.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.registration_fixed_extras",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Extra fixed channels paired with the moving extras.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.multivariate_metric",
+  "type": "string",
+  "default": "`Mattes`",
+  "description": "ANTs metric for extra channels.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.multivariate_metric",
+  "type": "string",
+  "default": "`Mattes`",
+  "description": "ANTs metric for extra channels.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.multivariate_weight",
+  "type": "number",
+  "default": "`0.5`",
+  "description": "Weight assigned to each extra-channel metric.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.multivariate_weight",
+  "type": "number",
+  "default": "`0.5`",
+  "description": "Weight assigned to each extra-channel metric.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.multivariate_sampling",
+  "type": "integer",
+  "default": "`32`",
+  "description": "Sampling parameter for extra-channel metrics.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.multivariate_sampling",
+  "type": "integer",
+  "default": "`32`",
+  "description": "Sampling parameter for extra-channel metrics.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.supersynth_input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `T1w`, or `T2w`; dMRI/Synb0 also accepts `dwi`, `b0`, `diffusion`, and `mean_b0`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.supersynth_input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `T1w`, or `T2w`; dMRI/Synb0 also accepts `dwi`, `b0`, `diffusion`, and `mean_b0`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.supersynth_registration",
+  "type": "string",
+  "default": "`single`",
+  "description": "`single` or ANTs `multivariate` synthetic-contrast registration.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.supersynth_registration",
+  "type": "string",
+  "default": "`single`",
+  "description": "`single` or ANTs `multivariate` synthetic-contrast registration.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.supersynth_mode",
+  "type": "string",
+  "default": "anatomical setting",
+  "description": "`invivo`, `exvivo`, `cerebrum`, `left-hemi`, or `right-hemi`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.supersynth_mode",
+  "type": "string",
+  "default": "anatomical setting",
+  "description": "`invivo`, `exvivo`, `cerebrum`, `left-hemi`, or `right-hemi`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.supersynth_device",
+  "type": "string/null",
+  "default": "null",
+  "description": "FreeSurfer SuperSynth device, for example `cpu` or `cuda`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.supersynth_device",
+  "type": "string/null",
+  "default": "null",
+  "description": "FreeSurfer SuperSynth device, for example `cpu` or `cuda`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.supersynth_sharpen_synths",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Sharpen synthetic registration contrasts.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.supersynth_sharpen_synths",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Sharpen synthetic registration contrasts.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.subjects_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.subjects_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.freesurfer_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.freesurfer_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.freesurfer_subjects_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.freesurfer_subjects_dir",
+  "type": "path",
+  "default": "discovered",
+  "description": "FreeSurfer `SUBJECTS_DIR`. Aliases: `freesurfer_dir`, `freesurfer_subjects_dir`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.fs_subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.fs_subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.freesurfer_subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.freesurfer_subject_id",
+  "type": "string",
+  "default": "discovered",
+  "description": "FreeSurfer subject. Aliases: `fs_subject_id`, `freesurfer_subject_id`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip",
+  "type": "boolean/object",
+  "default": "`false`",
+  "description": "Skull-strip registration inputs. Alias: `skull_strip_registration`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip",
+  "type": "boolean/object",
+  "default": "`false`",
+  "description": "Skull-strip registration inputs. Alias: `skull_strip_registration`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_registration",
+  "type": "boolean/object",
+  "default": "`false`",
+  "description": "Skull-strip registration inputs. Alias: `skull_strip_registration`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_registration",
+  "type": "boolean/object",
+  "default": "`false`",
+  "description": "Skull-strip registration inputs. Alias: `skull_strip_registration`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skullstrip_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skullstrip_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.brain_extraction_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.brain_extraction_method",
+  "type": "string",
+  "default": "workflow default",
+  "description": "Mask backend. Aliases: `skullstrip_method`, `brain_extraction_method`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Select which side(s) to strip.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Select which side(s) to strip.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Select which side(s) to strip.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Select which side(s) to strip.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "GPU preference for registration-input masking.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "GPU preference for registration-input masking.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip_mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "`b0` or `average` for a 4D registration input.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip_mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "`b0` or `average` for a 4D registration input.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.enabled",
+  "type": "boolean",
+  "default": "`true` when the object is given",
+  "description": "Object form of `skull_strip`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.enabled",
+  "type": "boolean",
+  "default": "`true` when the object is given",
+  "description": "Object form of `skull_strip`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.method",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "Mask backend, for example `synthstrip`, `fsl`, or `hd-bet`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.method",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "Mask backend, for example `synthstrip`, `fsl`, or `hd-bet`.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Strip the moving and/or fixed image.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Strip the moving and/or fixed image.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Strip the moving and/or fixed image.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Strip the moving and/or fixed image.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "GPU preference for the mask backend.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "GPU preference for the mask backend.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.skull_strip.mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "`b0` or `average` for a 4D input.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.preprocessing.coregistration.skull_strip.mask_input",
+  "type": "string",
+  "default": "`b0`",
+  "description": "`b0` or `average` for a 4D input.",
+  "section": "Coregistration"
+ },
+ {
+  "path": "anat.input.primary_modality",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `T1w`, or `T2w`; controls the primary structural image.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t1w_path",
+  "type": "path",
+  "default": "null",
+  "description": "Use this exact image instead of searching BIDS (no placeholders; suits single-subject runs).",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t2w_path",
+  "type": "path",
+  "default": "null",
+  "description": "Use this exact image instead of searching BIDS (no placeholders; suits single-subject runs).",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t1w_search_pattern",
+  "type": "glob",
+  "default": "null",
+  "description": "Search outside the BIDS folder, for example a derivatives folder; `{subject}` and `{session}` are filled in.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t2w_search_pattern",
+  "type": "glob",
+  "default": "null",
+  "description": "Search outside the BIDS folder, for example a derivatives folder; `{subject}` and `{session}` are filled in.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t1w_match",
+  "type": "object",
+  "default": "null",
+  "description": "Strict selector; must resolve to exactly one image.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.t2w_match",
+  "type": "object",
+  "default": "null",
+  "description": "Strict selector; must resolve to exactly one image.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.match.entities",
+  "type": "object",
+  "default": "null",
+  "description": "Match BIDS entities such as `acq`, `run`, `rec`, `ce`, or `dir`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.match.json_fields",
+  "type": "object",
+  "default": "null",
+  "description": "Match exact JSON sidecar values.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.input.match.bids_name",
+  "type": "string",
+  "default": "null",
+  "description": "Match an exact BIDS stem.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.force_run",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Force anatomical preprocessing.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.use_freesurfer",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Compatibility switch that enables reconstruction. Also accepted at `anat.use_freesurfer`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.skull_stripped_outputs",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Export masked T1w/T2w derivatives.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.recon_all.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run FreeSurfer reconstruction.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.recon_all.method",
+  "type": "string",
+  "default": "`standard`",
+  "description": "`standard` or `clinical`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.recon_all.args",
+  "type": "string",
+  "default": "`-all`",
+  "description": "Main recon-all argument string.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.recon_all.extra_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Additional backend arguments.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.recon_all.subjects_dir",
+  "type": "path",
+  "default": "output-derived",
+  "description": "FreeSurfer subject directory root.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.super_synth.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run `mri_super_synth`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.super_synth.mode",
+  "type": "string",
+  "default": "`invivo`",
+  "description": "`invivo`, `exvivo`, `cerebrum`, `left-hemi`, or `right-hemi`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.super_synth.sharpen_synths",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Sharpen generated contrasts.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.super_synth.device",
+  "type": "string/null",
+  "default": "null",
+  "description": "FreeSurfer-selected device if omitted; otherwise `cpu` or `cuda`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.super_synth.compute_volumes",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Export per-label volumes from the synthetic segmentation.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run FastSurfer or DeepPrep.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run FastSurfer or DeepPrep.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.mode",
+  "type": "string",
+  "default": "`full`",
+  "description": "`full` (surfaces) or `segmentation` only.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.runtime",
+  "type": "string",
+  "default": "`native`",
+  "description": "`native`, `docker`, `apptainer`, or `singularity`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.runtime",
+  "type": "string",
+  "default": "`native`",
+  "description": "`native`, `docker`, `apptainer`, or `singularity`.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.image",
+  "type": "string",
+  "default": "required for containers",
+  "description": "Container image.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.image",
+  "type": "string",
+  "default": "required for containers",
+  "description": "Container image.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.input",
+  "type": "string",
+  "default": "`raw`",
+  "description": "`raw` or `preprocessed` T1w.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.input",
+  "type": "string",
+  "default": "`raw`",
+  "description": "`raw` or `preprocessed` T1w.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.device",
+  "type": "string",
+  "default": "`auto` with GPU, else `cpu`",
+  "description": "Compute device.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.device",
+  "type": "string",
+  "default": "`auto` with GPU, else `cpu`",
+  "description": "Compute device.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.fs_license",
+  "type": "path",
+  "default": "null",
+  "description": "FreeSurfer license file.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.fs_license",
+  "type": "path",
+  "default": "null",
+  "description": "FreeSurfer license file.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.fastsurfer.output_dir",
+  "type": "path",
+  "default": "`<output_dir>/<backend>`",
+  "description": "Output root.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.deepprep.output_dir",
+  "type": "path",
+  "default": "`<output_dir>/<backend>`",
+  "description": "Output root.",
+  "section": "Input selection"
+ },
+ {
+  "path": "anat.preprocessing.normalization.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable normalization.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.template",
+  "type": "path",
+  "default": "required",
+  "description": "Fixed standard-space template.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants` or affine-oriented `fsl`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Backend registration options; ANTs accepts `transform_type`, `interpolation`, and ANTsPy registration kwargs.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.save_transforms",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish forward/inverse transforms. Alias: `save_transform`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.save_transform",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish forward/inverse transforms. Alias: `save_transform`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.space_entity",
+  "type": "string",
+  "default": "`Standard`",
+  "description": "BIDS `space-` entity. Aliases: `space_name`, `space`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.space_name",
+  "type": "string",
+  "default": "`Standard`",
+  "description": "BIDS `space-` entity. Aliases: `space_name`, `space`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.space",
+  "type": "string",
+  "default": "`Standard`",
+  "description": "BIDS `space-` entity. Aliases: `space_name`, `space`.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "anat.preprocessing.normalization.skull_stripped_outputs",
+  "type": "boolean",
+  "default": "preprocessing setting",
+  "description": "Export normalized skull-stripped derivatives.",
+  "section": "Anatomical normalization"
+ },
+ {
+  "path": "dmri.preprocessing.merging.enabled",
+  "type": "boolean",
+  "default": "`true` for multiple series",
+  "description": "Merge compatible DWI runs when downstream correction needs one series.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.grad_check.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run MRtrix `dwigradcheck` and use/export corrected gradients.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.method",
+  "type": "string",
+  "default": "`none`",
+  "description": "`none`, `topup`, `synb0`, `drbuddi`, or `topup+drbuddi`.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.fallback",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use Synb0 when TOPUP was requested but reverse-PE data are unavailable.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.config",
+  "type": "path",
+  "default": "FSL default",
+  "description": "TOPUP configuration file.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.coregister_inputs",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Coregister reverse-PE inputs before TOPUP.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.method",
+  "type": "string",
+  "default": "`none`",
+  "description": "`none`, `eddy`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Legacy switch for Eddy motion correction.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.method",
+  "type": "string",
+  "default": "`eddy`",
+  "description": "`eddy`, `eddy-correct`, or `two-pass`.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.mask_dilation",
+  "type": "integer",
+  "default": "`3`",
+  "description": "Dilation passes for the temporary Eddy mask.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "FSL Eddy options. Keys become `--key=value`; `true` becomes a bare flag and `false` omits it. Pipeline-generated `imain`, `mask`, `index`, `acqp`, `bvecs`, `bvals`, `out`, `topup`, and `field` are set by the pipeline. `json: true` passes the DWI JSON sidecar. See [Eddy options](#eddy-options).",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.optimize_memory",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Convert the input to int16 before Eddy to reduce memory use.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.reference_selection.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Choose the Eddy reference b0 automatically (sets `ref_scan_no`). Also read from `motion_correction.reference_selection`.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.reference_selection.b0_threshold",
+  "type": "number",
+  "default": "`50`",
+  "description": "b-value at or below which a volume counts as b0.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.reference_selection.local_radius",
+  "type": "integer",
+  "default": "`3`",
+  "description": "Neighbourhood radius used when scoring b0 pairs.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable volume/slice outlier removal.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.method",
+  "type": "string",
+  "default": "`threshold`",
+  "description": "`manual`, `threshold`, `eddy_qc`, or `infqc` (alias `deep_learning`).",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.manual_indices",
+  "type": "integer list",
+  "default": "null",
+  "description": "Zero-based volumes removed by `manual`.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.volumes_file",
+  "type": "path",
+  "default": "null",
+  "description": "File containing indices or an Eddy outlier map, depending on method.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.threshold",
+  "type": "number",
+  "default": "`0.05` (`threshold`), `0.5` (`infqc`)",
+  "description": "Low-signal fraction for `threshold`; infQC probability above which a volume is flagged.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.model_path",
+  "type": "path",
+  "default": "required for `infqc`",
+  "description": "infQC TensorFlow SavedModel directory.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.batch_size",
+  "type": "integer",
+  "default": "`1`",
+  "description": "infQC scoring batch size.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "dmri.preprocessing.outliers.remove",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "infQC: exclude flagged volumes; otherwise only record the scores and flags.",
+  "section": "Diffusion preprocessing"
+ },
+ {
+  "path": "b0_thresh",
+  "type": "number",
+  "default": "`5`",
+  "description": "b-value threshold used to identify b0 volumes.",
+  "section": "NiiFreeze"
+ },
+ {
+  "path": "model",
+  "type": "string",
+  "default": "`b0`",
+  "description": "NiiFreeze registration model.",
+  "section": "NiiFreeze"
+ },
+ {
+  "path": "strategy",
+  "type": "string",
+  "default": "`random`",
+  "description": "Volume-selection strategy.",
+  "section": "NiiFreeze"
+ },
+ {
+  "path": "seed",
+  "type": "integer",
+  "default": "`2021`",
+  "description": "Reproducibility seed.",
+  "section": "NiiFreeze"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.device",
+  "type": "string",
+  "default": "`cpu`",
+  "description": "`cpu` or `gpu`; CPU hides CUDA devices from TensorFlow.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.gpu_ids",
+  "type": "integer/list/string",
+  "default": "global `gpu_ids`",
+  "description": "GPUs exposed to Synb0.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.t1w_source",
+  "type": "string",
+  "default": "`raw`",
+  "description": "`raw`, `supersynth`, `prefer_supersynth`, `dwi_supersynth`, or documented aliases `supersynth_dwi`, `diffusion_supersynth`, `b0_supersynth`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.supersynth_input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `T1w`, `T2w`, `dwi`, `b0`, `diffusion`, or `mean_b0`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.anatomical_input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Preferred acquired anatomical contrast.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.anatomical_series_mode",
+  "type": "string",
+  "default": "`mean`",
+  "description": "How multiple volumes in the anatomical input are reduced.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.anatomical_series_index",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Volume used by index-based selection.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.skull_strip",
+  "type": "object",
+  "default": "null",
+  "description": "Skull-strip the Synb0 registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` is not set.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.registration_method",
+  "type": "string",
+  "default": "`direct`",
+  "description": "`direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.registration",
+  "type": "string",
+  "default": "`direct`",
+  "description": "`direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.registration_tool",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "Registration backend. Alias: `registration_backend`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.registration_backend",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "Registration backend. Alias: `registration_backend`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.skull_strip_registration_inputs",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Mask inputs before Synb0 registration.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.registration_skull_strip_method",
+  "type": "string",
+  "default": "`synthstrip`",
+  "description": "Masking backend for those inputs.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.supersynth_mode",
+  "type": "string",
+  "default": "anatomical setting",
+  "description": "SuperSynth mode.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.supersynth_device",
+  "type": "string/null",
+  "default": "anatomical setting",
+  "description": "SuperSynth device, independent of TensorFlow device.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.synb0.supersynth_sharpen_synths",
+  "type": "boolean",
+  "default": "anatomical setting",
+  "description": "Sharpen synthetic T1w.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.drbuddi.transform_type",
+  "type": "string",
+  "default": "`SyNOnly`",
+  "description": "ANTs transform for reverse-PE refinement.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.drbuddi.interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Final resampling interpolation.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.drbuddi.symmetric_pairwise",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Estimate symmetric half-warps.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.drbuddi.pe_axis_constraint",
+  "type": "number",
+  "default": "`1.0`",
+  "description": "Warp constraint along the PE axis, from `0` to `1`.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.drbuddi.registration_options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra ANTs registration keyword arguments.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Experimental Synb0/TOPUP field forward-warp into b0-only synthetic reverse-PE data for TORTOISE DRBUDDI.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.forward_warp_backend",
+  "type": "string",
+  "default": "`fugue`",
+  "description": "Forward-distortion backend; currently only FSL FUGUE is supported.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.fugue_unwarpdir",
+  "type": "string",
+  "default": "`auto`",
+  "description": "FUGUE voxel-axis direction (`x`, `x-`, `y`, `y-`, `z`, `z-`); protocol validation is recommended, especially for the x axis.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.intensity_correction",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Request FUGUE pixel-shift intensity correction.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.duplicate_volumes",
+  "type": "integer",
+  "default": "`2`",
+  "description": "Number of duplicate synthetic b0 volumes supplied as the down series.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.repol_policy",
+  "type": "string",
+  "default": "`disable`",
+  "description": "`disable`, `error`, or `allow`; protects b0-only synthetic down processing.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.effective_echo_spacing",
+  "type": "number/null",
+  "default": "BIDS metadata",
+  "description": "Explicit FUGUE dwell-time override in seconds.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.total_readout_time",
+  "type": "number/null",
+  "default": "BIDS metadata",
+  "description": "Readout-time override used to derive echo spacing and write synthetic metadata.",
+  "section": "Synb0 and DRBUDDI"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.enabled",
+  "type": "boolean",
+  "default": "`true` when the block exists",
+  "description": "Run the integrated TORTOISE v4 workflow. Legacy: `motion_correction.method: tortoise_v4`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.use_gpu",
+  "type": "boolean",
+  "default": "global `use_gpu`",
+  "description": "Use the CUDA build of TORTOISE.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.denoising",
+  "type": "string",
+  "default": "`off`",
+  "description": "*TORTOISEProcess*: `off`, `for_reg` (registration only), or `for_final`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.gibbs",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Gibbs-ringing correction.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.drift",
+  "type": "string",
+  "default": "`off`",
+  "description": "*TORTOISEProcess* signal-drift correction: `off`, `linear`, or `quadratic`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.correction_mode",
+  "type": "string",
+  "default": "`quadratic`",
+  "description": "*TORTOISEProcess* motion/eddy model, for example `motion`, `quadratic`, or `cubic`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.slice_to_volume",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Slice-to-volume motion correction.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.repol",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Outlier replacement. With synthetic reverse-PE data see `synthetic_reverse_pe.repol_policy`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.niter",
+  "type": "integer",
+  "default": "`3`",
+  "description": "Motion/eddy iterations.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.epi",
+  "type": "string",
+  "default": "`off`",
+  "description": "Susceptibility correction: `off`, `T2Wreg`, or `DRBUDDI`. An unquoted YAML `off` is accepted. `DRBUDDI` is the default when synthetic reverse-PE is enabled.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.use_reverse_pe",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use acquired reverse-PE DWIs for DRBUDDI.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.up_phase_encoding",
+  "type": "string",
+  "default": "null",
+  "description": "Which acquired phase-encoding direction is the \"up\" series.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synb0",
+  "type": "object",
+  "default": "null",
+  "description": "Synb0 undistorted b0 as the structural target; accepts `enabled` (default `true`) and the `distcorr.synb0` keys.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe",
+  "type": "object",
+  "default": "null",
+  "description": "Forward-warped synthetic reverse-PE series for DRBUDDI (experimental); see the `synthetic_reverse_pe` rows above.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.series_mode",
+  "type": "string",
+  "default": "`b0_duplicates`",
+  "description": "`b0_duplicates` or `full_dwi` (aliases `b0`, `full`, `dwi`).",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.topup_config",
+  "type": "path",
+  "default": "FSL default",
+  "description": "TOPUP configuration used to estimate the Synb0 field.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.synthetic_reverse_pe.fallback_only",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use acquired reverse-PE data when present and synthesize only when it is missing.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.output_res",
+  "type": "number list",
+  "default": "native",
+  "description": "Output voxel size in mm.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.output_voxels",
+  "type": "integer list",
+  "default": "derived",
+  "description": "Output matrix size.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.output_orientation",
+  "type": "string",
+  "default": "reorientation target",
+  "description": "Output orientation code.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.output_data_combination",
+  "type": "string",
+  "default": "TORTOISE default",
+  "description": "How up/down series are combined.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.output_signal_redist_method",
+  "type": "string",
+  "default": "TORTOISE default",
+  "description": "Signal redistribution method.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.reference_selection",
+  "type": "object",
+  "default": "disabled",
+  "description": "Automatic b0 reference (`enabled`, `b0_threshold`, `local_radius`), as for Eddy.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.b0_id",
+  "type": "integer",
+  "default": "`-1`",
+  "description": "Fixed b0 reference volume; `-1` lets TORTOISE choose.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.center_of_mass",
+  "type": "boolean",
+  "default": "TORTOISE default",
+  "description": "Centre the image on its centre of mass.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.do_qc",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run TORTOISE QC outputs.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.executable",
+  "type": "path",
+  "default": "`TORTOISEProcess` (`TORTOISEProcess_cuda` with GPU)",
+  "description": "TORTOISE binary to run.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.tortoise_v4.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra *TORTOISEProcess* options passed through as `--key value`.",
+  "section": "TORTOISE v4"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.repol",
+  "type": "",
+  "default": "flag",
+  "description": "Detect and replace outlier slices.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.ol_nstd",
+  "type": "",
+  "default": "number",
+  "description": "Outlier threshold in standard deviations (FSL default 4).",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.ol_nvox",
+  "type": "",
+  "default": "integer",
+  "description": "Minimum brain voxels in a slice for outlier detection.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.ol_type",
+  "type": "",
+  "default": "`sw`, `gw`, or `both`",
+  "description": "Outliers per slice, per multiband group, or both.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.cnr_maps",
+  "type": "",
+  "default": "flag",
+  "description": "Write contrast-to-noise maps.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.residuals",
+  "type": "",
+  "default": "flag",
+  "description": "Write residual maps.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.data_is_shelled",
+  "type": "",
+  "default": "flag",
+  "description": "Skip Eddy's shell check (multi-shell data).",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.mporder",
+  "type": "",
+  "default": "integer",
+  "description": "Slice-to-volume temporal order; needs `slspec` or `json`.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.s2v_niter",
+  "type": "",
+  "default": "integer",
+  "description": "Slice-to-volume iterations.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.s2v_lambda",
+  "type": "",
+  "default": "number",
+  "description": "Slice-to-volume regularisation.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.s2v_interp",
+  "type": "",
+  "default": "`trilinear` or `spline`",
+  "description": "Slice-to-volume interpolation.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.slspec",
+  "type": "",
+  "default": "path",
+  "description": "Slice acquisition order file.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.json",
+  "type": "",
+  "default": "flag",
+  "description": "Pass the DWI JSON sidecar (slice timing) to Eddy.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.estimate_move_by_susceptibility",
+  "type": "",
+  "default": "flag",
+  "description": "Model susceptibility-by-movement interactions.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.mbs_niter",
+  "type": "",
+  "default": "integer",
+  "description": "Iterations for the susceptibility-by-movement model.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.mbs_lambda",
+  "type": "",
+  "default": "number",
+  "description": "Regularisation for the susceptibility-by-movement model.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.mbs_ksp",
+  "type": "",
+  "default": "number",
+  "description": "Knot spacing (mm) for the susceptibility-by-movement model.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.niter",
+  "type": "",
+  "default": "integer",
+  "description": "Eddy iterations.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.fwhm",
+  "type": "",
+  "default": "number or list",
+  "description": "Smoothing (mm) per iteration.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.flm",
+  "type": "",
+  "default": "`linear`, `quadratic`, or `cubic`",
+  "description": "Eddy-current field model.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.slm",
+  "type": "",
+  "default": "`none`, `linear`, or `quadratic`",
+  "description": "Second-level model for the eddy-current parameters.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.interp",
+  "type": "",
+  "default": "`spline` or `trilinear`",
+  "description": "Final interpolation.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.resamp",
+  "type": "",
+  "default": "`jac` or `lsr`",
+  "description": "Final resampling method.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.nvoxhp",
+  "type": "",
+  "default": "integer",
+  "description": "Voxels used to estimate hyperparameters.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.ff",
+  "type": "",
+  "default": "number",
+  "description": "Fudge factor for hyperparameter error variance.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.b0_only",
+  "type": "",
+  "default": "flag",
+  "description": "Use only b0 volumes.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.dont_sep_offs_move",
+  "type": "",
+  "default": "flag",
+  "description": "Do not separate field offset from subject movement.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.eddy.options.dont_peas",
+  "type": "",
+  "default": "flag",
+  "description": "Do not align shells with post-Eddy alignment.",
+  "section": "Eddy options"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Build a spatial gradient tensor and propagate it to final DWI/model space.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.method",
+  "type": "string",
+  "default": "`tortoise`",
+  "description": "`tortoise`, `native_ge`, `native`, or `latest_native`; aliases normalize to TORTOISE or native GE.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.coeff_file",
+  "type": "path",
+  "default": "required to compute",
+  "description": "Scanner gradient-coefficient file.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.map_path",
+  "type": "path",
+  "default": "null",
+  "description": "Use an existing GNL tensor rather than compute one.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.map_file",
+  "type": "path",
+  "default": "null",
+  "description": "Use an existing GNL tensor rather than compute one.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.preprocessing.grad_nonlin.force",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Recompute/re-align despite reusable output.",
+  "section": "Gradient nonlinearity (GNL)"
+ },
+ {
+  "path": "dmri.modeling.dti",
+  "type": "block",
+  "default": "disabled",
+  "description": "DTI. Methods: `dipy`, `fsl`, `mrtrix`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.tensor",
+  "type": "block",
+  "default": "disabled",
+  "description": "DTI. Methods: `dipy`, `fsl`, `mrtrix`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.fit_method",
+  "type": "string",
+  "default": "`WLLS`",
+  "description": "DIPY `WLLS`, `OLS`, `NLLS`, or `RESTORE`; passed to the chosen backend where supported.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.metrics",
+  "type": "list",
+  "default": "`fa, md, ad, rd, color_fa, evals, evecs`",
+  "description": "Requested DTI derivatives.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.b0_threshold",
+  "type": "number",
+  "default": "`50`",
+  "description": "DIPY b0 threshold.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.smoothing_fwhm",
+  "type": "number/null",
+  "default": "null",
+  "description": "Optional spatial smoothing before fitting.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.Delta_file",
+  "type": "path",
+  "default": "DWI sidecars",
+  "description": "Big-/small-delta timing overrides.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dti.delta_file",
+  "type": "path",
+  "default": "DWI sidecars",
+  "description": "Big-/small-delta timing overrides.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.fit_method",
+  "type": "string",
+  "default": "`WLLS`",
+  "description": "DIPY fit method; aliases are normalized to DIPY-supported names.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.metrics",
+  "type": "list",
+  "default": "`mk, ak, rk, fa, md`",
+  "description": "Requested DKI derivatives.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.mean_signal",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use the mean-signal DKI variant.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.b0_threshold",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.smoothing_fwhm",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.Delta_file",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.dki.delta_file",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.fwe_dti",
+  "type": "block",
+  "default": "disabled",
+  "description": "DIPY free-water DTI. Only `method: dipy`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.fwdti",
+  "type": "block",
+  "default": "disabled",
+  "description": "DIPY free-water DTI. Only `method: dipy`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.fwe_dti.fit_method",
+  "type": "string",
+  "default": "`NLLS`",
+  "description": "DIPY free-water tensor fit method.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.fwe_dti.metrics",
+  "type": "list",
+  "default": "`fa, md, ad, rd, f`",
+  "description": "Requested tensor/free-water derivatives.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.laplacian",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Enable Laplacian regularization.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.positivity",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Enforce propagator positivity.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.global_constraints",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use global rather than local constraints.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.metrics",
+  "type": "list",
+  "default": "`rtop, rtap, rtpp, qiv, msd, ng`",
+  "description": "Requested scalar maps; add `peaks` for peak directions.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.peak_npeaks",
+  "type": "integer",
+  "default": "`3`",
+  "description": "Maximum peaks per voxel.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.peak_relative_threshold",
+  "type": "number",
+  "default": "`0.5`",
+  "description": "Relative peak-amplitude threshold.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.peak_min_separation_angle",
+  "type": "number",
+  "default": "`25`",
+  "description": "Minimum peak separation in degrees.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.b0_threshold",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.smoothing_fwhm",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.Delta_file",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.mapmri.delta_file",
+  "type": "mixed",
+  "default": "as DTI",
+  "description": "Same meanings as DTI. Other keys are passed to DIPY `MapmriModel`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.csd.method",
+  "type": "string",
+  "default": "`msmt_csd`",
+  "description": "`msmt_csd` or single-tissue `csd`.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.csd.response_algorithm",
+  "type": "string",
+  "default": "`dhollander`",
+  "description": "MRtrix `dwi2response` algorithm.",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.csd.lmax",
+  "type": "integer/list/null",
+  "default": "MRtrix default",
+  "description": "Spherical-harmonic order(s).",
+  "section": "Tensor, kurtosis, MAP-MRI, and CSD"
+ },
+ {
+  "path": "dmri.modeling.noddi.method",
+  "type": "string",
+  "default": "`dmipy`",
+  "description": "`dmipy` or `amico`.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.metrics",
+  "type": "list",
+  "default": "`odi, ficvf, fiso`",
+  "description": "Requested maps. AMICO exports ICVF, ODI, and FISO.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.model_type",
+  "type": "string",
+  "default": "`standard`",
+  "description": "`standard` or spherical-mean `smt`.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.distribution",
+  "type": "string",
+  "default": "`Watson`",
+  "description": "Orientation distribution for standard dmipy NODDI.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.parallel_diffusivity",
+  "type": "number",
+  "default": "`1.7e-9`",
+  "description": "Fixed intra-neurite axial diffusivity in m2/s.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.iso_diffusivity",
+  "type": "number",
+  "default": "`3.0e-9`",
+  "description": "Fixed isotropic diffusivity in m2/s.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.fiso_file",
+  "type": "path",
+  "default": "null",
+  "description": "External isotropic-fraction constraint.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.method",
+  "type": "string",
+  "default": "`amico`",
+  "description": "`amico` or `dmipy`.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.soma_diffusivity",
+  "type": "number",
+  "default": "backend-specific",
+  "description": "AMICO uses `3.0` um2/ms; dmipy uses SI units and accepts legacy `iso_diffusivity`.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.soma_radii",
+  "type": "number list",
+  "default": "`[1, 3.8, 6.6, 9.4, 12.2, 15]`",
+  "description": "AMICO radius grid in um.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.neurite_diffusivities",
+  "type": "number list",
+  "default": "`[0.25, 1.1667, 2.0833, 3]`",
+  "description": "AMICO grid in um2/ms.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.extra_diffusivities",
+  "type": "number list",
+  "default": "`[0.25, 0.9375, 1.625, 2.3125, 3]`",
+  "description": "AMICO extracellular grid in um2/ms.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.l1_regularization",
+  "type": "number",
+  "default": "`0`",
+  "description": "AMICO L1 coefficient.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.l2_regularization",
+  "type": "number",
+  "default": "`0.00075`",
+  "description": "AMICO L2 coefficient.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.Delta_file",
+  "type": "path",
+  "default": "DWI sidecars",
+  "description": "Required PGSE timing for dmipy SANDI.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.delta_file",
+  "type": "path",
+  "default": "DWI sidecars",
+  "description": "Required PGSE timing for dmipy SANDI.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.method",
+  "type": "string",
+  "default": "`dmipy`",
+  "description": "Four-compartment dmipy model.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.parallel_diffusivity",
+  "type": "number",
+  "default": "`1.0e-9`",
+  "description": "Cylinder axial diffusivity in m2/s.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.iso_diffusivity",
+  "type": "number",
+  "default": "`3.0e-9`",
+  "description": "Isotropic diffusivity in m2/s.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.small_diameter",
+  "type": "number",
+  "default": "`8e-6` / `16e-6`",
+  "description": "Initial diameters in metres.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.large_diameter",
+  "type": "number",
+  "default": "`8e-6` / `16e-6`",
+  "description": "Initial diameters in metres.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.small_diameter_bounds",
+  "type": "pair",
+  "default": "`(5e-6, 11e-6)`",
+  "description": "Small-cylinder fit bounds.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.large_diameter_bounds",
+  "type": "pair",
+  "default": "`(12e-6, 18e-6)`",
+  "description": "Large-cylinder fit bounds.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.Ns",
+  "type": "integer",
+  "default": "`5`",
+  "description": "Brute-force grid samples per parameter.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.maxiter",
+  "type": "integer",
+  "default": "`300`",
+  "description": "Optimizer iteration limit.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.N_sphere_samples",
+  "type": "integer",
+  "default": "`30`",
+  "description": "Sphere-model sampling resolution.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.method",
+  "type": "string",
+  "default": "`nexi`",
+  "description": "NEXI Rice-mean fitter.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.td_file",
+  "type": "path",
+  "default": "required",
+  "description": "Per-volume diffusion-time file.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.td_path",
+  "type": "path",
+  "default": "required",
+  "description": "Per-volume diffusion-time file.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.lowb_noisemap",
+  "type": "path",
+  "default": "required",
+  "description": "Noise map estimated from low-b data.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.lowb_noisemap_file",
+  "type": "path",
+  "default": "required",
+  "description": "Noise map estimated from low-b data.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.metrics",
+  "type": "list",
+  "default": "`t_ex, di, de, f, sigma`",
+  "description": "Requested maps; `tex` and `t-ex` alias `t_ex`.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.nexi.debug",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable NEXI diagnostics.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.solver",
+  "type": "string",
+  "default": "`brute2fine`",
+  "description": "`brute2fine`, `mix`, or `jax`, subject to model capabilities.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.solver",
+  "type": "string",
+  "default": "`brute2fine`",
+  "description": "`brute2fine`, `mix`, or `jax`, subject to model capabilities.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.solver",
+  "type": "string",
+  "default": "`brute2fine`",
+  "description": "`brute2fine`, `mix`, or `jax`, subject to model capabilities.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.device",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `cpu`, or `gpu`; GPU requires JAX.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.device",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `cpu`, or `gpu`; GPU requires JAX.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.device",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `cpu`, or `gpu`; GPU requires JAX.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.gpu_device",
+  "type": "integer",
+  "default": "first configured GPU",
+  "description": "GPU index visible to this process.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.gpu_device",
+  "type": "integer",
+  "default": "first configured GPU",
+  "description": "GPU index visible to this process.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.gpu_device",
+  "type": "integer",
+  "default": "first configured GPU",
+  "description": "GPU index visible to this process.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.solver_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Solver controls such as grid sizes, batch size, and iteration limits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.solver_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Solver controls such as grid sizes, batch size, and iteration limits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.solver_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Solver controls such as grid sizes, batch size, and iteration limits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.jax_cache_dir",
+  "type": "path",
+  "default": "null",
+  "description": "Persistent JAX compilation cache.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.jax_cache_dir",
+  "type": "path",
+  "default": "null",
+  "description": "Persistent JAX compilation cache.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.jax_cache_dir",
+  "type": "path",
+  "default": "null",
+  "description": "Persistent JAX compilation cache.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.jax_log_compiles",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Log JAX compilation.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.jax_log_compiles",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Log JAX compilation.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.jax_log_compiles",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Log JAX compilation.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.noddi.heartbeat_interval",
+  "type": "seconds",
+  "default": "`30`",
+  "description": "Liveness interval during long fits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.sandi.heartbeat_interval",
+  "type": "seconds",
+  "default": "`30`",
+  "description": "Liveness interval during long fits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.microglia.heartbeat_interval",
+  "type": "seconds",
+  "default": "`30`",
+  "description": "Liveness interval during long fits.",
+  "section": "NODDI, SANDI, Microglia, and NEXI"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.name",
+  "type": "string",
+  "default": "required in list form",
+  "description": "Allow-listed registry name.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Disable an entry without removing it.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.solver",
+  "type": "string",
+  "default": "`brute2fine`",
+  "description": "Capability-validated `brute2fine`, `mix`, or `jax`.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.device",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `cpu`, or `gpu`.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.gpu_device",
+  "type": "integer",
+  "default": "selected global GPU",
+  "description": "One GPU per fit.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Fit thread budget.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.factory_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Registered model-factory keyword arguments.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.solver_options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "dmipy solver keyword arguments.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.gradient_nonlinearity",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Use a context GNL tensor when the model supports it.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.jax_cache_dir",
+  "type": "path",
+  "default": "null",
+  "description": "Persistent compilation cache.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.jax_log_compiles",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Emit JAX compilation logging.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.heartbeat_interval",
+  "type": "seconds",
+  "default": "`30`",
+  "description": "Fit heartbeat interval.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.delta_file",
+  "type": "path",
+  "default": "DWI metadata/null",
+  "description": "Acquisition timing overrides.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.Delta_file",
+  "type": "path",
+  "default": "DWI metadata/null",
+  "description": "Acquisition timing overrides.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.dmipy.models.*.TE_file",
+  "type": "path",
+  "default": "DWI metadata/null",
+  "description": "Acquisition timing overrides.",
+  "section": "Registry-driven dmipy models"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Generate a whole-brain MRtrix tractogram.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Segment bundles with TractSeg (needs CSD FODs).",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "TractSeg settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq).",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run pyAFQ tractometry.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "pyAFQ settings; see [TractSeg and pyAFQ](#tractseg-and-pyafq).",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.algorithm",
+  "type": "string",
+  "default": "`iFOD2`",
+  "description": "`iFOD2`, `SD_STREAM`, `Tensor_Det`, `Tensor_Prob`, or another supported `tckgen` algorithm.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.select",
+  "type": "integer",
+  "default": "`10000000`",
+  "description": "Output streamline count. Legacy name: flat `n_streamlines`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.cutoff",
+  "type": "number",
+  "default": "MRtrix default",
+  "description": "FOD amplitude cutoff.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.minlength",
+  "type": "number",
+  "default": "MRtrix default",
+  "description": "Streamline length limits in mm.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.maxlength",
+  "type": "number",
+  "default": "MRtrix default",
+  "description": "Streamline length limits in mm.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.seed_image",
+  "type": "path",
+  "default": "auto",
+  "description": "Explicit seed image.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.seed_dynamic",
+  "type": "path",
+  "default": "auto FOD",
+  "description": "Dynamic-seeding FOD image.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Additional `tckgen` options; booleans become flags.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Anatomically constrained tractography.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.five_tt",
+  "type": "path",
+  "default": "generated",
+  "description": "Existing 5TT image.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.5tt",
+  "type": "path",
+  "default": "generated",
+  "description": "Existing 5TT image.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.algorithm",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "`5ttgen` algorithm.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.validate",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run `5ttcheck`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.seed_gmwmi",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Generate/use a GMWMI seed.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.backtrack",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Allow ACT backtracking.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.crop_at_gmwmi",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Crop streamline endpoints at GMWMI.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Anatomical input selection.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.anatomical_source",
+  "type": "string",
+  "default": "`t1w`",
+  "description": "`t1w`, or `supersynth` to build the 5TT image from a synthetic T1w. Alias: `t1w_source`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.t1w_source",
+  "type": "string",
+  "default": "`t1w`",
+  "description": "`t1w`, or `supersynth` to build the 5TT image from a synthetic T1w. Alias: `t1w_source`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.mode",
+  "type": "mixed",
+  "default": "anatomical settings",
+  "description": "SuperSynth controls when a synthetic anatomical input is required.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.device",
+  "type": "mixed",
+  "default": "anatomical settings",
+  "description": "SuperSynth controls when a synthetic anatomical input is required.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.sharpen_synths",
+  "type": "mixed",
+  "default": "anatomical settings",
+  "description": "SuperSynth controls when a synthetic anatomical input is required.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.act.b0_threshold",
+  "type": "number",
+  "default": "`50`",
+  "description": "b0 threshold for DWI-derived anatomical handling.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.filtering.method",
+  "type": "string",
+  "default": "`none`",
+  "description": "`none`, `sift`, or `sift2`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.filtering.term_number",
+  "type": "integer",
+  "default": "backend default",
+  "description": "Target streamline count for SIFT.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.filtering.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra SIFT/SIFT2 backend arguments.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.tdi.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Write a whole-brain track density image (`tckmap`). `tdi: true` is shorthand.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.tdi.use_sift2_weights",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Weight streamlines by SIFT2 weights when available.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.tdi.normalize",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Also write a map divided by the sum of weights (or the streamline count).",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.mrtrix.tdi.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra `tckmap` options; booleans become flags. `contrast` defaults to `tdi`.",
+  "section": "Tractography and tract analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options.output_type",
+  "type": "string",
+  "default": "`tract_segmentation`",
+  "description": "TractSeg output directory/type, such as `tract_segmentation`, `endings_segmentation`, `TOM`, or `dm_regression`, depending on the installed TractSeg release.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options.preprocess",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Use pipeline MNI transforms when present; otherwise request TractSeg's internal preprocessing.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options.bundles",
+  "type": "list",
+  "default": "null",
+  "description": "Downstream bundle selection; TractSeg still segments its standard bundle set.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options.bundle_names",
+  "type": "list",
+  "default": "null",
+  "description": "Downstream bundle selection; TractSeg still segments its standard bundle set.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.tractseg.options.mni_template",
+  "type": "path",
+  "default": "context MNI reference",
+  "description": "Template for manual forward/inverse warping.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.profile",
+  "type": "string",
+  "default": "`default`",
+  "description": "`default`, `baby`, or `pediatric`.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.tractography_method",
+  "type": "string",
+  "default": "`probabilistic`",
+  "description": "pyAFQ tracking mode.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.segmentation_params",
+  "type": "object",
+  "default": "null",
+  "description": "pyAFQ segmentation parameters.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.cleaning_params",
+  "type": "object",
+  "default": "null",
+  "description": "pyAFQ cleaning parameters.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.overwrite",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Replace pyAFQ outputs.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.pyafq.options.n_cpus",
+  "type": "integer",
+  "default": "`1`",
+  "description": "pyAFQ CPU budget.",
+  "section": "TractSeg and pyAFQ"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable bundle extraction and optional tractometry. Auto-enables MRtrix tractography.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.bundles",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Bundle definitions. Each may name a TractSeg bundle or provide `name`, `include`, `exclude`, `source`, and `ends_only`.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.metrics",
+  "type": "list/object",
+  "default": "`[]`",
+  "description": "Metric images or `MODEL.METRIC` references sampled along tracts.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.streamline_statistic",
+  "type": "string",
+  "default": "`mean`",
+  "description": "Per-streamline `tcksample` statistic.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.profiles.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Generate along-tract profiles.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.profiles.nodes",
+  "type": "integer",
+  "default": "`100`",
+  "description": "Resampling points per streamline.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.track_density.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Generate a TDI for each extracted bundle.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.track_density.normalize",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Normalize TDI intensity.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.track_density.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra `tckmap` options.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Generate a node-by-node connectome.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.nodes",
+  "type": "path",
+  "default": "required",
+  "description": "DWI-space integer node/parcellation image.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.use_sift2",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Weight edges with SIFT2 weights when available.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.statistic",
+  "type": "string",
+  "default": "`sum`",
+  "description": "Edge aggregation statistic.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.symmetric",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Symmetrize the matrix.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.zero_diagonal",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Set self-connections to zero.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.modeling.tractography.tract_specific.connectome.options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Extra `tck2connectome` options.",
+  "section": "Tract-specific analysis"
+ },
+ {
+  "path": "dmri.normalization.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable normalization.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable normalization.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.template",
+  "type": "path",
+  "default": "required",
+  "description": "Fixed standard-space image.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.template",
+  "type": "path",
+  "default": "required",
+  "description": "Fixed standard-space image.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.driving_metric",
+  "type": "string",
+  "default": "modality-specific",
+  "description": "Native image used to estimate the transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.driving_metric",
+  "type": "string",
+  "default": "modality-specific",
+  "description": "Native image used to estimate the transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.tool",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants`, `synthmorph`, or `robust_iterative`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.tool",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants`, `synthmorph`, or `robust_iterative`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.space_name",
+  "type": "string",
+  "default": "`Standard` dMRI / `MNI` relaxometry",
+  "description": "Output BIDS space. Legacy alias: `space`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.space_name",
+  "type": "string",
+  "default": "`Standard` dMRI / `MNI` relaxometry",
+  "description": "Output BIDS space. Legacy alias: `space`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.space_entity",
+  "type": "string",
+  "default": "`Standard` dMRI / `MNI` relaxometry",
+  "description": "Output BIDS space. Legacy alias: `space`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.space_entity",
+  "type": "string",
+  "default": "`Standard` dMRI / `MNI` relaxometry",
+  "description": "Output BIDS space. Legacy alias: `space`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.save_transforms",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish transforms. Alias: `save_transform`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.save_transforms",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish transforms. Alias: `save_transform`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.save_transform",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish transforms. Alias: `save_transform`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.save_transform",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Publish transforms. Alias: `save_transform`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.transform_type",
+  "type": "string",
+  "default": "`SyN`",
+  "description": "ANTs transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.transform_type",
+  "type": "string",
+  "default": "`SyN`",
+  "description": "ANTs transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.include_all_metrics",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Apply the transform to every available model metric.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.include_all_metrics",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Apply the transform to every available model metric.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_model",
+  "type": "string/null",
+  "default": "executable default",
+  "description": "SynthMorph model.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_model",
+  "type": "string/null",
+  "default": "executable default",
+  "description": "SynthMorph model.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_transform_ext",
+  "type": "string/null",
+  "default": "inferred",
+  "description": "Transform filename extension.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_transform_ext",
+  "type": "string/null",
+  "default": "inferred",
+  "description": "Transform filename extension.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_register_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra registration/application arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_register_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra registration/application arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_apply_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra registration/application arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_apply_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra registration/application arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Legacy general SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Legacy general SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_moving_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_moving_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_target_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_target_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.synthmorph_output_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.synthmorph_output_flag",
+  "type": "string",
+  "default": "`--mov` / `--targ` / `--o`",
+  "description": "CLI flag names for nonstandard wrappers.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip",
+  "type": "boolean/object",
+  "default": "null",
+  "description": "Strip registration images. Alias: `skull_strip_registration`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip",
+  "type": "boolean/object",
+  "default": "null",
+  "description": "Strip registration images. Alias: `skull_strip_registration`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip_registration",
+  "type": "boolean/object",
+  "default": "null",
+  "description": "Strip registration images. Alias: `skull_strip_registration`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip_registration",
+  "type": "boolean/object",
+  "default": "null",
+  "description": "Strip registration images. Alias: `skull_strip_registration`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip_method",
+  "type": "string",
+  "default": "null",
+  "description": "Mask backend. Alias: `brain_extraction_method`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip_method",
+  "type": "string",
+  "default": "null",
+  "description": "Mask backend. Alias: `brain_extraction_method`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.brain_extraction_method",
+  "type": "string",
+  "default": "null",
+  "description": "Mask backend. Alias: `brain_extraction_method`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.brain_extraction_method",
+  "type": "string",
+  "default": "null",
+  "description": "Mask backend. Alias: `brain_extraction_method`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Sides to mask.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip_moving",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Sides to mask.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Sides to mask.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip_fixed",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Sides to mask.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.skull_strip_use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Masking GPU preference. Alias: `use_gpu`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.skull_strip_use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Masking GPU preference. Alias: `use_gpu`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Masking GPU preference. Alias: `use_gpu`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.use_gpu",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Masking GPU preference. Alias: `use_gpu`.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.iterations",
+  "type": "integer",
+  "default": "`2`",
+  "description": "SynthMorph/ANTs refinement cycles.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.iterations",
+  "type": "integer",
+  "default": "`2`",
+  "description": "SynthMorph/ANTs refinement cycles.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.synthmorph.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run SynthMorph in each cycle.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.synthmorph.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run SynthMorph in each cycle.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.synthmorph.model",
+  "type": "string",
+  "default": "`joint`",
+  "description": "SynthMorph model.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.synthmorph.model",
+  "type": "string",
+  "default": "`joint`",
+  "description": "SynthMorph model.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.synthmorph.transform_ext",
+  "type": "string/null",
+  "default": "inferred",
+  "description": "Transform extension.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.synthmorph.transform_ext",
+  "type": "string/null",
+  "default": "inferred",
+  "description": "Transform extension.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.synthmorph.register_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Per-cycle SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.synthmorph.register_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Per-cycle SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.synthmorph.apply_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Per-cycle SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.synthmorph.apply_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Per-cycle SynthMorph arguments.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.ants.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run ANTs refinement in each cycle.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.ants.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run ANTs refinement in each cycle.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.ants.transform_type",
+  "type": "string",
+  "default": "outer value or `SyN`",
+  "description": "Per-cycle ANTs transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.ants.transform_type",
+  "type": "string",
+  "default": "outer value or `SyN`",
+  "description": "Per-cycle ANTs transform.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.ants.apply_interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Per-cycle scalar interpolation.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.ants.apply_interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Per-cycle scalar interpolation.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.ants.registration_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Additional ANTsPy registration kwargs.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.ants.registration_kwargs",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Additional ANTsPy registration kwargs.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "dmri.normalization.robust_iterative.apply.default_scalar_interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Final scalar-map interpolation.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.normalization.robust_iterative.apply.default_scalar_interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Final scalar-map interpolation.",
+  "section": "Standard-space normalization"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Register SPGR/SSFP volumes.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.method",
+  "type": "string",
+  "default": "`ants`",
+  "description": "`ants` or `fsl`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.transform_type",
+  "type": "string",
+  "default": "`Rigid`",
+  "description": "ANTs transform. Alias: `type_of_transform`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.type_of_transform",
+  "type": "string",
+  "default": "`Rigid`",
+  "description": "ANTs transform. Alias: `type_of_transform`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.interpolation",
+  "type": "string",
+  "default": "`linear`",
+  "description": "ANTs interpolation. Alias: `interpolator`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.interpolator",
+  "type": "string",
+  "default": "`linear`",
+  "description": "ANTs interpolation. Alias: `interpolator`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Thread budget. Alias: `threads`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.threads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Thread budget. Alias: `threads`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.dof",
+  "type": "integer",
+  "default": "`6`",
+  "description": "FSL degrees of freedom.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.extra_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra backend arguments. Alias: `args`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.args",
+  "type": "string",
+  "default": "empty",
+  "description": "Extra backend arguments. Alias: `args`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.motion_correction.reference_volume",
+  "type": "integer",
+  "default": "null",
+  "description": "SPGR volume (0-based) used as the motion and processing reference; overrides `spgr_reference`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.exclude_indices",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Per-series zero-based volume indices excluded before stacking/fitting.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.spgr_reference.mode",
+  "type": "string",
+  "default": "`mean`",
+  "description": "SPGR reference selection/reduction mode.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.spgr_reference.volume_index",
+  "type": "integer",
+  "default": "null",
+  "description": "Explicit reference volume when the mode requires one.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.method",
+  "type": "string",
+  "default": "`afi`",
+  "description": "`afi`, `external`, or `hifi`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.smoothing_fwhm",
+  "type": "number",
+  "default": "`0`",
+  "description": "Gaussian smoothing of the B1 map in mm; zero disables it.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.method",
+  "type": "string",
+  "default": "`fsl`",
+  "description": "`fsl` or `ants`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.transform_type",
+  "type": "string",
+  "default": "`Rigid`",
+  "description": "ANTs transform.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.interpolation",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Interpolation; alias `interpolator`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.moving_volume",
+  "type": "integer",
+  "default": "`reference_volume`",
+  "description": "4D volume used for registration.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.fixed_volume",
+  "type": "integer",
+  "default": "`reference_volume`",
+  "description": "4D volume used for registration.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.reference_volume",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Fallback 4D reference index.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Threads; alias `threads`.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.dof",
+  "type": "integer",
+  "default": "`6`",
+  "description": "FSL degrees of freedom.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.preprocessing.b1.registration.cost",
+  "type": "string",
+  "default": "`normmi`",
+  "description": "FSL cost function.",
+  "section": "Preprocessing"
+ },
+ {
+  "path": "relaxometry.modeling.despot1.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable this model.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable this model.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2fm.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable this model.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.mcdespot.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable this model.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot1.algo",
+  "type": "string",
+  "default": "model executable default",
+  "description": "Fit algorithm; DESPOT1 defaults to `lsq`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2.algo",
+  "type": "string",
+  "default": "model executable default",
+  "description": "Fit algorithm; DESPOT1 defaults to `lsq`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2fm.algo",
+  "type": "string",
+  "default": "model executable default",
+  "description": "Fit algorithm; DESPOT1 defaults to `lsq`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.mcdespot.algo",
+  "type": "string",
+  "default": "model executable default",
+  "description": "Fit algorithm; DESPOT1 defaults to `lsq`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot1.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Fitter threads. Legacy alias: `threads`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Fitter threads. Legacy alias: `threads`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2fm.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Fitter threads. Legacy alias: `threads`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.mcdespot.nthreads",
+  "type": "integer",
+  "default": "`n_cpus`",
+  "description": "Fitter threads. Legacy alias: `threads`.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot1.verbose",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Verbose `qmri_fit` output.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2.verbose",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Verbose `qmri_fit` output.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot2fm.verbose",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Verbose `qmri_fit` output.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.mcdespot.verbose",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Verbose `qmri_fit` output.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.despot1.use_hifi",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use IR-SPGR/B1-corrected DESPOT1-HIFI.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "relaxometry.modeling.mcdespot.cuda",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Use the CUDA mcDESPOT executable.",
+  "section": "DESPOT-family fitting"
+ },
+ {
+  "path": "dmri.analysis.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Register atlases and extract ROI statistics.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Register atlases and extract ROI statistics.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Register atlases and extract ROI statistics.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Named atlas definitions.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Named atlas definitions.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Named atlas definitions.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.registration_target",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.registration_target",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.registration_target",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.registration_metric",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.registration_metric",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.registration_metric",
+  "type": "string",
+  "default": "`FA` dMRI / `reference` relaxometry",
+  "description": "Native metric used as fixed image. Alias: `registration_metric`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.registration_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.registration_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.registration_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlas_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlas_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlas_template",
+  "type": "path",
+  "default": "per-atlas template",
+  "description": "Override the moving template for every atlas. Alias: `atlas_template`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.parameters",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.parameters",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.parameters",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.metrics",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.metrics",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.metrics",
+  "type": "string/list/object",
+  "default": "all outputs",
+  "description": "Global metrics, `MODEL:METRIC` selectors, or per-model lists.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlas_threshold",
+  "type": "number",
+  "default": "null",
+  "description": "Threshold for continuous/probabilistic atlas data.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlas_threshold",
+  "type": "number",
+  "default": "null",
+  "description": "Threshold for continuous/probabilistic atlas data.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlas_threshold",
+  "type": "number",
+  "default": "null",
+  "description": "Threshold for continuous/probabilistic atlas data.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.include_zero_label",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Include background label zero.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.include_zero_label",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Include background label zero.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.include_zero_label",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Include background label zero.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.background_label",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Label treated as background.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.background_label",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Label treated as background.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.background_label",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Label treated as background.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.morphology",
+  "type": "string/null",
+  "default": "null",
+  "description": "Optional label-mask morphology operation.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.morphology",
+  "type": "string/null",
+  "default": "null",
+  "description": "Optional label-mask morphology operation.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.morphology",
+  "type": "string/null",
+  "default": "null",
+  "description": "Optional label-mask morphology operation.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.morphology_iterations",
+  "type": "integer",
+  "default": "`1`",
+  "description": "Number of morphology iterations.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.morphology_iterations",
+  "type": "integer",
+  "default": "`1`",
+  "description": "Number of morphology iterations.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.morphology_iterations",
+  "type": "integer",
+  "default": "`1`",
+  "description": "Number of morphology iterations.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.threshold",
+  "type": "number",
+  "default": "`0.1`",
+  "description": "Probabilistic mask threshold used during statistics extraction.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.threshold",
+  "type": "number",
+  "default": "`0.1`",
+  "description": "Probabilistic mask threshold used during statistics extraction.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.threshold",
+  "type": "number",
+  "default": "`0.1`",
+  "description": "Probabilistic mask threshold used during statistics extraction.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlas_file",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlas_file",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlas_file",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlas_labels",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlas_labels",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlas_labels",
+  "type": "path",
+  "default": "null",
+  "description": "Legacy single atlas: label image and lookup file, used as an atlas named `Default`.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.labels",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.labels",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.labels",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.file",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.file",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.file",
+  "type": "path",
+  "default": "required",
+  "description": "3D integer or 4D probabilistic atlas.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.template",
+  "type": "path",
+  "default": "workflow normalization template",
+  "description": "Image defining the atlas space/contrast.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.template",
+  "type": "path",
+  "default": "workflow normalization template",
+  "description": "Image defining the atlas space/contrast.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.template",
+  "type": "path",
+  "default": "workflow normalization template",
+  "description": "Image defining the atlas space/contrast.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.lut",
+  "type": "path",
+  "default": "null",
+  "description": "XML/TXT label lookup table.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.lut",
+  "type": "path",
+  "default": "null",
+  "description": "XML/TXT label lookup table.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.lut",
+  "type": "path",
+  "default": "null",
+  "description": "XML/TXT label lookup table.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.is_probabilistic",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Interpret a 4D atlas as one probability map per ROI.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.is_probabilistic",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Interpret a 4D atlas as one probability map per ROI.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.is_probabilistic",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Interpret a 4D atlas as one probability map per ROI.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.interpolation",
+  "type": "string",
+  "default": "`genericLabel` for labels",
+  "description": "ANTs interpolation. Use label-safe interpolation for discrete atlases.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.interpolation",
+  "type": "string",
+  "default": "`genericLabel` for labels",
+  "description": "ANTs interpolation. Use label-safe interpolation for discrete atlases.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.interpolation",
+  "type": "string",
+  "default": "`genericLabel` for labels",
+  "description": "ANTs interpolation. Use label-safe interpolation for discrete atlases.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.include_zero_label",
+  "type": "boolean",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.include_zero_label",
+  "type": "boolean",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.include_zero_label",
+  "type": "boolean",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "dmri.analysis.atlases.*.background_label",
+  "type": "integer",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "relaxometry.analysis.atlases.*.background_label",
+  "type": "integer",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "anat.segmentation.atlases.*.background_label",
+  "type": "integer",
+  "default": "analysis setting",
+  "description": "Per-atlas override.",
+  "section": "Atlas/ROI analysis"
+ },
+ {
+  "path": "gratio.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run aggregate g-ratio analysis.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.myelin.path",
+  "type": "path template",
+  "default": "discovered mcDESPOT VFm",
+  "description": "Myelin-volume-fraction image. Templates may include subject/session.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.myelin.reference",
+  "type": "path",
+  "default": "discovered",
+  "description": "SPGR anatomical reference.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.spgr_reference",
+  "type": "path",
+  "default": "discovered",
+  "description": "SPGR anatomical reference.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axonal.path",
+  "type": "path",
+  "default": "discovered NODDI ICVF",
+  "description": "Intracellular/axonal fraction.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axonal.isotropic_path",
+  "type": "path",
+  "default": "paired NODDI FISO",
+  "description": "Isotropic fraction.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axonal.reference",
+  "type": "path",
+  "default": "mean b0",
+  "description": "Diffusion-space reference.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axonal.interpretation",
+  "type": "string",
+  "default": "intracellular fraction",
+  "description": "Set `axonal_volume_fraction` when the input is already AVF; otherwise AVF is `(1-FISO)*ICVF`.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axon_diameter.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Enable diameter-derived outputs.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axon_diameter.path",
+  "type": "path",
+  "default": "null",
+  "description": "Inner-axon diameter image.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.inputs.axon_diameter.units",
+  "type": "string",
+  "default": "`um`",
+  "description": "`um`/`µm` or `mm` (converted to um).",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.registration.assume_aligned",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Skip cross-modal registration; grids must already match.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.registration.transform",
+  "type": "string",
+  "default": "`rigid`",
+  "description": "Registration transform.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.registration.tool",
+  "type": "string",
+  "default": "`ants`",
+  "description": "Registration backend.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.registration.interpolation",
+  "type": "string",
+  "default": "`linear`",
+  "description": "Myelin-map resampling interpolation.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.registration.skull_strip",
+  "type": "object",
+  "default": "`{enabled: true, method: fsl}`",
+  "description": "Registration-input masking.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.calibration.mode",
+  "type": "string",
+  "default": "`identity`",
+  "description": "Myelin calibration mode.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.calibration.slope",
+  "type": "number",
+  "default": "null",
+  "description": "Linear calibration coefficients when required by the mode.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.calibration.intercept",
+  "type": "number",
+  "default": "null",
+  "description": "Linear calibration coefficients when required by the mode.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.validity.epsilon",
+  "type": "number",
+  "default": "`1e-6`",
+  "description": "Numerical denominator tolerance.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.validity.clipping_tolerance",
+  "type": "number",
+  "default": "`1e-6`",
+  "description": "Allowed fraction-domain overshoot before invalidation.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Generate the recommended analysis mask.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.path",
+  "type": "path",
+  "default": "subject-native WM if found",
+  "description": "Optional external WM/probability mask.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.prefer_subject_native_wm",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Auto-discover subject WM.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.fiso_max",
+  "type": "number",
+  "default": "`0.5`",
+  "description": "Maximum isotropic fraction.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.avf_min",
+  "type": "number",
+  "default": "`0`",
+  "description": "Minimum volume fractions.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.fvf_min",
+  "type": "number",
+  "default": "`0`",
+  "description": "Minimum volume fractions.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.wm_probability_min",
+  "type": "number",
+  "default": "`0.5`",
+  "description": "External WM probability threshold.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.recommended_mask.erosion_voxels",
+  "type": "integer",
+  "default": "`0`",
+  "description": "Binary erosion iterations.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.conduction.conduction_factor",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Write the dimensionless conduction factor.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.conduction.rushton.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Write Rushton measures.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.conduction.rushton.calibration_coefficient",
+  "type": "number",
+  "default": "null",
+  "description": "Optional scaling coefficient.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.conduction.waxman_bennett.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Write Waxman-Bennett measures.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "gratio.conduction.waxman_bennett.calibration_coefficient",
+  "type": "number",
+  "default": "null",
+  "description": "Optional scaling coefficient.",
+  "section": "Aggregate g-ratio analysis"
+ },
+ {
+  "path": "fmriprep.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Run fMRIPrep; otherwise the current workflow routes to the HCP placeholder.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "fmriprep.container_path",
+  "type": "path",
+  "default": "null",
+  "description": "Local Singularity/Apptainer container image.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "fmriprep.docker_image",
+  "type": "string",
+  "default": "null",
+  "description": "Docker image when no local container is supplied.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "fmriprep.fs_license_file",
+  "type": "path",
+  "default": "null",
+  "description": "FreeSurfer license.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "fmriprep.custom_args",
+  "type": "list",
+  "default": "`[]`",
+  "description": "Additional fMRIPrep arguments.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "omp_nthreads",
+  "type": "integer",
+  "default": "`1`",
+  "description": "fMRIPrep OpenMP threads (top-level compatibility key).",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "hcp_workflow_type",
+  "type": "string",
+  "default": "`Volume`",
+  "description": "HCP placeholder workflow type. The native HCP path is not yet implemented.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dicom_dir",
+  "type": "path",
+  "default": "null",
+  "description": "DICOM directory/archive. Setting it activates automatic import unless `auto_run` is false.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.auto_run",
+  "type": "boolean",
+  "default": "`true` when `dicom_dir` is set",
+  "description": "Run import before the selected processing pipeline.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.method",
+  "type": "string",
+  "default": "`dcm2bids`",
+  "description": "`dcm2bids` or `dcm2niix`.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.subject",
+  "type": "string",
+  "default": "run selection",
+  "description": "Explicit output entities.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.session",
+  "type": "string",
+  "default": "run selection",
+  "description": "Explicit output entities.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dcm2bids.config_file",
+  "type": "path",
+  "default": "required for dcm2bids",
+  "description": "dcm2bids mapping file.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dcm2niix.filename",
+  "type": "string",
+  "default": "`%p_%s_%t`",
+  "description": "Output filename pattern.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dcm2niix.compress",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Gzip NIfTI output.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dcm2niix.bids",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Write BIDS JSON sidecars.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.dcm2niix.extra_args",
+  "type": "string",
+  "default": "empty",
+  "description": "Additional dcm2niix arguments.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.clobber",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Replace existing import outputs.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.force_dcm2bids",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Force dcm2bids conversion.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.gradient_overrides",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Match-based bval/bvec overrides.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.metadata_overrides",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Match-based JSON field overrides.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.gnl_metadata.manufacturer",
+  "type": "string",
+  "default": "`GE`",
+  "description": "Scanner convention used for GNL metadata.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.gnl_metadata.dicom_dir",
+  "type": "path",
+  "default": "null",
+  "description": "DICOM source for GNL metadata recovery.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.gnl_metadata.fix_phase_encoding",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Correct phase-encoding metadata.",
+  "section": "fMRI and import wrappers"
+ },
+ {
+  "path": "import.gnl_metadata.phase_from",
+  "type": "string",
+  "default": "`dir`",
+  "description": "Source used to infer phase encoding.",
+  "section": "fMRI and import wrappers"
+ }
+]

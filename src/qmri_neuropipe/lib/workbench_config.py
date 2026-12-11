@@ -11,6 +11,7 @@ import yaml
 
 from ..core.config import ConfigLoader, PipelineConfig, UniqueKeyYamlLoader
 from ..core.exceptions import ConfigurationError
+from .workbench_options import plain, step_options, step_template, unknown_keys
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,11 @@ GROUPS = {
         Control("output_dir", "Derivatives directory", "text"),
         Control("work_dir", "Work directory", "text"),
         Control("n_cpus", "CPU threads", "integer"),
+        Control("use_gpu", "Use GPUs where supported (Eddy, TORTOISE, JAX fits)", "boolean"),
+        Control("gpu_ids", "GPU ID (edit the YAML for a list of GPUs)", "integer", minimum=0),
         Control("skip_existing", "Reuse existing outputs"),
+        Control("save_intermediates", "Save intermediate derivatives", "boolean"),
+        Control("stop_on_error", "Stop the batch at the first error", "boolean"),
     ),
     "Brain masking": (
         Control(f"{DWI}.brain_masking.enabled", "Generate a diffusion brain mask", fallback="do_brain_masking"),
@@ -72,28 +77,56 @@ GROUPS = {
                 fallback=f"{DWI}.denoising.patch_radius", fallback_by_value=True),
         Control(f"{DWI}.denoising.parameters.pca_method", "PCA solver (MP-PCA)", "select", ("eig", "svd"),
                 fallback=f"{DWI}.denoising.pca_method", fallback_by_value=True),
+        Control(f"{DWI}.denoising.mask_dilation", "Denoising mask dilation (voxels)", "integer", minimum=0),
         Control(f"{DWI}.degibbs.enabled", "Remove Gibbs ringing"),
         Control(f"{DWI}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS),
         Control(f"{DWI}.motion_correction.method", "Motion correction", "select",
                 ("none", "eddy", "ants", "ants_native", "niifreeze")),
         Control(f"{DWI}.eddy.mask_dilation", "Eddy mask dilation (voxels)", "integer", minimum=0),
+        Control(f"{DWI}.eddy.optimize_memory", "Eddy: convert input to int16 to save memory"),
+        Control(f"{DWI}.eddy.options.repol", "Eddy: replace outlier slices (--repol)"),
+        Control(f"{DWI}.eddy.options.cnr_maps", "Eddy: write CNR maps (--cnr_maps)"),
+        Control(f"{DWI}.eddy.options.data_is_shelled", "Eddy: data are shelled (--data_is_shelled)"),
+        Control(f"{DWI}.eddy.options.mporder", "Eddy slice-to-volume order (--mporder)", "integer", minimum=0),
         Control(f"{DWI}.tortoise_v4.enabled", "Use the integrated TORTOISE v4 workflow"),
+        Control(f"{DWI}.tortoise_v4.epi", "TORTOISE susceptibility correction", "select", ("off", "T2Wreg", "DRBUDDI")),
+        Control(f"{DWI}.tortoise_v4.denoising", "TORTOISE denoising", "select", ("off", "for_reg", "for_final")),
+        Control(f"{DWI}.tortoise_v4.drift", "TORTOISE signal-drift correction", "select", ("off", "linear", "quadratic")),
+        Control(f"{DWI}.tortoise_v4.correction_mode", "TORTOISE motion/eddy model", "select", ("motion", "quadratic", "cubic")),
+        Control(f"{DWI}.tortoise_v4.gibbs", "TORTOISE: Gibbs-ringing correction", "boolean"),
+        Control(f"{DWI}.tortoise_v4.slice_to_volume", "TORTOISE: slice-to-volume correction", "boolean"),
+        Control(f"{DWI}.tortoise_v4.repol", "TORTOISE: outlier replacement", "boolean"),
+        Control(f"{DWI}.tortoise_v4.niter", "TORTOISE iterations", "integer"),
+        Control(f"{DWI}.tortoise_v4.use_reverse_pe", "TORTOISE: use acquired reverse-PE DWIs", "boolean"),
         Control(f"{DWI}.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi")),
         Control(f"{DWI}.distcorr.fallback", "Allow Synb0 fallback when TOPUP has no reverse phase encoding"),
+        Control(f"{DWI}.distcorr.config", "TOPUP configuration file", "text"),
+        Control(f"{DWI}.distcorr.synb0.device", "Synb0 device", "select", ("cpu", "gpu")),
         Control(f"{DWI}.bias_correction.enabled", "Correct bias field", fallback="do_bias_correction"),
         Control(f"{DWI}.bias_correction.method", "Bias correction method", "select", ("ants", "mrtrix"), fallback="bias_method"),
         Control(f"{DWI}.coregistration.enabled", "Align to anatomy", fallback="do_coregistration"),
         Control(f"{DWI}.coregistration.method", "Anatomical alignment method", "select",
                 ("ants", "fsl", "synthmorph"), fallback="coreg_method"),
+        Control(f"{DWI}.coregistration.reference_image", "Alignment target", "select", ("T1w", "T2w", "supersynth")),
+        Control(f"{DWI}.coregistration.output_resolution", "Aligned output grid", "select", ("anatomical", "dwi", "native")),
     ),
     "Diffusion models": (
         Control("dmri.modeling.dti.enabled", "Fit diffusion tensor (DTI)", fallback="dmri.modeling.tensor.enabled"),
         Control("dmri.modeling.dti.method", "DTI backend", "select", ("dipy", "mrtrix"),
                 fallback="dmri.modeling.tensor.method"),
+        Control("dmri.modeling.dti.fit_method", "DTI fit method", "select", ("WLLS", "OLS", "NLLS", "RESTORE")),
+        Control("dmri.modeling.dti.metrics", "DTI maps (e.g. fa, md, ad, rd, color_fa)", "list"),
         Control("dmri.modeling.fwe_dti.enabled", "Fit free-water DTI", fallback="dmri.modeling.fwdti.enabled"),
         Control("dmri.modeling.dki.enabled", "Fit diffusion kurtosis (DKI)"),
         Control("dmri.modeling.noddi.enabled", "Fit NODDI"),
+        Control("dmri.modeling.noddi.method", "NODDI backend", "select", ("dmipy", "amico")),
+        Control("dmri.modeling.noddi.solver", "NODDI dmipy solver", "select", ("brute2fine", "mix", "jax")),
+        Control("dmri.modeling.noddi.device", "NODDI dmipy device", "select", ("auto", "cpu", "gpu")),
         Control("dmri.modeling.sandi.enabled", "Fit SANDI"),
+        Control("dmri.modeling.mapmri.enabled", "Fit MAP-MRI"),
+        Control("dmri.modeling.csd.enabled", "Fit constrained spherical deconvolution (CSD)"),
+        Control("dmri.modeling.csd.method", "CSD method", "select", ("msmt_csd", "csd")),
+        Control("dmri.modeling.csd.lmax", "CSD maximum harmonic order (lmax)", "integer"),
     ),
     "Diffusion QC": (
         Control("qc.mriqc.enabled", "Run MRIQC"),
@@ -111,8 +144,13 @@ GROUPS = {
         Control(f"{TRACTOGRAPHY}.mrtrix.algorithm", "Tracking algorithm", "select",
                 ("iFOD2", "SD_STREAM", "Tensor_Det", "Tensor_Prob")),
         Control(f"{TRACTOGRAPHY}.mrtrix.select", "Number of streamlines", "integer"),
+        Control(f"{TRACTOGRAPHY}.mrtrix.cutoff", "FOD amplitude cutoff", "number", minimum=0),
+        Control(f"{TRACTOGRAPHY}.mrtrix.minlength", "Minimum streamline length (mm)", "number", minimum=0),
+        Control(f"{TRACTOGRAPHY}.mrtrix.maxlength", "Maximum streamline length (mm)", "number", minimum=0),
         Control(f"{TRACTOGRAPHY}.mrtrix.act.enabled", "Use anatomically constrained tractography"),
         Control(f"{TRACTOGRAPHY}.mrtrix.act.five_tt", "Existing 5TT image (optional)", "text"),
+        Control(f"{TRACTOGRAPHY}.mrtrix.filtering.method", "Streamline filtering", "select", ("none", "sift", "sift2")),
+        Control(f"{TRACTOGRAPHY}.mrtrix.tdi.enabled", "Write a whole-brain track density image"),
         Control(f"{TRACTOGRAPHY}.tract_specific.enabled", "Run bundle-specific analysis"),
         Control(f"{TRACTOGRAPHY}.tract_specific.bundles", "TractSeg bundle names (comma-separated)", "list"),
         Control(f"{TRACTOGRAPHY}.tract_specific.metrics", "Model maps (e.g. DTI.FA, DTI.MD)", "list"),
@@ -129,6 +167,9 @@ GROUPS = {
         Control(f"{ANAT}.degibbs.method", "Gibbs unringing method", "select", GIBBS_METHODS, fallback=f"{ANAT}.gibbs.method"),
         Control(f"{ANAT}.bias_correction.enabled", "Correct bias field"),
         Control(f"{ANAT}.sharpen.enabled", "Sharpen anatomical images"),
+        Control(f"{ANAT}.coregistration.enabled", "Align anatomical contrasts to each other"),
+        Control(f"{ANAT}.coregistration.reference_image", "Anatomical alignment reference", "select", ("T1w", "T2w")),
+        Control("anat.input.t1w_search_pattern", "T1w search pattern outside BIDS ({subject}, {session})", "text"),
         Control(f"{ANAT}.normalization.enabled", "Normalize to a template"),
         Control(f"{ANAT}.normalization.template", "Normalization template image", "text"),
     ),
@@ -179,7 +220,19 @@ STEP_SETTINGS = {
         ("coregistration", "Alignment to anatomy"), ("brain_masking", "Brain masking"),
     )},
     **{f"{ANAT}.{step}": f"Anatomical · {label}" for step, label in (
-        ("resample", "Resampling"), ("brain_masking", "Brain masking"), ("normalization", "Normalization"),
+        ("reorient", "Reorientation"), ("resample", "Resampling"), ("denoising", "Denoising"),
+        ("degibbs", "Gibbs unringing"), ("bias_correction", "Bias correction"), ("sharpen", "Sharpening"),
+        ("brain_masking", "Brain masking"), ("coregistration", "Contrast alignment"),
+        ("normalization", "Normalization"),
+    )},
+    "anat.input": "Anatomical · Input selection",
+    **{f"dmri.modeling.{model}": f"Diffusion · {label}" for model, label in (
+        ("dti", "DTI"), ("dki", "DKI"), ("fwe_dti", "Free-water DTI"), ("mapmri", "MAP-MRI"), ("csd", "CSD"),
+        ("noddi", "NODDI"), ("sandi", "SANDI"), ("microglia", "Microglia model"), ("nexi", "NEXI"),
+    )},
+    **{f"{TRACTOGRAPHY}.{block}": f"Diffusion · {label}" for block, label in (
+        ("mrtrix", "MRtrix tractography"), ("tractseg", "TractSeg"), ("pyafq", "pyAFQ"),
+        ("tract_specific", "Bundle-specific analysis"),
     )},
     **{f"{RELAX}.{step}": f"Relaxometry · {label}" for step, label in (
         ("denoising", "Denoising"), ("motion_correction", "Motion correction"), ("b1", "B1 correction"),
@@ -207,7 +260,9 @@ GUIDANCE = {
     "Study and resources": "Pipelines run in the order shown.",
     "Brain masking": "Diffusion can save a mask without applying it to the series. Relaxometry always masks its SPGR reference. "
                      "Workbench uses the configured methods and requires their corresponding tools to be installed.",
-    "Diffusion": "Use TOPUP when you have suitable reverse phase-encoding data. TORTOISE may take over individual steps.",
+    "Diffusion": "Use TOPUP when you have suitable reverse phase-encoding data. TORTOISE may take over individual steps. "
+                 "Eddy runs on the GPU when the global GPU setting is on. Every other Eddy option and all "
+                 "settings of each step are listed under All settings for a step.",
     "Diffusion QC": "Select infQC to score volumes with a SavedModel. Leave exclusion unchecked to review flags without dropping volumes.",
     "Relaxometry": "Choose DESPOT1 first for the downstream DESPOT fits. HIFI also needs an IR-SPGR series.",
     "Tractography and tractometry": "TractSeg produces bundle masks. Enable the model that produces each map you want to sample. Edit YAML directly for custom inclusion and exclusion ROIs.",
@@ -497,6 +552,18 @@ def _control_id(control):
     return "yaml-" + control.path.replace(".", "-")
 
 
+def unknown_note(text):
+    """A note naming keys the option reference does not list, or an empty string."""
+    try:
+        unknown = unknown_keys(parse_document(text))
+    except (ValueError, TypeError, yaml.YAMLError):
+        return ""
+    if not unknown:
+        return ""
+    return (" Not in the option reference, so the pipeline may ignore them (check the spelling): "
+            + ", ".join(unknown) + ".")
+
+
 def builder_layout():
     from dash import dcc, html
 
@@ -542,13 +609,17 @@ def builder_layout():
                    "the original file stays intact."),
             dcc.Textarea(id="yaml-editor", value=STARTER, spellCheck=False, className="yaml-source"),
             html.Details([
-                html.Summary("Advanced step settings"),
-                html.P("Choose a step and load its current settings, or enter YAML keys for that step. "
-                       "Apply step settings merges the changes into the main YAML before validation."),
+                html.Summary("All settings for a step"),
+                html.P("Every step accepts more settings than the form shows, including options passed to "
+                       "FSL, MRtrix, ANTs, DIPY, dmipy and TORTOISE. Choose a step to list all of them. "
+                       "Load its current settings, or insert the full list as comments and uncomment what you "
+                       "need. Apply step settings merges the changes into the main YAML."),
                 html.Label("Processing step", htmlFor="yaml-step"),
                 dcc.Dropdown(STEP_SETTINGS, id="yaml-step", placeholder="Select a processing step"),
+                html.Div(id="yaml-step-reference", className="yaml-reference"),
                 html.Button("Load step settings", id="yaml-step-load"),
-                dcc.Textarea(id="yaml-step-editor", spellCheck=False, className="yaml-source", style={"height": "120px"}),
+                html.Button("Insert all settings as comments", id="yaml-step-template"),
+                dcc.Textarea(id="yaml-step-editor", spellCheck=False, className="yaml-source", style={"height": "180px"}),
                 html.Button("Apply step settings", id="yaml-step-apply"),
                 html.Div(id="yaml-step-info", role="status", className="note"),
             ]),
@@ -621,15 +692,37 @@ def register_builder(app, parse_selection):
         )) for line in lines]
         return message, markup, False
 
+    @app.callback(Output("yaml-step-reference", "children"), Input("yaml-step", "value"))
+    def show_reference(path):
+        rows = step_options(path) if path else []
+        if not rows:
+            return [] if not path else html.P("No documented settings for this step.", className="note")
+        return [
+            html.P(f"{len(rows)} documented settings · full list in the Pipeline Option Reference.", className="note"),
+            html.Table([
+                html.Thead(html.Tr([html.Th(name) for name in ("Setting", "Type", "Default", "Description")])),
+                html.Tbody([html.Tr([html.Td(html.Code(key.replace("*", "<name>"))), html.Td(option.type),
+                                     html.Td(plain(option.default)), html.Td(plain(option.description))])
+                            for key, option in rows]),
+            ]),
+        ]
+
     @app.callback(Output("yaml-step-editor", "value"), Output("yaml-step-editor", "placeholder"),
                   Output("yaml-step-info", "children"),
                   Input("yaml-step-load", "n_clicks"), Input("yaml-step", "value"),
+                  Input("yaml-step-template", "n_clicks"), State("yaml-step-editor", "value"),
                   State("yaml-editor", "value"), State("yaml-snapshot", "data"),
                   *(State(component, "value") for component in controls), prevent_initial_call=True)
-    def load_step(_, path, document, snapshot, *current):
+    def load_step(_, path, _template, fragment, document, snapshot, *current):
         example = STEP_EXAMPLES.get(path, "Enter a YAML mapping for this step.")
         if ctx.triggered_id == "yaml-step":
             return "", example, ""
+        if ctx.triggered_id == "yaml-step-template":
+            if not path:
+                return no_update, example, "Choose a processing step first."
+            template = step_template(path)
+            text = f"{fragment.rstrip()}\n\n{template}" if (fragment or "").strip() else template
+            return text, example, "Uncomment the settings you need, then choose Apply step settings."
         try:
             draft = apply_controls(document, snapshot or current, current)
             settings = step_settings(draft, path)
@@ -666,7 +759,8 @@ def register_builder(app, parse_selection):
                 except (ValueError, TypeError, yaml.YAMLError, ConfigurationError) as exc:
                     return document, no_update, f"Edit the YAML before loading form settings. {exc}", no_update, no_update, *unchanged, no_update
                 original = document if action == "yaml-open" else no_update
-                return document, values, "Form selections loaded from YAML.", no_update, no_update, *values, original
+                message = "Form selections loaded from YAML." + unknown_note(document)
+                return document, values, message, no_update, no_update, *values, original
             document = apply_controls(document, snapshot or current, current)
             if action == "yaml-step-apply":
                 document = apply_step_settings(document, step, fragment)
@@ -675,7 +769,8 @@ def register_builder(app, parse_selection):
             if action == "yaml-apply":
                 return document, current, "Selections applied to the editor.", no_update, no_update, *unchanged, no_update
             config, plan = validate_document(document)
-            message = "Configuration checks passed. Pipeline order: " + " → ".join(PIPELINES[item] for item in plan)
+            message = ("Configuration checks passed. Pipeline order: " + " → ".join(PIPELINES[item] for item in plan)
+                       + unknown_note(document))
             if action == "yaml-download":
                 return document, current, message, dcc.send_string(document, "qneuro-pipeline.yaml"), no_update, *unchanged, no_update
             if action == "yaml-save":

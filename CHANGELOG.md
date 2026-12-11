@@ -42,6 +42,22 @@ All notable changes to qmri-neuropipe are documented here.
 - macOS: the Workbench and Viewer windows now keep the qNeuro Dock icon. macOS
   replaced the icon with Python's as the app finished launching; it is now set
   again once the window appears.
+- YAML Builder: more form settings (GPU use and ID, intermediates, stop on
+  error, Eddy memory and common Eddy flags, TORTOISE v4 options, TOPUP config
+  and Synb0 device, alignment target and grid, DTI fit method and maps, NODDI
+  backend/solver/device, CSD, MAP-MRI, tractography cutoff/lengths/filtering/TDI,
+  anatomical alignment and a T1w search pattern), more steps in the step editor
+  (each anatomical step, each diffusion model, MRtrix, TractSeg, pyAFQ and
+  bundle analysis), a table of every documented setting for the chosen step, a
+  button that inserts them as commented YAML, and a note naming keys the option
+  reference does not list (for example `eddy.use_gpu`, which is not read).
+  The list is generated from `docs/options_reference.md`
+  (`lib/assets/options_reference.json`; a test keeps them in step).
+- Option reference: new TORTOISE v4 and Eddy option tables; infQC keys;
+  `reorient.orientation`; Synb0 `registration` and `registration_backend`
+  aliases; `skull_strip` object keys; `distcorr.skull_strip`; MRtrix `tdi` and
+  `act.anatomical_source`; TractSeg/pyAFQ blocks; anatomical search patterns
+  and paths; FastSurfer/DeepPrep; `level`.
 - Workbench tabs reordered: Pipeline, YAML Builder, Viewer, Study, QC, Analysis,
   Group Analysis, Tractometry, 3D Print, Synthetic MRI.
 - Logo: the brain fills more of the icon tile (about 1.3x larger) in the Dock
