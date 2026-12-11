@@ -1638,3 +1638,36 @@ def test_icon_toolbar_keeps_names_tooltips_and_values(tmp_path):
     assert all(f".ico-{name}{{" in icon_css() for name in ICONS)
     assert "ico ico-ortho" in layout and '"title":"Ortho (1)"' in layout and '"children":"Ortho"' in layout
     assert ".ico-cube{" in client.get("/").get_data(as_text=True)  # Icon CSS ships with the page.
+
+
+def test_mac_dock_icon_is_set_now_and_again_on_the_main_thread(monkeypatch):
+    import sys
+    import types
+
+    from qmri_neuropipe.lib.workbench_desktop import mac_dock_icon_setter
+
+    applied, scheduled = [], []
+
+    class Image:
+        @classmethod
+        def alloc(cls):
+            return cls()
+
+        def initWithContentsOfFile_(self, path):
+            return None if path.endswith("missing.png") else self
+
+    class App:
+        def setApplicationIconImage_(self, image):
+            applied.append(image)
+
+    appkit = types.SimpleNamespace(NSImage=Image, NSApplication=types.SimpleNamespace(sharedApplication=App))
+    helper = types.SimpleNamespace(callAfter=lambda fn: (scheduled.append(fn), fn()))
+    monkeypatch.setitem(sys.modules, "AppKit", appkit)
+    monkeypatch.setitem(sys.modules, "PyObjCTools", types.SimpleNamespace(AppHelper=helper))
+    monkeypatch.setitem(sys.modules, "PyObjCTools.AppHelper", helper)
+
+    reapply = mac_dock_icon_setter("qneuro_icon.png")
+    assert len(applied) == 1  # set before launch
+    reapply()  # pywebview's "shown" event, from a worker thread
+    assert len(scheduled) == 1 and len(applied) == 2  # re-applied via the main thread
+    assert mac_dock_icon_setter("missing.png") is None

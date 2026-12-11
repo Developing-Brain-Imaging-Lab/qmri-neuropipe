@@ -39,6 +39,9 @@ All notable changes to qmri-neuropipe are documented here.
   the extra items. Zips that are meant to differ in length (neighbour pairs,
   fixed key lists, DWI lists before and after a merge step) keep the old
   behaviour (`strict=False`).
+- macOS: the Workbench and Viewer windows now keep the qNeuro Dock icon. macOS
+  replaced the icon with Python's as the app finished launching; it is now set
+  again once the window appears.
 - `interfaces/dipy.py` (2,066 lines) is now the package `interfaces/dipy/`, split
   by job: `preprocessing` (Patch2Self, MP-PCA, NLMeans, Gibbs, Synb0),
   `parallel` (fit drivers), `gnl`, `tensors`, `dti`, `dki`, `mapmri`,

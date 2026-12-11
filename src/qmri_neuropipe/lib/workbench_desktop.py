@@ -94,6 +94,33 @@ def add_native_pickers(app):
     app.layout = decorate(app.layout)
 
 
+def mac_dock_icon_setter(icon_path):
+    """Show the qNeuro icon in the macOS Dock; returns a callable that re-applies it.
+
+    A Workbench started from Python runs as the Python app, so macOS shows
+    Python's Dock icon and swaps it back in when the app finishes launching,
+    replacing an icon set earlier. The returned callable can be called from any
+    thread (pywebview fires window events on a worker thread); it schedules the
+    change on the main thread, where AppKit calls must run.
+    """
+    from AppKit import NSApplication, NSImage
+    from PyObjCTools import AppHelper
+
+    image = NSImage.alloc().initWithContentsOfFile_(str(icon_path))
+    if image is None:
+        return None
+
+    def apply():
+        NSApplication.sharedApplication().setApplicationIconImage_(image)
+
+    apply()  # covers the moment before the window appears
+
+    def apply_on_main_thread(*_):
+        AppHelper.callAfter(apply)
+
+    return apply_on_main_thread
+
+
 def start_workbench(app, port, *, browser=False, title="qNeuro Workbench"):
     from werkzeug.serving import WSGIRequestHandler, make_server
 
@@ -116,15 +143,13 @@ def start_workbench(app, port, *, browser=False, title="qNeuro Workbench"):
     from webview.errors import WebViewException
 
     icon = str(Path(__file__).with_name("assets") / "qneuro_icon.png")
+    set_dock_icon = None
     if sys.platform == "darwin":
-        from AppKit import NSApplication, NSImage, NSScreen
+        from AppKit import NSScreen
 
         if NSScreen.mainScreen() is None:
             raise RuntimeError("A macOS desktop session is required. Run from the Mac desktop or use --browser.")
-        # macOS takes the Dock icon from the running app; pywebview's icon option is Linux only.
-        image = NSImage.alloc().initWithContentsOfFile_(icon)
-        if image is not None:
-            NSApplication.sharedApplication().setApplicationIconImage_(image)
+        set_dock_icon = mac_dock_icon_setter(icon)
 
     dialogs = FileDialogs(webview)
     server = make_server("127.0.0.1", port, app.server, threaded=True, request_handler=RequestHandler)
@@ -133,6 +158,11 @@ def start_workbench(app, port, *, browser=False, title="qNeuro Workbench"):
     try:
         dialogs._window = webview.create_window(title, url, js_api=dialogs, width=1440, height=940,
                                                 min_size=(820, 620), text_select=True)
+        shown = getattr(getattr(dialogs._window, "events", None), "shown", None)
+        if set_dock_icon is not None and shown is not None:
+            # macOS resets the Dock icon to Python's when the app finishes launching,
+            # so set ours again once the window is on screen.
+            shown += set_dock_icon
         webview.start(icon=icon)
     except WebViewException as exc:
         raise RuntimeError(f"Could not open the desktop window. Use --browser or check the GUI backend. {exc}") from exc
