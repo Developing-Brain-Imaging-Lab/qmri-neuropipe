@@ -59,7 +59,8 @@ All notable changes to qmri-neuropipe are documented here.
     sections. The image fills the window height.
   - Click or drag on the Synthetic MRI preview to move the crosshairs, and
     scroll to step slices, using the Viewer's pointer navigation.
-- qNeuro logo: Workbench and Viewer header, browser tab icon, desktop window
+- qNeuro logo (midline brain with the corpus callosum and fibres drawn as
+  myelinated axons in diffusion direction colours): Workbench and Viewer header, browser tab icon, desktop window
   and Dock icon, docs and README. The browser tab title is now "qNeuro
   Workbench" or "qNeuro Viewer".
   - T1/T2 maps in seconds and ADC maps in 10⁻³ mm²/s are detected and
