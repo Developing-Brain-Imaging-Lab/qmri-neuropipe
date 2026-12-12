@@ -1976,6 +1976,30 @@
   "alias_of": ""
  },
  {
+  "path": "dmri.preprocessing.distcorr.topup_inputs",
+  "type": "string",
+  "default": "`all`",
+  "description": "`all`, `fmap_only`, `fmap_align_b0`, or `fmap_register`. Which b=0 images TOPUP estimates the field from when the DWI has dedicated reverse-PE fieldmaps; see [Choosing TOPUP inputs](workflows/diffusion.md#choosing-topup-inputs).",
+  "section": "Diffusion preprocessing",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.fmap_registration.cost",
+  "type": "string",
+  "default": "`corratio`",
+  "description": "`corratio`, `normcorr`, `normmi`, `mutualinfo`, or `leastsq`. FLIRT cost for `topup_inputs: fmap_register`.",
+  "section": "Diffusion preprocessing",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.fmap_registration.interp",
+  "type": "string",
+  "default": "`spline`",
+  "description": "`spline`, `sinc`, `trilinear`, or `nearestneighbour`. FLIRT interpolation used to resample the fieldmap onto the DWI grid for `topup_inputs: fmap_register`.",
+  "section": "Diffusion preprocessing",
+  "alias_of": ""
+ },
+ {
   "path": "dmri.preprocessing.motion_correction.method",
   "type": "string",
   "default": "`none`",

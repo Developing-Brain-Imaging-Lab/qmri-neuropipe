@@ -43,6 +43,7 @@ from qmri_neuropipe.io.dmri.bids import (
     find_reversed_phase_groups,
 )
 from qmri_neuropipe.lib.common.tracking import TrackingStep
+from qmri_neuropipe.lib.dmri.topup_inputs import resolve_topup_input_mode
 from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
 from qmri_neuropipe.lib.reporting.report import ReportGenerator
 from qmri_neuropipe.utils.data_io import DataIOManager
@@ -145,11 +146,13 @@ def _partition_dwi_inputs(dwi_files, dmri_cfg):
     return partitioned
 
 
-def _find_dwi_fieldmap_groups(files, all_dwis, fieldmaps, *, use_external_references):
+def _find_dwi_fieldmap_groups(files, all_dwis, fieldmaps, *, use_external_references, resample_epi=False):
     # Other acquisitions can supply explicitly linked references without
     # contributing diffusion volumes to this processing group.
     references = [dwi for dwi in all_dwis if dwi not in files] if use_external_references else []
-    return find_reversed_phase_groups(files, epi_files=fieldmaps, reference_dwis=references)
+    return find_reversed_phase_groups(
+        files, epi_files=fieldmaps, reference_dwis=references, resample_epi=resample_epi,
+    )
 
 
 def _count_bval_entries(path: Path) -> int:
@@ -383,13 +386,16 @@ class DMRIPipeline(BasePipeline):
         tortoise_owns_epi = tortoise_enabled and str(tortoise.get("epi", "off")).lower() != "off"
         native_fieldmap_plan = not tortoise_owns_epi and dist_method in {"topup", "topup+drbuddi", "drbuddi"}
         fieldmaps = []
+        topup_input_mode = "all"
         if native_fieldmap_plan and dist_method != "drbuddi":
             fieldmaps = bids_find_epi_fieldmaps(subj_dir / "fmap")
+            topup_input_mode = resolve_topup_input_mode(preproc.get("distcorr"))
         correction_units = []
         for label, files in input_groups:
             groups = _find_dwi_fieldmap_groups(
                 files, dwi_files, fieldmaps,
                 use_external_references=native_fieldmap_plan and dist_method != "drbuddi",
+                resample_epi=topup_input_mode == "fmap_register",
             )
             if not native_fieldmap_plan or not groups:
                 correction_units.append((label, files, groups))

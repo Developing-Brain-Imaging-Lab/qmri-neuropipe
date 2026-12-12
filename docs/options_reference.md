@@ -212,6 +212,9 @@ All keys below are under `dmri.preprocessing`.
 | `distcorr.fallback` | boolean | `false` | Use Synb0 when TOPUP was requested but reverse-PE data are unavailable. |
 | `distcorr.config` | path | FSL default | TOPUP configuration file. |
 | `distcorr.coregister_inputs` | boolean | `false` | Coregister reverse-PE inputs before TOPUP. |
+| `distcorr.topup_inputs` | string | `all` | `all`, `fmap_only`, `fmap_align_b0`, or `fmap_register`. Which b=0 images TOPUP estimates the field from when the DWI has dedicated reverse-PE fieldmaps; see [Choosing TOPUP inputs](workflows/diffusion.md#choosing-topup-inputs). |
+| `distcorr.fmap_registration.cost` | string | `corratio` | `corratio`, `normcorr`, `normmi`, `mutualinfo`, or `leastsq`. FLIRT cost for `topup_inputs: fmap_register`. |
+| `distcorr.fmap_registration.interp` | string | `spline` | `spline`, `sinc`, `trilinear`, or `nearestneighbour`. FLIRT interpolation used to resample the fieldmap onto the DWI grid for `topup_inputs: fmap_register`. |
 | `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. |
 | `motion_correction.ants.transform_type` | string | `Rigid` | ANTs volume-to-volume transform for `ants`. |
 | `motion_correction.ants.interpolator` | string | `linear` | Resampling interpolator for `ants`. |

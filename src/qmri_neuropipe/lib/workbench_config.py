@@ -285,7 +285,9 @@ CHOICES = {
 METHOD_GATES = {
     f"{DWI}.motion_correction": (("ants.", "method", ("ants",)), ("native.", "method", ("ants_native",))),
     f"{DWI}.distcorr": (("synb0.", "method", ("synb0",)), ("drbuddi.", "method", ("drbuddi", "topup+drbuddi")),
-                        ("coregister_inputs", "method", ("topup", "topup+drbuddi"))),
+                        ("coregister_inputs", "method", ("topup", "topup+drbuddi")),
+                        ("topup_inputs", "method", ("topup", "topup+drbuddi")),
+                        ("fmap_registration.", "method", ("topup", "topup+drbuddi"))),
     **{f"{workflow}.denoising": (("patch_radius", "method", ("mppca", "nlmeans")),
                                  ("block_radius", "method", ("nlmeans",)), ("pca_method", "method", ("mppca",)),
                                  ("model", "method", ("patch2self",)), ("sigma", "method", ("nlmeans", "gaussian")),
