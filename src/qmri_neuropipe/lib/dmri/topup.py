@@ -13,6 +13,7 @@ from typing import Any
 
 from ...core import BaseProcessingStep, ProcessingError
 from ...interfaces import fsl
+from .topup_inputs import prepare_topup_inputs, resolve_topup_input_mode
 
 
 class TopupStep(BaseProcessingStep):
@@ -136,9 +137,20 @@ class TopupStep(BaseProcessingStep):
                 if should_skip:
                     self.logger.info("Reusing TOPUP group %d: %s", idx, base)
                 else:
+                    selected = self._select_topup_inputs(
+                        group_item, group, targets, context, distcorr_cfg,
+                        topup_dir / f"{base_name}_inputs",
+                    )
                     # Optional Coregistration to first b0
                     has_epi = any(item.entities.get("suffix") == "epi" for item in group)
-                    if distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index or has_epi):
+                    if selected is not None:
+                        if distcorr_cfg.get('coregister_inputs', False):
+                            self.logger.info(
+                                "Skipping Topup input coregistration: distcorr.topup_inputs "
+                                "prepares the TOPUP inputs."
+                            )
+                        group = selected
+                    elif distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index or has_epi):
                         self.logger.info(f"Coregistering Topup inputs using MCFLIRT...")
                         import shutil
 
@@ -324,3 +336,33 @@ class TopupStep(BaseProcessingStep):
             context["topup_base"] = str(single_base)
 
         return context
+
+    def _select_topup_inputs(self, group_item, group, targets, context, distcorr_cfg, work_dir):
+        """Return the TOPUP inputs chosen by ``distcorr.topup_inputs``.
+
+        Returns None for the default ``all`` mode and for groups the option does
+        not apply to (merged acquisition rows, Synb0 references, legacy list
+        groups), so those run exactly as before.
+        """
+        mode = resolve_topup_input_mode(distcorr_cfg)
+        if mode == "all":
+            return None
+        if (
+            not isinstance(group_item, dict) or not targets
+            or group_item.get("acqp") or group_item.get("index")
+            or group_item.get("synthetic_reference")
+        ):
+            self.logger.info(
+                "topup_inputs=%s does not apply to this TOPUP group; using all inputs.", mode
+            )
+            return None
+        # DWIs merged into the target are corrected too, so they are not field sources.
+        merged_sources = [
+            item["img"] for item in context.get("merge_source_info") or []
+            if isinstance(item, dict) and item.get("img")
+        ]
+        selected = prepare_topup_inputs(
+            group, [*targets, *merged_sources], mode, work_dir,
+            registration=distcorr_cfg.get("fmap_registration"), log=self.logger,
+        )
+        return None if selected == list(group) else selected

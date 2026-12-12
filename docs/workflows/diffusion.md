@@ -135,6 +135,10 @@ dmri:
         t1w_source: raw  # raw | supersynth | prefer_supersynth | dwi_supersynth
         supersynth_input: auto  # auto | T1w | T2w | dwi
       config: /path/to/topup.cnf
+      topup_inputs: all  # all | fmap_only | fmap_align_b0 | fmap_register
+      fmap_registration:  # used only by topup_inputs: fmap_register
+        cost: corratio
+        interp: spline
       drbuddi:
         transform_type: SyNOnly
         interpolator: linear
@@ -153,11 +157,116 @@ dmri:
 | `dmri.preprocessing.distcorr.synb0.t1w_source` | str | `raw` | `raw`, `supersynth`, `prefer_supersynth`, `dwi_supersynth`; controls whether Synb0 uses the anatomical T1w directly or a SuperSynth-generated T1w |
 | `dmri.preprocessing.distcorr.synb0.supersynth_input` | str | `auto` | `auto`, `T1w`, `T2w`, `dwi`; selects which image SuperSynth uses when generating the T1w for Synb0. `dwi` uses a 3D mean b0 extracted from the diffusion image |
 | `dmri.preprocessing.distcorr.config` | path | none | Topup config file |
+| `dmri.preprocessing.distcorr.topup_inputs` | str | `all` | `all`, `fmap_only`, `fmap_align_b0`, `fmap_register`; which b=0 images TOPUP uses when `fmap/` has dedicated reverse-PE b=0s. See [Choosing TOPUP inputs](#choosing-topup-inputs) |
+| `dmri.preprocessing.distcorr.fmap_registration.cost` | str | `corratio` | FLIRT cost for `fmap_register` (`corratio`, `normcorr`, `normmi`, `mutualinfo`, `leastsq`) |
+| `dmri.preprocessing.distcorr.fmap_registration.interp` | str | `spline` | FLIRT interpolation for `fmap_register` (`spline`, `sinc`, `trilinear`, `nearestneighbour`) |
 | `dmri.preprocessing.distcorr.drbuddi.transform_type` | str | `SyNOnly` | ANTs transform type (`SyNOnly`, `SyN`, `Rigid`, `Affine`) |
 | `dmri.preprocessing.distcorr.drbuddi.interpolator` | str | `linear` | Output resampling interpolator (`linear`, `nearest`, `cubic`) |
 | `dmri.preprocessing.distcorr.drbuddi.symmetric_pairwise` | bool | true | Use symmetric blip-up/blip-down half-warps |
 | `dmri.preprocessing.distcorr.drbuddi.pe_axis_constraint` | float | 1.0 | Constrain warp to the PE axis (0.0–1.0) |
 | `dmri.preprocessing.distcorr.drbuddi.registration_options` | dict | {} | Extra ANTs registration kwargs passed through to the registration call |
+
+### Choosing TOPUP inputs
+
+Some protocols acquire the DWI in one phase-encoding (PE) direction and add
+short b=0 scans in `fmap/` for TOPUP: a reverse-PE b=0, and often a b=0 with
+the DWI's own PE. `dmri.preprocessing.distcorr.topup_inputs` decides which
+b=0 images TOPUP estimates the field from. It applies to `method: topup` and
+`method: topup+drbuddi`.
+
+| Mode | TOPUP input | How the field lines up with the DWI | MRtrix3 equivalent |
+| --- | --- | --- | --- |
+| `all` (default) | Every b=0 of the DWI, then every fieldmap b=0 | The first TOPUP volume is the first DWI b=0 | — |
+| `fmap_only` | Fieldmap b=0s only, same-PE volumes first | Not checked: assumes no head motion between the fieldmap and DWI scans (a warning is logged) | `dwifslpreproc -rpe_pair` |
+| `fmap_align_b0` | Fieldmap b=0s, with the first DWI b=0 put first. If the fieldmap has as many volumes in each PE direction, the DWI b=0 replaces the first same-PE fieldmap volume; otherwise it is added in front | The first TOPUP volume is the first DWI b=0 | `dwifslpreproc -rpe_pair -align_seepi` |
+| `fmap_register` | Fieldmap b=0s only, rigidly registered to the first DWI b=0 and resampled onto the DWI grid | Rigid registration before TOPUP | — |
+
+In every mode Eddy runs with `--topup` as usual. TOPUP writes the field in the
+space of its first input volume, so the modes differ only in how that volume
+is made to match the DWI.
+
+**How `fmap_register` works**
+
+1. The first fieldmap b=0 with the DWI's PE (for example `dir-reference`) is
+   registered to the first DWI b=0 with FLIRT, 6 DOF. Both images have the same
+   distortion, so a rigid fit is valid. The reverse-PE b=0 is distorted the
+   other way and is not used for the fit.
+2. That transform is applied to every fieldmap b=0, which also resamples them
+   onto the DWI grid. Negative values from spline/sinc interpolation are set to 0.
+3. TOPUP runs on the aligned volumes, registered volume first. Small motion
+   between the fieldmap scans is handled by TOPUP itself.
+
+Only in this mode may the fieldmap have a different matrix, voxel size or
+field of view from the DWI. All other modes need the fieldmap on the DWI grid;
+an off-grid fieldmap is not paired with the DWI.
+
+**Which mode to use**
+
+- `all`: robust default. With many interleaved b=0s (for example a DSI or
+  multi-shell series) TOPUP takes longer, and noisy b=0s can lower the quality
+  of the field.
+- `fmap_align_b0`: a fieldmap b=0 with the DWI's PE is replaced by the DWI's
+  own b=0, so the field is guaranteed to match the DWI with no registration or
+  interpolation. A good choice when the fieldmap is on the DWI grid.
+- `fmap_register`: the field comes from the dedicated fieldmap pair only.
+  Needs a fieldmap b=0 with the DWI's PE. Use it when the fieldmap is on a
+  different grid, or when you want the DWI b=0s kept out of the field estimate.
+- `fmap_only`: use only when the fieldmap and DWI were acquired with no motion
+  between them.
+
+**Requirements**
+
+- Link each fieldmap to its DWI with `IntendedFor`, or with
+  `B0FieldIdentifier` on the fieldmap and `B0FieldSource` on the DWI (see
+  [Fieldmaps for TOPUP](../data_organization.md#fieldmaps-for-topup)).
+- `PhaseEncodingDirection` in every JSON sidecar. The `dir-` label is only a
+  fallback and is understood only for `AP`, `PA`, `LR`, `RL`, `SI` and `IS`,
+  so labels such as `dir-reference` and `dir-reversed` need the sidecar field.
+- `TotalReadoutTime` (or `EffectiveEchoSpacing`) in every sidecar.
+- For `fmap_align_b0` and `fmap_register`, the DWI and fieldmap should have the
+  same `EchoTime`, `RepetitionTime` and `FlipAngle`; a warning is logged when
+  they differ, because the images then have different contrast.
+
+**Notes**
+
+- Groups with no dedicated fieldmap (for example AP and PA DWI series corrected
+  together) always use all inputs, whatever the mode.
+- `distcorr.coregister_inputs` is ignored when `topup_inputs` is not `all`.
+- The selected b=0 volumes are written to a `topup_group*_inputs` folder next
+  to the TOPUP outputs, and the log lists them in order.
+- Changing `topup_inputs` gives the TOPUP outputs a new name, so an earlier
+  result is not reused.
+
+**Example: DSI with a same-PE and a reverse-PE b=0**
+
+```text
+sub-28774/ses-05/
+├── dwi/sub-28774_ses-05_acq-dsi_dwi.nii.gz                 (PE j, 187 volumes)
+└── fmap/
+    ├── sub-28774_ses-05_acq-dsi_dir-reference_epi.nii.gz   (b=0, PE j)
+    └── sub-28774_ses-05_acq-dsi_dir-reversed_epi.nii.gz    (b=0, PE j-)
+```
+
+The `dir-reference` sidecar (the `dir-reversed` one is the same with `"j-"`):
+
+```json
+{
+  "PhaseEncodingDirection": "j",
+  "TotalReadoutTime": 0.0697,
+  "IntendedFor": "bids::sub-28774/ses-05/dwi/sub-28774_ses-05_acq-dsi_dwi.nii.gz"
+}
+```
+
+```yaml
+dmri:
+  preprocessing:
+    distcorr:
+      method: topup
+      topup_inputs: fmap_align_b0   # TOPUP input: [first DWI b=0, dir-reversed]
+```
+
+With `fmap_register` instead, TOPUP uses `[dir-reference registered to the DWI,
+dir-reversed]`.
 
 ### Distortion-Correction QC
 

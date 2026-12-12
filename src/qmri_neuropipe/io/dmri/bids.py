@@ -478,8 +478,14 @@ def find_reversed_phase_groups(
     group_by: tuple[str, ...] = ("sub", "ses", "acq", "rec"),
     epi_files: Iterable[DWIFile] = (),
     reference_dwis: Iterable[DWIFile] = (),
+    resample_epi: bool = False,
 ) -> list:
-    """Match opposite-PE images on the same grid, honoring explicit BIDS links."""
+    """Match opposite-PE images on the same grid, honoring explicit BIDS links.
+
+    With ``resample_epi=True`` a dedicated ``_epi`` fieldmap may sit on a
+    different grid from its target; it is resampled onto the DWI grid later
+    (``topup_inputs: fmap_register``). Other images must still share the grid.
+    """
     candidates = [*dwi_files, *epi_files, *reference_dwis]
     directions = {item.img: infer_phase_encoding_direction(item) for item in candidates}
     geometries = {}
@@ -512,8 +518,14 @@ def find_reversed_phase_groups(
             item for item in candidates
             if (item is target or item in sources)
             and directions[item.img] and directions[item.img][0] == target_pe[0]
-            and item.img in geometries and geometries[item.img][0] == shape
-            and np.allclose(geometries[item.img][1], affine, rtol=1e-5, atol=1e-5)
+            and item.img in geometries
+            and (
+                (resample_epi and item is not target and item.entities.get("suffix") == "epi")
+                or (
+                    geometries[item.img][0] == shape
+                    and np.allclose(geometries[item.img][1], affine, rtol=1e-5, atol=1e-5)
+                )
+            )
         ]
         if not any(directions[item.img] != target_pe for item in compatible):
             continue

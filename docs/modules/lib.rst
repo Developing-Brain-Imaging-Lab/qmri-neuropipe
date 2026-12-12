@@ -52,6 +52,10 @@ Diffusion (dMRI)
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: qmri_neuropipe.lib.dmri.topup_inputs
+   :members:
+   :show-inheritance:
+
 Anatomical (Anat)
 -----------------
 .. automodule:: qmri_neuropipe.lib.anat.recon

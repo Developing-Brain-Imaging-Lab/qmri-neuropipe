@@ -32,6 +32,26 @@ You can choose a specific `T1w` or `T2w` in the config using
 └── ...
 ```
 
+### Fieldmaps for TOPUP
+
+Reverse phase-encoded b=0 scans for TOPUP go in `fmap/` with the `_epi`
+suffix. A fieldmap is used only for the DWI it is linked to; file names alone
+do not pair them. Link it in one of two ways:
+
+- `IntendedFor` in the fieldmap's JSON sidecar, naming the DWI
+  (`"bids::sub-01/ses-01/dwi/sub-01_ses-01_dwi.nii.gz"`, or the path relative
+  to the subject folder), or
+- the same value in `B0FieldIdentifier` (fieldmap sidecar) and
+  `B0FieldSource` (DWI sidecar).
+
+Each sidecar needs `PhaseEncodingDirection` (for example `j` or `j-`) and
+`TotalReadoutTime`. The `dir-` label is used only when
+`PhaseEncodingDirection` is missing, and only for `AP`, `PA`, `LR`, `RL`,
+`SI` and `IS`. The fieldmap must be on the same voxel grid as the DWI unless
+`dmri.preprocessing.distcorr.topup_inputs` is `fmap_register`. To choose which
+b=0 images TOPUP uses, see
+[Choosing TOPUP inputs](workflows/diffusion.md#choosing-topup-inputs).
+
 ## BIDS Entities and File Names
 
 The pipeline follows the BIDS 1.11.2 entity rules for every file it reads

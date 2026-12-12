@@ -4,6 +4,20 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### TOPUP input selection
+
+- New `dmri.preprocessing.distcorr.topup_inputs` chooses which b=0 images
+  TOPUP uses when the DWI has dedicated reverse-PE fieldmaps in `fmap/`:
+  `all` (default, unchanged behaviour), `fmap_only` (MRtrix3 `-rpe_pair`),
+  `fmap_align_b0` (MRtrix3 `-rpe_pair -align_seepi`) and `fmap_register`
+  (rigidly register the same-PE fieldmap b=0 to the first DWI b=0, apply the
+  transform to every fieldmap b=0, then run TOPUP). Eddy still uses `--topup`.
+- `fmap_register` also accepts a fieldmap on a different grid from the DWI
+  and resamples it onto the DWI grid. Its FLIRT cost and interpolation are
+  set in `distcorr.fmap_registration`.
+- New docs: "Choosing TOPUP inputs" in the Diffusion workflow page and
+  "Fieldmaps for TOPUP" in Data Organization.
+
 ### Repository layout (roadmap Phase 4)
 
 - Tests moved from `src/qmri_neuropipe/tests/` to a top-level `tests/` folder,
