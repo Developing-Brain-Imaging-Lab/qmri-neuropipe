@@ -24,13 +24,31 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
     if result.returncode != 0:
         raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stderr}")
 
-def _read_image(ants, path: Path):
-    """Read an image with ANTsPy, passing a one-volume 4D image as 3D.
+_NIFTI_INTENT_VECTOR = 1007
 
-    ANTsPy segfaults in ``clone``/``split_channels`` when ``apply_transforms``
-    gets a 4D image whose last axis has length 1, such as the ``(X, Y, Z, 1)``
-    real b0 written by Synb0. That volume is read as the 3D image it is;
-    other images are read unchanged.
+
+def _stray_vector_intent(image) -> bool:
+    """True for a NIfTI flagged VECTOR whose data are not a vector field.
+
+    NIfTI keeps vector components on the 5th axis, so a 3D or 4D image with
+    the VECTOR intent (often copied from a DWI header) is not one.
+    """
+    try:
+        intent = int(image.header["intent_code"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return intent == _NIFTI_INTENT_VECTOR and len(image.shape) <= 4
+
+
+def _read_image(ants, path: Path):
+    """Read an image with ANTsPy, avoiding two inputs that make it segfault.
+
+    ANTsPy crashes in ``clone``/``split_channels`` during ``apply_transforms``
+    for (1) a 4D image whose last axis has length 1, and (2) an image flagged
+    with the NIfTI VECTOR intent that is not a vector field. The Synb0 real b0
+    had both: ``(X, Y, Z, 1)`` with the intent copied from the DWI header.
+    Such an image is read from a copy that is 3D and has no intent; the data
+    and the voxel grid are unchanged. Other images are read as they are.
     """
     import nibabel as nib
 
@@ -38,15 +56,18 @@ def _read_image(ants, path: Path):
         image = nib.load(str(path))
     except Exception:  # a format nibabel cannot read; leave it to ANTsPy
         return ants.image_read(str(path))
-    if len(image.shape) != 4 or image.shape[3] != 1:
+    one_volume_4d = len(image.shape) == 4 and image.shape[3] == 1
+    if not (one_volume_4d or _stray_vector_intent(image)):
         return ants.image_read(str(path))
+    data = np.asanyarray(image.dataobj)
+    if one_volume_4d:
+        data = data[..., 0]
+    cleaned = nib.Nifti1Image(data, image.affine, image.header)
+    cleaned.header.set_intent("none")
     work_dir = Path(tempfile.mkdtemp(prefix="qmri_ants_3d_"))
     try:
         volume = work_dir / "volume.nii.gz"
-        nib.save(
-            nib.Nifti1Image(np.asanyarray(image.dataobj)[..., 0], image.affine, image.header),
-            str(volume),
-        )
+        nib.save(cleaned, str(volume))
         return ants.image_read(str(volume))
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

@@ -618,7 +618,11 @@ class Synb0EstimationStep(BaseProcessingStep):
         if as_4d and b0_vol.ndim == 3:
             b0_vol = b0_vol[..., np.newaxis]
 
-        nib.Nifti1Image(b0_vol, img.affine, img.header).to_filename(b0_path)
+        b0_img = nib.Nifti1Image(b0_vol, img.affine, img.header)
+        # A mean b0 is not a vector field; a VECTOR intent copied from the DWI
+        # header makes ANTsPy segfault when it warps this image.
+        b0_img.header.set_intent("none")
+        b0_img.to_filename(b0_path)
         return b0_path
 
     def _prepare_anatomical_series(
