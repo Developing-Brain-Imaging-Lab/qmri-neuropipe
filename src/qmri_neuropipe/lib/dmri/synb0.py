@@ -28,6 +28,16 @@ from ...io.dmri.bids import infer_fsl_phase_encoding_direction
 from ..common.mask import mask_brain
 
 
+def _write_text_if_changed(path: Path, content: str) -> None:
+    """Write ``content`` only when it differs, so cached files keep their mtime."""
+    try:
+        if path.read_text() == content:
+            return
+    except OSError:
+        pass
+    path.write_text(content)
+
+
 @dataclass(frozen=True)
 class _LinearTransform:
     """An ANTs-compatible linear transform and its application direction."""
@@ -1244,9 +1254,11 @@ class Synb0EstimationStep(BaseProcessingStep):
             "Synthesized": True,
             "Undistorted": True,
         }
-        syn_json_path.write_text(json.dumps(syn_meta, indent=2) + "\n")
-        dummy_bval_path.write_text("0\n")
-        dummy_bvec_path.write_text("0\n0\n0\n")
+        # Write only on change: these sidecars are TOPUP inputs, and a fresh
+        # mtime makes TopupStep (and everything after it) re-run.
+        _write_text_if_changed(syn_json_path, json.dumps(syn_meta, indent=2) + "\n")
+        _write_text_if_changed(dummy_bval_path, "0\n")
+        _write_text_if_changed(dummy_bvec_path, "0\n0\n0\n")
 
         syn_dwi_file = DWIFile(
             entities={**input_dwi.entities, "desc": "synthetic"},
