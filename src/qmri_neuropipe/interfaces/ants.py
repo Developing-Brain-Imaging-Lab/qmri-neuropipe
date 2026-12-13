@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +23,34 @@ def run_cmd(cmd: str | list[str], label: str = "", n_threads: int = 1) -> None:
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"{label} failed (exit {result.returncode}):\n{result.stderr}")
+
+def _read_image(ants, path: Path):
+    """Read an image with ANTsPy, passing a one-volume 4D image as 3D.
+
+    ANTsPy segfaults in ``clone``/``split_channels`` when ``apply_transforms``
+    gets a 4D image whose last axis has length 1, such as the ``(X, Y, Z, 1)``
+    real b0 written by Synb0. That volume is read as the 3D image it is;
+    other images are read unchanged.
+    """
+    import nibabel as nib
+
+    try:
+        image = nib.load(str(path))
+    except Exception:  # a format nibabel cannot read; leave it to ANTsPy
+        return ants.image_read(str(path))
+    if len(image.shape) != 4 or image.shape[3] != 1:
+        return ants.image_read(str(path))
+    work_dir = Path(tempfile.mkdtemp(prefix="qmri_ants_3d_"))
+    try:
+        volume = work_dir / "volume.nii.gz"
+        nib.save(
+            nib.Nifti1Image(np.asanyarray(image.dataobj)[..., 0], image.affine, image.header),
+            str(volume),
+        )
+        return ants.image_read(str(volume))
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
 
 # Lazy import ants inside functions to allow thread setting
 
@@ -269,8 +299,8 @@ def apply_transforms(fixed_file: ImageLike | Path, moving_file: ImageLike | Path
     fixed_p = extract_image_path(fixed_file)
     moving_p = extract_image_path(moving_file)
 
-    fixed_img = ants.image_read(str(fixed_p))
-    moving_img = ants.image_read(str(moving_p))
+    fixed_img = _read_image(ants, fixed_p)
+    moving_img = _read_image(ants, moving_p)
 
     # ANTsPy expects transforms as a list of strings
     transform_list = [str(t) for t in transforms]
@@ -334,8 +364,8 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
 
     warped_out = out_prefix.with_suffix("").parent / (out_prefix.name + "Warped.nii.gz")
 
-    fixed_img = ants.image_read(str(fixed_p))
-    moving_img = ants.image_read(str(moving_p))
+    fixed_img = _read_image(ants, fixed_p)
+    moving_img = _read_image(ants, moving_p)
     kwargs = _normalize_registration_schedule_kwargs(kwargs)
 
     rotation_search = _rotation_search_config(kwargs.pop("rotation_search", None))
@@ -419,8 +449,8 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
     out_p = ensure_dir(out_file)
 
     # We can use ants.resample_image_to_target which handles everything
-    src_img = ants.image_read(str(src_p))
-    ref_img = ants.image_read(str(ref_p))
+    src_img = _read_image(ants, src_p)
+    ref_img = _read_image(ants, ref_p)
 
     # INTERPOLATION MAP
     # generic 'linear' -> ants 'linear'
