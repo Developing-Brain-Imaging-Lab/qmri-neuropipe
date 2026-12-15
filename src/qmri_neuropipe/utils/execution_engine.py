@@ -554,13 +554,15 @@ class ExecutionEngine:
                 nested_opts.update(flat_opts)
                 flat_opts = nested_opts
 
-            supersynth_mode = str(target_modality).lower() in {
-                "supersynth",
-                "syntht1w",
-                "synthetic_t1w",
-                "supersynth_multivariate",
-            }
-            if supersynth_mode:
+            from qmri_neuropipe.lib.common.registration import resolve_registration_images
+
+            # Which images estimate the transform (the full DWI is always the
+            # image the transform is applied to).
+            moving_choice, fixed_choice = resolve_registration_images(target_modality, flat_opts)
+            if moving_choice is not None:
+                flat_opts["moving_image"] = moving_choice
+            flat_opts["fixed_image"] = fixed_choice
+            if "supersynth" in (moving_choice, fixed_choice):
                 prepared = self._prepare_dmri_supersynth_coregistration(
                     context,
                     flat_opts,
@@ -569,6 +571,9 @@ class ExecutionEngine:
                         str(target_modality).lower() == "supersynth_multivariate"
                         or str(flat_opts.get("supersynth_registration", "")).lower() == "multivariate"
                     ),
+                    reference_image=str(target_modality),
+                    synth_moving=moving_choice == "supersynth",
+                    synth_fixed=fixed_choice == "supersynth",
                 )
                 if prepared is None:
                     self.logger.warning(
@@ -646,13 +651,23 @@ class ExecutionEngine:
         *,
         backend: str,
         multivariate: bool,
+        reference_image: str = "supersynth",
+        synth_moving: bool = True,
+        synth_fixed: bool = True,
     ) -> tuple[Path, str, dict] | None:
-        """Prepare synthetic fixed/moving contrasts for dMRI coregistration."""
+        """Prepare SuperSynth registration images for dMRI coregistration.
+
+        ``synth_moving`` replaces the DWI-derived image with a synthetic T1w
+        made from the mean b0; ``synth_fixed`` replaces the anatomical image
+        with its synthetic T1w. Either side left native is chosen later by
+        CoregistrationStep. The transform is always applied to the original DWI.
+        """
         from qmri_neuropipe.core.utils import get_nifti_stem
         from qmri_neuropipe.lib.anat.super_synth import (
-            ensure_matched_supersynth_registration_inputs,
+            ensure_supersynth_outputs_for_image,
             extract_mean_b0_for_supersynth,
         )
+        from qmri_neuropipe.lib.common.registration import SUPERSYNTH_REFERENCE_IMAGES
 
         dwi = context.get("current_image")
         output_dir = context.get("_execution_output_dir")
@@ -660,19 +675,24 @@ class ExecutionEngine:
             self.logger.warning("SuperSynth dMRI coregistration is missing the current DWI or output directory.")
             return None
 
-        preference = str(options.get("supersynth_input", "auto")).lower()
         t1w_files = context.get("t1w_files", [])
         t2w_files = context.get("t2w_files", [])
-        if preference == "t2w":
-            anatomical = t2w_files[0] if t2w_files else None
-            modality = "T2w"
-        elif preference == "t1w":
-            anatomical = t1w_files[0] if t1w_files else None
-            modality = "T1w"
+        reference = str(reference_image).lower()
+        if reference in SUPERSYNTH_REFERENCE_IMAGES:
+            preference = str(options.get("supersynth_input", "auto")).lower()
+            if preference == "t2w":
+                candidates = [("T2w", t2w_files)]
+            elif preference == "t1w":
+                candidates = [("T1w", t1w_files)]
+            else:
+                candidates = [("T1w", t1w_files), ("T2w", t2w_files)]
+        elif reference == "t2w":
+            candidates = [("T2w", t2w_files), ("T1w", t1w_files)]
         else:
-            anatomical = t1w_files[0] if t1w_files else (t2w_files[0] if t2w_files else None)
-            modality = "T1w" if t1w_files else "T2w"
-
+            candidates = [("T1w", t1w_files), ("T2w", t2w_files)]
+        anatomical, modality = next(
+            ((files[0], name) for name, files in candidates if files), (None, None)
+        )
         if anatomical is None:
             self.logger.warning("SuperSynth dMRI coregistration requires a T1w or T2w anatomical image.")
             return None
@@ -683,14 +703,6 @@ class ExecutionEngine:
         )
         stem = get_nifti_stem(Path(dwi.img))
         synth_root = Path(output_dir) / "coregistration" / "supersynth_dwi" / stem
-        mean_b0 = extract_mean_b0_for_supersynth(
-            dwi,
-            synth_root / "mean_b0.nii.gz",
-            self.logger,
-            b0_threshold=float(options.get("supersynth_b0_threshold", 50.0)),
-            force=force,
-        )
-
         helper_kwargs = {
             "mode": options.get("supersynth_mode"),
             "device": options.get("supersynth_device"),
@@ -703,55 +715,62 @@ class ExecutionEngine:
                 f"SuperSynth multivariate registration is not supported by the "
                 f"'{backend}' backend; using the synthetic T1w pair only."
             )
-        required = (
-            ("synth_t1w", "synth_t2w")
-            if use_multivariate
-            else ("synth_t1w",)
-        )
-        try:
-            fixed_outputs, moving_outputs = (
-                ensure_matched_supersynth_registration_inputs(
-                    anatomical,
-                    mean_b0,
-                    synth_root,
-                    self.config,
-                    self.logger,
-                    required_contrasts=required,
-                    fixed_subdir="fixed_anatomical",
-                    moving_subdir="moving_dwi",
-                    **helper_kwargs,
+        required = ("synth_t1w", "synth_t2w") if use_multivariate else ("synth_t1w",)
+
+        def synthesize(source, subdir: str) -> dict[str, Path] | None:
+            try:
+                outputs = ensure_supersynth_outputs_for_image(
+                    source, synth_root / subdir, self.config, self.logger, **helper_kwargs
                 )
-            )
-        except Exception as exc:
-            self.logger.warning(
-                "SuperSynth dMRI coregistration could not prepare a matched "
-                "synthetic pair: %s",
-                exc,
-            )
-            return None
+            except Exception as exc:
+                self.logger.warning("SuperSynth failed for %s: %s", Path(getattr(source, "img", source)).name, exc)
+                return None
+            missing = [key for key in required if key not in outputs]
+            if missing:
+                self.logger.warning("SuperSynth did not produce %s in %s", ", ".join(missing), synth_root / subdir)
+                return None
+            return outputs
 
         prepared_options = dict(options)
-        prepared_options.update({
-            "registration_fixed": fixed_outputs["synth_t1w"],
-            "registration_moving": moving_outputs["synth_t1w"],
-            "application_fixed": Path(anatomical.img),
-            "transform_type": prepared_options.get("transform_type", "Rigid"),
-        })
-        if use_multivariate:
-            prepared_options.update({
-                "registration_fixed_extras": [fixed_outputs["synth_t2w"]],
-                "registration_moving_extras": [moving_outputs["synth_t2w"]],
-            })
+        prepared_options["application_fixed"] = Path(anatomical.img)
+        prepared_options.setdefault("transform_type", "Rigid")
+        record: dict[str, Any] = {}
 
-        context.setdefault("dmri_supersynth_coregistration", {})[str(dwi.img)] = {
-            "mean_b0": mean_b0,
-            "fixed_outputs": fixed_outputs,
-            "moving_outputs": moving_outputs,
-        }
+        if synth_fixed:
+            fixed_outputs = synthesize(anatomical, "fixed_anatomical")
+            if fixed_outputs is None:
+                return None
+            prepared_options["registration_fixed"] = fixed_outputs["synth_t1w"]
+            record["fixed_outputs"] = fixed_outputs
+        if synth_moving:
+            mean_b0 = extract_mean_b0_for_supersynth(
+                dwi,
+                synth_root / "mean_b0.nii.gz",
+                self.logger,
+                b0_threshold=float(options.get("supersynth_b0_threshold", 50.0)),
+                force=force,
+            )
+            moving_outputs = synthesize(mean_b0, "moving_dwi")
+            if moving_outputs is None:
+                return None
+            prepared_options["registration_moving"] = moving_outputs["synth_t1w"]
+            record.update(mean_b0=mean_b0, moving_outputs=moving_outputs)
+        if use_multivariate:
+            prepared_options["registration_fixed_extras"] = [record["fixed_outputs"]["synth_t2w"]]
+            prepared_options["registration_moving_extras"] = [record["moving_outputs"]["synth_t2w"]]
+
+        context.setdefault("dmri_supersynth_coregistration", {})[str(dwi.img)] = record
+        sides = {
+            (True, True): "moving and fixed",
+            (True, False): "moving only",
+            (False, True): "fixed only",
+        }[(synth_moving, synth_fixed)]
         self.logger.info(
-            "Using SuperSynth dMRI coregistration "
-            f"with {backend} ({'T1w+T2w' if use_multivariate else 'T1w'} synthetic contrasts); "
-            "the resulting transform will be applied to the original DWI."
+            "Using SuperSynth dMRI coregistration (%s synthetic; %s; backend %s); "
+            "the resulting transform will be applied to the original DWI.",
+            sides,
+            "T1w+T2w" if use_multivariate else "T1w",
+            backend,
         )
         return Path(anatomical.img), modality, prepared_options
 

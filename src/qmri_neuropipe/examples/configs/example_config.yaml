@@ -287,6 +287,11 @@ dmri:
         output_resolution: anatomical
         transform_type: Rigid
         interpolation: linear
+        # Images used only to estimate the transform (the original DWI is
+        # what gets transformed). reference_image: supersynth implies
+        # supersynth on both sides; set either to override it.
+        # moving_image: auto     # auto | mean_dwi | mean_b0 | supersynth
+        # fixed_image: auto      # auto | native | supersynth
         # Strip both synthetic registration proxies only; the transform is
         # still applied to the original DWI and anatomical images.
         skull_strip_registration: false

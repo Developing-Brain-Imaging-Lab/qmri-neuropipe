@@ -12,6 +12,7 @@ import numpy as np
 from qmri_neuropipe.core.threads import ITK_THREAD_VARS, set_thread_env
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
+from ...core.caching import outputs_current
 from ...core.types import DWIFile
 from ...io.bids import build_bids_name
 from .b0_reference import b0_candidate_indices, load_bvals, select_optimal_b0
@@ -166,7 +167,10 @@ class AntsDiffusionMotionCorrectionStep(BaseProcessingStep):
         output_json = Path(f"{output_base}.json")
         output_slice_bvec = Path(f"{output_base}_slicewise.bvec.npy")
         force = bool(kwargs.get("force", False))
-        if all(path.exists() for path in (output_img, output_bvec, output_bval)) and not force:
+        if not force and outputs_current(
+            (output_img, output_bvec, output_bval),
+            (input_dwi.img, input_dwi.bval, input_dwi.bvec),
+        ):
             result = DWIFile(
                 entities=entities,
                 img=output_img,

@@ -279,7 +279,7 @@ class BrainMaskingStep(BaseProcessingStep):
             if self.method == "fsl":
                  # bet <in> <out> -m (produces out.nii.gz and out_mask.nii.gz)
                  # We want the mask.
-                 _, gen_mask = fsl.bet(in_file=tool_input, out_file=tool_brain_out, robust=True, mask=True)
+                 _, gen_mask = fsl.bet(in_file=tool_input, out_file=tool_brain_out, robust=True, mask=True, force=True)
                  if gen_mask and gen_mask.exists():
                      gen_mask.rename(mask_generated_path)
                  else:
@@ -294,7 +294,7 @@ class BrainMaskingStep(BaseProcessingStep):
                  # Note: dwi2mask logic is complex. If pure b0, maybe use mrthreshold?
                  # But let's try dwi2mask on the extracted b0 if possible, or fallback to dwi2mask on full input if that's what makes sense.
                  # "ensure ... using the first volume" -> I will use tool_input (b0).
-                 mrtrix.dwi2mask(in_file=tool_input, out_file=mask_generated_path, nthreads=nthreads)
+                 mrtrix.dwi2mask(in_file=tool_input, out_file=mask_generated_path, nthreads=nthreads, force=True)
 
             elif self.method == "ants":
                  # antsBrainExtraction.sh -d 3 ...
@@ -317,7 +317,7 @@ class BrainMaskingStep(BaseProcessingStep):
 
             elif self.method == "synthstrip":
                  use_gpu = self.use_gpu if self.use_gpu is not None else getattr(self.config, 'use_gpu', False)
-                 freesurfer.mri_synthstrip(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads, mask_out=mask_generated_path, gpu=use_gpu)
+                 freesurfer.mri_synthstrip(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads, mask_out=mask_generated_path, gpu=use_gpu, force=True)
 
             elif self.method == "hd-bet":
                  # HD-BET

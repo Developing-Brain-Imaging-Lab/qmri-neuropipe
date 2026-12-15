@@ -132,7 +132,7 @@ class BiasCorrectionStep(BaseProcessingStep):
                         mask=mask,
                         bias_field=bias_field,
                         nthreads=nthreads,
-                        **kwargs
+                        **{**kwargs, "force": True},
                     )
                 else:
                     # Fallback or error if not DWI?

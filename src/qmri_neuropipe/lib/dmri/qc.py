@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from ...core.base import BaseProcessingStep
+from ...core.caching import outputs_current
 from ...interfaces import fsl
 from ...io.dmri.bids import build_acqp_index
 
@@ -99,7 +100,7 @@ class EddyQuadStep(BaseProcessingStep):
         qc_json = qc_out / "qc.json"
 
         # Check if already run
-        if qc_json.exists() and not kwargs.get('force', False):
+        if not kwargs.get('force', False) and outputs_current((qc_json,), (img_path, bvecs, bvals)):
              self.logger.info("Skipping eddy_quad (Output exists)")
         else:
              # If directory exists but no json, incomplete run?

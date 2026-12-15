@@ -277,6 +277,8 @@ CHOICES = {
     "coregistration.output_resolution": ("anatomical", "dwi", "native"),
     "coregistration.reference_image": ("T1w", "T2w", "supersynth", "supersynth_multivariate"),
     "coregistration.supersynth_registration": ("single", "multivariate"),
+    "coregistration.moving_image": ("auto", "mean_dwi", "mean_b0", "supersynth"),
+    "coregistration.fixed_image": ("auto", "native", "supersynth"),
     "supersynth_mode": ("invivo", "exvivo", "cerebrum", "left-hemi", "right-hemi"),
     "coregistration.cost": ("normmi", "mutualinfo", "corratio", "normcorr", "leastsq"),
     "coregistration.skull_strip_mask_input": ("b0", "average"),

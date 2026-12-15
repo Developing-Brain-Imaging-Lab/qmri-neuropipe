@@ -43,6 +43,25 @@ def reuse_enabled(
     )
 
 
+def outputs_current(outputs: Iterable[Path], sources: Iterable[Path | None]) -> bool:
+    """Return true when every output exists and none is older than any source.
+
+    ``None`` sources are ignored. A missing source makes the outputs not
+    current, so the step recomputes instead of trusting an unverifiable cache.
+    """
+    out_paths = tuple(Path(path) for path in outputs)
+    if not out_paths or not all(path.is_file() for path in out_paths):
+        return False
+    oldest_output = min(path.stat().st_mtime_ns for path in out_paths)
+    for source in sources:
+        if source is None:
+            continue
+        path = Path(source)
+        if not path.is_file() or path.stat().st_mtime_ns > oldest_output:
+            return False
+    return True
+
+
 def all_outputs_exist(paths: Iterable[Path]) -> bool:
     """Return true when every required output path exists."""
     required = tuple(Path(path) for path in paths)

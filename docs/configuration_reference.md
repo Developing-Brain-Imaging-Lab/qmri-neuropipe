@@ -141,6 +141,8 @@ anat:
 | `method` | `ants`, `fsl`, `freesurfer`, `synthmorph` | Transform estimation backend |
 | `reference_image` | `T1w`, `T2w`, `supersynth`, `supersynth_multivariate` | SuperSynth modes synthesize registration contrasts |
 | `supersynth_input` | `auto`, `T1w`, `T2w` | Source contrast for synthetic target |
+| `moving_image` | `auto`, `mean_dwi`, `mean_b0`, `supersynth` | dMRI image used to estimate the transform |
+| `fixed_image` | `auto`, `native`, `supersynth` | Anatomical image used to estimate the transform |
 | `supersynth_registration` | `single`, `multivariate` | Multivariate uses synthetic T1w and T2w channels |
 | `transform_type` | `Rigid`, `Affine`, `SyN`, `SyNOnly` | Used by ANTs paths |
 | `cost` | FSL cost names such as `normmi`, `mutualinfo`, `corratio` | Used by FSL paths |
@@ -154,6 +156,22 @@ backend, and applies the transform to the original 4D DWI. FreeSurfer uses
 `reference_image: supersynth_multivariate` or
 `supersynth_registration: multivariate` to add the synthetic T2w pair when
 using ANTs. Other backends fall back to the synthetic T1w pair.
+
+`moving_image` and `fixed_image` choose each side independently, so SuperSynth
+can be used on one side only. `reference_image: supersynth` is shorthand for
+`supersynth` on both sides; explicit values override it. Examples:
+
+| moving_image | fixed_image | Estimated between |
+| --- | --- | --- |
+| `auto` | `native` | mean DWI and the T1w (default for `reference_image: T1w`) |
+| `mean_b0` | `native` | mean b0 and the anatomical image (e.g. a T2w) |
+| `mean_b0` | `supersynth` | mean b0 and the synthetic T1w of the anatomical image |
+| `supersynth` | `native` | synthetic T1w of the mean b0 and the anatomical image |
+| `supersynth` | `supersynth` | the two synthetic T1w images (`reference_image: supersynth`) |
+
+The transform is always applied to the original 4D DWI. Multivariate SuperSynth
+registration requires `supersynth` on both sides. Mixed pairs differ in
+contrast, so use a multimodal cost (ANTs mutual information, FSL `normmi`).
 
 ### SuperSynth Options
 

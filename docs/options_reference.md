@@ -126,6 +126,8 @@ Direct keys and `coregistration.options` are merged; direct keys win.
 | `coregistration.multivariate_metric` | string | `Mattes` | ANTs metric for extra channels. |
 | `coregistration.multivariate_weight` | number | `0.5` | Weight assigned to each extra-channel metric. |
 | `coregistration.multivariate_sampling` | integer | `32` | Sampling parameter for extra-channel metrics. |
+| `coregistration.moving_image` | string | `auto` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. |
+| `coregistration.fixed_image` | string | `auto` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. |
 | `coregistration.supersynth_input` | string | `auto` | `auto`, `T1w`, or `T2w`; dMRI/Synb0 also accepts `dwi`, `b0`, `diffusion`, and `mean_b0`. |
 | `coregistration.supersynth_registration` | string | `single` | `single` or ANTs `multivariate` synthetic-contrast registration. |
 | `coregistration.supersynth_mode` | string | anatomical setting | `invivo`, `exvivo`, `cerebrum`, `left-hemi`, or `right-hemi`. |

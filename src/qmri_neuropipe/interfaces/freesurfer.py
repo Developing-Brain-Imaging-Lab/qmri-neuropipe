@@ -84,7 +84,7 @@ def mri_normalize(in_file: ImageLike | Path, out_file: Path):
     run_cmd(f"mri_normalize -g 1 -mprage {quote_arg(in_p)} {quote_arg(out_file)}")
 
 
-def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: int | None = None, mask_out: Path | None = None, gpu: bool = False):
+def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: int | None = None, mask_out: Path | None = None, gpu: bool = False, force: bool = False):
     """
     Run FreeSurfer mri_synthstrip (SynthStrip).
 
@@ -98,7 +98,7 @@ def mri_synthstrip(in_file: ImageLike | Path, out_file: Path, nthreads: int | No
     in_p = extract_image_path(in_file)
     out_p = Path(out_file); out_p.parent.mkdir(parents=True, exist_ok=True)
 
-    if out_p.exists() and (not mask_out or Path(mask_out).exists()):
+    if not force and out_p.exists() and (not mask_out or Path(mask_out).exists()):
         return out_p, mask_out
 
     thread_arg = f"-t {nthreads}" if nthreads else ""

@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from ...core import BaseProcessingStep, ValidationError
+from ...core.caching import outputs_current
 from ...core.types import DWIFile, ImageFile, ImageLike
 from ...interfaces import freesurfer
 from ...io.bids import build_bids_name
@@ -65,7 +66,8 @@ def extract_mean_b0_for_supersynth(
 ) -> Path:
     """Extract a 3D mean b0 image suitable for ``mri_super_synth``."""
     output_path = Path(output_path)
-    if output_path.exists() and not force:
+    sources = (input_dwi.img, getattr(input_dwi, "bval", None))
+    if not force and outputs_current((output_path,), sources):
         return output_path
 
     dwi_path = Path(input_dwi.img)
@@ -473,7 +475,16 @@ def ensure_supersynth_outputs_for_image(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     outputs = find_supersynth_outputs(out_dir)
-    if force or "synth_t1w" not in outputs or "synth_t2w" not in outputs:
+    # Rerun when the input changed since the synthetic contrasts were made:
+    # a stale pair yields a transform for a different image position.
+    stale = not outputs_current(
+        [outputs[key] for key in ("synth_t1w", "synth_t2w") if key in outputs],
+        (in_path,),
+    )
+    if force or stale or "synth_t1w" not in outputs or "synth_t2w" not in outputs:
+        if stale and not force and outputs:
+            logger.info(f"SuperSynth outputs are older than {in_path.name}; regenerating.")
+            force = True
         logger.info(f"Generating SuperSynth contrast set from {in_path.name}")
         freesurfer.mri_super_synth(
             in_file=in_path,

@@ -251,6 +251,12 @@ class DenoisingStep(BaseProcessingStep):
                     pre_list = context.setdefault("preprocessed_dwis", [])
                     if result_img not in pre_list:
                         pre_list.append(result_img)
+                # Hand downstream steps the same mask a fresh run would have,
+                # so a resumed run matches an uninterrupted one.
+                reused_mask = mask or self._cached_temp_mask(input_img.img, output_dir, output_img_path)
+                if reused_mask:
+                    context["temp_denoise_mask"] = reused_mask
+                    context["current_mask"] = reused_mask
                 return context
              else:
                 return result_img
@@ -367,6 +373,7 @@ class DenoisingStep(BaseProcessingStep):
                                                      pca_method=pca_method,
                                                      preserve_outside_mask=preserve_outside_mask,
                                                      nthreads=nthreads,
+                                                     force=True,
                                                      **call_kwargs)
                     elif self.method == 'patch2self':
                         model = call_kwargs.get('model', self.model)
@@ -384,6 +391,7 @@ class DenoisingStep(BaseProcessingStep):
                                                    # patch_radius=self.patch_radius, # Unused in v3
                                                    model=model,
                                                    nthreads=nthreads,
+                                                   force=True,
                                                    **call_kwargs)
                         noise = None # Patch2Self wrapper doesn't return noise map
                     elif self.method == 'nlmeans':
@@ -391,6 +399,7 @@ class DenoisingStep(BaseProcessingStep):
                                                 out_file=output_img_path,
                                                 mask=mask,
                                                 nthreads=nthreads,
+                                                force=True,
                                                 **call_kwargs)
                     elif self.method == 'wavelets':
                         denoised = self._run_wavelets(
@@ -468,6 +477,21 @@ class DenoisingStep(BaseProcessingStep):
         else:
             # Standalone behavior unchanged
             return result_img
+
+    def _cached_temp_mask(self, input_path: Path, output_dir: Path, output_img: Path) -> Path | None:
+        """Return the temporary mask a previous run used, if it predates its output."""
+        stem = get_nifti_stem(input_path)
+        candidates = (
+            output_dir / f"temp_denoise_mask_dilated_{stem}.nii.gz",
+            output_dir / f"temp_denoise_brain_{stem}_mask.nii.gz",
+        )
+        if self.mask_dilation <= 0:
+            candidates = candidates[1:]
+        output_time = output_img.stat().st_mtime_ns
+        for candidate in candidates:
+            if candidate.is_file() and candidate.stat().st_mtime_ns <= output_time:
+                return candidate
+        return None
 
     def _run_wavelets(
         self,

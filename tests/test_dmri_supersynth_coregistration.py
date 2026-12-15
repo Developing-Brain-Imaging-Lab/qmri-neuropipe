@@ -529,3 +529,128 @@ def test_anatomical_sampling_grid_preserves_center_and_sets_requested_spacing(tm
     )
     assert _mrtrix_coregistration_grid_options(reference, spacing)["template"] == reference
     assert nib.load(anatomy).shape == shape
+
+
+# --- moving_image / fixed_image ---------------------------------------------
+
+import pytest  # noqa: E402
+
+from qmri_neuropipe.core import ValidationError  # noqa: E402
+from qmri_neuropipe.lib.common.registration import resolve_registration_images  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    ("reference", "options", "expected"),
+    [
+        ("T1w", {}, (None, "native")),
+        ("T2w", {"moving_image": "mean_b0"}, ("mean_b0", "native")),
+        ("supersynth", {}, ("supersynth", "supersynth")),
+        ("supersynth", {"moving_image": "mean_b0"}, ("mean_b0", "supersynth")),
+        ("T1w", {"fixed_image": "supersynth", "moving_image": "AUTO"}, (None, "supersynth")),
+        ("T1w", {"moving_image": "supersynth"}, ("supersynth", "native")),
+    ],
+)
+def test_resolve_registration_images(reference, options, expected):
+    assert resolve_registration_images(reference, options) == expected
+
+
+@pytest.mark.parametrize(
+    ("reference", "options"),
+    [
+        ("T1w", {"moving_image": "b0"}),
+        ("T1w", {"fixed_image": "synth"}),
+        ("supersynth_multivariate", {"moving_image": "mean_b0"}),
+    ],
+)
+def test_resolve_registration_images_rejects_bad_choices(reference, options):
+    with pytest.raises(ValidationError):
+        resolve_registration_images(reference, options)
+
+
+def _prepare(tmp_path, reference, **options):
+    config = _config(tmp_path, reference, **options)
+    context, _, anat = _context(tmp_path)
+    engine = ExecutionEngine(config, logging.getLogger(__name__))
+    step = CoregistrationStep(config, logging.getLogger(__name__), method="ants")
+    with patch(
+        "qmri_neuropipe.lib.anat.super_synth.extract_mean_b0_for_supersynth",
+        side_effect=_fake_mean_b0,
+    ) as mean_b0, patch(
+        "qmri_neuropipe.lib.anat.super_synth.ensure_supersynth_outputs_for_image",
+        side_effect=_fake_supersynth_outputs,
+    ) as synth:
+        kwargs = engine._prepare_step_kwargs(step, context)
+    return kwargs, anat, mean_b0, synth
+
+
+def test_plain_t1w_reference_runs_no_supersynth(tmp_path):
+    kwargs, anat, mean_b0, synth = _prepare(tmp_path, "T1w", moving_image="mean_b0")
+    assert kwargs["target"] == anat.img
+    assert kwargs["options"]["moving_image"] == "mean_b0"
+    assert "registration_moving" not in kwargs["options"]
+    assert "registration_fixed" not in kwargs["options"]
+    assert not mean_b0.called and not synth.called
+
+
+def test_supersynth_fixed_with_native_mean_b0_moving(tmp_path):
+    kwargs, anat, mean_b0, synth = _prepare(tmp_path, "supersynth", moving_image="mean_b0")
+    opts = kwargs["options"]
+    assert opts["registration_fixed"].parent.name == "fixed_anatomical"
+    assert "registration_moving" not in opts
+    assert opts["moving_image"] == "mean_b0"
+    assert opts["application_fixed"] == anat.img
+    assert not mean_b0.called and synth.call_count == 1
+
+
+def test_supersynth_moving_with_native_anatomical_fixed(tmp_path):
+    kwargs, anat, mean_b0, synth = _prepare(tmp_path, "T1w", moving_image="supersynth")
+    opts = kwargs["options"]
+    assert opts["registration_moving"].parent.name == "moving_dwi"
+    assert "registration_fixed" not in opts
+    assert kwargs["target"] == anat.img
+    assert mean_b0.called and synth.call_count == 1
+
+
+def _estimation_step(tmp_path, moving_image, target_modality="T1w"):
+    from qmri_neuropipe.lib.common.registration import _CoregRun
+
+    config = _config(tmp_path, "T1w")
+    step = CoregistrationStep(config, logging.getLogger(__name__), method="ants")
+    dwi = DWIFile(img=tmp_path / "dwi.nii.gz", entities={"sub": "01", "suffix": "dwi"})
+    run = _CoregRun(
+        context=None, input_image=dwi, in_path=dwi.img, is_dwi=True, entities={},
+        target=tmp_path / "T1w.nii.gz", target_path=tmp_path / "T1w.nii.gz",
+        target_modality=target_modality,
+        options={} if moving_image is None else {"moving_image": moving_image},
+        kwargs={"force": True}, output_dir=tmp_path,
+    )
+    return step, run
+
+
+@pytest.mark.parametrize(
+    ("moving_image", "target_modality", "expected"),
+    [
+        (None, "T1w", "temp_avg_dwi_ref.nii.gz"),
+        ("mean_b0", "T1w", "temp_avg_b0_ref.nii.gz"),
+        ("mean_dwi", "T2w", "temp_avg_dwi_ref.nii.gz"),
+    ],
+)
+def test_step_builds_requested_moving_image(tmp_path, monkeypatch, moving_image, target_modality, expected):
+    from qmri_neuropipe.interfaces import mrtrix
+
+    calls = []
+    monkeypatch.setattr(mrtrix, "dwiextract", lambda *a, **k: calls.append(("extract", k)))
+    monkeypatch.setattr(mrtrix, "mrmath", lambda *a, **k: calls.append(("mean", k)))
+    step, run = _estimation_step(tmp_path, moving_image, target_modality)
+
+    step._prepare_estimation_images(run)
+
+    assert run.moving_for_reg.name == expected
+    extract = calls[0][1]
+    assert extract.get("bzero", False) is (expected == "temp_avg_b0_ref.nii.gz")
+
+
+def test_step_rejects_supersynth_moving_without_prepared_image(tmp_path):
+    step, run = _estimation_step(tmp_path, "supersynth")
+    with pytest.raises(ProcessingError):
+        step._prepare_estimation_images(run)

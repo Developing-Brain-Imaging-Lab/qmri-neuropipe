@@ -135,6 +135,61 @@ def _synthmorph_coregistration_model(options: dict[str, Any]) -> str:
     return model
 
 
+SUPERSYNTH_REFERENCE_IMAGES = frozenset({
+    "supersynth", "syntht1w", "synthetic_t1w", "supersynth_multivariate",
+})
+MOVING_IMAGE_CHOICES = ("mean_dwi", "mean_b0", "supersynth")
+FIXED_IMAGE_CHOICES = ("native", "supersynth")
+
+
+def resolve_registration_images(reference_image: str, options: dict) -> tuple[str | None, str]:
+    """Return the (moving_image, fixed_image) used to estimate a dMRI coregistration.
+
+    ``moving_image`` selects the DWI-derived image: ``mean_dwi`` (mean of the
+    diffusion-weighted volumes), ``mean_b0`` or ``supersynth`` (synthetic T1w
+    from the mean b0). ``None`` keeps the historical automatic choice: mean
+    DWI for a T1w/T2w target, mean b0 otherwise. ``fixed_image`` selects the
+    anatomical side: the ``native`` scan or its ``supersynth`` synthetic T1w.
+
+    A SuperSynth ``reference_image`` is shorthand for ``supersynth`` on both
+    sides; explicit ``moving_image``/``fixed_image`` values override it.
+    """
+    supersynth_reference = str(reference_image).lower() in SUPERSYNTH_REFERENCE_IMAGES
+    moving = options.get("moving_image")
+    fixed = options.get("fixed_image")
+
+    moving = None if moving is None else str(moving).strip().lower()
+    if moving == "auto":
+        moving = None
+    if moving is None and supersynth_reference:
+        moving = "supersynth"
+    if moving is not None and moving not in MOVING_IMAGE_CHOICES:
+        raise ValidationError(
+            f"Unknown coregistration moving_image={options.get('moving_image')!r}; "
+            f"expected one of: auto, {', '.join(MOVING_IMAGE_CHOICES)}."
+        )
+
+    fixed = None if fixed is None else str(fixed).strip().lower()
+    if fixed in {None, "auto"}:
+        fixed = "supersynth" if supersynth_reference else "native"
+    if fixed not in FIXED_IMAGE_CHOICES:
+        raise ValidationError(
+            f"Unknown coregistration fixed_image={options.get('fixed_image')!r}; "
+            f"expected one of: auto, {', '.join(FIXED_IMAGE_CHOICES)}."
+        )
+
+    multivariate = (
+        str(reference_image).lower() == "supersynth_multivariate"
+        or str(options.get("supersynth_registration", "")).lower() == "multivariate"
+    )
+    if multivariate and (moving, fixed) != ("supersynth", "supersynth"):
+        raise ValidationError(
+            "SuperSynth multivariate registration needs synthetic images on both sides; "
+            f"got moving_image={moving!r}, fixed_image={fixed!r}."
+        )
+    return moving, fixed
+
+
 def parse_coregistration_resolution(value: str | float) -> str | float:
     """Resolve a grid mode or positive isotropic voxel spacing in millimeters."""
     mode = str(value).strip().lower()
@@ -912,7 +967,7 @@ _COREG_KNOWN_OPTION_KEYS = frozenset({
     'registration_moving', 'application_fixed', 'registration_fixed_extras',
     'registration_moving_extras', 'multivariate_metric',
     'multivariate_weight', 'multivariate_sampling',
-    'supersynth_registration', 'supersynth_input',
+    'supersynth_registration', 'supersynth_input', 'moving_image', 'fixed_image',
     'supersynth_mode', 'supersynth_device',
     'supersynth_sharpen_synths', 'supersynth_b0_threshold', 'force',
     'synthmorph_model', 'synthmorph_register_args',
@@ -1269,16 +1324,31 @@ class CoregistrationStep(BaseProcessingStep):
         s.moving_for_reg = s.in_path
         if not s.is_dwi or s.options.get("registration_moving"):
             return
+        moving_choice = str(s.options.get("moving_image") or "auto").lower()
+        if moving_choice == "supersynth":
+            raise ProcessingError(
+                "moving_image: supersynth requires the pipeline to prepare the synthetic "
+                "image (registration_moving); none was provided."
+            )
+        if moving_choice == "auto":
+            use_mean_dwi = s.target_modality in ["T1w", "T2w"]
+        elif moving_choice in {"mean_dwi", "mean_b0"}:
+            use_mean_dwi = moving_choice == "mean_dwi"
+        else:
+            raise ValidationError(
+                f"Unknown coregistration moving_image={s.options.get('moving_image')!r}; "
+                f"expected one of: auto, {', '.join(MOVING_IMAGE_CHOICES)}."
+            )
         # Modality-specific reference extraction
-        if s.target_modality in ["T1w", "T2w"]:
-            self.logger.info(f"Target is {s.target_modality}: Extracting and averaging non-b0 volumes for coregistration reference...")
+        if use_mean_dwi:
+            self.logger.info(f"Moving image: mean of diffusion-weighted volumes (target {s.target_modality})...")
             avg_dwi_path = s.output_dir / "temp_avg_dwi_ref.nii.gz"
             if not avg_dwi_path.exists() or s.force:
                 mrtrix.dwiextract(s.input_image, avg_dwi_path, no_bzero=True, nthreads=nthreads, force=True)
                 mrtrix.mrmath(avg_dwi_path, "mean", avg_dwi_path, axis=3, nthreads=nthreads, force=True)
             s.moving_for_reg = avg_dwi_path
         else:
-            self.logger.info(f"Target is {s.target_modality}: Extracting and averaging b0 volumes for coregistration reference...")
+            self.logger.info(f"Moving image: mean b0 (target {s.target_modality})...")
             avg_b0_path = s.output_dir / "temp_avg_b0_ref.nii.gz"
             if not avg_b0_path.exists() or s.force:
                 try:
@@ -1458,6 +1528,12 @@ class CoregistrationStep(BaseProcessingStep):
             else:
                  self.logger.info("Dimension mismatch (or read error). Re-running coregistration.")
             return True
+        # The transform also depends on the images it was estimated from
+        # (e.g. SuperSynth proxies); rerun when any of them changed.
+        for source in (s.target_path, s.registration_moving, s.registration_fixed, s.application_fixed):
+            if source is not None and Path(source).is_file() and Path(source).stat().st_mtime > out_mtime:
+                self.logger.info(f"Registration input ({Path(source).name}) is newer than output. Re-running coregistration.")
+                return True
         self.logger.info(f"Skipping coregistration (output exists and is up-to-date): {output_img}")
         self.logger.debug(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, In Shape={in_shape}, Out Shape={out_shape}")
         return False

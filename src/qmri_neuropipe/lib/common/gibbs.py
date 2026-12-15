@@ -250,7 +250,8 @@ class GibbsUnringingStep(BaseProcessingStep):
             if self.method == 'dipy':
                 corrected = dipy.gibbs_unring(in_file=input_img.img,
                                                           out_file=output_img,
-                                                          nthreads=nthreads)
+                                                          nthreads=nthreads,
+                                                          force=True)
             elif self.method == 'mrtrix':
                 corrected = mrtrix.mrdegibbs(in_file=input_img.img,
                                              out_file=output_img,

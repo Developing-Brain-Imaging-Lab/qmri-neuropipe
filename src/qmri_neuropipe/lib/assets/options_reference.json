@@ -1128,6 +1128,38 @@
   "alias_of": ""
  },
  {
+  "path": "dmri.preprocessing.coregistration.moving_image",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only.",
+  "section": "Coregistration",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.preprocessing.coregistration.moving_image",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only.",
+  "section": "Coregistration",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.coregistration.fixed_image",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only.",
+  "section": "Coregistration",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.preprocessing.coregistration.fixed_image",
+  "type": "string",
+  "default": "`auto`",
+  "description": "Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only.",
+  "section": "Coregistration",
+  "alias_of": ""
+ },
+ {
   "path": "dmri.preprocessing.coregistration.supersynth_input",
   "type": "string",
   "default": "`auto`",

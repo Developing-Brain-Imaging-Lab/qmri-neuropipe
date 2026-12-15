@@ -718,7 +718,7 @@ def mrtransform(
     if force:
         cmd.append("-force")
 
-    cmd.append("-reorient_fod no")
+    cmd.extend(["-reorient_fod", "no"])
     cmd.append("-quiet")
 
     _run_mrtrix(cmd, label="mrtransform")

@@ -121,7 +121,7 @@ def eddy_gradients_verified(out_bvec: Path, bval: Path | None) -> bool:
     )
 
 
-def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool = True, robust: bool = True) -> tuple[Path, Path | None]:
+def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool = True, robust: bool = True, force: bool = False) -> tuple[Path, Path | None]:
     """
     Wrapper for FSL BET. Accepts ImageLike or Path.
     """
@@ -130,7 +130,7 @@ def bet(in_file: ImageLike | Path, out_file: Path, frac: float = 0.5, mask: bool
 
     robust_arg = "-R" if robust else ""
     bet_cmd = f"bet {quote_arg(img_p)} {quote_arg(out_p)} -f {frac} {robust_arg} " + ("-m" if mask else "")
-    if not out_p.exists():
+    if force or not out_p.exists():
         run_cmd(bet_cmd, label="bet")
 
     if mask:

@@ -446,6 +446,8 @@ dmri:
       reference_image: T1w  # T1w | T2w | supersynth
       supersynth_input: auto  # auto | T1w | T2w, used when reference_image is supersynth
       options:
+        moving_image: auto       # auto | mean_dwi | mean_b0 | supersynth
+        fixed_image: auto        # auto | native | supersynth
         apply_method: native     # native | mrtrix
         output_resolution: anatomical  # anatomical | dwi | native
         interpolation: linear    # linear | nearest | sinc | cubic

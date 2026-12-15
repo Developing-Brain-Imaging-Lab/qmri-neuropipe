@@ -231,6 +231,8 @@ anat:
 | `enabled` | bool | false | Enable step |
 | `method` | str | `ants` (dmri) / `fsl` (anat) | `ants`, `fsl`, `freesurfer`, `synthmorph` |
 | `reference_image` | str | `t1w` | `t1w`, `t2w`, `supersynth`, or `supersynth_multivariate`; dMRI SuperSynth modes synthesize matching contrasts from a mean b0 and the anatomical input |
+| `moving_image` | str | `auto` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. |
+| `fixed_image` | str | `auto` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. |
 | `supersynth_input` | str | `auto` | `auto`, `T1w`, `T2w`; selects the anatomical source. The dMRI source is an automatically extracted mean b0 |
 | `supersynth_registration` | str | none | Set to `multivariate` with `reference_image: supersynth` to use synthetic T1w and T2w pairs with ANTs. FSL and FreeSurfer use the synthetic T1w pair |
 | `supersynth_b0_threshold` | float | `50` | Maximum b-value included in the mean b0 used by SuperSynth |

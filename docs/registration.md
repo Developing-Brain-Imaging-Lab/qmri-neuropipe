@@ -77,6 +77,8 @@ The following options apply regardless of the backend:
 | `apply_method` | Strategy for applying the transform to DWI data. `"native"` (direct) or `"mrtrix"` (handles gradient rotation). | `"native"` |
 | `output_resolution` | Resolution of the transformed image. `"anatomical"` (match structural reference) or `"dwi"` (original DWI resolution). | `"anatomical"` |
 | `reference_image` | The target image for coregistration (`"T1w"`, `"T2w"`, `"supersynth"`, or `"supersynth_multivariate"`). For dMRI, SuperSynth modes synthesize matching contrasts from a mean b0 and the anatomical input, estimate their transform with the configured backend, then apply it to the original 4D DWI. | `"T1w"` |
+| `moving_image` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. `reference_image: supersynth` implies `supersynth`. | `"auto"` |
+| `fixed_image` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. | `"auto"` |
 | `supersynth_input` | Anatomical source used for dMRI SuperSynth registration (`"auto"`, `"T1w"`, `"T2w"`). The DWI source is an automatically extracted mean b0. | `"auto"` |
 | `supersynth_registration` | Set to `"multivariate"` with `reference_image: "supersynth"` to use synthetic T1w and T2w pairs. `reference_image: "supersynth_multivariate"` is equivalent. | unset |
 | `supersynth_b0_threshold` | Maximum b-value included in the mean b0 supplied to SuperSynth. | `50` |

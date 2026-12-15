@@ -18,7 +18,7 @@ from ...core.utils import ensure_dir, extract_image_path
 logger = logging.getLogger("qmri_neuropipe.interfaces.dipy")
 
 
-def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: int | None = None, model: str = "ridge", nthreads: int = 1):
+def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: int | None = None, model: str = "ridge", nthreads: int = 1, force: bool = False):
     """
         Run Patch2Self denoising.
 
@@ -43,7 +43,7 @@ def patch2self(in_file: Path, out_file: Path, bval_file: Path, patch_radius: int
 
     img = nib.load(in_file)
 
-    if out_file.exists():
+    if not force and out_file.exists():
         return out_file
 
     # Load bvals
@@ -66,6 +66,7 @@ def mppca(
     pca_method: str = "eig",
     preserve_outside_mask: bool = False,
     nthreads: int = 1,
+    force: bool = False,
     **kwargs,
 ) -> tuple[Path, Path | None]:
         """
@@ -89,7 +90,7 @@ def mppca(
         except ImportError as err:
              raise ImportError("DIPY is required for mppca but not installed.") from err
 
-        if out_file.exists() and (not noise_map or noise_map.exists()):
+        if not force and out_file.exists() and (not noise_map or noise_map.exists()):
             return out_file, (noise_map if noise_map else None)
 
         # Get patch radius from kwargs or use default
@@ -133,7 +134,7 @@ def mppca(
         return out_file, noise_map
 
 
-def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=None, patch_radius: int=1, block_radius: int=5, nthreads: int = 1, **kwargs):
+def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=None, patch_radius: int=1, block_radius: int=5, nthreads: int = 1, force: bool = False, **kwargs):
     """
     Run Non-Local Means denoising.
     """
@@ -150,7 +151,7 @@ def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=
     in_path = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
 
-    if out_p.exists():
+    if not force and out_p.exists():
         return out_p
 
     img = nib.load(in_path)
@@ -164,7 +165,7 @@ def nlmeans(in_file: Path, out_file: Path, mask: Path | None=None, sigma: float=
     return out_p
 
 
-def gibbs_unring(in_file: Path, out_file: Path, nthreads: int = 1, **kwargs):
+def gibbs_unring(in_file: Path, out_file: Path, nthreads: int = 1, force: bool = False, **kwargs):
     """
     Run Gibbs unringing.
     """
@@ -176,7 +177,7 @@ def gibbs_unring(in_file: Path, out_file: Path, nthreads: int = 1, **kwargs):
     in_path = extract_image_path(in_file)
     out_p = ensure_dir(out_file)
 
-    if out_p.exists():
+    if not force and out_p.exists():
         return out_p
 
     img = nib.load(in_path)

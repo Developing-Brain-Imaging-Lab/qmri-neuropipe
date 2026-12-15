@@ -15,6 +15,7 @@ import nibabel as nib
 import numpy as np
 
 from ...core import BaseProcessingStep, ProcessingError
+from ...core.caching import outputs_current
 from ...core.types import DWIFile
 from ...interfaces import fsl
 from ...io.bids import ENTITY_ORDER, _load_json_field, build_bids_name
@@ -99,6 +100,10 @@ class MergeStep(BaseProcessingStep):
             self.check_output_validity(out_bvec, min_size=5) and
             self.check_output_validity(out_index, min_size=1) and
             self.check_output_validity(out_acqp, min_size=5)
+            and outputs_current(
+                (out_nii, out_bval, out_bvec, out_index, out_acqp),
+                [path for dwi in dwi_files for path in (dwi.img, dwi.bval, dwi.bvec, dwi.json)],
+            )
         )
 
         if outputs_valid and not kwargs.get('force', False):
