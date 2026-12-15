@@ -542,16 +542,40 @@ from qmri_neuropipe.lib.common.registration import resolve_registration_images  
 @pytest.mark.parametrize(
     ("reference", "options", "expected"),
     [
-        ("T1w", {}, (None, "native")),
-        ("T2w", {"moving_image": "mean_b0"}, ("mean_b0", "native")),
-        ("supersynth", {}, ("supersynth", "supersynth")),
-        ("supersynth", {"moving_image": "mean_b0"}, ("mean_b0", "supersynth")),
-        ("T1w", {"fixed_image": "supersynth", "moving_image": "AUTO"}, (None, "supersynth")),
-        ("T1w", {"moving_image": "supersynth"}, ("supersynth", "native")),
+        ("auto", {}, ("auto", None, "native", False)),
+        ("T1w", {}, ("T1w", None, "native", False)),
+        ("t2w", {"moving_image": "mean_b0"}, ("T2w", "mean_b0", "native", False)),
+        ("T1w", {"fixed_image": "supersynth", "moving_image": "AUTO"}, ("T1w", None, "supersynth", False)),
+        ("T1w", {"moving_image": "supersynth"}, ("T1w", "supersynth", "native", False)),
+        (
+            "T2w",
+            {"moving_image": "supersynth", "fixed_image": "supersynth", "supersynth_registration": "multivariate"},
+            ("T2w", "supersynth", "supersynth", True),
+        ),
+        # Deprecated SuperSynth references keep working.
+        ("supersynth", {}, ("auto", "supersynth", "supersynth", False)),
+        ("supersynth", {"supersynth_input": "t2w"}, ("T2w", "supersynth", "supersynth", False)),
+        ("supersynth", {"moving_image": "mean_b0"}, ("auto", "mean_b0", "supersynth", False)),
+        ("supersynth_multivariate", {}, ("auto", "supersynth", "supersynth", True)),
+        ("synthT1w", {}, ("auto", "supersynth", "supersynth", False)),
     ],
 )
 def test_resolve_registration_images(reference, options, expected):
-    assert resolve_registration_images(reference, options) == expected
+    images = resolve_registration_images(reference, options)
+    assert (images.reference, images.moving_image, images.fixed_image, images.multivariate) == expected
+
+
+def test_legacy_supersynth_reference_warns(caplog):
+    with caplog.at_level(logging.WARNING):
+        resolve_registration_images("supersynth", {}, logger=logging.getLogger("t"))
+    assert "deprecated" in caplog.text
+
+
+def test_anatomical_moving_image_choices():
+    images = resolve_registration_images("T1w", {}, modality="anat")
+    assert images.moving_image == "native"
+    with pytest.raises(ValidationError):
+        resolve_registration_images("T1w", {"moving_image": "mean_b0"}, modality="anat")
 
 
 @pytest.mark.parametrize(
@@ -559,7 +583,9 @@ def test_resolve_registration_images(reference, options, expected):
     [
         ("T1w", {"moving_image": "b0"}),
         ("T1w", {"fixed_image": "synth"}),
+        ("FLAIR", {}),
         ("supersynth_multivariate", {"moving_image": "mean_b0"}),
+        ("T1w", {"supersynth_registration": "multivariate"}),
     ],
 )
 def test_resolve_registration_images_rejects_bad_choices(reference, options):
@@ -654,3 +680,18 @@ def test_step_rejects_supersynth_moving_without_prepared_image(tmp_path):
     step, run = _estimation_step(tmp_path, "supersynth")
     with pytest.raises(ProcessingError):
         step._prepare_estimation_images(run)
+
+
+def test_t2w_reference_selects_t2w_and_falls_back_to_t1w(tmp_path):
+    config = _config(tmp_path, "T2w")
+    context, _, anat = _context(tmp_path)
+    engine = ExecutionEngine(config, logging.getLogger(__name__))
+    step = CoregistrationStep(config, logging.getLogger(__name__), method="ants")
+    kwargs = engine._prepare_step_kwargs(step, context)
+    assert kwargs["target"] == anat.img and kwargs["target_modality"] == "T1w"
+
+    t2w_path = tmp_path / "sub-01_T2w.nii.gz"
+    t2w_path.touch()
+    context["t2w_files"] = [ImageFile(img=t2w_path, entities={"sub": "01", "suffix": "T2w"})]
+    kwargs = engine._prepare_step_kwargs(step, context)
+    assert kwargs["target"] == t2w_path and kwargs["target_modality"] == "T2w"

@@ -57,7 +57,12 @@ from ...lib.common.bias import BiasCorrectionStep
 from ...lib.common.denoise import DenoisingStep
 from ...lib.common.gibbs import GibbsUnringingStep
 from ...lib.common.mask import BrainMaskingStep
-from ...lib.common.registration import CoregistrationStep, NonlinearRegistrationStep
+from ...lib.common.registration import (
+    CoregistrationStep,
+    NonlinearRegistrationStep,
+    RegistrationImages,
+    resolve_registration_images,
+)
 from ...lib.common.reorient import ReorientStep
 
 # Steps
@@ -944,7 +949,7 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
     def _coregister_to_supersynth(
         self,
-        ref_img: str,
+        images: RegistrationImages,
         coreg_config: dict,
         coreg_options: dict,
         coreg_step: CoregistrationStep,
@@ -954,28 +959,30 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         reporter,
         figures_dir: Path,
     ) -> None:
-        """Register anatomical images using matched synthetic contrasts."""
-        from ...lib.anat.super_synth import (
-            ensure_matched_supersynth_registration_inputs,
-        )
+        """Register anatomical images with SuperSynth on one or both sides.
+
+        ``images.reference`` is the fixed scan; ``images.fixed_image`` and
+        ``images.moving_image`` say which sides are replaced by their synthetic
+        T1w for estimating the transform. The transform is applied to the
+        original moving image.
+        """
+        from ...lib.anat.super_synth import ensure_supersynth_outputs_for_image
 
         t1w = context.get("preprocessed_t1w")
         t2w = context.get("preprocessed_t2w")
-        preference = str(coreg_options.get("supersynth_input", "auto")).lower()
-        if preference == "t2w":
+        if images.reference == "T2w":
             fixed_source, moving = t2w, t1w
         else:
             fixed_source, moving = t1w, t2w
         if fixed_source is None or moving is None:
             raise ProcessingError(
-                "Matched SuperSynth anatomical coregistration requires both "
+                "SuperSynth anatomical coregistration requires both "
                 "preprocessed T1w and T2w images."
             )
+        synth_fixed = images.fixed_image == "supersynth"
+        synth_moving = images.moving_image == "supersynth"
 
-        use_multivariate = (
-            ref_img == "supersynth_multivariate"
-            or str(coreg_options.get("supersynth_registration", "")).lower() == "multivariate"
-        )
+        use_multivariate = images.multivariate
 
         if use_multivariate and coreg_step.method != "ants":
             self.logger.warning(
@@ -999,40 +1006,42 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             if use_multivariate
             else ("synth_t1w",)
         )
-        try:
-            fixed_outputs, moving_outputs = (
-                ensure_matched_supersynth_registration_inputs(
-                    fixed_source,
-                    moving,
-                    ss_root,
-                    self.config,
-                    self.logger,
-                    required_contrasts=required,
-                    mode=coreg_options.get("supersynth_mode"),
-                    device=coreg_options.get("supersynth_device"),
-                    sharpen_synths=coreg_options.get(
-                        "supersynth_sharpen_synths"
-                    ),
-                    force=bool(coreg_options.get("force", False))
-                    or force_coreg,
-                )
-            )
-        except Exception as exc:
-            raise ProcessingError(
-                f"Matched SuperSynth anatomical coregistration failed: {exc}"
-            ) from exc
+        synth_kwargs = {
+            "mode": coreg_options.get("supersynth_mode"),
+            "device": coreg_options.get("supersynth_device"),
+            "sharpen_synths": coreg_options.get("supersynth_sharpen_synths"),
+            "force": bool(coreg_options.get("force", False)) or force_coreg,
+        }
 
-        synth_ref = ImageFile(
-            entities={**fixed_source.entities, "desc": "synthT1w"},
-            img=fixed_outputs["synth_t1w"],
-        )
-        coreg_options.update(
-            {
-                "registration_fixed": fixed_outputs["synth_t1w"],
-                "registration_moving": moving_outputs["synth_t1w"],
-                "application_fixed": fixed_source.img,
-            }
-        )
+        def synthesize(source, subdir: str) -> dict:
+            try:
+                outputs = ensure_supersynth_outputs_for_image(
+                    source, ss_root / subdir, self.config, self.logger, **synth_kwargs
+                )
+            except Exception as exc:
+                raise ProcessingError(
+                    f"SuperSynth anatomical coregistration failed: {exc}"
+                ) from exc
+            missing = [key for key in required if key not in outputs]
+            if missing:
+                raise ProcessingError(
+                    "SuperSynth anatomical coregistration did not produce "
+                    f"{', '.join(missing)} in {ss_root / subdir}."
+                )
+            return outputs
+
+        coreg_options["application_fixed"] = fixed_source.img
+        synth_ref = fixed_source
+        if synth_fixed:
+            fixed_outputs = synthesize(fixed_source, "fixed")
+            synth_ref = ImageFile(
+                entities={**fixed_source.entities, "desc": "synthT1w"},
+                img=fixed_outputs["synth_t1w"],
+            )
+            coreg_options["registration_fixed"] = fixed_outputs["synth_t1w"]
+        if synth_moving:
+            moving_outputs = synthesize(moving, "moving")
+            coreg_options["registration_moving"] = moving_outputs["synth_t1w"]
 
         if use_multivariate:
             coreg_options.update(
@@ -1060,10 +1069,11 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             contrast_label = "T1w"
 
         self.logger.info(
-            "Coregistration: matched SuperSynth %s registration "
-            "(moving=%s -> fixed=%s); applying the transform to the original "
+            "Coregistration: SuperSynth %s registration (%s synthetic; "
+            "moving=%s -> fixed=%s); applying the transform to the original "
             "anatomical images.",
             contrast_label,
+            "both sides" if synth_fixed and synth_moving else ("fixed only" if synth_fixed else "moving only"),
             moving.entities.get("suffix", "anatomical"),
             fixed_source.entities.get("suffix", "anatomical"),
         )
@@ -1077,7 +1087,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             force_coreg,
         )
         context["preprocessed_anat_coreg"] = res_anat
-        context["preprocessed_t1w_synth"] = synth_ref
+        if synth_fixed:
+            context["preprocessed_t1w_synth"] = synth_ref
 
         if moving is context.get("preprocessed_t2w"):
             context["preprocessed_t2w_coreg"] = res_anat
@@ -1136,12 +1147,18 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             if force_coreg:
                 self.logger.info("Forcing Coregistration because rerun_from_step has been reached.")
 
-            ref_img = coreg_cfg_run.get("reference_image", "t1w").lower()
+            images = resolve_registration_images(
+                coreg_cfg_run.get("reference_image", "auto"),
+                coreg_options,
+                modality="anat",
+                logger=self.logger,
+            )
+            ref_img = "t2w" if images.reference == "T2w" else "t1w"
 
             st = time.time()
-            if ref_img in {"supersynth", "syntht1w", "synthetic_t1w", "supersynth_multivariate"}:
+            if images.uses_supersynth:
                 self._coregister_to_supersynth(
-                    ref_img,
+                    images,
                     coreg_cfg_run,
                     coreg_options,
                     coreg_step,
@@ -1291,10 +1308,18 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         pre_cfg = self.anat_config.preprocessing
         coreg_cfg_local = pre_cfg.coregistration
-        ref_mode = coreg_cfg_local.get("reference_image", "t1w").lower()
+        try:
+            ref_mode = resolve_registration_images(
+                coreg_cfg_local.get("reference_image", "auto"),
+                self._flatten_coregistration_options(coreg_cfg_local),
+                modality="anat",
+                logger=logging.getLogger("qmri_neuropipe.quiet"),
+            ).reference
+        except Exception:
+            ref_mode = "T1w"
 
         ref_img_key = "preprocessed_t1w"
-        if ref_mode == 't2w':
+        if ref_mode == 'T2w':
             ref_img_key = "preprocessed_t2w"
 
         # Fallback if ref_img_key not present

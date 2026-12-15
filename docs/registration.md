@@ -48,7 +48,7 @@ coregistration:
 
 SynthMorph uses FreeSurfer's `mri_synthmorph` executable. Generic dMRI
 coregistration supports the linear `rigid` and `affine` models. With a
-SuperSynth reference, the transform is estimated from the matched synthetic
+SuperSynth registration images, the transform is estimated from the synthetic
 contrasts, converted for the original image geometries, and applied to the full
 4D DWI with b-vector rotation.
 
@@ -56,8 +56,10 @@ contrasts, converted for the original image geometries, and applied to the full
 coregistration:
   enabled: true
   method: synthmorph
-  reference_image: supersynth
+  reference_image: auto
   options:
+    moving_image: supersynth
+    fixed_image: supersynth
     synthmorph_model: rigid
     output_resolution: anatomical
     interpolation: linear
@@ -76,11 +78,11 @@ The following options apply regardless of the backend:
 | :--- | :--- | :--- |
 | `apply_method` | Strategy for applying the transform to DWI data. `"native"` (direct) or `"mrtrix"` (handles gradient rotation). | `"native"` |
 | `output_resolution` | Resolution of the transformed image. `"anatomical"` (match structural reference) or `"dwi"` (original DWI resolution). | `"anatomical"` |
-| `reference_image` | The target image for coregistration (`"T1w"`, `"T2w"`, `"supersynth"`, or `"supersynth_multivariate"`). For dMRI, SuperSynth modes synthesize matching contrasts from a mean b0 and the anatomical input, estimate their transform with the configured backend, then apply it to the original 4D DWI. | `"T1w"` |
-| `moving_image` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. `reference_image: supersynth` implies `supersynth`. | `"auto"` |
-| `fixed_image` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. | `"auto"` |
-| `supersynth_input` | Anatomical source used for dMRI SuperSynth registration (`"auto"`, `"T1w"`, `"T2w"`). The DWI source is an automatically extracted mean b0. | `"auto"` |
-| `supersynth_registration` | Set to `"multivariate"` with `reference_image: "supersynth"` to use synthetic T1w and T2w pairs. `reference_image: "supersynth_multivariate"` is equivalent. | unset |
+| `reference_image` | `auto` (T1w if present, else T2w), `T1w` or `T2w`: the anatomical scan to align to. A missing scan falls back to the other. `supersynth`, `supersynth_multivariate`, `synthT1w` and `synthetic_t1w` are deprecated (they mean `supersynth` on both sides). | `"auto"` |
+| `moving_image` | Image used to estimate the transform on the moving side. dMRI: `auto` (mean DWI), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). Anatomical: `native` or `supersynth`. | `"auto"` |
+| `fixed_image` | Image used to estimate the transform on the fixed side: `native` (the scan itself) or `supersynth` (its synthetic T1w). | `"native"` |
+| `supersynth_input` | Deprecated. Only read with a deprecated SuperSynth `reference_image`, where it picks the scan; `reference_image` does this now. | `"auto"` |
+| `supersynth_registration` | `single` or `multivariate` (ANTs only: adds the synthetic T2w pair). Needs `supersynth` on both sides. | `"single"` |
 | `supersynth_b0_threshold` | Maximum b-value included in the mean b0 supplied to SuperSynth. | `50` |
 | `multivariate_metric` | ANTs metric for additional SuperSynth contrast channels. | `"Mattes"` |
 | `multivariate_weight` | ANTs weight for each additional contrast channel. | `0.5` |

@@ -254,7 +254,9 @@ anat:
     coregistration:
       enabled: true
       method: fsl
-      reference_image: t1w  # t1w | t2w
+      reference_image: t1w  # auto | t1w | t2w
+      moving_image: native  # native | supersynth
+      fixed_image: native   # native | supersynth
       options:
         dof: 6
         cost: normmi
@@ -266,7 +268,9 @@ anat:
 | --- | --- | --- | --- |
 | `anat.preprocessing.coregistration.enabled` | bool | false | Enable step |
 | `anat.preprocessing.coregistration.method` | str | `fsl` | `fsl`, `ants`, `freesurfer` |
-| `anat.preprocessing.coregistration.reference_image` | str | `t1w` | `t1w`, `t2w` |
+| `anat.preprocessing.coregistration.reference_image` | str | `auto` | `auto`, `t1w`, `t2w`: the fixed scan |
+| `anat.preprocessing.coregistration.moving_image` | str | `native` | `native` or `supersynth` |
+| `anat.preprocessing.coregistration.fixed_image` | str | `native` | `native` or `supersynth` |
 | `anat.preprocessing.coregistration.options.dof` | int | 6 | FSL |
 | `anat.preprocessing.coregistration.options.cost` | str | `normmi` | FSL cost function; use `bbr` for boundary-based registration |
 | `anat.preprocessing.coregistration.options.interpolation` | str | `trilinear` | FSL |

@@ -9,7 +9,10 @@ from qmri_neuropipe.core.config import PipelineConfig
 from qmri_neuropipe.core.types import ImageFile
 from qmri_neuropipe.interfaces import c3d, fsl
 from qmri_neuropipe.lib.common import registration
-from qmri_neuropipe.lib.common.registration import CoregistrationStep
+from qmri_neuropipe.lib.common.registration import (
+    CoregistrationStep,
+    resolve_registration_images,
+)
 from qmri_neuropipe.workflows.pipelines.anat import AnatPreprocessingWorkflow
 
 
@@ -37,6 +40,35 @@ def _synthetic_outputs(tmp_path: Path, side: str) -> dict[str, Path]:
     return {"synth_t1w": t1w, "synth_t2w": t2w}
 
 
+def _run_supersynth(workflow, tmp_path, reference_image, coreg_options, coreg_step, context):
+    """Resolve the options as the workflow does and run the SuperSynth path."""
+    images = resolve_registration_images(
+        reference_image, coreg_options, modality="anat", logger=logging.getLogger(__name__)
+    )
+    calls = []
+
+    def fake_outputs(source, output_dir, *args, **kwargs):
+        calls.append((source, Path(output_dir).name))
+        return _synthetic_outputs(tmp_path, Path(output_dir).name)
+
+    with patch(
+        "qmri_neuropipe.lib.anat.super_synth.ensure_supersynth_outputs_for_image",
+        side_effect=fake_outputs,
+    ):
+        workflow._coregister_to_supersynth(
+            images,
+            {"method": coreg_step.method},
+            coreg_options,
+            coreg_step,
+            False,
+            context,
+            tmp_path / "work",
+            None,
+            tmp_path / "figures",
+        )
+    return calls
+
+
 def test_anatomical_supersynth_coregistration_uses_matched_pair_and_original_grid(
     tmp_path: Path,
 ):
@@ -44,126 +76,112 @@ def test_anatomical_supersynth_coregistration_uses_matched_pair_and_original_gri
     t1w = _image(tmp_path, "T1w.nii.gz", "T1w")
     t2w = _image(tmp_path, "T2w.nii.gz", "T2w")
     result = _image(tmp_path, "T2w_coreg.nii.gz", "T2w")
-    fixed_outputs = _synthetic_outputs(tmp_path, "fixed")
-    moving_outputs = _synthetic_outputs(tmp_path, "moving")
     coreg_step = Mock(return_value={"current_image": result})
     coreg_step.method = "fsl"
     context = {"preprocessed_t1w": t1w, "preprocessed_t2w": t2w}
 
-    with patch(
-        "qmri_neuropipe.lib.anat.super_synth."
-        "ensure_matched_supersynth_registration_inputs",
-        return_value=(fixed_outputs, moving_outputs),
-    ) as prepare:
-        workflow._coregister_to_supersynth(
-            "supersynth",
-            {"method": "fsl"},
-            {
-                "skull_strip_registration": True,
-                "skull_strip_method": "synthstrip",
-            },
-            coreg_step,
-            False,
-            context,
-            tmp_path / "work",
-            None,
-            tmp_path / "figures",
-        )
+    calls = _run_supersynth(
+        workflow, tmp_path, "T1w",
+        {
+            "moving_image": "supersynth",
+            "fixed_image": "supersynth",
+            "skull_strip_registration": True,
+            "skull_strip_method": "synthstrip",
+        },
+        coreg_step, context,
+    )
 
-    assert prepare.call_args.args[:2] == (t1w, t2w)
+    assert calls == [(t1w, "fixed"), (t2w, "moving")]
     call = coreg_step.call_args
     assert call.args[0] is t2w
-    assert call.kwargs["target"] == fixed_outputs["synth_t1w"]
+    assert call.kwargs["target"] == tmp_path / "fixed" / "SynthT1.mgz"
     options = call.kwargs["options"]
-    assert options["registration_fixed"] == fixed_outputs["synth_t1w"]
-    assert options["registration_moving"] == moving_outputs["synth_t1w"]
+    assert options["registration_fixed"] == tmp_path / "fixed" / "SynthT1.mgz"
+    assert options["registration_moving"] == tmp_path / "moving" / "SynthT1.mgz"
     assert options["application_fixed"] == t1w.img
     assert options["skull_strip_registration"] is True
     assert options["skull_strip_method"] == "synthstrip"
     assert context["preprocessed_t2w_coreg"] is result
 
 
-def test_anatomical_supersynth_t2w_preference_reverses_original_pair(
-    tmp_path: Path,
-):
+def test_anatomical_supersynth_t2w_reference_reverses_original_pair(tmp_path: Path):
     workflow = _workflow(tmp_path)
     t1w = _image(tmp_path, "T1w.nii.gz", "T1w")
     t2w = _image(tmp_path, "T2w.nii.gz", "T2w")
     result = _image(tmp_path, "T1w_coreg.nii.gz", "T1w")
-    fixed_outputs = _synthetic_outputs(tmp_path, "fixed")
-    moving_outputs = _synthetic_outputs(tmp_path, "moving")
     coreg_step = Mock(return_value=result)
     coreg_step.method = "ants"
     context = {"preprocessed_t1w": t1w, "preprocessed_t2w": t2w}
 
-    with patch(
-        "qmri_neuropipe.lib.anat.super_synth."
-        "ensure_matched_supersynth_registration_inputs",
-        return_value=(fixed_outputs, moving_outputs),
-    ) as prepare:
-        workflow._coregister_to_supersynth(
-            "supersynth",
-            {"method": "ants"},
-            {"supersynth_input": "t2w"},
-            coreg_step,
-            False,
-            context,
-            tmp_path / "work",
-            None,
-            tmp_path / "figures",
-        )
+    calls = _run_supersynth(
+        workflow, tmp_path, "T2w",
+        {"moving_image": "supersynth", "fixed_image": "supersynth"},
+        coreg_step, context,
+    )
 
-    assert prepare.call_args.args[:2] == (t2w, t1w)
+    assert calls == [(t2w, "fixed"), (t1w, "moving")]
     assert coreg_step.call_args.args[0] is t1w
     assert coreg_step.call_args.kwargs["options"]["application_fixed"] == t2w.img
     assert context["preprocessed_t1w"] is result
 
 
-def test_anatomical_multivariate_supersynth_requires_both_contrasts(
-    tmp_path: Path,
-):
+def test_legacy_supersynth_reference_still_maps_to_both_sides(tmp_path: Path):
+    workflow = _workflow(tmp_path)
+    t1w = _image(tmp_path, "T1w.nii.gz", "T1w")
+    t2w = _image(tmp_path, "T2w.nii.gz", "T2w")
+    coreg_step = Mock(return_value=_image(tmp_path, "T1w_coreg.nii.gz", "T1w"))
+    coreg_step.method = "ants"
+    context = {"preprocessed_t1w": t1w, "preprocessed_t2w": t2w}
+
+    calls = _run_supersynth(
+        workflow, tmp_path, "supersynth", {"supersynth_input": "t2w"}, coreg_step, context
+    )
+
+    assert calls == [(t2w, "fixed"), (t1w, "moving")]
+
+
+def test_anatomical_supersynth_on_fixed_side_only(tmp_path: Path):
+    workflow = _workflow(tmp_path)
+    t1w = _image(tmp_path, "T1w.nii.gz", "T1w")
+    t2w = _image(tmp_path, "T2w.nii.gz", "T2w")
+    coreg_step = Mock(return_value=_image(tmp_path, "T2w_coreg.nii.gz", "T2w"))
+    coreg_step.method = "ants"
+    context = {"preprocessed_t1w": t1w, "preprocessed_t2w": t2w}
+
+    calls = _run_supersynth(
+        workflow, tmp_path, "T1w", {"fixed_image": "supersynth"}, coreg_step, context
+    )
+
+    assert calls == [(t1w, "fixed")]
+    options = coreg_step.call_args.kwargs["options"]
+    assert options["registration_fixed"] == tmp_path / "fixed" / "SynthT1.mgz"
+    assert "registration_moving" not in options
+    assert coreg_step.call_args.args[0] is t2w
+
+
+def test_anatomical_multivariate_supersynth_requires_both_contrasts(tmp_path: Path):
     workflow = _workflow(tmp_path)
     t1w = _image(tmp_path, "T1w.nii.gz", "T1w")
     t2w = _image(tmp_path, "T2w.nii.gz", "T2w")
     result = _image(tmp_path, "T2w_coreg.nii.gz", "T2w")
-    fixed_outputs = _synthetic_outputs(tmp_path, "fixed")
-    moving_outputs = _synthetic_outputs(tmp_path, "moving")
     coreg_step = Mock(return_value=result)
     coreg_step.method = "ants"
     context = {"preprocessed_t1w": t1w, "preprocessed_t2w": t2w}
 
-    with patch(
-        "qmri_neuropipe.lib.anat.super_synth."
-        "ensure_matched_supersynth_registration_inputs",
-        return_value=(fixed_outputs, moving_outputs),
-    ) as prepare, patch.object(
-        workflow,
-        "_make_coregistration_step",
-        return_value=coreg_step,
-    ):
-        workflow._coregister_to_supersynth(
-            "supersynth_multivariate",
-            {"method": "ants"},
-            {},
-            coreg_step,
-            False,
-            context,
-            tmp_path / "work",
-            None,
-            tmp_path / "figures",
+    with patch.object(workflow, "_make_coregistration_step", return_value=coreg_step):
+        _run_supersynth(
+            workflow, tmp_path, "T1w",
+            {
+                "moving_image": "supersynth",
+                "fixed_image": "supersynth",
+                "supersynth_registration": "multivariate",
+            },
+            coreg_step, context,
         )
 
-    assert prepare.call_args.kwargs["required_contrasts"] == (
-        "synth_t1w",
-        "synth_t2w",
-    )
     options = coreg_step.call_args.kwargs["options"]
-    assert options["registration_fixed_extras"] == [
-        fixed_outputs["synth_t2w"]
-    ]
-    assert options["registration_moving_extras"] == [
-        moving_outputs["synth_t2w"]
-    ]
+    assert options["registration_fixed_extras"] == [tmp_path / "fixed" / "SynthT2.mgz"]
+    assert options["registration_moving_extras"] == [tmp_path / "moving" / "SynthT2.mgz"]
 
 
 def test_fsl_proxy_registration_is_applied_to_original_anatomical_pair(

@@ -138,56 +138,120 @@ def _synthmorph_coregistration_model(options: dict[str, Any]) -> str:
 SUPERSYNTH_REFERENCE_IMAGES = frozenset({
     "supersynth", "syntht1w", "synthetic_t1w", "supersynth_multivariate",
 })
+REFERENCE_IMAGE_CHOICES = ("auto", "T1w", "T2w")
 MOVING_IMAGE_CHOICES = ("mean_dwi", "mean_b0", "supersynth")
+ANAT_MOVING_IMAGE_CHOICES = ("native", "supersynth")
 FIXED_IMAGE_CHOICES = ("native", "supersynth")
 
 
-def resolve_registration_images(reference_image: str, options: dict) -> tuple[str | None, str]:
-    """Return the (moving_image, fixed_image) used to estimate a dMRI coregistration.
+@dataclass(frozen=True)
+class RegistrationImages:
+    """What a coregistration estimates its transform from.
 
-    ``moving_image`` selects the DWI-derived image: ``mean_dwi`` (mean of the
-    diffusion-weighted volumes), ``mean_b0`` or ``supersynth`` (synthetic T1w
-    from the mean b0). ``None`` keeps the historical automatic choice: mean
-    DWI for a T1w/T2w target, mean b0 otherwise. ``fixed_image`` selects the
-    anatomical side: the ``native`` scan or its ``supersynth`` synthetic T1w.
-
-    A SuperSynth ``reference_image`` is shorthand for ``supersynth`` on both
-    sides; explicit ``moving_image``/``fixed_image`` values override it.
+    ``reference`` is the anatomical scan (``auto`` = T1w, else T2w).
+    ``moving_image``/``fixed_image`` say whether each side is used as acquired
+    or replaced by a SuperSynth synthetic T1w. ``moving_image`` is ``None``
+    when the automatic choice applies (dMRI: mean DWI).
     """
-    supersynth_reference = str(reference_image).lower() in SUPERSYNTH_REFERENCE_IMAGES
-    moving = options.get("moving_image")
-    fixed = options.get("fixed_image")
 
+    reference: str
+    moving_image: str | None
+    fixed_image: str
+    multivariate: bool
+
+    @property
+    def uses_supersynth(self) -> bool:
+        return "supersynth" in (self.moving_image, self.fixed_image)
+
+    def anatomical_order(self) -> tuple[str, ...]:
+        """Anatomical scans to try, preferred first."""
+        return ("T2w", "T1w") if self.reference == "T2w" else ("T1w", "T2w")
+
+
+def _canonical_reference(value: Any) -> str | None:
+    text = str(value or "auto").strip().lower()
+    return {"auto": "auto", "t1w": "T1w", "t2w": "T2w"}.get(text)
+
+
+def resolve_registration_images(
+    reference_image: Any,
+    options: dict,
+    *,
+    modality: str = "dwi",
+    logger: logging.Logger | None = None,
+) -> RegistrationImages:
+    """Resolve ``reference_image``, ``moving_image`` and ``fixed_image``.
+
+    ``reference_image`` picks the anatomical scan (``auto``, ``T1w``, ``T2w``).
+    ``moving_image`` is ``mean_dwi``/``mean_b0``/``supersynth`` for dMRI and
+    ``native``/``supersynth`` for anatomical coregistration; ``fixed_image``
+    is ``native``/``supersynth``. ``supersynth_registration: multivariate``
+    needs ``supersynth`` on both sides.
+
+    Deprecated: ``reference_image: supersynth`` (or ``synthT1w``,
+    ``synthetic_t1w``, ``supersynth_multivariate``) still works. It means
+    ``supersynth`` on both sides, with the scan taken from ``supersynth_input``.
+    """
+    log = logger or logging.getLogger(__name__)
+    raw = str(reference_image or "auto").strip().lower()
+    multivariate = str(options.get("supersynth_registration", "")).strip().lower() == "multivariate"
+    legacy_supersynth = raw in SUPERSYNTH_REFERENCE_IMAGES
+
+    if legacy_supersynth:
+        source = str(options.get("supersynth_input", "auto")).strip().lower()
+        reference = _canonical_reference(source) or "auto"
+        multivariate = multivariate or raw == "supersynth_multivariate"
+        log.warning(
+            "coregistration reference_image=%r is deprecated; use reference_image: %s "
+            "with moving_image: supersynth and fixed_image: supersynth%s.",
+            reference_image,
+            reference,
+            " and supersynth_registration: multivariate" if multivariate else "",
+        )
+    else:
+        reference = _canonical_reference(raw)
+        if reference is None:
+            raise ValidationError(
+                f"Unknown coregistration reference_image={reference_image!r}; "
+                f"expected one of: {', '.join(REFERENCE_IMAGE_CHOICES)}."
+            )
+        if options.get("supersynth_input") not in (None, "", "auto"):
+            log.warning(
+                "coregistration supersynth_input is deprecated and ignored; "
+                "reference_image selects the anatomical scan."
+            )
+
+    moving_choices = MOVING_IMAGE_CHOICES if modality == "dwi" else ANAT_MOVING_IMAGE_CHOICES
+    moving = options.get("moving_image")
     moving = None if moving is None else str(moving).strip().lower()
     if moving == "auto":
         moving = None
-    if moving is None and supersynth_reference:
+    if moving is None and legacy_supersynth:
         moving = "supersynth"
-    if moving is not None and moving not in MOVING_IMAGE_CHOICES:
+    if moving is None and modality != "dwi":
+        moving = "native"
+    if moving is not None and moving not in moving_choices:
         raise ValidationError(
             f"Unknown coregistration moving_image={options.get('moving_image')!r}; "
-            f"expected one of: auto, {', '.join(MOVING_IMAGE_CHOICES)}."
+            f"expected one of: auto, {', '.join(moving_choices)}."
         )
 
+    fixed = options.get("fixed_image")
     fixed = None if fixed is None else str(fixed).strip().lower()
     if fixed in {None, "auto"}:
-        fixed = "supersynth" if supersynth_reference else "native"
+        fixed = "supersynth" if legacy_supersynth else "native"
     if fixed not in FIXED_IMAGE_CHOICES:
         raise ValidationError(
             f"Unknown coregistration fixed_image={options.get('fixed_image')!r}; "
             f"expected one of: auto, {', '.join(FIXED_IMAGE_CHOICES)}."
         )
 
-    multivariate = (
-        str(reference_image).lower() == "supersynth_multivariate"
-        or str(options.get("supersynth_registration", "")).lower() == "multivariate"
-    )
     if multivariate and (moving, fixed) != ("supersynth", "supersynth"):
         raise ValidationError(
             "SuperSynth multivariate registration needs synthetic images on both sides; "
             f"got moving_image={moving!r}, fixed_image={fixed!r}."
         )
-    return moving, fixed
+    return RegistrationImages(reference, moving, fixed, multivariate)
 
 
 def parse_coregistration_resolution(value: str | float) -> str | float:
@@ -1686,7 +1750,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     def _estimate_fsl_matrix_freesurfer(self, s: _CoregRun):
         s.transform_file = s.output_mat
-        if s.registration_moving and s.registration_fixed:
+        if s.registration_moving or s.registration_fixed:
             freesurfer.mri_coreg(
                 moving_file=s.moving_for_reg,
                 reference_file=s.registration_target,
@@ -1884,14 +1948,42 @@ class CoregistrationStep(BaseProcessingStep):
              shutil.copy(warped, s.output_img)
 
     def _apply_native_fsl(self, s: _CoregRun) -> None:
+        """Estimate with FLIRT, then apply on ``output_grid_ref``.
+
+        A FLIRT matrix only holds for the exact moving/reference images it was
+        estimated with (FSL coordinates ignore the header origin). Whenever the
+        images used for estimation differ in grid from the input or the output
+        grid (native/dwi output, SuperSynth proxies, a resampled reference),
+        the matrix is re-expressed through world space before it is applied.
+        """
         output_dir, output_img = s.output_dir, s.output_img
         s.output_mat = s.output_transform.with_suffix(".mat")
+        apply_ref = s.output_grid_ref
+        try:
+            same_grids = (
+                _spatial_grids_match(s.registration_target, apply_ref)
+                and _spatial_grids_match(s.moving_for_reg, s.in_path)
+            )
+        except Exception:
+            same_grids = False
+        needs_reexpression = bool(s.registration_moving or s.registration_fixed) or not same_grids
         s.estimate_mat = s.output_mat
-        flirt_out = output_img
-        if s.registration_moving:
-            s.estimate_mat = s.transform_path("coregSyntheticFSL", ".mat")
+        if needs_reexpression:
+            label = "coregSyntheticFSL" if s.registration_moving else "coregEstimateFSL"
+            s.estimate_mat = s.transform_path(label, ".mat")
+
+        # FLIRT's own resampled output is final only when nothing differs.
+        direct = (
+            not s.is_dwi
+            and not needs_reexpression
+            and Path(s.moving_for_reg) == Path(s.in_path)
+        )
+        if direct:
+            flirt_out = output_img
+        elif s.registration_moving:
+            # Kept for QC: the synthetic moving image resampled onto the proxy target.
             flirt_out = output_dir / f"{s.output_transform.name}_synthetic.nii.gz"
-        if s.registration_inputs_stripped and not s.is_dwi:
+        else:
             flirt_out = output_dir / "temp_flirt_calc.nii.gz"
 
         # Ensure we clean up before running to force execution
@@ -1900,7 +1992,10 @@ class CoregistrationStep(BaseProcessingStep):
         if s.estimate_mat != s.output_mat and s.estimate_mat.exists():
             s.estimate_mat.unlink()
 
-        self.logger.info(f"DEBUG: Calling fsl.flirt with in={s.moving_for_reg}, ref={s.target}, out={output_img}, cost={s.cost}, dof={s.dof}")
+        self.logger.debug(
+            "FLIRT estimation: in=%s ref=%s cost=%s dof=%s",
+            s.moving_for_reg, s.registration_target, s.cost, s.dof,
+        )
         fsl.flirt(
             in_file=s.moving_for_reg,
             ref_file=s.registration_target,
@@ -1910,24 +2005,23 @@ class CoregistrationStep(BaseProcessingStep):
             cost=s.cost,
             extra_opts=s.fsl_opts
         )
+        if flirt_out.name == "temp_flirt_calc.nii.gz" and flirt_out.exists():
+            flirt_out.unlink()
+
+        if needs_reexpression:
+            if s.registration_moving and not s.is_dwi:
+                s.itk_transform = output_dir / f"{s.output_transform.name}_synthetic_itk.txt"
+            else:
+                s.itk_transform = s.transform_path(
+                    "coregSyntheticITK" if s.registration_moving else "coregEstimateITK", ".txt"
+                )
+            self._reexpress_fsl_matrix(s, apply_ref)
 
         if s.is_dwi:
-            apply_ref = s.output_grid_ref
-            if s.estimate_mat != s.output_mat:
-                s.itk_transform = s.transform_path("coregSyntheticITK", ".txt")
-                self._reexpress_fsl_matrix(s, apply_ref)
             self.logger.info(f"Applying 4D transform to full DWI series using FSL (interp={s.options.get('interpolation', 'trilinear')})...")
             self._apply_xfm_4d(s, apply_ref)
-        elif s.registration_moving:
-            apply_ref = s.output_grid_ref
-            s.itk_transform = (
-                output_dir
-                / f"{s.output_transform.name}_synthetic_itk.txt"
-            )
-            self._reexpress_fsl_matrix(s, apply_ref)
+        elif not direct:
             self._flirt_apply(s, apply_ref)
-        elif s.registration_inputs_stripped:
-            self._flirt_apply(s, s.output_grid_ref)
 
     def _reexpress_fsl_matrix(self, s: _CoregRun, apply_ref: Path) -> None:
         """Move an FSL matrix estimated on proxy images onto the input -> ``apply_ref`` pair.
@@ -1950,7 +2044,7 @@ class CoregistrationStep(BaseProcessingStep):
 
     def _apply_native_freesurfer(self, s: _CoregRun) -> None:
         s.output_dat = s.output_transform.with_suffix(".dat")
-        if s.registration_moving and s.registration_fixed:
+        if s.registration_moving or s.registration_fixed:
             freesurfer.mri_coreg(
                 moving_file=s.moving_for_reg,
                 reference_file=s.registration_target,

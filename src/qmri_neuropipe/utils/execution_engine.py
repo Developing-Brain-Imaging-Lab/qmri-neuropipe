@@ -540,14 +540,12 @@ class ExecutionEngine:
             t1w_files = context.get("t1w_files", [])
             t2w_files = context.get("t2w_files", [])
 
-            target_modality = self.config.get(
+            requested_reference = self.config.get(
                 'dmri.preprocessing.coregistration.reference_image',
-                'T1w'
+                'auto'
             )
             coreg_cfg = self.config.get('dmri.preprocessing.coregistration', {})
 
-            target_img = None
-            actual_modality = target_modality
             flat_opts = dict(coreg_cfg)
             if "options" in flat_opts and isinstance(flat_opts["options"], dict):
                 nested_opts = dict(flat_opts.pop("options"))
@@ -556,69 +554,55 @@ class ExecutionEngine:
 
             from qmri_neuropipe.lib.common.registration import resolve_registration_images
 
-            # Which images estimate the transform (the full DWI is always the
-            # image the transform is applied to).
-            moving_choice, fixed_choice = resolve_registration_images(target_modality, flat_opts)
-            if moving_choice is not None:
-                flat_opts["moving_image"] = moving_choice
-            flat_opts["fixed_image"] = fixed_choice
-            if "supersynth" in (moving_choice, fixed_choice):
-                prepared = self._prepare_dmri_supersynth_coregistration(
-                    context,
-                    flat_opts,
-                    backend=step.method,
-                    multivariate=(
-                        str(target_modality).lower() == "supersynth_multivariate"
-                        or str(flat_opts.get("supersynth_registration", "")).lower() == "multivariate"
-                    ),
-                    reference_image=str(target_modality),
-                    synth_moving=moving_choice == "supersynth",
-                    synth_fixed=fixed_choice == "supersynth",
-                )
-                if prepared is None:
-                    self.logger.warning(
-                        "Skipping CoregistrationStep: reference_image=%s could not "
-                        "be prepared because no usable anatomical reference was loaded "
-                        "(T1w=%d, T2w=%d).",
-                        target_modality,
-                        len(t1w_files),
-                        len(t2w_files),
-                    )
-                    return None
-                target_img, actual_modality, flat_opts = prepared
+            # reference_image picks the anatomical scan; moving_image/fixed_image
+            # pick the images that estimate the transform. The full DWI is always
+            # what the transform is applied to.
+            images = resolve_registration_images(requested_reference, flat_opts, logger=self.logger)
+            if images.moving_image is not None:
+                flat_opts["moving_image"] = images.moving_image
+            flat_opts["fixed_image"] = images.fixed_image
 
-            if target_img is not None:
-                pass
-            elif target_modality == "T2w":
-                target_img = t2w_files[0].img if t2w_files else None
-                if not target_img and t1w_files:
-                    self.logger.info(
-                        "T2w reference requested but not found. "
-                        "Falling back to T1w for coregistration."
-                    )
-                    target_img = t1w_files[0].img
-                    actual_modality = "T1w"
-            else:  # Default T1w
-                target_img = t1w_files[0].img if t1w_files else None
-                if not target_img and t2w_files:
-                    self.logger.info(
-                        "T1w reference requested but not found. "
-                        "Falling back to T2w for coregistration."
-                    )
-                    target_img = t2w_files[0].img
-                    actual_modality = "T2w"
-
-            if not target_img:
+            anatomical, actual_modality = self._select_coregistration_anatomical(
+                context, images.anatomical_order()
+            )
+            if anatomical is None:
                 if self.config.get("dmri.preprocessing.output_resolution_override", False):
                     raise ValueError("--output-resolution requires a usable anatomical coregistration reference.")
                 self.logger.warning(
                     "Skipping CoregistrationStep: reference_image=%s was requested, "
                     "but no usable anatomical reference was loaded (T1w=%d, T2w=%d).",
-                    target_modality,
+                    images.reference,
                     len(t1w_files),
                     len(t2w_files),
                 )
                 return None
+            if actual_modality != images.anatomical_order()[0] and images.reference != "auto":
+                self.logger.info(
+                    "%s reference requested but not found. Falling back to %s for coregistration.",
+                    images.reference,
+                    actual_modality,
+                )
+            target_img = anatomical.img
+
+            if images.uses_supersynth:
+                prepared = self._prepare_dmri_supersynth_coregistration(
+                    context,
+                    flat_opts,
+                    anatomical=anatomical,
+                    backend=step.method,
+                    multivariate=images.multivariate,
+                    synth_moving=images.moving_image == "supersynth",
+                    synth_fixed=images.fixed_image == "supersynth",
+                )
+                if prepared is None:
+                    self.logger.warning(
+                        "Skipping CoregistrationStep: the SuperSynth registration images "
+                        "could not be prepared (moving_image=%s, fixed_image=%s).",
+                        images.moving_image,
+                        images.fixed_image,
+                    )
+                    return None
+                flat_opts = prepared
 
             step_kwargs["target"] = target_img
             step_kwargs["options"] = flat_opts
@@ -644,57 +628,43 @@ class ExecutionEngine:
 
         return step_kwargs
 
+    @staticmethod
+    def _select_coregistration_anatomical(context: dict, order: tuple[str, ...]):
+        """Return (image, modality) for the first available anatomical scan in ``order``."""
+        files = {"T1w": context.get("t1w_files", []), "T2w": context.get("t2w_files", [])}
+        for modality in order:
+            if files.get(modality):
+                return files[modality][0], modality
+        return None, None
+
     def _prepare_dmri_supersynth_coregistration(
         self,
         context: dict,
         options: dict,
         *,
+        anatomical,
         backend: str,
         multivariate: bool,
-        reference_image: str = "supersynth",
         synth_moving: bool = True,
         synth_fixed: bool = True,
-    ) -> tuple[Path, str, dict] | None:
+    ) -> dict | None:
         """Prepare SuperSynth registration images for dMRI coregistration.
 
         ``synth_moving`` replaces the DWI-derived image with a synthetic T1w
-        made from the mean b0; ``synth_fixed`` replaces the anatomical image
-        with its synthetic T1w. Either side left native is chosen later by
-        CoregistrationStep. The transform is always applied to the original DWI.
+        made from the mean b0; ``synth_fixed`` replaces ``anatomical`` with its
+        synthetic T1w. A side left native is chosen later by
+        CoregistrationStep. Returns the updated options, or None on failure.
         """
         from qmri_neuropipe.core.utils import get_nifti_stem
         from qmri_neuropipe.lib.anat.super_synth import (
             ensure_supersynth_outputs_for_image,
             extract_mean_b0_for_supersynth,
         )
-        from qmri_neuropipe.lib.common.registration import SUPERSYNTH_REFERENCE_IMAGES
 
         dwi = context.get("current_image")
         output_dir = context.get("_execution_output_dir")
         if dwi is None or output_dir is None:
             self.logger.warning("SuperSynth dMRI coregistration is missing the current DWI or output directory.")
-            return None
-
-        t1w_files = context.get("t1w_files", [])
-        t2w_files = context.get("t2w_files", [])
-        reference = str(reference_image).lower()
-        if reference in SUPERSYNTH_REFERENCE_IMAGES:
-            preference = str(options.get("supersynth_input", "auto")).lower()
-            if preference == "t2w":
-                candidates = [("T2w", t2w_files)]
-            elif preference == "t1w":
-                candidates = [("T1w", t1w_files)]
-            else:
-                candidates = [("T1w", t1w_files), ("T2w", t2w_files)]
-        elif reference == "t2w":
-            candidates = [("T2w", t2w_files), ("T1w", t1w_files)]
-        else:
-            candidates = [("T1w", t1w_files), ("T2w", t2w_files)]
-        anatomical, modality = next(
-            ((files[0], name) for name, files in candidates if files), (None, None)
-        )
-        if anatomical is None:
-            self.logger.warning("SuperSynth dMRI coregistration requires a T1w or T2w anatomical image.")
             return None
 
         force = bool(
@@ -772,7 +742,7 @@ class ExecutionEngine:
             "T1w+T2w" if use_multivariate else "T1w",
             backend,
         )
-        return Path(anatomical.img), modality, prepared_options
+        return prepared_options
 
     def _find_structural_mask(self, context: dict) -> Path | None:
         """Find structural brain mask if available."""
@@ -782,12 +752,19 @@ class ExecutionEngine:
         t2w_files = context.get("t2w_files", [])
 
         # Determine which modality was used for coregistration
-        target_modality = self.config.get(
-            'dmri.preprocessing.coregistration.reference_image',
-            'T1w'
-        )
+        from qmri_neuropipe.lib.common.registration import resolve_registration_images
 
-        structural_files = t2w_files if target_modality == "T2w" else t1w_files
+        coreg_cfg = dict(self.config.get('dmri.preprocessing.coregistration', {}) or {})
+        coreg_cfg.update(coreg_cfg.pop("options", None) or {})
+        try:
+            images = resolve_registration_images(
+                coreg_cfg.get("reference_image", "auto"),
+                coreg_cfg,
+                logger=logging.getLogger("qmri_neuropipe.quiet"),
+            )
+        except Exception:
+            return None
+        structural_files = t2w_files if images.reference == "T2w" else t1w_files
 
         if not structural_files:
             return None

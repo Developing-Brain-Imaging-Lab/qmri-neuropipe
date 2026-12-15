@@ -110,7 +110,7 @@ Direct keys and `coregistration.options` are merged; direct keys win.
 | --- | --- | --- | --- |
 | `coregistration.enabled` | boolean | `false` | Enable alignment to an anatomical reference. |
 | `coregistration.method` | string | `ants` | `ants`, `fsl`, `freesurfer`, or `synthmorph`. |
-| `coregistration.reference_image` | string | `T1w` | `T1w`, `T2w`, `supersynth`, or `supersynth_multivariate`; dMRI also accepts `synthT1w` and `synthetic_t1w`. |
+| `coregistration.reference_image` | string | `auto` | `auto` (T1w if present, else T2w), `T1w` or `T2w`: the anatomical scan to align to. A missing scan falls back to the other. `supersynth`, `supersynth_multivariate`, `synthT1w` and `synthetic_t1w` are deprecated (they mean `supersynth` on both sides). |
 | `coregistration.transform_type` | string | `Rigid` | ANTs transform (`Rigid`, `Affine`, `SyN`, `SyNOnly`, or another ANTsPy transform name). |
 | `coregistration.interpolation` | string | `linear` | ANTs interpolation, such as `linear`, `nearestNeighbor`, `bSpline`, or `genericLabel`. |
 | `coregistration.dof` | integer | `6` | FSL FLIRT degrees of freedom. |
@@ -126,10 +126,10 @@ Direct keys and `coregistration.options` are merged; direct keys win.
 | `coregistration.multivariate_metric` | string | `Mattes` | ANTs metric for extra channels. |
 | `coregistration.multivariate_weight` | number | `0.5` | Weight assigned to each extra-channel metric. |
 | `coregistration.multivariate_sampling` | integer | `32` | Sampling parameter for extra-channel metrics. |
-| `coregistration.moving_image` | string | `auto` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. |
-| `coregistration.fixed_image` | string | `auto` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. |
-| `coregistration.supersynth_input` | string | `auto` | `auto`, `T1w`, or `T2w`; dMRI/Synb0 also accepts `dwi`, `b0`, `diffusion`, and `mean_b0`. |
-| `coregistration.supersynth_registration` | string | `single` | `single` or ANTs `multivariate` synthetic-contrast registration. |
+| `coregistration.moving_image` | string | `auto` | Image used to estimate the transform on the moving side. dMRI: `auto` (mean DWI), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). Anatomical: `native` or `supersynth`. |
+| `coregistration.fixed_image` | string | `native` | Image used to estimate the transform on the fixed side: `native` (the scan itself) or `supersynth` (its synthetic T1w). |
+| `coregistration.supersynth_input` | string | `auto` | Deprecated. Only read with a deprecated SuperSynth `reference_image`, where it picks the scan; `reference_image` does this now. |
+| `coregistration.supersynth_registration` | string | `single` | `single` or `multivariate` (ANTs only: adds the synthetic T2w pair). Needs `supersynth` on both sides. |
 | `coregistration.supersynth_mode` | string | anatomical setting | `invivo`, `exvivo`, `cerebrum`, `left-hemi`, or `right-hemi`. |
 | `coregistration.supersynth_device` | string/null | null | FreeSurfer SuperSynth device, for example `cpu` or `cuda`. |
 | `coregistration.supersynth_sharpen_synths` | boolean | `false` | Sharpen synthetic registration contrasts. |

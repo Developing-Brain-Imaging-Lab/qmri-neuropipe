@@ -127,8 +127,9 @@ anat:
     coregistration:
       enabled: true
       method: ants
-      reference_image: supersynth_multivariate
-      supersynth_input: auto
+      reference_image: T1w          # auto | T1w | T2w (the fixed scan)
+      moving_image: supersynth      # native | supersynth
+      fixed_image: supersynth       # native | supersynth
       supersynth_mode: invivo
       supersynth_device: cpu
       supersynth_registration: multivariate
@@ -139,39 +140,43 @@ anat:
 | Key | Values | Notes |
 | --- | --- | --- |
 | `method` | `ants`, `fsl`, `freesurfer`, `synthmorph` | Transform estimation backend |
-| `reference_image` | `T1w`, `T2w`, `supersynth`, `supersynth_multivariate` | SuperSynth modes synthesize registration contrasts |
-| `supersynth_input` | `auto`, `T1w`, `T2w` | Source contrast for synthetic target |
-| `moving_image` | `auto`, `mean_dwi`, `mean_b0`, `supersynth` | dMRI image used to estimate the transform |
-| `fixed_image` | `auto`, `native`, `supersynth` | Anatomical image used to estimate the transform |
-| `supersynth_registration` | `single`, `multivariate` | Multivariate uses synthetic T1w and T2w channels |
+| `reference_image` | `auto`, `T1w`, `T2w` | Fixed scan; the other contrast is moved onto it |
+| `moving_image` | `native`, `supersynth` | Moving side used to estimate the transform |
+| `fixed_image` | `native`, `supersynth` | Fixed side used to estimate the transform |
+| `supersynth_registration` | `single`, `multivariate` | Multivariate (ANTs) adds the synthetic T2w pair; needs `supersynth` on both sides |
 | `transform_type` | `Rigid`, `Affine`, `SyN`, `SyNOnly` | Used by ANTs paths |
 | `cost` | FSL cost names such as `normmi`, `mutualinfo`, `corratio` | Used by FSL paths |
 | `dof` | integer | Used by FSL paths |
 
-For dMRI coregistration, `reference_image: supersynth` extracts a mean b0,
-runs SuperSynth separately on that image and the selected anatomical image,
-registers the synthetic T1w pair with the configured ANTs, FSL, or FreeSurfer
-backend, and applies the transform to the original 4D DWI. FreeSurfer uses
-`mri_coreg` for this arbitrary-volume registration. Use
-`reference_image: supersynth_multivariate` or
-`supersynth_registration: multivariate` to add the synthetic T2w pair when
-using ANTs. Other backends fall back to the synthetic T1w pair.
+Coregistration is set by three independent keys (dMRI and anatomical):
 
-`moving_image` and `fixed_image` choose each side independently, so SuperSynth
-can be used on one side only. `reference_image: supersynth` is shorthand for
-`supersynth` on both sides; explicit values override it. Examples:
+- `reference_image` picks the anatomical scan to align to: `auto` (T1w if
+  present, else T2w), `T1w` or `T2w`.
+- `moving_image` and `fixed_image` pick, for each side, the image used to
+  estimate the transform: the acquired image or its SuperSynth synthetic T1w.
+
+For dMRI, `moving_image` is `auto` (mean DWI), `mean_dwi`, `mean_b0` or
+`supersynth` (synthetic T1w from the mean b0):
 
 | moving_image | fixed_image | Estimated between |
 | --- | --- | --- |
-| `auto` | `native` | mean DWI and the T1w (default for `reference_image: T1w`) |
-| `mean_b0` | `native` | mean b0 and the anatomical image (e.g. a T2w) |
-| `mean_b0` | `supersynth` | mean b0 and the synthetic T1w of the anatomical image |
-| `supersynth` | `native` | synthetic T1w of the mean b0 and the anatomical image |
-| `supersynth` | `supersynth` | the two synthetic T1w images (`reference_image: supersynth`) |
+| `auto` | `native` | mean DWI and the anatomical scan (default) |
+| `mean_b0` | `native` | mean b0 and the anatomical scan (e.g. a T2w) |
+| `mean_b0` | `supersynth` | mean b0 and the synthetic T1w of the anatomical scan |
+| `supersynth` | `native` | synthetic T1w of the mean b0 and the anatomical scan |
+| `supersynth` | `supersynth` | the two synthetic T1w images |
 
-The transform is always applied to the original 4D DWI. Multivariate SuperSynth
-registration requires `supersynth` on both sides. Mixed pairs differ in
-contrast, so use a multimodal cost (ANTs mutual information, FSL `normmi`).
+The transform is always applied to the original image (the 4D DWI, or the
+moving anatomical scan). `supersynth_registration: multivariate` adds the
+synthetic T2w pair with ANTs and needs `supersynth` on both sides; other
+backends fall back to the synthetic T1w pair. Mixed pairs differ in contrast,
+so use a multimodal cost (ANTs mutual information, FSL `normmi`). FreeSurfer
+uses `mri_coreg` when the transform is estimated from SuperSynth images.
+
+Deprecated: `reference_image: supersynth` (also `synthT1w`, `synthetic_t1w`)
+still works and means `supersynth` on both sides, with the scan taken from
+`supersynth_input`; `supersynth_multivariate` also sets
+`supersynth_registration: multivariate`. A warning names the replacement.
 
 ### SuperSynth Options
 
@@ -285,8 +290,9 @@ dmri:
     coregistration:
       enabled: true
       method: ants
-      reference_image: supersynth
-      supersynth_input: auto
+      reference_image: auto        # auto | T1w | T2w
+      moving_image: supersynth     # auto | mean_dwi | mean_b0 | supersynth
+      fixed_image: supersynth      # native | supersynth
       transform_type: Rigid
       interpolation: linear
       apply_method: native
@@ -296,7 +302,9 @@ dmri:
 | Key | Values | Notes |
 | --- | --- | --- |
 | `method` | `ants`, `fsl`, `freesurfer`, `synthmorph` | Registration backend |
-| `reference_image` | `T1w`, `T2w`, `supersynth`, `synthT1w`, `synthetic_t1w` | Target reference |
+| `reference_image` | `auto`, `T1w`, `T2w` | Anatomical scan to align to |
+| `moving_image` | `auto`, `mean_dwi`, `mean_b0`, `supersynth` | DWI-derived image used to estimate the transform |
+| `fixed_image` | `native`, `supersynth` | Anatomical image used to estimate the transform |
 | `apply_method` | `native`, `mrtrix` | `mrtrix` applies transforms with gradient handling when supported |
 | `output_resolution` | `anatomical`, `dwi`, `native` | Output grid |
 | `transform_type` | `Rigid`, `Affine`, `SyN`, `SyNOnly` | ANTs transform |

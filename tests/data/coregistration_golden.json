@@ -11907,7 +11907,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -12066,7 +12066,7 @@
      },
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -14368,8 +14368,27 @@
  },
  "apply_method=native-kind=anat-mask=True-method=fsl-mode=resample-rerun=True-res=native-target_modality=T1w": {
   "first": {
-   "error": "ProcessingError",
-   "message": "Native coregistration output does not preserve the exact input DWI grid: input=(6, 7, 8), output=(10, 11, 12)"
+   "context": {
+    "current_image": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "json": null,
+     "entities": {
+      "sub": "01",
+      "suffix": "T2w"
+     }
+    },
+    "current_mask": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "json": null,
+     "entities": {
+      "desc": "coreg",
+      "sub": "01",
+      "suffix": "mask"
+     }
+    }
+   }
   },
   "calls": [
    [
@@ -14380,44 +14399,147 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "-applyxfm -init <tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat -interp trilinear",
+     "extra_opts": null,
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "",
+     "extra_opts": {
+      "applyxfm": true,
+      "init": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+      "interp": "nearestneighbour"
+     },
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_desc-brain_mask.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz"
     }
    ]
   ],
   "second": {
-   "error": "ProcessingError",
-   "message": "Native coregistration output does not preserve the exact input DWI grid: input=(6, 7, 8), output=(10, 11, 12)"
-  },
-  "second_calls": [
-   [
-    "fsl.flirt",
-    {
-     "cost": "normmi",
-     "dof": 6,
-     "extra_args": "",
-     "extra_opts": {},
-     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
-     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+   "context": {
+    "current_image": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "json": null,
+     "entities": {
+      "sub": "01",
+      "suffix": "T2w"
+     }
+    },
+    "current_mask": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "json": null,
+     "entities": {
+      "desc": "coreg",
+      "sub": "01",
+      "suffix": "mask"
+     }
     }
-   ]
-  ],
+   }
+  },
+  "second_calls": [],
   "files": {
    "work/registration/sub-01_desc-coreg_T2w.nii.gz": [
-    10,
-    11,
-    12
+    6,
+    7,
+    8
    ],
+   "work/registration/sub-01_desc-coreg_mask.nii.gz": [
+    6,
+    7,
+    8
+   ],
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
    "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file"
   }
  },
  "apply_method=native-kind=anat-mask=True-method=fsl-mode=resample-res=2.0-target_modality=T1w": {
   "first": {
-   "error": "ProcessingError",
-   "message": "Coregistration did not produce the requested output grid: <tmp>/work/registration/coreg_sampling_grid.nii.gz"
+   "context": {
+    "current_image": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "json": null,
+     "entities": {
+      "sub": "01",
+      "suffix": "T2w"
+     }
+    },
+    "current_mask": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "json": null,
+     "entities": {
+      "desc": "coreg",
+      "sub": "01",
+      "suffix": "mask"
+     }
+    }
+   }
   },
   "calls": [
    [
@@ -14428,9 +14550,57 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "-applyxfm -init <tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat -interp trilinear",
+     "extra_opts": null,
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "",
+     "extra_opts": {
+      "applyxfm": true,
+      "init": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+      "interp": "nearestneighbour"
+     },
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_desc-brain_mask.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz"
     }
    ]
   ],
@@ -14441,10 +14611,41 @@
     9
    ],
    "work/registration/sub-01_desc-coreg_T2w.nii.gz": [
-    10,
-    11,
-    12
+    8,
+    9,
+    9
    ],
+   "work/registration/sub-01_desc-coreg_mask.nii.gz": [
+    8,
+    9,
+    9
+   ],
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
    "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file"
   }
  },
@@ -14543,12 +14744,7 @@
     "SoftwareName": "FSL format",
     "To": "T1w"
    },
-   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file",
-   "work/registration/temp_flirt_calc.nii.gz": [
-    10,
-    11,
-    12
-   ]
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file"
   }
  },
  "apply_method=native-kind=anat-mask=True-method=fsl-mode=resample-res=anatomical-struct_mask=True-target_modality=T1w": {
@@ -14675,8 +14871,27 @@
  },
  "apply_method=native-kind=anat-mask=True-method=fsl-mode=resample-res=dwi-spacing-target_modality=T1w": {
   "first": {
-   "error": "ProcessingError",
-   "message": "Coregistration did not produce the requested output grid: <tmp>/work/registration/coreg_sampling_grid.nii.gz"
+   "context": {
+    "current_image": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "json": null,
+     "entities": {
+      "sub": "01",
+      "suffix": "T2w"
+     }
+    },
+    "current_mask": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "json": null,
+     "entities": {
+      "desc": "coreg",
+      "sub": "01",
+      "suffix": "mask"
+     }
+    }
+   }
   },
   "calls": [
    [
@@ -14687,9 +14902,57 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "-applyxfm -init <tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat -interp trilinear",
+     "extra_opts": null,
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "",
+     "extra_opts": {
+      "applyxfm": true,
+      "init": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+      "interp": "nearestneighbour"
+     },
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_desc-brain_mask.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz"
     }
    ]
   ],
@@ -14700,17 +14963,67 @@
     9
    ],
    "work/registration/sub-01_desc-coreg_T2w.nii.gz": [
-    10,
-    11,
-    12
+    8,
+    9,
+    9
    ],
+   "work/registration/sub-01_desc-coreg_mask.nii.gz": [
+    8,
+    9,
+    9
+   ],
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
    "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file"
   }
  },
  "apply_method=native-kind=anat-mask=True-method=fsl-mode=resample-res=native-target_modality=T1w": {
   "first": {
-   "error": "ProcessingError",
-   "message": "Native coregistration output does not preserve the exact input DWI grid: input=(6, 7, 8), output=(10, 11, 12)"
+   "context": {
+    "current_image": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "json": null,
+     "entities": {
+      "sub": "01",
+      "suffix": "T2w"
+     }
+    },
+    "current_mask": {
+     "type": "ImageFile",
+     "img": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "json": null,
+     "entities": {
+      "desc": "coreg",
+      "sub": "01",
+      "suffix": "mask"
+     }
+    }
+   }
   },
   "calls": [
    [
@@ -14721,18 +15034,97 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "-applyxfm -init <tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat -interp trilinear",
+     "extra_opts": null,
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_T2w.nii.gz",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz"
+    }
+   ],
+   [
+    "fsl.flirt",
+    {
+     "cost": "corratio",
+     "dof": 6,
+     "extra_args": "",
+     "extra_opts": {
+      "applyxfm": true,
+      "init": "<tmp>/work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat",
+      "interp": "nearestneighbour"
+     },
+     "in_file": "<tmp>/bids/sub-01/anat/sub-01_desc-brain_mask.nii.gz",
+     "omat": null,
+     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_mask.nii.gz",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T2w.nii.gz"
     }
    ]
   ],
   "files": {
    "work/registration/sub-01_desc-coreg_T2w.nii.gz": [
-    10,
-    11,
-    12
+    6,
+    7,
+    8
    ],
+   "work/registration/sub-01_desc-coreg_mask.nii.gz": [
+    6,
+    7,
+    8
+   ],
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
+   "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "T2w",
+    "MovingImage": "sub-01_T2w.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
    "work/registration/sub-01_from-T2w_to-T1w_mode-image_desc-coreg_xfm.mat": "file"
   }
  },
@@ -19723,7 +20115,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -19824,7 +20216,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -20005,9 +20397,27 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
     }
    ],
    [
@@ -20106,9 +20516,27 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
     }
    ],
    [
@@ -20177,6 +20605,24 @@
     7,
     8
    ],
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
    "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.json": {
     "Description": "FSL format image-registration transform.",
     "From": "dwi",
@@ -20288,9 +20734,27 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
     }
    ],
    [
@@ -20364,6 +20828,24 @@
     9,
     9
    ],
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
    "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.json": {
     "Description": "FSL format image-registration transform.",
     "From": "dwi",
@@ -20490,7 +20972,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/stripped_moving.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/work/registration/stripped_fixed.nii.gz"
     }
    ],
@@ -20682,7 +21164,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -20847,7 +21329,7 @@
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
      "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
     }
    ],
@@ -21028,9 +21510,27 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/work/registration/coreg_sampling_grid.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
     }
    ],
    [
@@ -21104,6 +21604,24 @@
     9,
     9
    ],
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
    "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.json": {
     "Description": "FSL format image-registration transform.",
     "From": "dwi",
@@ -21215,9 +21733,27 @@
      "extra_args": "",
      "extra_opts": {},
      "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
-     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
-     "out_file": "<tmp>/work/registration/sub-01_desc-coreg_dwi.nii.gz",
+     "omat": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat",
+     "out_file": "<tmp>/work/registration/temp_flirt_calc.nii.gz",
      "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz"
+    }
+   ],
+   [
+    "c3d.fsl2ants",
+    {
+     "in_file": "<tmp>/work/registration/temp_avg_dwi_ref.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt",
+     "ref_file": "<tmp>/bids/sub-01/anat/sub-01_T1w.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat"
+    }
+   ],
+   [
+    "c3d.ants2fsl",
+    {
+     "in_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "out_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.mat",
+     "ref_file": "<tmp>/bids/sub-01/dwi/sub-01_dwi.nii.gz",
+     "transform_file": "<tmp>/work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt"
     }
    ],
    [
@@ -21286,6 +21822,24 @@
     7,
     8
    ],
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.json": {
+    "Description": "FSL format image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "FSL format",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateFSL_xfm.mat": "file",
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.json": {
+    "Description": "ITK image-registration transform.",
+    "From": "dwi",
+    "MovingImage": "temp_avg_dwi_ref.nii.gz",
+    "ReferenceImage": "sub-01_T1w.nii.gz",
+    "SoftwareName": "ITK",
+    "To": "T1w"
+   },
+   "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coregEstimateITK_xfm.txt": "file",
    "work/registration/sub-01_from-dwi_to-T1w_mode-image_desc-coreg_xfm.json": {
     "Description": "FSL format image-registration transform.",
     "From": "dwi",

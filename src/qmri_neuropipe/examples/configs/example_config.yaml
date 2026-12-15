@@ -273,25 +273,24 @@ dmri:
       enabled: true
       method: ants           # Options: ants, fsl
 
-    # With a SuperSynth reference, both the anatomical fixed image and DWI
-    # mean-b0 moving image are synthesized before registration. The transform
-    # is then applied to the original DWI on the requested output grid.
+    # reference_image picks the anatomical scan. moving_image/fixed_image pick
+    # the images used to estimate the transform; supersynth replaces a side
+    # with its SuperSynth synthetic T1w. The transform is always applied to
+    # the original DWI on the requested output grid.
     coregistration:
       enabled: false
       method: ants             # Options: ants, fsl, freesurfer, synthmorph
-      reference_image: supersynth  # Or supersynth_multivariate with ANTs
+      reference_image: auto    # auto (T1w, else T2w) | T1w | T2w
       options:
+        moving_image: supersynth   # auto (mean DWI) | mean_dwi | mean_b0 | supersynth
+        fixed_image: supersynth    # native | supersynth
+        # supersynth_registration: multivariate  # ANTs; needs supersynth on both sides
         # anatomical uses the anatomical lattice; native (or dwi) retains
         # the existing native-grid behavior. dwi-spacing uses anatomical axes
         # and DWI voxel sizes; a number sets isotropic spacing in mm.
         output_resolution: anatomical
         transform_type: Rigid
         interpolation: linear
-        # Images used only to estimate the transform (the original DWI is
-        # what gets transformed). reference_image: supersynth implies
-        # supersynth on both sides; set either to override it.
-        # moving_image: auto     # auto | mean_dwi | mean_b0 | supersynth
-        # fixed_image: auto      # auto | native | supersynth
         # Strip both synthetic registration proxies only; the transform is
         # still applied to the original DWI and anatomical images.
         skull_strip_registration: false
@@ -725,15 +724,16 @@ dmri:
 #       method: synthstrip
 #     bias_correction:
 #       enabled: true
-#     # SuperSynth coregistration always synthesizes both the fixed and moving
-#     # images, estimates the transform between the matched synthetic contrasts,
-#     # and applies it to the original anatomical images.
+#     # reference_image is the fixed scan (the other contrast is moved onto it).
+#     # moving_image/fixed_image: supersynth estimates the transform from that
+#     # side's synthetic T1w; it is applied to the original images.
 #     coregistration:
 #       enabled: false
 #       method: ants              # Options: ants, fsl, freesurfer, synthmorph
-#       reference_image: supersynth
+#       reference_image: T1w      # auto | T1w | T2w (T2w reverses the pair)
 #       options:
-#         supersynth_input: t1w   # Fixed source; t2w reverses the pair
+#         moving_image: supersynth  # native | supersynth
+#         fixed_image: supersynth   # native | supersynth
 #         # supersynth_registration: multivariate  # ANTs T1w+T2w metrics
 #         transform_type: Rigid
 #         interpolation: linear

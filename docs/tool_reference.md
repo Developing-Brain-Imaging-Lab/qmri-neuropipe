@@ -230,11 +230,11 @@ anat:
 | --- | --- | --- | --- |
 | `enabled` | bool | false | Enable step |
 | `method` | str | `ants` (dmri) / `fsl` (anat) | `ants`, `fsl`, `freesurfer`, `synthmorph` |
-| `reference_image` | str | `t1w` | `t1w`, `t2w`, `supersynth`, or `supersynth_multivariate`; dMRI SuperSynth modes synthesize matching contrasts from a mean b0 and the anatomical input |
-| `moving_image` | str | `auto` | Image derived from the DWI used to estimate the transform: `auto` (mean DWI for a T1w/T2w target), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). dMRI only. |
-| `fixed_image` | str | `auto` | Anatomical image used to estimate the transform: `native` (the T1w/T2w itself) or `supersynth` (its synthetic T1w). `auto` follows `reference_image`. dMRI only. |
-| `supersynth_input` | str | `auto` | `auto`, `T1w`, `T2w`; selects the anatomical source. The dMRI source is an automatically extracted mean b0 |
-| `supersynth_registration` | str | none | Set to `multivariate` with `reference_image: supersynth` to use synthetic T1w and T2w pairs with ANTs. FSL and FreeSurfer use the synthetic T1w pair |
+| `reference_image` | str | `auto` | `auto` (T1w if present, else T2w), `T1w` or `T2w`: the anatomical scan to align to. A missing scan falls back to the other. `supersynth`, `supersynth_multivariate`, `synthT1w` and `synthetic_t1w` are deprecated (they mean `supersynth` on both sides). |
+| `moving_image` | str | `auto` | Image used to estimate the transform on the moving side. dMRI: `auto` (mean DWI), `mean_dwi`, `mean_b0`, or `supersynth` (synthetic T1w from the mean b0). Anatomical: `native` or `supersynth`. |
+| `fixed_image` | str | `native` | Image used to estimate the transform on the fixed side: `native` (the scan itself) or `supersynth` (its synthetic T1w). |
+| `supersynth_input` | str | `auto` | Deprecated. Only read with a deprecated SuperSynth `reference_image`, where it picks the scan; `reference_image` does this now. |
+| `supersynth_registration` | str | `single` | `single` or `multivariate` (ANTs only: adds the synthetic T2w pair). Needs `supersynth` on both sides. |
 | `supersynth_b0_threshold` | float | `50` | Maximum b-value included in the mean b0 used by SuperSynth |
 | `multivariate_metric` | str | `Mattes` | ANTs metric for additional SuperSynth contrast channels |
 | `multivariate_weight` | float | `0.5` | ANTs weight for each additional contrast channel |
