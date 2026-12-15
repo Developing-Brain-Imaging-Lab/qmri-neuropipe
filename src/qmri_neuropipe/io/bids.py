@@ -244,6 +244,44 @@ def build_bids_name(entities, suffix=None, extension=".nii.gz"):
 
     return "_".join(parts) + extension
 
+def normalize_entity_selection(select, label: str) -> dict[str, set[str]]:
+    """Normalize an ``inputs.select`` mapping to ``{entity: {allowed labels}}``.
+
+    Values are compared as text, so ``"01"`` matches ``run-01``. A scalar is
+    treated as a one-item list. An empty or missing selection returns ``{}``.
+    ``label`` names the config key in error messages.
+    """
+    if not select:
+        return {}
+    if not isinstance(select, dict):
+        raise ValueError(f"{label} must be a mapping of BIDS entities to values.")
+
+    normalized: dict[str, set[str]] = {}
+    for entity, values in select.items():
+        if isinstance(values, str) or not isinstance(values, (list, tuple, set)):
+            values = [values]
+        allowed = {str(value) for value in values if value is not None and str(value)}
+        if not allowed:
+            raise ValueError(f"{label}.{entity} must contain at least one value.")
+        normalized[str(entity)] = allowed
+    return normalized
+
+
+def matches_entity_selection(entities, selection: dict[str, set[str]]) -> bool:
+    """Return whether every selected entity of *entities* has an allowed value."""
+    entities = entities or {}
+    return all(
+        str(entities.get(entity)) in allowed for entity, allowed in selection.items()
+    )
+
+
+def entity_selection_label(selection: dict[str, set[str]]) -> str:
+    """Stable folder-safe label for a selection, e.g. ``run-02`` or ``acq-a+b_run-01``."""
+    return "_".join(
+        f"{entity}-{'+'.join(sorted(selection[entity]))}" for entity in sorted(selection)
+    )
+
+
 def build_from_parsed(parsed, root=None, override=None):
     """
     Rebuild a BIDS filename/path from a parsed BIDS dict.

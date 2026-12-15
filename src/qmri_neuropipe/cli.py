@@ -556,6 +556,87 @@ def _parse_csv_int_option(value: str | None, option_name: str) -> list[int] | No
     return parsed
 
 
+def _parse_entity_selectors(
+    values: list[str] | None, option_name: str
+) -> dict[str, list[str]] | None:
+    """Parse repeatable ``ENTITY=VALUE[,VALUE]`` options into entity value lists.
+
+    ``--dwi-select run=01 --dwi-select acq=b1000`` gives
+    ``{"run": ["01"], "acq": ["b1000"]}``. Values stay text so ``01`` matches
+    ``run-01``. Repeating an entity adds values.
+    """
+    if not values:
+        return None
+    selectors: dict[str, list[str]] = {}
+    for raw in values:
+        entity, sep, labels = str(raw).partition("=")
+        entity = entity.strip()
+        if entity.endswith("-"):
+            entity = entity[:-1]
+        parsed = [label.strip() for label in labels.split(",") if label.strip()]
+        if not sep or not entity.isalnum() or not parsed:
+            console.print(
+                f"[bold red]Error:[/bold red] Invalid {option_name} value: {raw!r}. "
+                "Expected ENTITY=VALUE, for example run=01 or acq=b1000,b2000."
+            )
+            raise typer.Exit(code=1)
+        bucket = selectors.setdefault(entity, [])
+        bucket.extend(label for label in parsed if label not in bucket)
+    return selectors
+
+
+def _merge_selectors(config: PipelineConfig, path: tuple[str, ...], selectors: dict) -> None:
+    """Merge CLI selectors into the mapping at *path*, entity by entity.
+
+    Entities given on the command line replace the config's value for that
+    entity; other entities already in the mapping are kept. Missing or empty
+    YAML blocks (``dmri:``, ``inputs:``, ``select:``) become mappings.
+    """
+    root = config.get(path[0])
+    root = dict(root) if isinstance(root, dict) else {}
+    node = root
+    for key in path[1:]:
+        child = node.get(key)
+        child = dict(child) if isinstance(child, dict) else {}
+        node[key] = child
+        node = child
+    node.update(selectors)
+    config.set(path[0], root)
+
+
+def _apply_dwi_selectors(config: PipelineConfig, selectors: dict[str, list[str]]) -> None:
+    """``--dwi-select``: merge into ``dmri.inputs.select``."""
+    _merge_selectors(config, ("dmri", "inputs", "select"), selectors)
+
+
+def _apply_relax_selectors(config: PipelineConfig, selectors: dict[str, list[str]]) -> None:
+    """``--relax-select``: merge into ``relaxometry.inputs.select``."""
+    _merge_selectors(config, ("relaxometry", "inputs", "select"), selectors)
+
+
+def _apply_anat_selectors(config: PipelineConfig, selectors: dict[str, list[str]]) -> None:
+    """``--anat-select``: merge into the T1w selector's ``entities``.
+
+    The T1w selector must resolve to one image, so each entity takes one
+    value. A config that uses the legacy top-level ``anat_input`` block keeps
+    using it, because ``anat.input`` would otherwise hide it.
+    """
+    multiple = {entity: labels for entity, labels in selectors.items() if len(labels) != 1}
+    if multiple:
+        console.print(
+            "[bold red]Error:[/bold red] --anat-select takes one value per entity "
+            f"(the T1w selector must match exactly one image); got {multiple}."
+        )
+        raise typer.Exit(code=1)
+    scalar = {entity: labels[0] for entity, labels in selectors.items()}
+    if not isinstance(config.get("anat.input"), dict) and isinstance(
+        config.get("anat_input"), dict
+    ):
+        _merge_selectors(config, ("anat_input", "t1w_match", "entities"), scalar)
+    else:
+        _merge_selectors(config, ("anat", "input", "t1w_match", "entities"), scalar)
+
+
 def _resolve_auto_import_subject_session(config: PipelineConfig) -> tuple[str | None, str | None]:
     import_subject = config.get("import.subject")
     import_session = config.get("import.session")
@@ -1056,6 +1137,34 @@ def main(
         "--ssfp-exclude",
         help="Comma-separated list of logical SSFP acquisition indices to exclude (e.g., '5,10')"
     ),
+    dwi_select: list[str] | None = typer.Option(
+        None,
+        "--dwi-select",
+        help=(
+            "Process only DWI inputs whose BIDS entity matches, as ENTITY=VALUE "
+            "(e.g., run=01, acq=b1000,b2000). Repeat for more entities. "
+            "Overrides dmri.inputs.select for each entity given."
+        ),
+    ),
+    relax_select: list[str] | None = typer.Option(
+        None,
+        "--relax-select",
+        help=(
+            "Process only relaxometry inputs (SPGR, SSFP, IR-SPGR) whose BIDS entity "
+            "matches, as ENTITY=VALUE (e.g., run=02). Repeat for more entities. "
+            "Overrides relaxometry.inputs.select for each entity given; outputs go "
+            "to anat/group-<selection>/."
+        ),
+    ),
+    anat_select: list[str] | None = typer.Option(
+        None,
+        "--anat-select",
+        help=(
+            "Choose the T1w by BIDS entity, as ENTITY=VALUE (e.g., run=02); must "
+            "match exactly one image. Repeat for more entities. Overrides "
+            "anat.input.t1w_match.entities for each entity given."
+        ),
+    ),
     subjects_file: Path | None = typer.Option(
         None,
         "--subjects-file",
@@ -1138,6 +1247,9 @@ def main(
         outlier_indices_list = _parse_csv_int_option(outlier_indices, "outlier-indices")
         spgr_exclude_list = _parse_csv_int_option(spgr_exclude, "spgr-exclude")
         ssfp_exclude_list = _parse_csv_int_option(ssfp_exclude, "ssfp-exclude")
+        dwi_selectors = _parse_entity_selectors(dwi_select, "--dwi-select") or {}
+        relax_selectors = _parse_entity_selectors(relax_select, "--relax-select") or {}
+        anat_selectors = _parse_entity_selectors(anat_select, "--anat-select") or {}
 
         # Collect CLI arguments (only non-None values)
         # Note: pipeline and level are NOT part of PipelineConfig dataclass
@@ -1197,6 +1309,24 @@ def main(
             raise ConfigurationError("HTCondor submit file generation requires a single pipeline.")
         if output_resolution is not None and "dmri" not in pipeline_plan:
             raise typer.BadParameter("requires the dmri pipeline", param_hint="--output-resolution")
+        # Selectors are applied after the plan is resolved so a key set here
+        # never changes which pipeline a config selects by default.
+        if dwi_selectors:
+            if "dmri" not in pipeline_plan:
+                raise typer.BadParameter("requires the dmri pipeline", param_hint="--dwi-select")
+            _apply_dwi_selectors(config, dwi_selectors)
+        if relax_selectors:
+            if "relaxometry" not in pipeline_plan:
+                raise typer.BadParameter(
+                    "requires the relaxometry pipeline", param_hint="--relax-select"
+                )
+            _apply_relax_selectors(config, relax_selectors)
+        if anat_selectors:
+            if not {"anat", "dmri"} & set(pipeline_plan):
+                raise typer.BadParameter(
+                    "requires the anat or dmri pipeline", param_hint="--anat-select"
+                )
+            _apply_anat_selectors(config, anat_selectors)
 
         # Validate required arguments
         validate_required_arguments(config)

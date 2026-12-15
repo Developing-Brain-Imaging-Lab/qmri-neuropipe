@@ -36,7 +36,13 @@ from qmri_neuropipe.io.anat.bids import (
 )
 
 # BIDS I/O
-from qmri_neuropipe.io.bids import bids_sort_key, build_bids_name, parse_bids_filename
+from qmri_neuropipe.io.bids import (
+    bids_sort_key,
+    build_bids_name,
+    matches_entity_selection,
+    normalize_entity_selection,
+    parse_bids_filename,
+)
 from qmri_neuropipe.io.dmri.bids import (
     bids_find_dwi,
     bids_find_epi_fieldmaps,
@@ -66,27 +72,16 @@ from .segmentation_workflow import SegmentationWorkflow
 def _select_dwi_inputs(dwi_files, dmri_cfg):
     """Select DWI inputs using exact BIDS-entity matches from configuration."""
     inputs_cfg = (dmri_cfg or {}).get("inputs", {}) or {}
-    select = inputs_cfg.get("select", {}) or {}
-    if not select:
+    normalized = normalize_entity_selection(
+        inputs_cfg.get("select", {}) or {}, "dmri.inputs.select"
+    )
+    if not normalized:
         return list(dwi_files)
-    if not isinstance(select, dict):
-        raise ValueError("dmri.inputs.select must be a mapping of BIDS entities to values.")
-
-    normalized = {}
-    for entity, values in select.items():
-        if isinstance(values, str) or not isinstance(values, (list, tuple, set)):
-            values = [values]
-        allowed = {str(value) for value in values if value is not None and str(value)}
-        if not allowed:
-            raise ValueError(f"dmri.inputs.select.{entity} must contain at least one value.")
-        normalized[str(entity)] = allowed
-
-    selected = []
-    for dwi in dwi_files:
-        entities = dict(getattr(dwi, "entities", {}) or {})
-        if all(str(entities.get(entity)) in allowed for entity, allowed in normalized.items()):
-            selected.append(dwi)
-    return selected
+    return [
+        dwi
+        for dwi in dwi_files
+        if matches_entity_selection(getattr(dwi, "entities", {}), normalized)
+    ]
 
 
 def _partition_dwi_inputs(dwi_files, dmri_cfg):

@@ -146,6 +146,33 @@ relaxometry:
 | `relaxometry.preprocessing.exclude_indices.spgr` | str or list | none | SPGR volume indices to exclude (0-based) |
 | `relaxometry.preprocessing.exclude_indices.ssfp` | str or list | none | SSFP volume indices to exclude (0-based) |
 
+#### Input Run Selection (`inputs.select`)
+
+All SPGR, SSFP and IR-SPGR files of a session are fitted together. If a
+sequence was acquired more than once (for example a repeat after motion), the
+repeat is treated as extra flip angles. The pipeline warns when it sees several
+`run-` labels for one sequence. Choose one run with `inputs.select` or
+`--relax-select`.
+
+```yaml
+relaxometry:
+  inputs:
+    select:
+      run: "02"     # quote it: 02 unquoted is the number 2
+```
+
+```bash
+qneuro run relaxometry --config config.yaml -p sub-01 --relax-select run=02
+```
+
+* SPGR, SSFP and IR-SPGR must match every selected entity. The run stops if no
+  SPGR matches.
+* A B1/AFI file is filtered only on entities some B1 file carries, so one B1
+  map without `run-` is used for any selected run.
+* Outputs go to `anat/group-<selection>/` and `fmap/group-<selection>/`
+  (e.g. `anat/group-run-02/`), so fits of different runs never overwrite or
+  reuse each other. Without a selection the layout is unchanged.
+
 #### 1e. SPGR Reference Image (`spgr_reference`)
 
 Controls how the single SPGR reference image is selected. This image serves as the fixed target for motion correction and B1 map registration.
@@ -211,6 +238,44 @@ relaxometry:
 | --- | --- | --- | --- |
 | `relaxometry.preprocessing.motion_correction.enabled` | bool | false | Enable motion correction |
 | `relaxometry.preprocessing.motion_correction.method` | str | `ants` | `ants`, `fsl` |
+| `relaxometry.preprocessing.motion_correction.motion_index.enabled` | bool | false | Write a per-volume motion index (optional) |
+| `relaxometry.preprocessing.motion_correction.motion_index.radius_mm` | float | 80 | Sphere radius for the RMS displacement; use a smaller value for infant heads |
+
+**Motion index (optional)**
+
+Each SPGR, SSFP and IR-SPGR volume's registration to the SPGR reference is
+summarized as an RMS displacement over a sphere (Jenkinson 2002; the measure
+MCFLIRT reports and the same idea as eddy's movement RMS used for diffusion):
+
+* `abs_rms_mm`: displacement from the SPGR reference.
+* `rel_rms_mm`: displacement from the previous volume of the same sequence, in
+  file and volume order (not acquisition time).
+
+For two-stage SSFP correction the within- and cross-stage transforms are
+composed, so SSFP values include SSFP-to-SPGR (between-scan) motion.
+
+```yaml
+relaxometry:
+  preprocessing:
+    motion_correction:
+      enabled: true
+      method: ants
+      motion_index:
+        enabled: true
+        radius_mm: 80
+```
+
+Outputs in `anat/`:
+
+* `sub-XX[_ses-YY]_desc-relaxmotion_timeseries.tsv`: one row per volume
+  (`modality`, `series`, `volume`, `abs_rms_mm`, `rel_rms_mm`,
+  `translation_mm`, `rotation_deg`).
+* `sub-XX[_ses-YY]_desc-relaxmotion_timeseries.json`: column descriptions and
+  mean/max absolute and relative RMS, overall and per sequence.
+
+The means are also added to the QC metrics as `Relax_Motion_Abs_mm` and
+`Relax_Motion_Rel_mm`. Data motion-corrected before this option existed need
+`rerun_from_step: motion_correction` once to compute the index.
 
 ### 2. Brain Masking
 
@@ -458,24 +523,26 @@ relaxometry:
 
 ```
 derivatives/qmri-neuropipe/sub-XX/ses-YY/
-  relax/
+  fmap/
+    sub-XX_ses-YY_TB1map.nii.gz                 # B1 map in SPGR reference space
+  anat/
+    sub-XX_ses-YY_acq-SPGR_desc-preproc_VFA.nii.gz  # preprocessed SPGR series
+    sub-XX_ses-YY_acq-SSFP_desc-preproc_VFA.nii.gz  # preprocessed SSFP series
     sub-XX_ses-YY_desc-brain-mask.nii.gz        # 3D brain mask
     sub-XX_ses-YY_desc-spgrref_VFA.nii.gz       # SPGR reference image
+    sub-XX_ses-YY_desc-relaxmotion_timeseries.tsv   # optional motion index (+ .json)
     models/
-      DESPOT1/
-        sub-XX_ses-YY_model-DESPOT1_T1.nii.gz
-        sub-XX_ses-YY_model-DESPOT1_M0.nii.gz
-      DESPOT2FM/
-        sub-XX_ses-YY_model-DESPOT2FM_T2.nii.gz
-        sub-XX_ses-YY_model-DESPOT2FM_M0.nii.gz
-        sub-XX_ses-YY_model-DESPOT2FM_F0.nii.gz
-      mcDESPOT/
-        sub-XX_ses-YY_model-mcDESPOT_VFm.nii.gz
-        sub-XX_ses-YY_model-mcDESPOT_T1_fast.nii.gz
-        sub-XX_ses-YY_model-mcDESPOT_T1_slow.nii.gz
-        sub-XX_ses-YY_model-mcDESPOT_T2_fast.nii.gz
-        sub-XX_ses-YY_model-mcDESPOT_T2_slow.nii.gz
-        sub-XX_ses-YY_model-mcDESPOT_Tau.nii.gz
+      sub-XX_ses-YY_model-DESPOT1_T1.nii.gz
+      sub-XX_ses-YY_model-DESPOT1_M0.nii.gz
+      sub-XX_ses-YY_model-DESPOT2FM_T2.nii.gz
+      sub-XX_ses-YY_model-DESPOT2FM_M0.nii.gz
+      sub-XX_ses-YY_model-DESPOT2FM_F0.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_VFm.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_T1_fast.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_T1_slow.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_T2_fast.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_T2_slow.nii.gz
+      sub-XX_ses-YY_model-mcDESPOT_Tau.nii.gz
     atlases/
       sub-XX_ses-YY_desc-JHU_labels.nii.gz
     statistics/

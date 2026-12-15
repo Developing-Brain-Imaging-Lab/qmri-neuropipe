@@ -114,6 +114,22 @@ qneuro run --config config.yaml --n-cpus 16 --participant-label sub-02
 |-----------|------|---------|-------------|
 | `--participant-label`, `-p` | str | None | Participant ID(s) to process |
 | `--session-label`, `-s` | str | None | Session ID(s) to process |
+| `--dwi-select` | ENTITY=VALUE | None | dMRI only. Process DWI inputs whose BIDS entity matches, e.g. `run=01` or `acq=b1000,b2000`. Repeat for more entities. Replaces `dmri.inputs.select` for each entity given; other entities in the config are kept. Labels are matched as text, so `run=01` matches `run-01`. |
+| `--relax-select` | ENTITY=VALUE | None | Relaxometry only. Process SPGR, SSFP and IR-SPGR inputs whose BIDS entity matches, e.g. `run=02`. Replaces `relaxometry.inputs.select` for each entity given. A B1/AFI map without that entity is still used. Outputs go to `anat/group-<selection>/` and `fmap/group-<selection>/`. |
+| `--anat-select` | ENTITY=VALUE | None | anat and dmri pipelines. Choose the T1w by BIDS entity, e.g. `run=02`; must match exactly one image, one value per entity. Replaces `anat.input.t1w_match.entities` for each entity given. |
+
+Process one DWI run, or each run separately:
+
+```bash
+qneuro run dmri --config config.yaml -p sub-01 --dwi-select run=01
+qneuro run dmri --config config.yaml -p sub-01 --dwi-select run=02
+
+# Relaxometry: fit run-02 only (written to anat/group-run-02/)
+qneuro run relaxometry --config config.yaml -p sub-01 --relax-select run=02
+
+# dMRI with the second T1w as the structural reference
+qneuro run dmri --config config.yaml -p sub-01 --dwi-select run=01 --anat-select run=02
+```
 
 ### Computational Resources
 

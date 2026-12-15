@@ -19,6 +19,7 @@ from ..common.registration import (
     _ALL_SKULL_STRIP_OPTION_KEYS,
     prepare_registration_images,
 )
+from . import motion_index as mi
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,57 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
         elif normalized_method in {"mri_synthmorph", "freesurfer_synthmorph"}:
             normalized_method = "synthmorph"
         self.method = normalized_method
-        self.options = options or {}
+        self.options = dict(options or {})
+        # ``motion_index`` configures reporting only; keep it out of the
+        # options forwarded to the registration backends.
+        raw_index = self.options.pop("motion_index", {})
+        if isinstance(raw_index, bool):
+            raw_index = {"enabled": raw_index}
+        self.motion_index = dict(raw_index or {})
+        self.motion_tables: list[Path] = []
+        self._motion_buffer: list | None = None
+
+    @property
+    def motion_index_enabled(self) -> bool:
+        return bool(self.motion_index.get("enabled", False))
+
+    @property
+    def motion_index_radius(self) -> float:
+        return float(self.motion_index.get("radius_mm", mi.DEFAULT_RADIUS_MM))
+
+    @staticmethod
+    def motion_table_path(out_path: Path, entities: dict) -> Path:
+        """Per-series motion TSV beside a motion-corrected output."""
+        desc = str(entities.get("desc") or "preproc").replace("preproc", "motion")
+        return Path(out_path).with_name(
+            build_bids_name({**entities, "desc": desc}, suffix="timeseries", extension=".tsv")
+        )
+
+    def _record_motion(self, transform, moving: Path, reference: Path) -> None:
+        """Store one volume's world transform while motion indexing is active."""
+        if self._motion_buffer is None:
+            return
+        try:
+            self._motion_buffer.append(
+                mi.backend_transform_to_ras(self.method, transform, moving, reference)
+            )
+        except Exception as exc:
+            self.logger.warning("Motion index: could not read transform %s: %s", transform, exc)
+            self._motion_buffer.append(None)
+
+    def _record_two_stage_motion(
+        self, within, cross, volume: Path, ssfp_reference: Path, cross_moving: Path, cross_fixed: Path
+    ) -> None:
+        """Store a volume's composed within- and cross-stage world transform."""
+        if self._motion_buffer is None:
+            return
+        try:
+            within_ras = mi.backend_transform_to_ras(self.method, within, volume, ssfp_reference)
+            cross_ras = mi.backend_transform_to_ras(self.method, cross, cross_moving, cross_fixed)
+            self._motion_buffer.append(mi.compose_two_stage(self.method, within_ras, cross_ras))
+        except Exception as exc:
+            self.logger.warning("Motion index: could not compose SSFP transforms: %s", exc)
+            self._motion_buffer.append(None)
 
     @staticmethod
     def normalize_tracker_module(step_name: str) -> str:
@@ -623,6 +674,14 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             for index, (volume, within_transforms) in enumerate(
                 zip(volumes, within_transform_sets, strict=True)
             ):
+                self._record_two_stage_motion(
+                    within_transforms,
+                    cross_transforms,
+                    Path(volume),
+                    ssfp_reference,
+                    Path(cross_moving),
+                    cross_fixed,
+                )
                 output = split_dir / f"vol{index:04d}_moco.nii.gz"
                 composed_transforms = self._compose_backend_transforms(
                     within_transforms,
@@ -694,6 +753,11 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             else ref_path
         )
 
+        motion_center = None
+        previous_transform = None
+        if self.motion_index_enabled:
+            motion_center = mi.image_center_ras(ref_path)
+
         # 2. Process Inputs
         for img in images:
             # Check if 4D
@@ -713,6 +777,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
             out_name = build_bids_name(ents)
             out_path = output_dir / out_name
             out_json = out_path.with_suffix("").with_suffix(".json")
+            motion_table = self.motion_table_path(out_path, ents)
 
             # Check if exists and valid
             use_two_stage_ssfp = is_4d and self._ssfp_two_stage_enabled(modality)
@@ -753,6 +818,27 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                                  out_name,
                              )
                              raise ValueError("motion-correction strategy changed")
+                         input_is_output = Path(img.img).resolve() == out_path.resolve()
+                         if self.motion_index_enabled and not motion_table.exists():
+                             if input_is_output:
+                                 # Re-registering a corrected image would report
+                                 # near-zero motion; require a forced rerun.
+                                 self.logger.warning(
+                                     "Motion index missing for cached %s; re-run from "
+                                     "motion_correction to compute it.",
+                                     out_name,
+                                 )
+                             else:
+                                 self.logger.info(
+                                     "Motion index requested but missing for %s; re-running.",
+                                     out_name,
+                                 )
+                                 raise ValueError("motion index missing")
+                         if self.motion_index_enabled and motion_table.exists():
+                             self.motion_tables.append(motion_table)
+                             # Transforms of a cached series are not kept, so
+                             # relative motion restarts at the next series.
+                             previous_transform = None
                          self.logger.info(f"Skipping Motion Correction (Exists): {out_name}")
                          if not out_json.exists():
                              copy_json_with_metadata(getattr(img, "json", None), out_json)
@@ -770,6 +856,9 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                 sequence_label,
                 img.img.name,
             )
+
+            # Registrations below append one world transform per volume.
+            self._motion_buffer = [] if self.motion_index_enabled else None
 
             if is_4d:
                 from ...interfaces.fsl import merge, split
@@ -816,6 +905,24 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
 
             else:
                 self._register(img.img, ref_path, out_path)
+
+            recorded, self._motion_buffer = self._motion_buffer, None
+            if recorded is not None:
+                rows = mi.motion_rows(
+                    recorded,
+                    center=motion_center,
+                    radius_mm=self.motion_index_radius,
+                    modality=sequence_label,
+                    series=get_nifti_stem(out_path),
+                )
+                previous_transform = mi.fill_relative(
+                    rows,
+                    center=motion_center,
+                    radius_mm=self.motion_index_radius,
+                    previous=previous_transform,
+                )
+                mi.write_motion_table(rows, motion_table)
+                self.motion_tables.append(motion_table)
 
             copy_json_with_metadata(getattr(img, "json", None), out_json)
             if use_two_stage_ssfp:
@@ -917,6 +1024,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                  warped_path = Path(warped)
                  if warped_path != Path(out_file):
                      warped_path.replace(out_file)
+             self._record_motion(transforms, Path(moving_for_reg), Path(ref_for_reg))
              self._cleanup_ants_outputs(out_prefix)
 
         elif self.method == 'fsl':
@@ -948,6 +1056,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
              if extra_opts:
                  flirt_kwargs['extra_opts'] = extra_opts
              flirt(**flirt_kwargs)
+             self._record_motion(mat_file, Path(moving_for_reg), Path(ref_for_reg))
              if registration_inputs_stripped:
                  flirt(
                      in_file=in_file,
@@ -973,6 +1082,7 @@ class RelaxometryMotionCorrectionStep(BaseProcessingStep):
                  ),
                  overwrite=True,
              )
+             self._record_motion(transform, Path(moving_for_reg), Path(ref_for_reg))
              freesurfer.mri_synthmorph_apply(
                  moving=in_file,
                  target=ref_file,

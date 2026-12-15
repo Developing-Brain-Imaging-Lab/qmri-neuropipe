@@ -27,7 +27,10 @@ from ...interfaces.relaxometry import (
 from ...io.bids import (
     build_bids_name,
     ensure_model_map_description,
+    entity_selection_label,
     get_entities_from_path,
+    matches_entity_selection,
+    normalize_entity_selection,
 )
 from ...lib.common.analysis import AtlasRegistrationStep, StatsExtractionStep
 from ...lib.common.denoise import DenoisingStep
@@ -37,6 +40,7 @@ from ...lib.common.mask import BrainMaskingStep
 from ...lib.common.reorient import ReorientStep
 from ...lib.common.tracking import TrackingStep
 from ...lib.dmri.normalization import NormalizationStep
+from ...lib.relax import motion_index as relax_motion_index
 from ...lib.relax.b1 import B1MappingStep
 
 # Import Steps
@@ -410,7 +414,10 @@ class RelaxometryWorkflow(BaseWorkflow):
             final_models = Path(output_root) / f"sub-{subj}"
             if sess:
                 final_models = final_models / f"ses-{sess}"
-            final_models = final_models / "anat" / "models"
+            final_models = final_models / "anat"
+            if self._selection_subdir():
+                final_models = final_models / self._selection_subdir()
+            final_models = final_models / "models"
             candidates.append(final_models)
 
         work_root = self.config.get("work_dir")
@@ -418,7 +425,10 @@ class RelaxometryWorkflow(BaseWorkflow):
             work_models = Path(work_root) / f"sub-{subj}"
             if sess:
                 work_models = work_models / f"ses-{sess}"
-            work_models = work_models / "anat" / "models"
+            work_models = work_models / "anat"
+            if self._selection_subdir():
+                work_models = work_models / self._selection_subdir()
+            work_models = work_models / "models"
             candidates.append(work_models)
 
         deduped: list[Path] = []
@@ -776,7 +786,99 @@ class RelaxometryWorkflow(BaseWorkflow):
 
         spgr_files.sort(key=lambda x: str(x.img))
         ssfp_files.sort(key=lambda x: str(x.img))
+
+        selection = self._input_selection()
+        if selection:
+            spgr_files, ssfp_files, irspgr_files, b1_files = self._apply_input_selection(
+                selection, spgr_files, ssfp_files, irspgr_files, b1_files
+            )
+        self._warn_pooled_runs(
+            {"SPGR": spgr_files, "SSFP": ssfp_files, "IR-SPGR": irspgr_files}
+        )
         return spgr_files, ssfp_files, irspgr_files, b1_files
+
+    def _input_selection(self) -> dict[str, set[str]]:
+        """Normalized ``relaxometry.inputs.select`` (``{}`` when not set)."""
+        return normalize_entity_selection(
+            self.config.get("relaxometry.inputs.select"), "relaxometry.inputs.select"
+        )
+
+    def _selection_subdir(self) -> str | None:
+        """Output subfolder for a selection, e.g. ``group-run-02``.
+
+        Selected runs write to their own folder (as dMRI does for run groups) so
+        a run-01 and a run-02 fit never overwrite or reuse each other's maps.
+        """
+        selection = self._input_selection()
+        return f"group-{entity_selection_label(selection)}" if selection else None
+
+    def _apply_input_selection(
+        self,
+        selection: dict[str, set[str]],
+        spgr_files: list[ImageFile],
+        ssfp_files: list[ImageFile],
+        irspgr_files: list[ImageFile],
+        b1_files: list[ImageFile],
+    ):
+        """Keep only inputs that match ``relaxometry.inputs.select``.
+
+        SPGR, SSFP and IR-SPGR must match every selected entity. A B1/AFI file
+        is filtered only on entities that some B1 file carries, so a single
+        B1 map without ``run-`` still serves the selected run.
+        """
+        def keep(files):
+            return [f for f in files if matches_entity_selection(f.entities, selection)]
+
+        selected = {
+            "SPGR": keep(spgr_files),
+            "SSFP": keep(ssfp_files),
+            "IR-SPGR": keep(irspgr_files),
+        }
+        b1_selection = {
+            entity: allowed
+            for entity, allowed in selection.items()
+            if any(f.entities.get(entity) for f in b1_files)
+        }
+        selected_b1 = [
+            f for f in b1_files if matches_entity_selection(f.entities, b1_selection)
+        ]
+
+        shown = {entity: sorted(values) for entity, values in selection.items()}
+        if not selected["SPGR"]:
+            raise ValueError(
+                f"No SPGR inputs matched relaxometry.inputs.select={shown}. "
+                f"SPGR candidates: {[Path(f.img).name for f in spgr_files]}"
+            )
+        for label, before in (("SSFP", ssfp_files), ("IR-SPGR", irspgr_files)):
+            if before and not selected[label]:
+                self.logger.warning(
+                    "No %s inputs matched relaxometry.inputs.select=%s; continuing without %s.",
+                    label, shown, label,
+                )
+        if b1_files and not selected_b1:
+            self.logger.warning(
+                "No B1 inputs matched relaxometry.inputs.select=%s; continuing without B1.",
+                shown,
+            )
+        for label, files in (*selected.items(), ("B1", selected_b1)):
+            if files:
+                self.logger.info(
+                    "Selected %s input(s) for %s: %s",
+                    label, shown, ", ".join(Path(f.img).name for f in files),
+                )
+        return selected["SPGR"], selected["SSFP"], selected["IR-SPGR"], selected_b1
+
+    def _warn_pooled_runs(self, series: dict[str, list[ImageFile]]) -> None:
+        """Warn when one sequence has several runs that will be fitted together."""
+        for label, files in series.items():
+            runs = sorted({str(f.entities.get("run")) for f in files if f.entities.get("run")})
+            if len(runs) > 1:
+                self.logger.warning(
+                    "%s inputs include runs %s; they will be fitted together as one "
+                    "series. To use one run, pass --relax-select run=<label> or set "
+                    "relaxometry.inputs.select.",
+                    label, ", ".join(runs),
+                )
 
     @staticmethod
     def _normalize_exclude_indices(raw_value: Any, label: str) -> list[int]:
@@ -991,9 +1093,13 @@ class RelaxometryWorkflow(BaseWorkflow):
         or the subject/session ``output_dir``.
         """
         publish_root = final_output_dir or output_dir
+        group = self._selection_subdir()
 
         anat_out_dir = publish_root / "anat"
         fmap_out_dir = publish_root / "fmap"
+        if group:
+            anat_out_dir = anat_out_dir / group
+            fmap_out_dir = fmap_out_dir / group
         anat_out_dir.mkdir(parents=True, exist_ok=True)
         fmap_out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1004,9 +1110,9 @@ class RelaxometryWorkflow(BaseWorkflow):
             wd_subj = work_dir / f"sub-{subj}"
             if sess:
                 wd_subj = wd_subj / f"ses-{sess}"
-            intermediate_dir = wd_subj / "anat" / "intermediate"
+            intermediate_dir = wd_subj / "anat" / (group or "") / "intermediate"
         elif output_dir != publish_root:
-            intermediate_dir = output_dir / "anat" / "intermediate"
+            intermediate_dir = output_dir / "anat" / (group or "") / "intermediate"
         else:
             intermediate_dir = anat_out_dir / "intermediate"
         intermediate_dir.mkdir(parents=True, exist_ok=True)
@@ -1589,6 +1695,88 @@ class RelaxometryWorkflow(BaseWorkflow):
             anat_out_dir,
         )
         return published
+
+    def _publish_motion_index(
+        self,
+        moco_step: RelaxometryMotionCorrectionStep | None,
+        *,
+        anat_out_dir: Path,
+        intermediate_dir: Path,
+        reference: ImageFile,
+        context: dict,
+    ) -> Path | None:
+        """Combine per-series motion tables into one subject-level derivative.
+
+        Writes ``sub-<label>[_ses-<label>]_desc-relaxmotion_timeseries.tsv`` and
+        its JSON sidecar (column descriptions and mean/max absolute and
+        relative RMS) to ``anat/``. Optional: runs only when
+        ``preprocessing.motion_correction.motion_index.enabled`` is true.
+        """
+        if moco_step is None or not moco_step.motion_index_enabled:
+            return None
+
+        entities = {
+            "sub": context.get("subject"),
+            "ses": context.get("session"),
+            "desc": "relaxmotion",
+        }
+        table = anat_out_dir / build_bids_name(
+            entities, suffix="timeseries", extension=".tsv"
+        )
+        sidecar = table.with_suffix(".json")
+
+        # Tables from this call first, then any from a cached earlier run (the
+        # workflow may skip SPGR/SSFP registration entirely when cached).
+        sources = list(
+            dict.fromkeys(
+                [
+                    *(Path(p) for p in moco_step.motion_tables),
+                    *sorted(intermediate_dir.glob("*motion_timeseries.tsv")),
+                ]
+            )
+        )
+        if not sources:
+            if table.exists():
+                return table
+            self.logger.warning(
+                "Motion index requested, but cached motion correction predates it. "
+                "Re-run from motion_correction to compute it."
+            )
+            return None
+
+        rows: list[dict] = []
+        for source in sources:
+            if Path(source).exists():
+                rows.extend(relax_motion_index.read_motion_table(Path(source)))
+        if not rows:
+            return None
+
+        summary = relax_motion_index.summarize(rows)
+        relax_motion_index.write_motion_table(rows, table)
+        relax_motion_index.write_motion_sidecar(
+            sidecar,
+            summary=summary,
+            method=moco_step.method,
+            radius_mm=moco_step.motion_index_radius,
+            reference=Path(reference.img).name,
+        )
+        overall = summary["Overall"]
+        context["relaxometry_motion"] = summary
+        context.setdefault("qc_metrics", {}).update(
+            {
+                "Relax_Motion_Abs_mm": overall["MeanAbsoluteRMS_mm"],
+                "Relax_Motion_Rel_mm": overall["MeanRelativeRMS_mm"],
+            }
+        )
+        self.logger.info(
+            "Relaxometry motion index: mean abs %.3f mm, mean rel %s mm -> %s",
+            overall["MeanAbsoluteRMS_mm"] or 0.0,
+            f"{overall['MeanRelativeRMS_mm']:.3f}"
+            if overall["MeanRelativeRMS_mm"] is not None
+            else "n/a",
+            table.name,
+        )
+        return table
 
     def _run_motion_correction(
         self,
@@ -2699,6 +2887,8 @@ class RelaxometryWorkflow(BaseWorkflow):
             ),
             None,
         )
+        if moco_step is not None:
+            moco_step.motion_tables = []
         self.advance_force_state(moco_step or "motion_correction")
         force_moco = self.is_forced()
         if (
@@ -2732,6 +2922,14 @@ class RelaxometryWorkflow(BaseWorkflow):
                 intermediate_dir,
                 ref_img,
             )
+
+        self._publish_motion_index(
+            moco_step,
+            anat_out_dir=anat_out_dir,
+            intermediate_dir=intermediate_dir,
+            reference=ref_img,
+            context=context,
+        )
 
         if spgr_exclude:
             spgr_moco = self._collapse_chunked_series(
