@@ -59,7 +59,12 @@ class DataIOManager:
             return []
         if isinstance(value, str):
             value = [item.strip() for item in value.split(",")]
-        return [str(item).strip() for item in value if str(item).strip()]
+        drop = [str(item).strip() for item in value if str(item).strip()]
+        # Entities used to select inputs (e.g. --dwi-select run=01) identify
+        # the output, so keep them; otherwise separate selections collide.
+        inputs_cfg = dmri_cfg.get("inputs", {}) or {}
+        selected = set((inputs_cfg.get("select") or {}).keys())
+        return [entity for entity in drop if entity not in selected]
 
     def derivative_entities_for_dwis(
         self,

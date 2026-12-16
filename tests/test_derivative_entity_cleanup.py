@@ -45,3 +45,22 @@ def test_entity_cleanup_keeps_run_when_removal_would_collide(tmp_path: Path):
 
     assert [ents["run"] for ents in cleaned] == ["1", "2"]
     assert len({build_bids_name(ents) for ents in cleaned}) == 2
+
+
+def test_selected_entity_is_kept_in_derivative_names(tmp_path: Path):
+    config = PipelineConfig(
+        bids_dir=tmp_path / "bids",
+        output_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        config_data={"dmri": {"inputs": {"select": {"run": ["01"]}}}},
+    )
+    manager = DataIOManager(config, logging.getLogger(__name__))
+    dwi = DWIFile(
+        img=tmp_path / "sub-101_ses-001_dir-PA_run-01_dwi.nii.gz",
+        entities={"sub": "101", "ses": "001", "dir": "PA", "run": "01", "suffix": "dwi"},
+    )
+    context = {"subject": "101", "session": "001", "preprocessed_dwis": [dwi]}
+
+    ents = manager.derivative_entities_for_dwis([dwi], context)[0]
+
+    assert build_bids_name(ents) == "sub-101_ses-001_run-01_desc-preproc_dwi.nii.gz"
