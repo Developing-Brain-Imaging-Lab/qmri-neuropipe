@@ -29,6 +29,13 @@ All notable changes to qmri-neuropipe are documented here.
   on Python < 3.12). CI adds Python 3.13. `requires-python` stays `>=3.10`.
 - FreeSurfer's Python 3.8, FSL's own conda environment and TORTOISE are
   unchanged.
+- FireANTs 1.5.0 pins SimpleITK 2.2.1, which has no wheels for Python 3.12+.
+  The image installs FireANTs with `--no-deps` on SimpleITK 2.5 (FireANTs
+  uses only stable SimpleITK I/O calls; affine and greedy registration were
+  checked). `/opt/qmri-neuropipe/pip-check.sh` runs `pip check` and waives
+  only those FireANTs pins.
+- `LICENSE` and `THIRD_PARTY_NOTICES.md` are copied into the build context
+  (setuptools stops accepting missing license files after 2027-02-18).
 
 ### TOPUP input selection
 

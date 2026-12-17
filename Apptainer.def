@@ -39,6 +39,8 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # datasets, build products, Git history, and existing images cannot be
     # included accidentally.
     pyproject.toml /app/pyproject.toml
+    LICENSE /app/LICENSE
+    THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
     src /app/src
     container-assets /opt/container-assets
 
@@ -311,14 +313,39 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
         --no-build-isolation \
         --prefer-binary \
         "${PACKAGE_SPEC}" \
+        "simpleitk>=2.5,<3" \
+        "hydra-core>=1.3"
+    # FireANTs pins SimpleITK==2.2.1, which has no wheels for Python >= 3.12.
+    # FireANTs uses only stable SimpleITK calls (image/transform I/O), so it is
+    # installed without its pins on top of SimpleITK 2.5.
+    ${CONDA_DIR}/bin/python -m pip install \
+        --no-cache-dir \
+        --no-compile \
+        --no-deps \
         "fireants==1.5.0"
-    ${CONDA_DIR}/bin/python -m pip check
+    # pip check, tolerating only FireANTs' stale pins (simpleitk==2.2.1 and the
+    # test-only pytest/typing requirements). Any other problem fails the build.
+    mkdir -p /opt/qmri-neuropipe
+    cat > /opt/qmri-neuropipe/pip-check.sh <<'PIPCHECK'
+#!/bin/sh
+output="$(/opt/conda/bin/python -m pip check 2>&1)" || true
+remaining="$(printf '%s\n' "${output}" \
+    | grep -v -E '^fireants 1\.5\.0 (has requirement simpleitk==2\.2\.1|requires (pytest|typing),)' \
+    | grep -v -E '^No broken requirements found|^$' || true)"
+if [ -n "${remaining}" ]; then
+    printf '%s\n' "${remaining}" >&2
+    exit 1
+fi
+echo "pip check: OK (FireANTs SimpleITK pin waived)"
+PIPCHECK
+    chmod 0755 /opt/qmri-neuropipe/pip-check.sh
+    /opt/qmri-neuropipe/pip-check.sh
     ${CONDA_DIR}/bin/python -c \
         "import amico; import ants; import antspynet; import cvxpy; import dmipy_fit; import jax; import jaxopt; import torch; import tractseg; import nifreeze; import mriqc; assert 'SCS' in cvxpy.installed_solvers(), 'CVXPY SCS solver is unavailable'"
     # Validate FireANTs imports and the CUDA-enabled wheel at build time.
     # Checking the wheel metadata does not require a GPU on the build host.
     ${CONDA_DIR}/bin/python -c \
-        "from fireants.io import BatchedImages, Image; from fireants.registration.affine import AffineRegistration; from fireants.registration.greedy import GreedyRegistration; import torch; assert torch.version.cuda is not None, 'FireANTs requires a CUDA-enabled PyTorch wheel'"
+        "from fireants.io import BatchedImages, Image; from fireants.registration.affine import AffineRegistration; from fireants.registration.greedy import GreedyRegistration; import torch, SimpleITK; assert torch.version.cuda is not None, 'FireANTs requires a CUDA-enabled PyTorch wheel'; print('FireANTs with SimpleITK', SimpleITK.Version_VersionString())"
     for executable in antsRegistration TractSeg Tracking hd-bet dwi2response; do
         command -v "${executable}" >/dev/null
     done
@@ -466,7 +493,7 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
 %test
     set -e
     test -s /opt/qmri-neuropipe/build-manifest/downloads.tsv
-    /opt/conda/bin/python -m pip check
+    /opt/qmri-neuropipe/pip-check.sh
     test -x /opt/conda/bin/qmri-neuropipe
     command -v mri_synthmorph >/dev/null
     /opt/conda/bin/qmri-tools build-template --help >/dev/null
