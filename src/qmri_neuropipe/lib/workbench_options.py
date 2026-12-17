@@ -46,7 +46,7 @@ SECTION_PREFIXES = {
     "Input selection/2": ("",),
     "Anatomical normalization": ("anat.preprocessing.normalization",),
     "Diffusion preprocessing": ("dmri.preprocessing",),
-    "NiiFreeze": ("",),
+    "Model-based motion correction": ("dmri.preprocessing.motion_correction",),
     "Synb0 and DRBUDDI": ("dmri.preprocessing",),
     "TORTOISE v4": ("dmri.preprocessing",),
     "Eddy options": ("dmri.preprocessing.eddy.options",),

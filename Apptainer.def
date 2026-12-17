@@ -2,10 +2,9 @@ Bootstrap: docker
 From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
 
 %arguments
-    # Install optional features that currently resolve together. MRIQC and
-    # Nifreeze are excluded for now because their nitransforms requirements
-    # conflict.
-    PYTHON_EXTRAS=dmipy-cuda12,amico,nexi,mapmri,pyafq,hdbet,antspynet,tractseg,synb0,tracker,reporting,viewer
+    # Optional features installed in the image. All of these resolve together
+    # on Python 3.13; MRIQC 26 needs 3.13 and NiFreeze 0.2 needs 3.12+.
+    PYTHON_EXTRAS=dmipy-cuda12,amico,nexi,mapmri,pyafq,hdbet,antspynet,tractseg,synb0,tracker,reporting,viewer,nifreeze,mriqc
     # Torch 2.4.1+cu121 requires nvidia-cudnn-cu12==9.1.0.70, which is no
     # longer published. 2.3.1 is the newest CUDA 12.1 line whose complete
     # dependency set remains available for FreeSurfer's Python 3.8 runtime.
@@ -126,10 +125,12 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     install -m 0755 /tmp/bin/micromamba /usr/local/bin/micromamba
     rm -rf /tmp/bin
 
+    # numpy=2.3 matches what pip resolves (NiFreeze needs numpy<2.4), so pip
+    # does not replace conda's numpy under conda-built packages.
     micromamba create -y -p ${CONDA_DIR} -c mrtrix3 -c conda-forge \
-        python=3.10 \
+        python=3.13 \
         pip \
-        numpy \
+        numpy=2.3 \
         cython \
         imagecodecs \
         mrtrix3 \
@@ -313,7 +314,7 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
         "fireants==1.5.0"
     ${CONDA_DIR}/bin/python -m pip check
     ${CONDA_DIR}/bin/python -c \
-        "import amico; import ants; import antspynet; import cvxpy; import dmipy_fit; import jax; import jaxopt; import torch; import tractseg; assert 'SCS' in cvxpy.installed_solvers(), 'CVXPY SCS solver is unavailable'"
+        "import amico; import ants; import antspynet; import cvxpy; import dmipy_fit; import jax; import jaxopt; import torch; import tractseg; import nifreeze; import mriqc; assert 'SCS' in cvxpy.installed_solvers(), 'CVXPY SCS solver is unavailable'"
     # Validate FireANTs imports and the CUDA-enabled wheel at build time.
     # Checking the wheel metadata does not require a GPU on the build host.
     ${CONDA_DIR}/bin/python -c \

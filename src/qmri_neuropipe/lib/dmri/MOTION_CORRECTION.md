@@ -17,6 +17,15 @@ integrated TORTOISE preprocessing chain:
   refinement. The affine rotation component is extracted with polar
   decomposition and converted from ANTs LPS physical coordinates to NIfTI
   voxel coordinates before rotating FSL bvecs.
+- `nifreeze` (alias `niifreeze`): NiFreeze 0.2 leave-one-volume-out
+  correction. A DIPY model fit to the other volumes predicts each held-out
+  volume; ANTs registers the volume to the prediction. `models: auto` picks
+  DTI (single-shell), DKI (multi-shell) or GQI (DSI).
+- `shoreline`: the NiFreeze engine with a 3D-SHORE predictor, as in QSIPrep's
+  SHORELine (Cieslak et al., 2021). Works for any q-space sampling, DSI
+  included. Two passes by default.
+- `shard`: SHARD slice-to-volume reconstruction (Christiaens et al., 2021)
+  through the MRtrix3 `shard-recon` module.
 
 The native b0 selector is TORTOISE-inspired. It finds all volumes at or below
 `b0_threshold`, aligns their foreground centers, evaluates pairwise local
@@ -326,3 +335,70 @@ input preprocessing for training and inference. Export the candidate as a
 TensorFlow SavedModel with a `serving_default` signature accepting a float32
 tensor shaped `[None, 128, 128, 70, 1]` and returning one artifact probability
 per volume. Point `model_path` to the versioned export after validation.
+
+## NiFreeze and SHORELine
+
+```yaml
+dmri:
+  preprocessing:
+    motion_correction:
+      method: shoreline        # or nifreeze
+      reference_selection:
+        b0_threshold: 50
+      shoreline:
+        iterations: 2
+        radial_order: 6
+        transform: affine      # rigid for motion only
+      nifreeze:
+        models: [dti]          # chain, e.g. [avgdwi, gp]
+```
+
+Requirements: `pip install 'qmri-neuropipe[nifreeze]'` (NiFreeze 0.2,
+Python >= 3.12) and `antsRegistration` on `PATH`. The container image
+(Python 3.13) includes both.
+
+NiFreeze estimates only the diffusion-weighted volumes and treats b <= 50 as
+b=0. The step therefore runs in three parts and keeps the acquired series:
+
+1. The native b0 selector picks the b=0 reference (`b0_reference/`).
+2. Each b=0 volume is rigidly realigned to it (NiFreeze `b0-to-b0` preset);
+   their median is the b=0 map the models use.
+3. The diffusion-weighted volumes run through the model chain: an optional
+   DWI-to-b0 rigid stage (`b0_init`), then the models. With
+   `transform: affine` the model stages use NiFreeze's affine preset, which
+   also absorbs linear eddy-current distortion.
+
+Every volume is resampled once, and the volumes are written back in
+acquisition order. B-vectors are rotated by the rotation of each inverse
+volume affine (polar decomposition), expressed in the FSL b-vector frame,
+which flips the first voxel axis when the image determinant is positive.
+Outputs beside the series: `*_motion.tsv` (translations in mm, XYZ rotations
+in radians and framewise displacement per volume), `*_motion-affines.npy`
+(4x4 RAS affines, reference to acquired), and the mean/max framewise and mean
+absolute displacement in the JSON sidecar.
+
+Susceptibility distortion is not corrected by these methods; as with `ants`,
+TOPUP/DRBUDDI outputs are applied only through Eddy or TORTOISE.
+
+## SHARD
+
+```yaml
+dmri:
+  preprocessing:
+    motion_correction:
+      method: shard
+      shard:
+        mb: auto               # from MultibandAccelerationFactor/SliceTiming
+        slice_order: 2,1
+```
+
+Requires the `shard-recon` module (MRtrix 3.0.5, Eigen 3.4) with `bin/` on
+`PATH`. `dwimotioncorrect` estimates rigid motion per slice or multiband
+excitation, weights outlier slices, and writes a multi-shell SH
+reconstruction (`*_shard-sh.mif`). `mssh2amp` samples it on the acquired
+gradient table, so the acquired b-vectors stay valid. Motion traces and slice
+weights are kept (`*_shard-motion.txt`, `*_shard-sliceweights.txt`).
+Slices must lie along the third image axis (`SliceEncodingDirection: k`).
+The corrected signal is the SH reconstruction, so its angular detail is
+limited by the per-shell `lmax`.
+

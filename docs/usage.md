@@ -443,7 +443,7 @@ Install optional features via extras:
 ```bash
 pip install -e .[all]
 pip install -e .[amico]
-pip install -e .[nifreeze]
+pip install -e .[nifreeze]   # NiFreeze/SHORELine motion correction; Python >= 3.12
 pip install -e .[pyafq]
 pip install -e .[synb0]
 pip install -e .[tracker]

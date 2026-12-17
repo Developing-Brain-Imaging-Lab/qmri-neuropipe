@@ -1,6 +1,6 @@
 # Installation
 
-`qmri-neuropipe` is a Python-based processing pipeline. It requires **Python 3.10+** and several external neuroimaging tools.
+`qmri-neuropipe` is a Python-based processing pipeline. It requires **Python 3.10+** (3.13 recommended; the `nifreeze` extra needs 3.12+ and `mriqc` needs 3.13) and several external neuroimaging tools.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ It is highly recommended to use a virtual environment to manage dependencies and
 1.  **Install Miniforge or Anaconda**: [Download Miniforge](https://github.com/conda-forge/miniforge) (lighter) or [Anaconda](https://www.anaconda.com/products/distribution).
 2.  **Create a new environment**:
     ```bash
-    conda create -n qmri python=3.10
+    conda create -n qmri python=3.13
     ```
 3.  **Activate the environment**:
     ```bash
@@ -75,7 +75,7 @@ pip install -e .[amico]
 pip install -e .[antspynet]
 pip install -e .[tractseg]
 pip install -e .[hdbet]
-pip install -e .[nifreeze]
+pip install -e .[nifreeze]   # NiFreeze/SHORELine motion correction; Python >= 3.12
 pip install -e .[pyafq]
 pip install -e .[tracker]
 pip install -e .[reporting]

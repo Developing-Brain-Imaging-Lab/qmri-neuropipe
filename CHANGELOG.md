@@ -4,6 +4,32 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Diffusion motion correction: NiFreeze, SHORELine, SHARD
+
+- `motion_correction.method: nifreeze` (alias `niifreeze`) now works with the
+  NiFreeze 0.2 API. The old step never ran: it used a removed model name
+  (`b0`), read a stale context key, returned the input on any error, and
+  copied unrotated b-vectors. Behaviour change: the step now realigns b=0
+  volumes, keeps the acquired volume order, rotates b-vectors, writes
+  `*_motion.tsv`, and fails loudly. Settings moved from top-level keys to
+  `motion_correction.nifreeze`.
+- New `motion_correction.method: shoreline`: SHORELine (3D-SHORE
+  leave-one-volume-out prediction) on the NiFreeze engine, for any q-space
+  sampling including DSI.
+- New `motion_correction.method: shard`: SHARD slice-to-volume correction
+  through the MRtrix3 shard-recon module.
+- The `nifreeze` extra now pins `nifreeze>=0.2,<0.3` and needs Python >= 3.12.
+
+### Python 3.13 container
+
+- The Apptainer image moves from Python 3.10 to 3.13 (conda numpy pinned to
+  2.3) and now installs the `nifreeze` and `mriqc` extras. MRIQC 26 and
+  NiFreeze 0.2 resolve together (both use nitransforms 25.1).
+- The `mriqc` extra is now `mriqc>=26.1` on Python >= 3.13 (was `>=24.0`
+  on Python < 3.12). CI adds Python 3.13. `requires-python` stays `>=3.10`.
+- FreeSurfer's Python 3.8, FSL's own conda environment and TORTOISE are
+  unchanged.
+
 ### TOPUP input selection
 
 - New `dmri.preprocessing.distcorr.topup_inputs` chooses which b=0 images

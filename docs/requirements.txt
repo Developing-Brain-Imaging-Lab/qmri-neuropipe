@@ -2,7 +2,7 @@ sphinx>=5.0
 sphinx-rtd-theme
 myst-parser
 dmri-amico
-nifreeze
+nifreeze>=0.2,<0.3
 pyafq
 openpyxl
 plotly

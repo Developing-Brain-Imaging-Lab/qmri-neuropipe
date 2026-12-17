@@ -21,12 +21,12 @@ This page is a practical first-run guide for students and lab members processing
 
 ### Local installation
 
-Use a local installation when the required neuroimaging software is already installed and available on `PATH`. The core prerequisites are Python 3.10 or newer, FSL, MRtrix3, and ANTs. Optional steps may require additional tools or Python extras.
+Use a local installation when the required neuroimaging software is already installed and available on `PATH`. The core prerequisites are Python 3.10 or newer, FSL, MRtrix3, and ANTs. Python 3.13 is recommended: NiFreeze/SHORELine motion correction needs 3.12+ and MRIQC needs 3.13. Optional steps may require additional tools or Python extras.
 
 From the repository root:
 
 ```bash
-conda create -n qmri python=3.10
+conda create -n qmri python=3.13
 conda activate qmri
 pip install -e .
 
