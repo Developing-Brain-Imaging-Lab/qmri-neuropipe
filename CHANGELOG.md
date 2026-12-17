@@ -34,6 +34,9 @@ All notable changes to qmri-neuropipe are documented here.
   uses only stable SimpleITK I/O calls; affine and greedy registration were
   checked). `/opt/qmri-neuropipe/pip-check.sh` runs `pip check` and waives
   only those FireANTs pins.
+- TractSeg 2.10's two checkpoint loaders are patched in the image to call
+  `torch.load(..., weights_only=False)`. Its pretrained weights are legacy
+  pickles that PyTorch >= 2.6 refuses to load by default.
 - `LICENSE` and `THIRD_PARTY_NOTICES.md` are copied into the build context
   (setuptools stops accepting missing license files after 2027-02-18).
 

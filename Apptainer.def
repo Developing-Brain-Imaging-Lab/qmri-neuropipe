@@ -377,6 +377,15 @@ PIPCHECK
     # XTRACT bundle definitions, endings, diffusion-metric regression, and all
     # four peak-regression parts.
     export TRACTSEG_WEIGHTS_DIR=/opt/tractseg/weights
+    # TractSeg's pretrained weights are legacy (pre-1.6) pickled checkpoints.
+    # PyTorch >= 2.6 defaults torch.load to weights_only=True, which refuses
+    # them. Patch TractSeg's two loaders to pass weights_only=False explicitly,
+    # as before PyTorch 2.6. Scoped to TractSeg; torch's default is unchanged.
+    TRACTSEG_TORCH_UTILS="$(${CONDA_DIR}/bin/python -c \
+        "import tractseg.libs.pytorch_utils as m; print(m.__file__)")"
+    export TRACTSEG_TORCH_UTILS
+    ${CONDA_DIR}/bin/python -c \
+        "import os; from pathlib import Path; path = Path(os.environ['TRACTSEG_TORCH_UTILS']); source = path.read_text(); old = 'torch.load(path, map_location=lambda storage, loc: storage)'; new = 'torch.load(path, map_location=lambda storage, loc: storage, weights_only=False)'; assert source.count(old) == 2 or (source.count(new) == 2 and old not in source.replace(new, '')), 'Unexpected TractSeg torch.load calls'; path.write_text(source.replace(old, new) if new not in source else source)"
     mkdir -p "${TRACTSEG_WEIGHTS_DIR}"
     download_all_pretrained_weights
     TRACTSEG_WEIGHT_COUNT="$(find "${TRACTSEG_WEIGHTS_DIR}" -maxdepth 1 -type f -name 'pretrained_weights_*.npz' | wc -l)"
