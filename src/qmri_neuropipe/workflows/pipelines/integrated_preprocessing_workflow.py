@@ -29,7 +29,13 @@ from qmri_neuropipe.lib.dmri.grad_nonlin import (
 )
 from qmri_neuropipe.lib.dmri.infqc import InfQCStep
 from qmri_neuropipe.lib.dmri.merge import MergeStep
-from qmri_neuropipe.lib.dmri.motion import NiiFreezeStep
+from qmri_neuropipe.lib.dmri.motion import (
+    NIFREEZE_METHODS,
+    SHARD_METHODS,
+    SHORELINE_METHODS,
+    NiFreezeMotionCorrectionStep,
+    ShardMotionCorrectionStep,
+)
 from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
 from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
 from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
@@ -658,9 +664,31 @@ class PreprocessingWorkflow(BaseWorkflow):
                 registration_options=options.get('registration_options', {}),
             ))
 
-        elif motion_method == 'niifreeze':
-            self.logger.info("Adding NiiFreezeStep")
-            self.add_step(NiiFreezeStep(config=self.config))
+        elif motion_method in NIFREEZE_METHODS | SHORELINE_METHODS:
+            method = 'shoreline' if motion_method in SHORELINE_METHODS else 'nifreeze'
+            options = dict(
+                motion_cfg.get(method)
+                or (motion_cfg.get('niifreeze') if method == 'nifreeze' else None)
+                or {}
+            )
+            self.logger.info(f"Adding NiFreezeMotionCorrectionStep (method={method})")
+            self.add_step(NiFreezeMotionCorrectionStep(
+                config=self.config,
+                logger=self.logger,
+                provenance=self.provenance,
+                method=method,
+                options=options,
+                reference_selection=motion_cfg.get('reference_selection', {}),
+            ))
+
+        elif motion_method in SHARD_METHODS:
+            self.logger.info("Adding ShardMotionCorrectionStep (SHARD slice-to-volume)")
+            self.add_step(ShardMotionCorrectionStep(
+                config=self.config,
+                logger=self.logger,
+                provenance=self.provenance,
+                options=dict(motion_cfg.get('shard', {}) or {}),
+            ))
 
         elif motion_method == 'none':
             self.logger.info("Motion correction disabled")

@@ -111,7 +111,7 @@ GROUPS = {
         Control(f"{DWI}.tortoise_v4.niter", "TORTOISE iterations", "integer"),
         Control(f"{DWI}.tortoise_v4.use_reverse_pe", "TORTOISE: use acquired reverse-PE DWIs"),
         Control(f"{DWI}.motion_correction.method", "Motion correction", "select",
-                ("none", "eddy", "ants", "ants_native", "niifreeze")),
+                ("none", "eddy", "ants", "ants_native", "nifreeze", "shoreline", "shard")),
         Control(f"{DWI}.eddy.mask_dilation", "Eddy mask dilation (voxels)", "integer", minimum=0),
         Control(f"{DWI}.eddy.optimize_memory", "Eddy: convert input to int16 to save memory"),
         Control(f"{DWI}.eddy.options.repol", "Eddy: replace outlier slices (--repol)"),
@@ -290,7 +290,9 @@ CHOICES = {
 }
 # Settings that apply to one method of their step: (relative key prefix, controlling key, values).
 METHOD_GATES = {
-    f"{DWI}.motion_correction": (("ants.", "method", ("ants",)), ("native.", "method", ("ants_native",))),
+    f"{DWI}.motion_correction": (("ants.", "method", ("ants",)), ("native.", "method", ("ants_native",)),
+                                 ("nifreeze.", "method", ("nifreeze", "niifreeze")),
+                                 ("shoreline.", "method", ("shoreline",)), ("shard.", "method", ("shard",))),
     f"{DWI}.distcorr": (("synb0.", "method", ("synb0",)), ("drbuddi.", "method", ("drbuddi", "topup+drbuddi")),
                         ("coregister_inputs", "method", ("topup", "topup+drbuddi")),
                         ("topup_inputs", "method", ("topup", "topup+drbuddi")),

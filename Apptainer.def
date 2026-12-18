@@ -2,10 +2,9 @@ Bootstrap: docker
 From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
 
 %arguments
-    # Install optional features that currently resolve together. MRIQC and
-    # Nifreeze are excluded for now because their nitransforms requirements
-    # conflict.
-    PYTHON_EXTRAS=dmipy-cuda12,amico,nexi,mapmri,pyafq,hdbet,antspynet,tractseg,synb0,tracker,reporting,viewer
+    # Optional features installed in the image. All of these resolve together
+    # on Python 3.13; MRIQC 26 needs 3.13 and NiFreeze 0.2 needs 3.12+.
+    PYTHON_EXTRAS=dmipy-cuda12,amico,nexi,mapmri,pyafq,hdbet,antspynet,tractseg,synb0,tracker,reporting,viewer,nifreeze,mriqc
     # Torch 2.4.1+cu121 requires nvidia-cudnn-cu12==9.1.0.70, which is no
     # longer published. 2.3.1 is the newest CUDA 12.1 line whose complete
     # dependency set remains available for FreeSurfer's Python 3.8 runtime.
@@ -40,6 +39,8 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # datasets, build products, Git history, and existing images cannot be
     # included accidentally.
     pyproject.toml /app/pyproject.toml
+    LICENSE /app/LICENSE
+    THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
     src /app/src
     container-assets /opt/container-assets
 
@@ -126,10 +127,12 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     install -m 0755 /tmp/bin/micromamba /usr/local/bin/micromamba
     rm -rf /tmp/bin
 
+    # numpy=2.3 matches what pip resolves (NiFreeze needs numpy<2.4), so pip
+    # does not replace conda's numpy under conda-built packages.
     micromamba create -y -p ${CONDA_DIR} -c mrtrix3 -c conda-forge \
-        python=3.10 \
+        python=3.13 \
         pip \
-        numpy \
+        numpy=2.3 \
         cython \
         imagecodecs \
         mrtrix3 \
@@ -310,14 +313,39 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
         --no-build-isolation \
         --prefer-binary \
         "${PACKAGE_SPEC}" \
+        "simpleitk>=2.5,<3" \
+        "hydra-core>=1.3"
+    # FireANTs pins SimpleITK==2.2.1, which has no wheels for Python >= 3.12.
+    # FireANTs uses only stable SimpleITK calls (image/transform I/O), so it is
+    # installed without its pins on top of SimpleITK 2.5.
+    ${CONDA_DIR}/bin/python -m pip install \
+        --no-cache-dir \
+        --no-compile \
+        --no-deps \
         "fireants==1.5.0"
-    ${CONDA_DIR}/bin/python -m pip check
+    # pip check, tolerating only FireANTs' stale pins (simpleitk==2.2.1 and the
+    # test-only pytest/typing requirements). Any other problem fails the build.
+    mkdir -p /opt/qmri-neuropipe
+    cat > /opt/qmri-neuropipe/pip-check.sh <<'PIPCHECK'
+#!/bin/sh
+output="$(/opt/conda/bin/python -m pip check 2>&1)" || true
+remaining="$(printf '%s\n' "${output}" \
+    | grep -v -E '^fireants 1\.5\.0 (has requirement simpleitk==2\.2\.1|requires (pytest|typing),)' \
+    | grep -v -E '^No broken requirements found|^$' || true)"
+if [ -n "${remaining}" ]; then
+    printf '%s\n' "${remaining}" >&2
+    exit 1
+fi
+echo "pip check: OK (FireANTs SimpleITK pin waived)"
+PIPCHECK
+    chmod 0755 /opt/qmri-neuropipe/pip-check.sh
+    /opt/qmri-neuropipe/pip-check.sh
     ${CONDA_DIR}/bin/python -c \
-        "import amico; import ants; import antspynet; import cvxpy; import dmipy_fit; import jax; import jaxopt; import torch; import tractseg; assert 'SCS' in cvxpy.installed_solvers(), 'CVXPY SCS solver is unavailable'"
+        "import amico; import ants; import antspynet; import cvxpy; import dmipy_fit; import jax; import jaxopt; import torch; import tractseg; import nifreeze; import mriqc; assert 'SCS' in cvxpy.installed_solvers(), 'CVXPY SCS solver is unavailable'"
     # Validate FireANTs imports and the CUDA-enabled wheel at build time.
     # Checking the wheel metadata does not require a GPU on the build host.
     ${CONDA_DIR}/bin/python -c \
-        "from fireants.io import BatchedImages, Image; from fireants.registration.affine import AffineRegistration; from fireants.registration.greedy import GreedyRegistration; import torch; assert torch.version.cuda is not None, 'FireANTs requires a CUDA-enabled PyTorch wheel'"
+        "from fireants.io import BatchedImages, Image; from fireants.registration.affine import AffineRegistration; from fireants.registration.greedy import GreedyRegistration; import torch, SimpleITK; assert torch.version.cuda is not None, 'FireANTs requires a CUDA-enabled PyTorch wheel'; print('FireANTs with SimpleITK', SimpleITK.Version_VersionString())"
     for executable in antsRegistration TractSeg Tracking hd-bet dwi2response; do
         command -v "${executable}" >/dev/null
     done
@@ -349,6 +377,15 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
     # XTRACT bundle definitions, endings, diffusion-metric regression, and all
     # four peak-regression parts.
     export TRACTSEG_WEIGHTS_DIR=/opt/tractseg/weights
+    # TractSeg's pretrained weights are legacy (pre-1.6) pickled checkpoints.
+    # PyTorch >= 2.6 defaults torch.load to weights_only=True, which refuses
+    # them. Patch TractSeg's two loaders to pass weights_only=False explicitly,
+    # as before PyTorch 2.6. Scoped to TractSeg; torch's default is unchanged.
+    TRACTSEG_TORCH_UTILS="$(${CONDA_DIR}/bin/python -c \
+        "import tractseg.libs.pytorch_utils as m; print(m.__file__)")"
+    export TRACTSEG_TORCH_UTILS
+    ${CONDA_DIR}/bin/python -c \
+        "import os; from pathlib import Path; path = Path(os.environ['TRACTSEG_TORCH_UTILS']); source = path.read_text(); old = 'torch.load(path, map_location=lambda storage, loc: storage)'; new = 'torch.load(path, map_location=lambda storage, loc: storage, weights_only=False)'; assert source.count(old) == 2 or (source.count(new) == 2 and old not in source.replace(new, '')), 'Unexpected TractSeg torch.load calls'; path.write_text(source.replace(old, new) if new not in source else source)"
     mkdir -p "${TRACTSEG_WEIGHTS_DIR}"
     download_all_pretrained_weights
     TRACTSEG_WEIGHT_COUNT="$(find "${TRACTSEG_WEIGHTS_DIR}" -maxdepth 1 -type f -name 'pretrained_weights_*.npz' | wc -l)"
@@ -465,7 +502,7 @@ From: nvidia/cuda:12.2.0-runtime-ubuntu22.04
 %test
     set -e
     test -s /opt/qmri-neuropipe/build-manifest/downloads.tsv
-    /opt/conda/bin/python -m pip check
+    /opt/qmri-neuropipe/pip-check.sh
     test -x /opt/conda/bin/qmri-neuropipe
     command -v mri_synthmorph >/dev/null
     /opt/conda/bin/qmri-tools build-template --help >/dev/null

@@ -2035,7 +2035,7 @@
   "path": "dmri.preprocessing.motion_correction.method",
   "type": "string",
   "default": "`none`",
-  "description": "`none`, `eddy`, `ants`, `ants_native`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step.",
+  "description": "`none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction).",
   "section": "Diffusion preprocessing",
   "alias_of": ""
  },
@@ -2240,35 +2240,251 @@
   "alias_of": ""
  },
  {
-  "path": "b0_thresh",
-  "type": "number",
-  "default": "`5`",
-  "description": "b-value threshold used to identify b0 volumes.",
-  "section": "NiiFreeze",
+  "path": "dmri.preprocessing.motion_correction.nifreeze.models",
+  "type": "string/list",
+  "default": "`auto`",
+  "description": "NiFreeze model chain, run in order: `dti`, `dki`, `gqi`, `gqi-krr`, `gp`, `gp-loo`, `avgdwi`, `shoreline`, `b0`. `auto` picks `dti` (single-shell), `dki` (multi-shell) or `gqi` (DSI). Alias: `model`.",
+  "section": "Model-based motion correction",
   "alias_of": ""
  },
  {
-  "path": "model",
+  "path": "dmri.preprocessing.motion_correction.nifreeze.model",
+  "type": "string/list",
+  "default": "`auto`",
+  "description": "NiFreeze model chain, run in order: `dti`, `dki`, `gqi`, `gqi-krr`, `gp`, `gp-loo`, `avgdwi`, `shoreline`, `b0`. `auto` picks `dti` (single-shell), `dki` (multi-shell) or `gqi` (DSI). Alias: `model`.",
+  "section": "Model-based motion correction",
+  "alias_of": "dmri.preprocessing.motion_correction.nifreeze.models"
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.model_options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "Keyword arguments per model, for example `{gp: {kernel_model: spherical}}`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.transform",
   "type": "string",
-  "default": "`b0`",
-  "description": "NiiFreeze registration model.",
-  "section": "NiiFreeze",
+  "default": "`affine`",
+  "description": "`affine` (motion plus linear eddy-current terms) or `rigid`.",
+  "section": "Model-based motion correction",
   "alias_of": ""
  },
  {
-  "path": "strategy",
+  "path": "dmri.preprocessing.motion_correction.nifreeze.b0_init",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Start with a DWI-to-b0 rigid stage.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.b0_alignment",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Realign the b=0 volumes to the b=0 reference first.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.b0_threshold",
+  "type": "number",
+  "default": "`reference_selection.b0_threshold` or `50`",
+  "description": "b-value at or below which a volume is b=0; values below 50 act as 50 (NiFreeze's fixed limit).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.strategy",
   "type": "string",
   "default": "`random`",
-  "description": "Volume-selection strategy.",
-  "section": "NiiFreeze",
+  "description": "Volume order: `random`, `linear`, or `centralsym`.",
+  "section": "Model-based motion correction",
   "alias_of": ""
  },
  {
-  "path": "seed",
+  "path": "dmri.preprocessing.motion_correction.nifreeze.seed",
   "type": "integer",
   "default": "`2021`",
-  "description": "Reproducibility seed.",
-  "section": "NiiFreeze",
+  "description": "Seed for the volume order and ANTs sampling.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.interpolation_order",
+  "type": "integer",
+  "default": "`3`",
+  "description": "Spline order of the single final resampling.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.n_jobs",
+  "type": "integer",
+  "default": "NiFreeze default",
+  "description": "Parallel model-fitting jobs.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.mask",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto` (pipeline mask if present, else median Otsu on the b=0 reference) or `none`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.nifreeze.debug",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Keep NiFreeze registration working files under `nifreeze/debug`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.iterations",
+  "type": "integer",
+  "default": "`2`",
+  "description": "SHORELine passes; each starts from the previous estimates.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.radial_order",
+  "type": "integer",
+  "default": "`6`",
+  "description": "3D-SHORE radial order; lowered automatically when there are too few volumes.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.zeta",
+  "type": "number",
+  "default": "`700`",
+  "description": "3D-SHORE scale.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.lambda_n",
+  "type": "number",
+  "default": "`1e-8`",
+  "description": "Radial-norm regularization.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.lambda_l",
+  "type": "number",
+  "default": "`1e-8`",
+  "description": "Laplacian regularization.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.tau",
+  "type": "number",
+  "default": "`1/(4*pi^2)`",
+  "description": "Diffusion time used for q-values.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shoreline.transform",
+  "type": "string",
+  "default": "`affine`",
+  "description": "As `nifreeze.transform`. `shoreline` also accepts `b0_init`, `b0_alignment`, `b0_threshold`, `strategy`, `seed`, `interpolation_order`, `n_jobs`, `mask`, and `debug`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.mb",
+  "type": "integer/string",
+  "default": "`auto`",
+  "description": "Multiband factor; `auto` reads `MultibandAccelerationFactor` or `SliceTiming`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.slice_order",
+  "type": "string/list",
+  "default": "SHARD default `2,1`",
+  "description": "Slice packs and shift, as `dwimotioncorrect -sorder`.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.lmax",
+  "type": "string/list",
+  "default": "SHARD default",
+  "description": "SH order per shell (`-lmax`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.rlmax",
+  "type": "string/list",
+  "default": "SHARD default",
+  "description": "Reduced registration order (`-rlmax`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.reg",
+  "type": "number",
+  "default": "`0.005`",
+  "description": "Reconstruction regularization (`-reg`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.zreg",
+  "type": "number",
+  "default": "`0.001`",
+  "description": "Through-slice regularization (`-zreg`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.ssp_width",
+  "type": "number",
+  "default": "`1`",
+  "description": "Gaussian slice-profile width (`-sspwidth`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.drift_filter",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Filter motion for drift (`-driftfilter`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.setup",
+  "type": "path",
+  "default": "none",
+  "description": "SHARD JSON configuration file (`-setup`).",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.nonnegative",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Clip negative amplitudes when sampling the corrected series.",
+  "section": "Model-based motion correction",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.motion_correction.shard.mask",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto` (pipeline mask if present, else SHARD's `dwi2mask`) or `none`.",
+  "section": "Model-based motion correction",
   "alias_of": ""
  },
  {

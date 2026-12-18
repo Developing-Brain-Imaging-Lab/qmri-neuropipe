@@ -110,7 +110,7 @@ pip install -e .[all]
 # Specific feature sets
 pip install -e .[dev]
 pip install -e .[amico]
-pip install -e .[nifreeze]
+pip install -e .[nifreeze]   # NiFreeze/SHORELine motion correction; Python >= 3.12
 pip install -e .[pyafq]
 pip install -e .[synb0]
 pip install -e .[tracker]

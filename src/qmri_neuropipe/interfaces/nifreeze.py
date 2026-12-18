@@ -1,143 +1,303 @@
+"""NiFreeze (formerly *eddymotion*) head-motion and eddy-current estimation.
+
+Targets the NiFreeze 0.2 Python API (``pip install 'qmri-neuropipe[nifreeze]'``,
+Python >= 3.12). NiFreeze traverses the diffusion series with a
+leave-one-volume-out (LOVO) loop: a diffusion model is fit to every other
+volume, the held-out volume is predicted, and ANTs registers the observed
+volume to the prediction.
+
+NiFreeze removes *b=0* volumes from the series it estimates and replaces them
+with one *b=0* reference. This module keeps the acquired series intact: the
+*b=0* volumes are realigned to the reference with a separate b0-to-b0 pass, and
+the caller reassembles the corrected volumes in acquisition order.
+"""
+
 from __future__ import annotations
 
 import logging
-import shutil
+from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
+
+import nibabel as nib
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
-def run_nifreeze(
-    in_dwi: str | Path,
-    in_bval: str | Path,
-    in_bvec: str | Path,
-    out_dir: str | Path,
-    out_prefix: str = "niifreeze",
-    b0_thresh: int = 5,
-    nthreads: int = 1,
-    verbose: bool = False,
-    model: str = "b0",
-    strategy: str = "random",
-    seed: int = 2021,  # Fixed seed for reproducibility
-) -> tuple[Path, Path, Path]:
-    """
-    Run NiiFreeze using Python API.
+SUPPORTED_SERIES = (0, 2)
+"""NiFreeze release series this adapter is written and tested against."""
 
-    Args:
-        in_dwi: Input DWI NIfTI file.
-        in_bval: Input bval file.
-        in_bvec: Input bvec file.
-        out_dir: Output directory.
-        out_prefix: Prefix for output files.
-        b0_thresh: b-value threshold.
-        nthreads: Number of OMP threads.
-        verbose: Enable verbose logging.
-        model: Registration target model (default: 'b0').
-        strategy: Sequence traversal strategy (default: 'random').
-        seed: Random seed.
+NIFREEZE_LOWB_THRESHOLD = 50.0
+"""NiFreeze treats every volume at or below this b-value as *b=0* (fixed in 0.2)."""
 
-    Returns:
-        Tuple[Path, Path, Path]: (corrected_dwi, corrected_bvec, corrected_bval)
+REGISTRATION_CONFIGS = {
+    "rigid": "dwi-to-dwi_level0",
+    "affine": "dwi-to-dwi_level1",
+}
+"""NiFreeze ANTs presets for DWI-to-prediction registration."""
+
+B0_TO_B0_CONFIG = "b0-to-b0_level0"
+DWI_TO_B0_CONFIG = "dwi-to-b0_level0"
+
+MODEL_ALIASES = {
+    "b0": "trivial",
+    "shore": "shoreline",
+    "3dshore": "shoreline",
+    "gpr": "gp",
+    "gaussianprocess": "gp",
+}
+KNOWN_MODELS = {
+    "trivial", "avg", "avgdwi", "dti", "dki", "gqi", "gqi-krr", "gp", "gp-loo", "shoreline",
+}
+
+
+@dataclass(frozen=True)
+class RealignmentResult:
+    """Motion affines and resampled volumes for one realignment pass.
+
+    ``affines`` map reference-space RAS coordinates to the acquired (moved)
+    volume, as NiFreeze stores them; ``volumes`` are volume-first.
     """
+
+    affines: np.ndarray
+    volumes: np.ndarray
+
+
+def nifreeze_version() -> str | None:
+    """Installed NiFreeze version, or ``None``."""
     try:
-        from nifreeze.data import dmri
-        from nifreeze.estimator import Estimator
+        return metadata.version("nifreeze")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def require_nifreeze() -> str:
+    """Import-check NiFreeze and return its version.
+
+    Raises :class:`ImportError` when NiFreeze is missing or older than 0.2.
+    Warns when the installed series differs from the tested one.
+    """
+    version = nifreeze_version()
+    if version is None:
+        raise ImportError(
+            "NiFreeze is not installed. Install it with "
+            "`pip install 'qmri-neuropipe[nifreeze]'` (requires Python >= 3.12)."
+        )
+    try:
+        import nifreeze.estimator  # noqa: F401
     except ImportError as err:
-        raise ImportError("NiiFreeze is not installed. Please install with `pip install nifreeze`.") from err
+        raise ImportError(f"NiFreeze {version} is installed but cannot be imported: {err}") from err
+    series = _series(version)
+    if series < SUPPORTED_SERIES:
+        raise ImportError(f"NiFreeze {version} is too old; version 0.2 or newer is required.")
+    if series != SUPPORTED_SERIES:
+        logger.warning(
+            "NiFreeze %s is installed; qmri-neuropipe is tested with the %d.%d series.",
+            version, *SUPPORTED_SERIES,
+        )
+    return version
 
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
 
-    in_dwi = Path(in_dwi)
-    in_bval = Path(in_bval)
-    in_bvec = Path(in_bvec)
+def _series(version: str) -> tuple[int, int]:
+    parts = []
+    for token in version.split(".")[:2]:
+        digits = "".join(ch for ch in token if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    while len(parts) < 2:
+        parts.append(0)
+    return parts[0], parts[1]
 
-    # Define outputs
-    out_dwi = out_dir / f"{out_prefix}_corrected.nii.gz"
-    out_bvec = out_dir / f"{out_prefix}_corrected.bvec"
-    out_bval = out_dir / f"{out_prefix}_corrected.bval"
 
-    if out_dwi.exists() and out_bvec.exists():
-        logger.info(f"Skipping NiiFreeze (Outputs exist): {out_dwi}")
-        return out_dwi, out_bvec, out_bval
+def normalize_model_name(name: str) -> str:
+    """Canonical NiFreeze model name (accepts the documented aliases)."""
+    key = str(name).strip().lower()
+    key = MODEL_ALIASES.get(key, key)
+    if key not in KNOWN_MODELS:
+        raise ValueError(
+            f"Unknown NiFreeze model {name!r}; choose from {sorted(KNOWN_MODELS)} "
+            f"(aliases: {sorted(MODEL_ALIASES)})"
+        )
+    return key
 
-    logger.info(f"Loading data from {in_dwi}...")
 
-    # Load dataset
-    # Note: explicit bval/bvec arguments might vary by version,
-    # but strictly 'gradient_file' is for RAS+b table.
-    # However, many tools support bval/bvec kwargs.
-    # If this fails, we might need to convert.
-    # Checking nifreeze source (simulated): dmri.load(filename, bval_file=..., bvec_file=...) is common pattern.
-    try:
-        dataset = dmri.load(str(in_dwi), bval_file=str(in_bval), bvec_file=str(in_bvec), b0_thresh=b0_thresh)
-    except TypeError:
-        # Fallback for versions that strictly want gradient table or other signature
-        # We might need to construct gradient table if strict.
-        # But let's try assuming recent API first.
-        # Check if it accepts 'gradients_file' only?
-        logger.warning("Standard load failed, attempting to creating gradient table not implemented yet.")
-        raise
+def shelling_scheme(bvals: np.ndarray, shell_tolerance: float = 100.0) -> str:
+    """Label diffusion-weighted b-values as single-shell, multi-shell or DSI."""
+    values = np.asarray(bvals, dtype=float)
+    values = values[values > NIFREEZE_LOWB_THRESHOLD]
+    shells = np.unique(np.round(values / shell_tolerance))
+    if shells.size <= 1:
+        return "single-shell"
+    if shells.size <= 6:
+        return "multi-shell"
+    return "DSI"
 
-    logger.info(f"Initializing Estimator (Model: {model}, Strategy: {strategy}, Threads: {nthreads})...")
-    estimator = Estimator(
-        model=model,
-        strategy=strategy,
-        # seed=seed # seed might be in run or init
+
+def auto_model(bvals: np.ndarray) -> str:
+    """Default NiFreeze model for an acquisition scheme."""
+    scheme = shelling_scheme(bvals)
+    if scheme == "single-shell":
+        return "dti"
+    if scheme == "multi-shell":
+        return "dki"
+    return "gqi"
+
+
+def realign_b0_volumes(
+    volumes: np.ndarray,
+    reference: np.ndarray,
+    affine: np.ndarray,
+    *,
+    header: nib.Nifti1Header | None = None,
+    mask: np.ndarray | None = None,
+    nthreads: int = 1,
+    seed: int | None = None,
+    order: int = 3,
+    debug_dir: Path | None = None,
+) -> RealignmentResult:
+    """Rigidly register each *b=0* volume to ``reference`` (b0-to-b0 preset)."""
+    require_nifreeze()
+    from nifreeze.data.base import BaseDataset
+    from nifreeze.estimator import Estimator
+    from nifreeze.model.base import TrivialModel
+
+    volumes = np.asarray(volumes, dtype=np.float32)
+    if volumes.shape[0] == 0:
+        return RealignmentResult(np.zeros((0, 4, 4)), volumes)
+    dataset = BaseDataset(
+        dataobj=volumes,
+        affine=np.asarray(affine, dtype=float),
+        brainmask=mask,
+        datahdr=header,
     )
-
-    logger.info("Running NiiFreeze estimation...")
-    _ = estimator.run(
+    model = TrivialModel(dataset, predicted=np.asarray(reference, dtype=np.float32))
+    Estimator(model, strategy="linear", ants_config=B0_TO_B0_CONFIG).run(
         dataset,
         omp_nthreads=nthreads,
-        n_jobs=nthreads, # Parallel jobs (if supported) or just OMP
-        seed=seed
+        n_jobs=1,
+        seed=seed,
+        instant_update=False,
+        debug_dir=debug_dir,
+    )
+    return _result(dataset, order)
+
+
+def realign_dwi_volumes(
+    volumes: np.ndarray,
+    bvecs: np.ndarray,
+    bvals: np.ndarray,
+    bzero: np.ndarray | None,
+    affine: np.ndarray,
+    *,
+    models: list[str],
+    model_options: dict[str, dict] | None = None,
+    header: nib.Nifti1Header | None = None,
+    mask: np.ndarray | None = None,
+    b0_init: bool = True,
+    transform: str = "affine",
+    strategy: str = "random",
+    nthreads: int = 1,
+    n_jobs: int | None = None,
+    seed: int | None = None,
+    order: int = 3,
+    debug_dir: Path | None = None,
+) -> RealignmentResult:
+    """Estimate motion/eddy affines of diffusion-weighted volumes with NiFreeze.
+
+    Parameters
+    ----------
+    volumes : (N, X, Y, Z) array
+        Diffusion-weighted volumes only (b > 50).
+    bvecs, bvals : (N, 3), (N,) arrays
+        Their gradient table (FSL b-vectors, as read from the ``.bvec`` file).
+    bzero : (X, Y, Z) array or None
+        The *b=0* reference (ideally the median of realigned *b=0* volumes).
+    models : list of str
+        NiFreeze model chain, run in order; each stage starts from the
+        estimates of the previous one.
+    b0_init : bool
+        Prepend a DWI-to-*b=0* rigid stage (the *b=0* map as the target).
+    transform : ``"affine"`` or ``"rigid"``
+        Registration preset of the model stages. ``affine`` also absorbs the
+        linear (first-order) eddy-current distortions.
+    """
+    require_nifreeze()
+    from nifreeze.data.dmri.base import DWI
+    from nifreeze.estimator import Estimator
+
+    from .shoreline import ShoreLineModel
+
+    transform_key = str(transform).lower()
+    if transform_key not in REGISTRATION_CONFIGS:
+        raise ValueError(f"NiFreeze transform must be one of {sorted(REGISTRATION_CONFIGS)}")
+    bvals = np.asarray(bvals, dtype=float).reshape(-1)
+    if np.any(bvals <= NIFREEZE_LOWB_THRESHOLD):
+        raise ValueError(
+            f"Diffusion-weighted volumes passed to NiFreeze must have b > {NIFREEZE_LOWB_THRESHOLD:g}"
+        )
+    gradients = np.column_stack((np.asarray(bvecs, dtype=float), bvals))
+    dataset = DWI(
+        dataobj=np.asarray(volumes, dtype=np.float32),
+        affine=np.asarray(affine, dtype=float),
+        brainmask=mask,
+        datahdr=header,
+        gradients=gradients,
+        bzero=None if bzero is None else np.asarray(bzero, dtype=np.float32),
     )
 
-    logger.info(f"Saving results to {out_dir}...")
-    dataset.to_nifti(str(out_dwi))
+    options = {normalize_model_name(k): dict(v or {}) for k, v in (model_options or {}).items()}
+    estimator = None
+    if b0_init and dataset.bzero is not None:
+        estimator = Estimator("trivial", strategy=strategy, ants_config=DWI_TO_B0_CONFIG)
+    for name in models:
+        key = normalize_model_name(name)
+        if key == "trivial" and dataset.bzero is None:
+            raise ValueError("The 'b0' (trivial) NiFreeze model needs b=0 volumes")
+        model_kwargs = options.get(key, {})
+        model = ShoreLineModel(dataset, **model_kwargs) if key == "shoreline" else key
+        estimator = Estimator(
+            model,
+            strategy=strategy,
+            prev=estimator,
+            model_kwargs=None if key == "shoreline" else model_kwargs,
+            ants_config=DWI_TO_B0_CONFIG if key == "trivial" else REGISTRATION_CONFIGS[transform_key],
+        )
+    if estimator is None:
+        raise ValueError("At least one NiFreeze model is required")
+    estimator.run(
+        dataset,
+        omp_nthreads=nthreads,
+        n_jobs=n_jobs,
+        seed=seed,
+        debug_dir=debug_dir,
+    )
+    return _result(dataset, order)
 
-    # Extract and save gradients
-    # dataset.gradients is typically the updated gradient table (RAS+b) or bvecs
-    # We need to ensure we save bvecs in FSL format.
-    # Assuming dataset has a method or property for this.
-    # If dataset is an Image object from nifreeze, it might have .gradients
 
-    # Attempt to save bvec/bval
-    # If to_nifti didn't write them (it usually doesn't write pairs automatically unless configured)
+def _result(dataset, order: int) -> RealignmentResult:
+    count = len(dataset)
+    affines = (
+        np.repeat(np.eye(4)[None], count, axis=0)
+        if dataset.motion_affines is None
+        else np.asarray(dataset.motion_affines, dtype=float)
+    )
+    from nifreeze.data.base import to_nifti
 
-    # Check if dataset has 'to_filename' for other formats that might include grads?
-    # Or 'write_bval_bvec'?
-    # Let's try to extract from dataset.gradients
+    image = to_nifti(dataset, None, order=order)
+    volumes = np.moveaxis(np.asarray(image.dataobj, dtype=np.float32), -1, 0)
+    return RealignmentResult(affines=affines, volumes=volumes)
 
-    # If we can't find a direct method, we might just copy the input bvecs
-    # BUT that defeats the purpose of motion correction (rotation).
-    # NiFreeze/EddyMotion SHOULD rotate gradients.
 
-    # We will assume dataset object exposes gradients.
-    if hasattr(dataset, "gradients"):
-        # Assuming gradients is an object with to_fsl or similar, or just an array
-        # shoreline usually works with RAS+b (N, 4)
-        pass
-        # For now, if we can't inspect the object, we will rely on side-effect of to_nifti
-        # OR assume we need to extract.
-        # Given I can't run it, I will add a TODO or try to be generic.
-
-        # NOTE: If we can't verify, we should probably output the gradient table it uses.
-        # But users want .bvec.
-
-    # Hack/Refinement: Try to use nibabel/dipy to convert if we get the table.
-
-    # For now, let's copy inputs as placeholder if extraction logic isn't clear,
-    # AND add a log warning.
-    # Crucially, `dataset.to_nifti` might not save sidecars.
-
-    # Let's check `to_filename` (H5) which definitely saves everything.
-    # But we want NIfTI.
-
-    # Fallback: Copy original bval/bvec (INCORRECT for rotation, but valid for pipeline flow)
-    # Raising warning.
-    shutil.copy(in_bval, out_bval)
-    shutil.copy(in_bvec, out_bvec)
-    logger.warning("NiFreeze: Gradient rotation write-out not fully implemented. Copied original bvecs.")
-
-    return out_dwi, out_bvec, out_bval
+__all__ = [
+    "B0_TO_B0_CONFIG",
+    "DWI_TO_B0_CONFIG",
+    "NIFREEZE_LOWB_THRESHOLD",
+    "REGISTRATION_CONFIGS",
+    "RealignmentResult",
+    "auto_model",
+    "normalize_model_name",
+    "nifreeze_version",
+    "realign_b0_volumes",
+    "realign_dwi_volumes",
+    "require_nifreeze",
+    "shelling_scheme",
+]

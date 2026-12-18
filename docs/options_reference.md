@@ -217,7 +217,7 @@ All keys below are under `dmri.preprocessing`.
 | `distcorr.topup_inputs` | string | `all` | `all`, `fmap_only`, `fmap_align_b0`, or `fmap_register`. Which b=0 images TOPUP estimates the field from when the DWI has dedicated reverse-PE fieldmaps; see [Choosing TOPUP inputs](workflows/diffusion.md#choosing-topup-inputs). |
 | `distcorr.fmap_registration.cost` | string | `corratio` | `corratio`, `normcorr`, `normmi`, `mutualinfo`, or `leastsq`. FLIRT cost for `topup_inputs: fmap_register`. |
 | `distcorr.fmap_registration.interp` | string | `spline` | `spline`, `sinc`, `trilinear`, or `nearestneighbour`. FLIRT interpolation used to resample the fieldmap onto the DWI grid for `topup_inputs: fmap_register`. |
-| `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, or `niifreeze`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. |
+| `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction). |
 | `motion_correction.ants.transform_type` | string | `Rigid` | ANTs volume-to-volume transform for `ants`. |
 | `motion_correction.ants.interpolator` | string | `linear` | Resampling interpolator for `ants`. |
 | `motion_correction.ants.slice_to_volume` | boolean | `false` | Slice-to-volume correction for `ants`. |
@@ -251,17 +251,45 @@ Eddy runs on the GPU (`eddy_cuda`) when the global `use_gpu` is true or
 `gpu_ids` is set; the first listed GPU is used. There is no Eddy-specific GPU
 key.
 
-### NiiFreeze
+### Model-based motion correction
 
-When `motion_correction.method: niifreeze`, the implementation reads these
-keys from the top-level configuration for compatibility:
+Keys under `dmri.preprocessing.motion_correction`. `nifreeze` and `shoreline`
+need `pip install 'qmri-neuropipe[nifreeze]'` (NiFreeze 0.2, Python >= 3.12)
+and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
+[shard-recon](https://github.com/dchristiaens/shard-recon) module on `PATH`.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `b0_thresh` | number | `5` | b-value threshold used to identify b0 volumes. |
-| `model` | string | `b0` | NiiFreeze registration model. |
-| `strategy` | string | `random` | Volume-selection strategy. |
-| `seed` | integer | `2021` | Reproducibility seed. |
+| `nifreeze.models` | string/list | `auto` | NiFreeze model chain, run in order: `dti`, `dki`, `gqi`, `gqi-krr`, `gp`, `gp-loo`, `avgdwi`, `shoreline`, `b0`. `auto` picks `dti` (single-shell), `dki` (multi-shell) or `gqi` (DSI). Alias: `model`. |
+| `nifreeze.model_options` | object | `{}` | Keyword arguments per model, for example `{gp: {kernel_model: spherical}}`. |
+| `nifreeze.transform` | string | `affine` | `affine` (motion plus linear eddy-current terms) or `rigid`. |
+| `nifreeze.b0_init` | boolean | `true` | Start with a DWI-to-b0 rigid stage. |
+| `nifreeze.b0_alignment` | boolean | `true` | Realign the b=0 volumes to the b=0 reference first. |
+| `nifreeze.b0_threshold` | number | `reference_selection.b0_threshold` or `50` | b-value at or below which a volume is b=0; values below 50 act as 50 (NiFreeze's fixed limit). |
+| `nifreeze.strategy` | string | `random` | Volume order: `random`, `linear`, or `centralsym`. |
+| `nifreeze.seed` | integer | `2021` | Seed for the volume order and ANTs sampling. |
+| `nifreeze.interpolation_order` | integer | `3` | Spline order of the single final resampling. |
+| `nifreeze.n_jobs` | integer | NiFreeze default | Parallel model-fitting jobs. |
+| `nifreeze.mask` | string | `auto` | `auto` (pipeline mask if present, else median Otsu on the b=0 reference) or `none`. |
+| `nifreeze.debug` | boolean | `false` | Keep NiFreeze registration working files under `nifreeze/debug`. |
+| `shoreline.iterations` | integer | `2` | SHORELine passes; each starts from the previous estimates. |
+| `shoreline.radial_order` | integer | `6` | 3D-SHORE radial order; lowered automatically when there are too few volumes. |
+| `shoreline.zeta` | number | `700` | 3D-SHORE scale. |
+| `shoreline.lambda_n` | number | `1e-8` | Radial-norm regularization. |
+| `shoreline.lambda_l` | number | `1e-8` | Laplacian regularization. |
+| `shoreline.tau` | number | `1/(4*pi^2)` | Diffusion time used for q-values. |
+| `shoreline.transform` | string | `affine` | As `nifreeze.transform`. `shoreline` also accepts `b0_init`, `b0_alignment`, `b0_threshold`, `strategy`, `seed`, `interpolation_order`, `n_jobs`, `mask`, and `debug`. |
+| `shard.mb` | integer/string | `auto` | Multiband factor; `auto` reads `MultibandAccelerationFactor` or `SliceTiming`. |
+| `shard.slice_order` | string/list | SHARD default `2,1` | Slice packs and shift, as `dwimotioncorrect -sorder`. |
+| `shard.lmax` | string/list | SHARD default | SH order per shell (`-lmax`). |
+| `shard.rlmax` | string/list | SHARD default | Reduced registration order (`-rlmax`). |
+| `shard.reg` | number | `0.005` | Reconstruction regularization (`-reg`). |
+| `shard.zreg` | number | `0.001` | Through-slice regularization (`-zreg`). |
+| `shard.ssp_width` | number | `1` | Gaussian slice-profile width (`-sspwidth`). |
+| `shard.drift_filter` | boolean | `false` | Filter motion for drift (`-driftfilter`). |
+| `shard.setup` | path | none | SHARD JSON configuration file (`-setup`). |
+| `shard.nonnegative` | boolean | `true` | Clip negative amplitudes when sampling the corrected series. |
+| `shard.mask` | string | `auto` | `auto` (pipeline mask if present, else SHARD's `dwi2mask`) or `none`. |
 
 ### Synb0 and DRBUDDI
 

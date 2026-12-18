@@ -29,6 +29,10 @@ threadpoolctl==3.8.0
 tqdm==4.70.1
 dcm2bids==3.3.1
 
+# Motion correction and QC (nifreeze, mriqc extras)
+nifreeze==0.2.0; python_version >= "3.12"
+mriqc==26.1.1; python_version >= "3.13"
+
 # Development (dev extra)
 pytest==9.2.0
 ruff==0.17.6

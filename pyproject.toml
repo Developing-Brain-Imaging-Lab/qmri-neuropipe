@@ -54,7 +54,8 @@ mapmri = [
     "cvxpy>=1.4,<2"
 ]
 nifreeze = [
-    "nifreeze"
+    # NiFreeze 0.2 needs Python >= 3.12; also used by motion_correction: shoreline.
+    "nifreeze>=0.2,<0.3; python_version>='3.12'"
 ]
 pyafq = [
     "pyAFQ"
@@ -72,7 +73,8 @@ tractseg = [
     "torch>=2.0"
 ]
 mriqc = [
-    "mriqc>=24.0.0; python_version<'3.12'"
+    # MRIQC 26 needs Python >= 3.13 and shares nitransforms 25.1 with NiFreeze.
+    "mriqc>=26.1; python_version>='3.13'"
 ]
 synb0 = [
     "tensorflow>=2.21,<2.22; python_version>='3.10' and python_version<'3.14'"
