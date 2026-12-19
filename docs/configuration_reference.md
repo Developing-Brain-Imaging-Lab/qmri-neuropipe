@@ -113,7 +113,7 @@ anat:
 | Bias correction | `anat.preprocessing.bias_correction` | `ants`, `mrtrix` | `mrtrix` is primarily DWI-oriented and requires gradients for DWI inputs |
 | Sharpening | `anat.preprocessing.sharpen` | `ants` | Optional ANTs sharpening |
 | T1w/T2w coregistration | `anat.preprocessing.coregistration` | `ants`, `fsl`, `freesurfer` | Can use SuperSynth references |
-| Brain masking | `anat.preprocessing.brain_masking` | `synthstrip` (default), `fsl`, `mrtrix`, `freesurfer`, `hd-bet` (`ants` not implemented) | `use_gpu` is available for GPU-capable tools |
+| Brain masking | `anat.preprocessing.brain_masking` | `synthstrip` (default), `fsl`, `mrtrix`, `freesurfer`, `hd-bet`, `ants` | `use_gpu` is available for GPU-capable tools; `ants_modality` picks the ANTsPyNet model |
 | FreeSurfer reconstruction | `anat.preprocessing.recon_all` | `standard`, `clinical` | Defaults to `<output_dir>/freesurfer`; `longitudinal.enabled` adds cross-sectional, unbiased base, and longitudinal runs |
 | Normalization | `anat.preprocessing.normalization` | `ants`, `fsl` | `ants` is the primary nonlinear mode; `fsl` is affine-oriented |
 | Segmentation/statistics | `anat.segmentation` | atlas-driven extraction | Configure `atlas_file`, `atlas_labels`, `metrics`, `atlas_threshold` |
@@ -252,7 +252,7 @@ dmri:
 | Outlier removal | `dmri.preprocessing.outliers.method` | `manual`, `threshold`, `eddy_qc`, `deep_learning` | `deep_learning` is a placeholder/experimental method path |
 | Bias correction | `dmri.preprocessing.bias_correction` | `ants`, `mrtrix` | `mrtrix` uses `dwibiascorrect` |
 | Coregistration | `dmri.preprocessing.coregistration` | `ants`, `fsl`, `freesurfer` | Can target acquired or SuperSynth anatomical references |
-| Brain masking | `dmri.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet` (`ants` not implemented) | `mask_input` can use `b0` or `average` |
+| Brain masking | `dmri.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, `ants` | `mask_input` can use `b0` or `average` |
 | Final GNL tensor alignment | `dmri.preprocessing.grad_nonlin.enabled` | internal | Aligns GNL tensor to final DWI space when GNL correction is enabled |
 
 ### Synb0 Options
@@ -379,8 +379,24 @@ dmri:
 | Free-water DTI | `dmri.modeling.fwe_dti` or `dmri.modeling.fwdti` | `dipy` | `fit_method` |
 | MRtrix tractography | `dmri.modeling.tractography.mrtrix` | `iFOD2`, `SD_STREAM`, `Tensor_Det`, `Tensor_Prob` | `select`, `cutoff`, `minlength`, `maxlength`, `act`, `filtering` |
 | TractSeg | `dmri.modeling.tractography.tractseg` | `tractseg` | `options` passed to TractSeg wrapper |
-| pyAFQ | `dmri.modeling.tractography.pyafq` | `pyafq` | `options` passed to pyAFQ wrapper |
+| pyAFQ | `dmri.modeling.tractography.pyafq` | `pyafq` | `options`: `profile` (`default` or `baby`), `tractography_method` (`probabilistic`/`deterministic`), `segmentation_params`, `cleaning_params`, `t1_file`, `exports`, `overwrite`; other keys go to pyAFQ unchanged |
 | Tract-specific analysis | `dmri.modeling.tractography.tract_specific` | MRtrix | `bundles`, `metrics`, `track_density`, `connectome` |
+
+pyAFQ 3 needs a T1w aligned to the DWI. The step uses the coregistered T1w
+(`preprocessed_anat_coreg`) when there is one, else the preprocessed or raw T1w;
+set `options.t1_file` to choose another. `n_cpus` sets pyAFQ's numba threads.
+
+```yaml
+dmri:
+  modeling:
+    tractography:
+      pyafq:
+        enabled: true
+        options:
+          profile: baby            # BabyAFQ bundles + pediatric template
+          tractography_method: probabilistic
+          exports: [bundles, profiles]
+```
 
 ### dmipy 2.x registry models
 
@@ -503,7 +519,7 @@ relaxometry:
 | Gibbs unringing | `relaxometry.preprocessing.degibbs` | `mrtrix`, `dipy` | Same Gibbs step |
 | Motion correction | `relaxometry.preprocessing.motion_correction` | `ants`, `fsl` | Series registration |
 | B1 mapping | `relaxometry.preprocessing.b1` | `afi`, `external`, `hifi` | `registration.method` can be `ants` or `fsl` |
-| Brain masking | `relaxometry.masking` or `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet` (`ants` not implemented) | Uses common brain masking step |
+| Brain masking | `relaxometry.masking` or `relaxometry.preprocessing.brain_masking` | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, `ants` | Uses common brain masking step |
 
 ## Import Workflow
 
@@ -567,7 +583,7 @@ brain_masking:
 | --- | --- |
 | `fsl` | FSL BET |
 | `mrtrix` | MRtrix `dwi2mask` |
-| `ants` | Not implemented: stops the run with an error. Reuses an existing mask from an earlier run only. |
+| `ants` | ANTsPyNet `brain_extraction` (needs the `antspynet` extra). `ants_modality` sets the model: default `t2` for diffusion b0 input, `t1` otherwise. |
 | `freesurfer` | FreeSurfer tools |
 | `synthstrip` | FreeSurfer SynthStrip |
 | `hd-bet` | HD-BET |

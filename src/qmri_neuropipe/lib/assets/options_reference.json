@@ -723,7 +723,7 @@
   "path": "dmri.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -731,7 +731,7 @@
   "path": "anat.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -739,7 +739,7 @@
   "path": "relaxometry.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -812,6 +812,30 @@
   "type": "boolean/null",
   "default": "global setting",
   "description": "GPU selection for a GPU-capable backend.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
   "section": "Brain masking",
   "alias_of": ""
  },

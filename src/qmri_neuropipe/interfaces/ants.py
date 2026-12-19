@@ -164,9 +164,38 @@ def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = 
 
     return out_p, (nm_p if nm_p else None)
 
-def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, mask_out: Path | None = None):
-    """
-    Wrapper for antsBrainExtraction.sh
+# ANTsPyNet brain_extraction() models that return a single brain-probability map.
+ANTSPYNET_BRAIN_MODALITIES = (
+    "t1", "t1.v0", "t1.v1", "t1nobrainer", "t1combined",
+    "t2", "t2.v0", "t2star", "flair", "flair.v0", "bold", "bold.v0", "fa", "fa.v0", "mra",
+    "t1infant", "t2infant",
+)
+
+
+def ants_brain_extraction(
+    in_file: ImageLike | Path,
+    out_file: Path,
+    nthreads: int = 1,
+    mask_out: Path | None = None,
+    modality: str = "t1",
+    threshold: float = 0.5,
+):
+    """Brain extraction with ANTsPyNet's deep-learning ``brain_extraction``.
+
+    Writes the skull-stripped image to ``out_file`` and, when given, the binary
+    mask to ``mask_out``. The mask is the probability map thresholded at
+    ``threshold``, reduced to its largest connected component, with holes filled.
+
+    Args:
+        in_file: 3D input image.
+        out_file: Skull-stripped output image.
+        nthreads: ITK threads.
+        mask_out: Optional output brain mask.
+        modality: ANTsPyNet model ("t1" for T1w, "t2" for T2w or b0 images, ...).
+        threshold: Probability above which a voxel is brain.
+
+    Returns:
+        ``(out_file, mask_out)``.
     """
     set_thread_env(nthreads, ITK_THREAD_VARS)
 
@@ -177,10 +206,37 @@ def ants_brain_extraction(in_file: ImageLike | Path, out_file: Path, nthreads: i
     if out.exists() and (not mask_out or Path(mask_out).exists()):
         return out, mask_out
 
-    raise NotImplementedError(
-        "ANTs brain extraction (mask.method: ants) is not implemented. "
-        "Choose another mask.method: fsl, mrtrix, freesurfer, synthstrip or hd-bet."
-    )
+    modality = str(modality or "t1").strip().lower()
+    if modality not in ANTSPYNET_BRAIN_MODALITIES:
+        raise ValueError(
+            f"Unsupported ANTs brain-extraction modality {modality!r}; "
+            f"choose one of: {', '.join(ANTSPYNET_BRAIN_MODALITIES)}."
+        )
+
+    import ants
+    try:
+        import antspynet
+    except ImportError as err:
+        raise ImportError(
+            "mask.method: ants needs ANTsPyNet. Install qmri-neuropipe with the "
+            "antspynet extra (`pip install .[antspynet]`)."
+        ) from err
+
+    image = ants.image_read(str(extract_image_path(in_file)))
+    if image.dimension != 3:
+        raise ValueError(f"ANTs brain extraction needs a 3D image, got {image.dimension}D: {in_file}")
+
+    probability = antspynet.brain_extraction(image, modality=modality, verbose=False)
+    mask = ants.threshold_image(probability, threshold, 1.0e9, 1, 0)
+    mask = ants.iMath(mask, "GetLargestComponent")
+    mask = ants.iMath(mask, "FillHoles").astype("uint8")
+
+    ants.image_write(image * mask, str(out))
+    if mask_out:
+        Path(mask_out).parent.mkdir(parents=True, exist_ok=True)
+        ants.image_write(mask, str(mask_out))
+    return out, mask_out
+
 
 def _normalize_interpolator(interpolator: str) -> str:
     """Translate pipeline interpolation aliases to ANTsPy names."""

@@ -811,8 +811,16 @@ class PyAFQStep(BaseProcessingStep):
         # Extract Config
         afq_kwargs = self.kwargs.copy()
         profile = afq_kwargs.pop('profile', 'default')
-
-        # Clean kwargs of known non-AFQ args?
+        # pyAFQ 3 needs a T1w aligned to the DWI; prefer the coregistered one.
+        ctx = context if isinstance(context, dict) else {}
+        t1_file = (
+            afq_kwargs.pop('t1_file', None)
+            or ctx.get("preprocessed_anat_coreg")
+            or ctx.get("preprocessed_t1w")
+            or _first(ctx.get("t1w_files"))
+        )
+        if t1_file is not None:
+            t1_file = _path(t1_file)
 
         try:
             out_p = pyafq.run_afq(
@@ -823,6 +831,7 @@ class PyAFQStep(BaseProcessingStep):
                 brain_mask=mask_path,
                 profile=profile,
                 n_cpus=self.nthreads,
+                t1_file=t1_file,
                 **afq_kwargs
             )
 

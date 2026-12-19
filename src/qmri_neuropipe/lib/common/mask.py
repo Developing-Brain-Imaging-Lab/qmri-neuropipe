@@ -56,9 +56,12 @@ class BrainMaskingStep(BaseProcessingStep):
         mask_input: Literal["b0", "average"] = "b0",
         apply_mask: bool = True,
         use_gpu: bool | None = None,
+        ants_modality: str | None = None,
     ):
         super().__init__(config, logger, provenance)
         self.method = method
+        # ANTsPyNet model for method "ants"; None picks "t2" for DWI (b0) input, else "t1".
+        self.ants_modality = ants_modality
         self.nthreads = nthreads
         self.mask_input = mask_input
         self.apply_mask = apply_mask
@@ -297,9 +300,10 @@ class BrainMaskingStep(BaseProcessingStep):
                  mrtrix.dwi2mask(in_file=tool_input, out_file=mask_generated_path, nthreads=nthreads, force=True)
 
             elif self.method == "ants":
-                 # antsBrainExtraction.sh -d 3 ...
-                 # expects 3D input. tool_input is correct.
-                 ants.ants_brain_extraction(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads, mask_out=mask_generated_path)
+                 # ANTsPyNet brain extraction on the 3D tool_input (b0 or structural).
+                 modality = self.ants_modality or ("t2" if is_dwi else "t1")
+                 ants.ants_brain_extraction(in_file=tool_input, out_file=tool_brain_out, nthreads=nthreads,
+                                            mask_out=mask_generated_path, modality=modality)
 
             elif self.method == "freesurfer":
                  if hasattr(freesurfer, 'mri_watershed'):

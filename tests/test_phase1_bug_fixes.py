@@ -1,15 +1,6 @@
-"""Phase 1 behavior-changing fixes: P2 (ANTs stub) and P9 (--forceDccm)."""
+"""Phase 1 behavior-changing fixes: P2 (ANTs output reuse) and P9 (--forceDccm)."""
 
 import pytest
-
-
-def test_ants_brain_extraction_fails_loudly(tmp_path):
-    from qmri_neuropipe.interfaces import ants
-
-    with pytest.raises(NotImplementedError, match="mask.method: ants"):
-        ants.ants_brain_extraction(
-            tmp_path / "in.nii.gz", tmp_path / "brain.nii.gz", mask_out=tmp_path / "mask.nii.gz",
-        )
 
 
 def test_ants_brain_extraction_still_reuses_existing_outputs(tmp_path):

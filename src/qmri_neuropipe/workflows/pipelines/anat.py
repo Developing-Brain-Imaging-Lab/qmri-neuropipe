@@ -238,7 +238,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 self.logger,
                 self.provenance,
                 method=mask_cfg.get("method", "synthstrip"),
-                use_gpu=mask_cfg.get("use_gpu")
+                use_gpu=mask_cfg.get("use_gpu"),
+                ants_modality=mask_cfg.get("ants_modality"),
             ))
 
         # 7. Recon-all

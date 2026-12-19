@@ -96,10 +96,11 @@ MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `brain_masking.enabled` | boolean | `false` | Enable mask generation. |
-| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
+| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`). |
 | `brain_masking.mask_input` | string | `b0` | For 4D/DWI input, build the mask from `b0` or `average`. |
 | `brain_masking.apply_mask` | boolean | `true` | Also write a skull-stripped image, not only the binary mask. |
 | `brain_masking.use_gpu` | boolean/null | global setting | GPU selection for a GPU-capable backend. |
+| `brain_masking.ants_modality` | string/null | `t2` for DWI, else `t1` | ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking. |
 | `brain_masking.output_skull_stripped` | boolean | `false` | Anatomical alias that enables final skull-stripped derivative export. |
 
 ### Coregistration

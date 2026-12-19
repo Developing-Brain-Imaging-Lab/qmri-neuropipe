@@ -824,7 +824,8 @@ class PreprocessingWorkflow(BaseWorkflow):
                 method=method,
                 apply_mask=mask_cfg.get('apply_mask', True),
                 mask_input=mask_cfg.get('mask_input', 'b0'),
-                use_gpu=mask_cfg.get('use_gpu')
+                use_gpu=mask_cfg.get('use_gpu'),
+                ants_modality=mask_cfg.get('ants_modality'),
             ))
 
     def _add_final_gnl_alignment_step(self, dmri_cfg: dict):

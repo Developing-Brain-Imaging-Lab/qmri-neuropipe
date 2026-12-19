@@ -497,7 +497,7 @@ def mri_synthseg(
         out_file: Output segmentation (main).
         nthreads: Number of threads.
         robust: Use robust (less sensitive to artifacts) mode (default True).
-        parc: Output parcellation instead of just segmentation?
+        parc: Add cortical (Desikan-Killiany) parcellation (--parc).
         extra_args: Additional arguments for mri_synthseg.
         gpu: Use GPU for processing. If False, adds --cpu flag.
     """
@@ -515,6 +515,9 @@ def mri_synthseg(
 
     if robust:
         cmd.append("--robust")
+
+    if parc:
+        cmd.append("--parc")
 
     if not gpu:
         cmd.append("--cpu")
