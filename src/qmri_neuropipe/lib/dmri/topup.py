@@ -151,7 +151,7 @@ class TopupStep(BaseProcessingStep):
                             )
                         group = selected
                     elif distcorr_cfg.get('coregister_inputs', False) and not (group_acqp or group_index or has_epi):
-                        self.logger.info(f"Coregistering Topup inputs using MCFLIRT...")
+                        self.logger.info("Coregistering Topup inputs using MCFLIRT...")
                         import shutil
 
                         import nibabel as nib
@@ -252,7 +252,7 @@ class TopupStep(BaseProcessingStep):
 
                         # 3. Split the motion-corrected 4D volume back into 3D files
                         split_prefix = topup_dir / f"{base_name}_mcf_split_"
-                        self.logger.debug(f"  Splitting corrected volume...")
+                        self.logger.debug("  Splitting corrected volume...")
                         split_files = fsl.split(mcf_b0, split_prefix, dimension='t')
 
                         if len(split_files) != len(group):

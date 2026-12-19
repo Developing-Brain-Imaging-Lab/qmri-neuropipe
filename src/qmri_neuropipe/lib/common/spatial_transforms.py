@@ -22,13 +22,6 @@ def append_transform(chain: dict | list[dict] | None, transform: dict | None) ->
     return out
 
 
-def latest_usable_linear_transform(chain: dict | list[dict] | None) -> dict | None:
-    for item in reversed(normalize_transform_chain(chain)):
-        if item.get("usable_for_gnl_mapping") and item.get("type") == "linear":
-            return item
-    return None
-
-
 def write_transform_chain_to_sidecar(json_path: Path | None, chain: dict | list[dict] | None) -> None:
     if not json_path:
         return

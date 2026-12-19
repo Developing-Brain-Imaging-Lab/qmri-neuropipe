@@ -128,7 +128,6 @@ class SegmentationStep(BaseProcessingStep):
         try:
             atlas_img = nib.load(str(self.atlas_file))
             atlas_raw = atlas_img.get_fdata()
-            atlas_affine = atlas_img.affine
 
             # Determine threshold
             threshold = self.atlas_threshold

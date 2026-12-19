@@ -155,7 +155,7 @@ def fit_mapmri(
     big_delta, small_delta = _load_timings(Delta_file, delta_file)
     gtab = gradient_table(bvals, bvecs=bvecs, big_delta=big_delta, small_delta=small_delta, b0_threshold=kwargs.get('b0_threshold', 50))
     if big_delta is not None and small_delta is not None:
-         print(f"  - Using custom diffusion times (Delta/delta)")
+         print("  - Using custom diffusion times (Delta/delta)")
 
     # Handle optional smoothing
     smoothing_fwhm = kwargs.pop('smoothing_fwhm', None)
@@ -201,7 +201,7 @@ def fit_mapmri(
             scalar_kwargs['metrics'] = scalar_metrics
 
             if grad_nonlin:
-                 print(f"  - applying Gradient Nonlinearity Correction (voxel-wise)...")
+                 print("  - applying Gradient Nonlinearity Correction (voxel-wise)...")
 
                  final_data = _execute_gnl_fit(
                     data=data,

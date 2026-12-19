@@ -697,7 +697,7 @@ class TractSegStep(BaseProcessingStep):
 
             mni_bundle_dir = mni_out / "bundle_masks"
             if mni_bundle_dir.exists():
-                self.logger.info(f"Inverse warping bundles back to native space...")
+                self.logger.info("Inverse warping bundles back to native space...")
                 bundle_out_dir.mkdir(parents=True, exist_ok=True)
                 for mni_bundle in mni_bundle_dir.glob("*.nii.gz"):
                     native_bundle = bundle_out_dir / mni_bundle.name
@@ -793,12 +793,7 @@ class PyAFQStep(BaseProcessingStep):
 
         # Check logic for skip existing
         skip = hasattr(self.config, 'skip_existing') and self.config.skip_existing
-        # AFQ usually creates 'bundles' folder
-        bundles_dir = afq_out / "sub-01" / "ses-01" / "dwi" / "bundles" # Standard AFQ structure is strict?
-        # Actually PyAFQ's structure depends on customization but usually follows BIDS derivatives.
-
-        # Let's rely on interface wrapper returning output path or checking existence
-        # For simple check:
+        # PyAFQ's folder layout varies, so look for any track file.
         if skip and any(afq_out.glob("**/*.trk")): # Check for any track file
              self.logger.info(f"Skipping PyAFQ for {dwi.img.name} (Found existing outputs)")
              # Populate context

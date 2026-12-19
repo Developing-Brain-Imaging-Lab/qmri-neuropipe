@@ -778,7 +778,7 @@ def generate_submit_file(
     gnl_transfer = ", $(gnl_coeff_file)" if gnl_coeff_file else ""
     gpu_lines = ""
     if positive_int(gpus):
-        gpu_lines = f"request_gpus = $(gpus)\n"
+        gpu_lines = "request_gpus = $(gpus)\n"
         if gpu_minimum_capability:
             gpu_lines += f"gpus_minimum_capability = {gpu_minimum_capability}\n"
     classad_lines = ""

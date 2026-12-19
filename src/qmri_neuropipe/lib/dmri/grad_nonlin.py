@@ -243,7 +243,7 @@ class TortoiseGradNonlinCorrectStep(BaseProcessingStep):
              if c_path: coeffs = Path(c_path)
 
         if not coeffs or not coeffs.exists():
-            raise ProcessingError(f"Gradient nonlinearity coefficients file not found/provided.")
+            raise ProcessingError("Gradient nonlinearity coefficients file not found/provided.")
 
         # Call the standalone function
         nthreads = kwargs.get('nthreads', self.config.n_cpus)

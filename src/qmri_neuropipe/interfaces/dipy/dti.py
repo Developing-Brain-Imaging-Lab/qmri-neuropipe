@@ -48,20 +48,12 @@ def _dti_worker(chunk_id, data_chunk, gtab, kwargs):
 
     model = dipy_dti.TensorModel(gtab, **fit_kwargs)
 
-    # Reshape to 4D to ensure DIPY handles it as a volume (avoiding 2D broadcasting issues)
-    # data_chunk is (N, B)
-    n_vox = data_chunk.shape[0]
-
+    # data_chunk is (N, B); the voxel-fallback helper reshapes it to 4D.
     if data_chunk.ndim == 1:
         # Unexpected 1D data (e.g. from 4D mask on 4D data)
         # We assume n_vox is 1 and B is the whole length (or vice versa? usually B is the dim)
         # But if it's 1D, we can't reliably know. Better to raise descriptive error or wrap.
         raise ValueError(f"Worker received 1D data chunk (shape {data_chunk.shape}). Expected 2D (N, B). Check mask dimensions.")
-
-    n_vols = data_chunk.shape[1]
-
-    # Reshape to (N, 1, 1, B)
-    data_4d = data_chunk.reshape(n_vox, 1, 1, n_vols)
 
     return _fit_model_params_with_voxel_fallback(
         model,
@@ -138,7 +130,7 @@ def fit_dti(
     big_delta, small_delta = _load_timings(Delta_file, delta_file)
     gtab = gradient_table(bvals, bvecs=bvecs, big_delta=big_delta, small_delta=small_delta, b0_threshold=kwargs.get('b0_threshold', 50))
     if big_delta is not None and small_delta is not None:
-         print(f"  - Using custom diffusion times (Delta/delta)")
+         print("  - Using custom diffusion times (Delta/delta)")
 
     # Handle optional smoothing
     smoothing_fwhm = kwargs.pop('smoothing_fwhm', None)

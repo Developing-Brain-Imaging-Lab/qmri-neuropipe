@@ -552,7 +552,9 @@ class ExecutionEngine:
                 nested_opts.update(flat_opts)
                 flat_opts = nested_opts
 
-            from qmri_neuropipe.lib.common.registration import resolve_registration_images
+            from qmri_neuropipe.lib.common.registration import (
+                resolve_registration_images,
+            )
 
             # reference_image picks the anatomical scan; moving_image/fixed_image
             # pick the images that estimate the transform. The full DWI is always

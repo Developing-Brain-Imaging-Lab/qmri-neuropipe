@@ -52,10 +52,6 @@ def _dki_worker(chunk_id, data_chunk, gtab, kwargs):
     else:
         model = dipy_dki.DiffusionKurtosisModel(gtab, fit_method=fit_method, **fit_kwargs)
 
-    # Reshape to 4D to ensure safe broadcasting
-    n_vox = data_chunk.shape[0]
-    n_vols = data_chunk.shape[1]
-    data_4d = data_chunk.reshape(n_vox, 1, 1, n_vols)
 
     return _fit_model_params_with_voxel_fallback(
         model,
@@ -132,7 +128,7 @@ def fit_dki(
     big_delta, small_delta = _load_timings(Delta_file, delta_file)
     gtab = gradient_table(bvals, bvecs=bvecs, big_delta=big_delta, small_delta=small_delta, b0_threshold=kwargs.get('b0_threshold', 50))
     if big_delta is not None and small_delta is not None:
-         print(f"  - Using custom diffusion times (Delta/delta)")
+         print("  - Using custom diffusion times (Delta/delta)")
 
     # Handle optional smoothing
     smoothing_fwhm = kwargs.pop('smoothing_fwhm', None)

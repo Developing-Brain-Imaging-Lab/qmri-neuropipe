@@ -49,7 +49,6 @@ def run_afq(
         Path to AFQ output structure.
     """
     try:
-        import AFQ.definitions.image as afq_img
         from AFQ.api.participant import ParticipantAFQ
     except ImportError as err:
         raise ImportError("pyAFQ is not installed. Please install 'AFQ'.") from err
@@ -57,25 +56,8 @@ def run_afq(
     dwi_file = Path(dwi_file)
     output_dir = Path(output_dir)
 
-    # Brain Mask Definition
-    # PyAFQ needs a way to find the mask. We can pass a path object.
-    brain_mask_def = None
-    if brain_mask:
-        brain_mask_def = afq_img.ImageFile(path=str(brain_mask))
-
-    # Profile Handling (BabyAFQ)
-    # If profile='baby' or 'pediatric', we typically change the bundle dictionary
-    # to use pediatric templates if available in PyAFQ, or adjust parameters.
-    # New versions of PyAFQ might have explicit definitions.
-    # Basic logic: Use standard templates unless customized.
-
-    bundle_info = None
-    if profile.lower() in ['baby', 'pediatric']:
-        # Attempt to load pediatric templates if supported
-        # For now, we assume user passes specific bundle_info via segmentation_params
-        # OR we set some defaults suitable for infants if known.
-        # Note: True "BabyAFQ" usually involves specific atlases.
-        pass
+    # NOTE: profile, tractography_method, segmentation_params, cleaning_params,
+    # n_cpus and **kwargs are accepted but not yet passed to PyAFQ.
 
     # Initialize AFQ Object
     # We use ParticipantAFQ for single subject execution

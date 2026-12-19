@@ -209,22 +209,6 @@ def build_dwi_filename(sub_id, session=None, entities=None):
     # suffix is dwi, extension .nii.gz
     return build_bids_name(entities, suffix="dwi", extension=".nii.gz")
 
-def build_dwi_path(root, sub_id, session=None, entities=None):
-    """
-    Build the full BIDS path for a DWI NIfTI file.
-    """
-    fname = build_dwi_filename(sub_id=sub_id,
-                               session=session,
-                               entities=entities)
-
-    root = Path(root)
-    parts = [root, f"sub-{sub_id}"]
-    if session:
-        parts.append(f"ses-{session}")
-    parts.append("dwi")  # DWI lives in 'dwi' folder
-
-    return Path(*parts) / fname
-
 def infer_phase_encoding_direction(
     dwi: DWIFile | None = None,
     json_path: Path | None = None,

@@ -933,7 +933,7 @@ def _execute_pipeline(pipeline_name, config, tasks, jobs, submit):
 
     if stats:
         if stats.get('n_failed', 0) > 0:
-             console.print(f"\n[bold red]Pipeline completed with errors![/bold red]")
+             console.print("\n[bold red]Pipeline completed with errors![/bold red]")
 
              # Print detailed summary of failed subjects
              if failures:

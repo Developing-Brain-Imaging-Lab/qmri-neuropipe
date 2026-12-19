@@ -999,7 +999,7 @@ def fit_mapmri_cli(
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    console.print(f"[bold blue]Running MAP-MRI Fit[/bold blue]")
+    console.print("[bold blue]Running MAP-MRI Fit[/bold blue]")
 
     from qmri_neuropipe.interfaces.dipy import fit_mapmri
 
@@ -1146,7 +1146,7 @@ def run_relaxometry_cli(
     _setup_threading(nthreads)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    console.print(f"[bold blue]Running Relaxometry Pipeline[/bold blue]")
+    console.print("[bold blue]Running Relaxometry Pipeline[/bold blue]")
 
     import logging
 
@@ -1215,7 +1215,7 @@ def create_gnl_map_cli(
     """
     _setup_threading(nthreads)
 
-    console.print(f"[bold blue]Creating GNL Tensor Map[/bold blue]")
+    console.print("[bold blue]Creating GNL Tensor Map[/bold blue]")
     console.print(f"  Input: {input}")
     console.print(f"  Coeffs: {coeffs}")
     console.print(f"  Output: {output}")
@@ -1428,7 +1428,7 @@ def tracker_dashboard_cli(
         raise typer.Exit(code=1)
 
     console.print(f"[bold blue]Launching Dashboard on port {port}...[/bold blue]")
-    console.print(f"[dim]Press Ctrl+C to stop[/dim]")
+    console.print("[dim]Press Ctrl+C to stop[/dim]")
     try:
         subprocess.run(cmd)
     except KeyboardInterrupt:

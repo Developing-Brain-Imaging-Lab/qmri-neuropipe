@@ -552,7 +552,7 @@ class ProvenanceTracker:
         lines = []
 
         lines.append("=" * 70)
-        lines.append(f"PROVENANCE REPORT")
+        lines.append("PROVENANCE REPORT")
         lines.append("=" * 70)
         lines.append("")
 

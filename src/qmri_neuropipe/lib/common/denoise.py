@@ -393,7 +393,6 @@ class DenoisingStep(BaseProcessingStep):
                                                    nthreads=nthreads,
                                                    force=True,
                                                    **call_kwargs)
-                        noise = None # Patch2Self wrapper doesn't return noise map
                     elif self.method == 'nlmeans':
                         denoised = dipy.nlmeans(in_file=input_img.img,
                                                 out_file=output_img_path,

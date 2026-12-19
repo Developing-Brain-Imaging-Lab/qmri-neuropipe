@@ -218,7 +218,7 @@ class NeuroimagingTracker:
                         # Use copyfile instead of copy to avoid metadata permission issues on shared drives
                         if bak_path.exists():
                             try: bak_path.unlink()
-                            except: pass
+                            except Exception: pass
                         shutil.copyfile(self.excel_path, bak_path)
 
                         with pd.ExcelFile(self.excel_path, engine='openpyxl') as xls:
@@ -925,7 +925,7 @@ class NeuroimagingTracker:
                             length = len(str(cell.value))
                             if length > max_length:
                                 max_length = length
-                    except: pass
+                    except Exception: pass
                 adjusted_width = (max_length + 2)
                 ws.column_dimensions[column].width = min(adjusted_width, 50) # Cap at 50
 

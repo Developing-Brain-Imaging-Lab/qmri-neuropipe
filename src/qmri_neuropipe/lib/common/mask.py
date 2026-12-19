@@ -341,7 +341,6 @@ class BrainMaskingStep(BaseProcessingStep):
                  hdbet_mask = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_mask.nii.gz"))
                  hdbet_mask_alt = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet_mask.nii.gz"))
                  hdbet_mask_alt2 = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet.nii.gz")) # Seen on some systems for mask
-                 hdbet_brain_alt = tool_brain_out.with_name(tool_brain_out.name.replace(".nii.gz", "_bet.nii.gz"))
 
                  # Handle unexpected '_bet' suffix for the brain image vs mask detection
                  # If _bet exists, we need to know if it's the brain or the mask.
@@ -349,11 +348,6 @@ class BrainMaskingStep(BaseProcessingStep):
                       # On some systems, _bet.nii.gz is the MASK if the output was provided as a file.
                       # We'll try to find any mask.
                       self.logger.info(f"Checking if {hdbet_mask_alt2.name} is the mask...")
-                      try:
-                          # Quick check: masks are often UINT8 or have very high compression ratios.
-                          # But cheapest is to just try it if it's the only file there.
-                          pass
-                      except: pass
 
                  if hdbet_mask.exists():
                       hdbet_mask.rename(mask_generated_path)
@@ -422,7 +416,7 @@ class BrainMaskingStep(BaseProcessingStep):
                  brain_obj = ImageFile(img=Path(masked_path), entities=entities)
         else:
             brain_obj = input_image
-            self.logger.info(f"Skipping application of brain mask to image as requested.")
+            self.logger.info("Skipping application of brain mask to image as requested.")
 
         # Cleanup temps
         if temp_ref and temp_ref.exists():

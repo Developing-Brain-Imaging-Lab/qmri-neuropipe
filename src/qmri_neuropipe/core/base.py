@@ -372,7 +372,7 @@ class BaseProcessingStep(ABC):
                     # Handle context dictionary summary
                     if 'current_image' in arg:
                         img = arg['current_image']
-                        inputs[f'current_image'] = str(img.img) if hasattr(img, 'img') else str(img)
+                        inputs['current_image'] = str(img.img) if hasattr(img, 'img') else str(img)
                     else:
                         inputs[f'arg_{i}'] = f"<dict: {list(arg.keys())[:5]}...>"
                 else:

@@ -66,7 +66,8 @@ def test_apptainer_runtime_test_is_lightweight_and_host_independent():
     definition = (REPO_ROOT / "Apptainer.def").read_text(encoding="utf-8")
     runtime_test = definition.split("%test", maxsplit=1)[1]
 
-    assert "/opt/conda/bin/python -m pip check" in runtime_test
+    # %test reuses the build-time pip check wrapper (FireANTs pin waiver).
+    assert "/opt/qmri-neuropipe/pip-check.sh" in runtime_test
     assert "test -x /opt/conda/bin/qmri-neuropipe" in runtime_test
     assert "import ants" not in runtime_test
     assert "import jax" not in runtime_test
