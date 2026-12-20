@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 
 import nibabel as nib
-import numpy as np
 
 from qmri_neuropipe.core.threads import (
     set_thread_env,
@@ -111,18 +110,6 @@ def mppca(
 
         if mask is not None and preserve_outside_mask:
             denoised_arr[~mask] = data[~mask]
-
-        # Calculate noise reduction
-        if mask is not None:
-            original_std = np.std(data[mask])
-            denoised_std = np.std(denoised_arr[mask])
-        else:
-            original_std = np.std(data)
-            denoised_std = np.std(denoised_arr)
-
-        noise_reduction = (1 - denoised_std / original_std) * 100
-
-
 
         denoised_img = nib.Nifti1Image(denoised_arr, img.affine, img.header)
         nib.save(denoised_img, str(out_file))
@@ -230,11 +217,9 @@ def synb0_estimation(in_file: Path, t1_file: Path, out_file: Path, b0_mask_path:
     try:
         from dipy.nn.tf.synb0 import Synb0
     except ImportError:
-        # Fallback or error if module structure is different than expected
-        # User specified dipy.nn.tf.synb0
+        # Older DIPY releases exposed the class at dipy.nn.synb0.
         try:
-             import dipy.nn.synb0 as synb0_module
-             synb0 = synb0_module.synb0
+             from dipy.nn.synb0 import Synb0
         except ImportError as err:
              raise ImportError("Could not import dipy.nn.tf.synb0. Ensure DIPY and TensorFlow are installed correctly.") from err
 

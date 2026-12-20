@@ -139,7 +139,7 @@ class GradientCheckStep(BaseProcessingStep):
             out_bval = base_name.with_suffix(".bval")
 
             if self._reuse_gradients(input_img, out_bvec, out_bval, kwargs.get('force', False)):
-                self.logger.info(f"Skipping GradientCheckStep (Outputs exist)")
+                self.logger.info("Skipping GradientCheckStep (Outputs exist)")
                 return DWIFile(
                     entities=input_img.entities, img=input_img.img, json=input_img.json, bval=out_bval, bvec=out_bvec,
                     Delta=getattr(input_img, "Delta", None), delta=getattr(input_img, "delta", None),

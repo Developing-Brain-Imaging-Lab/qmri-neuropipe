@@ -6,8 +6,6 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-import pandas as pd
-
 logger = logging.getLogger(__name__)
 
 
@@ -282,40 +280,6 @@ def entity_selection_label(selection: dict[str, set[str]]) -> str:
     )
 
 
-def build_from_parsed(parsed, root=None, override=None):
-    """
-    Rebuild a BIDS filename/path from a parsed BIDS dict.
-
-    Parameters
-    ----------
-    parsed : dict
-        Output from bids_find() / parse_bids_filename()
-    root : str or Path, optional
-        New base directory for output paths
-    override : dict, optional
-        Any entities you want to overwrite (e.g., run='2', session='03')
-
-    Returns
-    -------
-    Path or str
-    """
-    # Separate entities from metadata
-    entities = {k: parsed.get(k) for k in [
-        "sub","ses","task","acq","ce","rec","dir",
-        "echo","flip","inv","mt","run","chunk"
-    ] if parsed.get(k) is not None}
-
-    # apply overrides
-    if override:
-        entities.update(override)
-
-    return build_bids_name(
-        root=root,
-        suffix=parsed["suffix"],
-        extension=parsed["extension"],
-        **entities
-    )
-
 @lru_cache(maxsize=1024)
 def parse_bids_filename(path):
     """
@@ -433,19 +397,6 @@ def bids_find(root, suffix=None, extension=None):
         results.append(ent)
 
     return sorted(results, key=bids_sort_key)
-
-def bids_find_sorted(root, suffix=None, extension=None):
-    """
-    Wrapper around bids_find that returns a sorted list of entities.
-    Kept for callers; ``bids_find`` already returns files in ``bids_sort_key`` order.
-    """
-    return bids_find(root, suffix=suffix, extension=extension)
-
-def bids_to_dataframe(entries):
-    """
-    Convert parsed BIDS entries into a DataFrame for easy inspection.
-    """
-    return pd.DataFrame(entries)
 
 def bids_collect_series(root, suffix=None):
     """

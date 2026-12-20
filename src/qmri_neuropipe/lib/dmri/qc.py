@@ -173,7 +173,7 @@ class EddyQuadStep(BaseProcessingStep):
                              # This file is a table of outliers per slice/volume
                              # For now, just count non-zeros? No, eddy_quad might have it.
                              pass
-                     except: pass
+                     except Exception: pass
 
                 summary = {
                     **motion_stats,

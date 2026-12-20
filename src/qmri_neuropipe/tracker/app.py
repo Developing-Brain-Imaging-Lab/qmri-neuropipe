@@ -31,7 +31,7 @@ def style_status_df(df):
     if not status_cols: return df
     try:
         return df.style.map(color_status, subset=status_cols)
-    except:
+    except Exception:
         # Fallback for older pandas
         return df.style.applymap(color_status, subset=status_cols)
 

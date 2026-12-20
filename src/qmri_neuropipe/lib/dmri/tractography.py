@@ -697,7 +697,7 @@ class TractSegStep(BaseProcessingStep):
 
             mni_bundle_dir = mni_out / "bundle_masks"
             if mni_bundle_dir.exists():
-                self.logger.info(f"Inverse warping bundles back to native space...")
+                self.logger.info("Inverse warping bundles back to native space...")
                 bundle_out_dir.mkdir(parents=True, exist_ok=True)
                 for mni_bundle in mni_bundle_dir.glob("*.nii.gz"):
                     native_bundle = bundle_out_dir / mni_bundle.name
@@ -793,12 +793,7 @@ class PyAFQStep(BaseProcessingStep):
 
         # Check logic for skip existing
         skip = hasattr(self.config, 'skip_existing') and self.config.skip_existing
-        # AFQ usually creates 'bundles' folder
-        bundles_dir = afq_out / "sub-01" / "ses-01" / "dwi" / "bundles" # Standard AFQ structure is strict?
-        # Actually PyAFQ's structure depends on customization but usually follows BIDS derivatives.
-
-        # Let's rely on interface wrapper returning output path or checking existence
-        # For simple check:
+        # PyAFQ's folder layout varies, so look for any track file.
         if skip and any(afq_out.glob("**/*.trk")): # Check for any track file
              self.logger.info(f"Skipping PyAFQ for {dwi.img.name} (Found existing outputs)")
              # Populate context
@@ -816,8 +811,16 @@ class PyAFQStep(BaseProcessingStep):
         # Extract Config
         afq_kwargs = self.kwargs.copy()
         profile = afq_kwargs.pop('profile', 'default')
-
-        # Clean kwargs of known non-AFQ args?
+        # pyAFQ 3 needs a T1w aligned to the DWI; prefer the coregistered one.
+        ctx = context if isinstance(context, dict) else {}
+        t1_file = (
+            afq_kwargs.pop('t1_file', None)
+            or ctx.get("preprocessed_anat_coreg")
+            or ctx.get("preprocessed_t1w")
+            or _first(ctx.get("t1w_files"))
+        )
+        if t1_file is not None:
+            t1_file = _path(t1_file)
 
         try:
             out_p = pyafq.run_afq(
@@ -828,6 +831,7 @@ class PyAFQStep(BaseProcessingStep):
                 brain_mask=mask_path,
                 profile=profile,
                 n_cpus=self.nthreads,
+                t1_file=t1_file,
                 **afq_kwargs
             )
 

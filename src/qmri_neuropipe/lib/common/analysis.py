@@ -549,7 +549,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                  idx = int(parts[0])
                                  name = parts[1]
                                  lut[idx] = name
-                             except: pass
+                             except Exception: pass
                  return lut
 
             # Use pandas for CSV/TSV
@@ -780,7 +780,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                          cum_w = np.cumsum(w_sorted)
                                          cutoff = 0.5 * w_sum
                                          w_median = d_sorted[cum_w >= cutoff][0]
-                                     except:
+                                     except Exception:
                                          w_median = 0
 
                                      stat = {
@@ -927,7 +927,7 @@ class StatsExtractionStep(BaseProcessingStep):
                                cum_w = np.cumsum(w_sorted)
                                cutoff = 0.5 * w_sum
                                w_median = d_sorted[cum_w >= cutoff][0]
-                           except:
+                           except Exception:
                                w_median = np.median(d_vals)
 
                            stat = {

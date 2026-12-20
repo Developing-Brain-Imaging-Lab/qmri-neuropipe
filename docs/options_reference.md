@@ -96,10 +96,11 @@ MP-PCA and Patch2Self require a 4D image. The anatomical workflow defaults
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `brain_masking.enabled` | boolean | `false` | Enable mask generation. |
-| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method. |
+| `brain_masking.method` | string | workflow-specific | `fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`). |
 | `brain_masking.mask_input` | string | `b0` | For 4D/DWI input, build the mask from `b0` or `average`. |
 | `brain_masking.apply_mask` | boolean | `true` | Also write a skull-stripped image, not only the binary mask. |
 | `brain_masking.use_gpu` | boolean/null | global setting | GPU selection for a GPU-capable backend. |
+| `brain_masking.ants_modality` | string/null | `t2` for DWI, else `t1` | ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking. |
 | `brain_masking.output_skull_stripped` | boolean | `false` | Anatomical alias that enables final skull-stripped derivative export. |
 
 ### Coregistration
@@ -186,6 +187,13 @@ Shared steps live under `anat.preprocessing`. Additional anatomical controls:
 | `anat.fastsurfer.device` / `anat.deepprep.device` | string | `auto` with GPU, else `cpu` | Compute device. |
 | `anat.fastsurfer.fs_license` / `anat.deepprep.fs_license` | path | null | FreeSurfer license file. |
 | `anat.fastsurfer.output_dir` / `anat.deepprep.output_dir` | path | `<output_dir>/<backend>` | Output root. |
+| `anat.fsl_volumes.enabled` | boolean | `false` | Compute FSL FAST tissue and/or FSL FIRST subcortical volumes from the preprocessed T1w. Writes `desc-fast` and `desc-first` stats TSVs and logs volumes to the tracker. |
+| `anat.fsl_volumes.fast` | boolean | `true` | Run FAST on the skull-stripped T1w; reports CSF, GM, WM and TIV (mm³). Enable brain masking for best results. |
+| `anat.fsl_volumes.first` | boolean | `true` | Run `run_first_all` on the whole-head T1w; reports 15 subcortical structure volumes (mm³). |
+| `anat.fsl_volumes.fast_img_type` | integer/string | `1` | FAST image type: `1`/`T1`, `2`/`T2`, `3`/`PD`. |
+| `anat.fsl_volumes.fast_num_classes` | integer | `3` | FAST tissue classes. |
+| `anat.fsl_volumes.first_structures` | string | `all` | `all` or a comma-separated FIRST structure list, e.g. `L_Hipp,R_Hipp`. |
+| `anat.fsl_volumes.first_method` | string | `auto` | FIRST boundary correction: `auto`, `fast`, or `none`. |
 
 ### Anatomical normalization
 

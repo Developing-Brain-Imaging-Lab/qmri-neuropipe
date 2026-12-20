@@ -34,18 +34,6 @@ def _load_metadata_payload(src_json: Path | dict | None) -> dict | None:
     return sanitize_metadata_payload(json.loads(src_path.read_text()))
 
 
-def write_sanitized_json_copy(src_json: Path | dict | None, dst_json: Path) -> Path | None:
-    src_payload = _load_metadata_payload(src_json)
-    if src_payload is None:
-        return None
-
-    src_payload.pop("SpatialTransformChain", None)
-    with Path(dst_json).open("w") as f:
-        json.dump(src_payload, f, indent=2)
-        f.write("\n")
-    return dst_json
-
-
 def copy_json_with_metadata(src_json: Path | dict | None, dst_json: Path) -> Path | None:
     src_payload = _load_metadata_payload(src_json)
     if src_payload is None:

@@ -65,7 +65,6 @@ def report_preprocessing_step(
     step_name = step.__class__.__name__
 
     stem = get_nifti_stem(dwi.img) if dwi else "global"
-    output_dir = figures_dir.parent
 
     figures_list = []
     details = {}

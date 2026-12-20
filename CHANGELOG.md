@@ -4,6 +4,26 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Brain masking, PyAFQ and SynthSeg fixes
+
+- Behaviour change: `brain_masking.method: ants` now runs ANTsPyNet
+  `brain_extraction` (needs the `antspynet` extra) instead of stopping with
+  `NotImplementedError`. New `brain_masking.ants_modality` picks the model;
+  default `t2` for diffusion b0 input, `t1` otherwise. `ants` is now offered in
+  the Workbench masking menus.
+- Behaviour change: PyAFQ now honours `profile` (`baby` uses BabyAFQ bundles
+  and the pediatric template), `tractography_method`, `segmentation_params`,
+  `cleaning_params`, `overwrite` and `n_cpus`; adds `exports` and `t1_file`.
+  pyAFQ 3 needs a T1w aligned to the DWI: the step passes the coregistered T1w.
+- `freesurfer.mri_synthseg(parc=True)` now adds `--parc`; it was ignored.
+- New `anat.fsl_volumes`: FSL FAST tissue volumes (CSF, GM, WM, TIV) and FSL
+  FIRST subcortical volumes from the preprocessed T1w, written as
+  `desc-fast` / `desc-first` stats TSVs and tracker `Volume_Statistics` rows.
+  Restores the FAST/FIRST volume options removed in February 2026.
+- Fix the older-DIPY Synb0 import fallback (NameError).
+- Remove unused code: `interfaces/qc.py`, `lib/common/stats.py`, a duplicate
+  `RunLedger` in `interfaces/freesurfer.py`, and unreferenced helpers.
+
 ### Diffusion motion correction: NiFreeze, SHORELine, SHARD
 
 - `motion_correction.method: nifreeze` (alias `niifreeze`) now works with the

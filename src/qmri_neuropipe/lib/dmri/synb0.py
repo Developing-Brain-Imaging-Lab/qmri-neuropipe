@@ -68,7 +68,7 @@ def _run_synb0_worker(in_file, t1_file, out_file, gpu_ids=None, device="cpu"):
         # Import inside the worker process to avoid initializing TF in main process
         from ...interfaces import dipy
 
-        print(f"Synb0 Worker: Running estimation...")
+        print("Synb0 Worker: Running estimation...")
         dipy.synb0_estimation(
             in_file=in_file,
             t1_file=t1_file,
@@ -169,7 +169,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 bool(nested_skull_strip.get("strip_fixed", True)),
             )
         self.synb0_cfg.pop("enabled", None)
-        self.logger.info(f"Initialized Synb0 estimation (Deep Learning).")
+        self.logger.info("Initialized Synb0 estimation (Deep Learning).")
 
     @staticmethod
     def _is_dwi_supersynth_source(source: str, preference: str) -> bool:
@@ -1160,7 +1160,7 @@ class Synb0EstimationStep(BaseProcessingStep):
                 synb0_device = str(self.synb0_cfg.get("device", "cpu")).lower()
                 gpu_ids = self.synb0_cfg.get("gpu_ids", self.config.gpu_ids)
 
-                self.logger.info(f"Launching Synb0 estimation in a separate process to manage GPU memory...")
+                self.logger.info("Launching Synb0 estimation in a separate process to manage GPU memory...")
 
                 # Launch process
                 p = multiprocessing.Process(

@@ -328,37 +328,6 @@ def _same_grid(a: Path, b: Path) -> bool:
     return img_a.shape[:3] == img_b.shape[:3] and np.allclose(img_a.affine, img_b.affine, atol=1e-4)
 
 
-def _rotation_from_fsl_affine(affine_path: Path, moving_reference: Path, fixed_reference: Path) -> np.ndarray:
-    mat = np.loadtxt(str(affine_path))
-    if mat.shape != (4, 4):
-        raise ProcessingError(f"Expected 4x4 FSL affine at {affine_path}")
-    moving_aff = nib.load(str(moving_reference)).affine
-    fixed_aff = nib.load(str(fixed_reference)).affine
-    world = fixed_aff @ mat @ np.linalg.inv(moving_aff)
-    linear = world[:3, :3]
-    u, _, vt = np.linalg.svd(linear)
-    # Keep the signed rotation that matches the provided transform convention.
-    # Forcing det>0 here can silently invert a reflected axis and appears as
-    # spurious flips in downstream tensor reorientation.
-    rot = u @ vt
-    if np.isclose(np.linalg.det(rot), 0.0, atol=1e-8):
-        raise ProcessingError(f"Degenerate FSL rotation extracted from {affine_path}")
-    return rot
-
-
-def _reorient_tensor_components(tensor_path: Path, rotation: np.ndarray) -> None:
-    img = nib.load(str(tensor_path))
-    data = img.get_fdata(dtype=np.float32)
-    if data.shape[-1] != 9:
-        raise ProcessingError(f"Expected 9-component tensor image, got shape {data.shape}")
-    mats = data.reshape((-1, 3, 3))
-    rotated = np.empty_like(mats)
-    for idx in range(mats.shape[0]):
-        rotated[idx] = rotation @ mats[idx] @ rotation.T
-    out = rotated.reshape(data.shape)
-    nib.save(nib.Nifti1Image(out.astype(np.float32), img.affine, img.header), str(tensor_path))
-
-
 def create_native_ge_gnl_map(
     input_image: ImageLike,
     output_path: Path,

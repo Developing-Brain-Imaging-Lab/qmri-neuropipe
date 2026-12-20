@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 
 from ...core.types import ImageFile
-from ..bids import BIDS_ENTITY_REGEX, _load_json_field, _sidecar, bids_sort_key
+from ..bids import BIDS_ENTITY_REGEX, _sidecar, bids_sort_key
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +63,6 @@ def bids_find_relax(search_dir: Path) -> list[ImageFile]:
         if is_relax:
              # Load Sidecar
              json_file = _sidecar(f, ".json")
-             json_data = _load_json_field(json_file, None) if json_file.exists() else {} # Just load whole dict?
-             # wait _load_json_field loads a field.
-             # We need whole dict for ImageFile usually? ImageFile.json is Dict.
-
              import json
              jdata = {}
 

@@ -526,7 +526,7 @@ class ReconAllStep(BaseProcessingStep):
                  freesurfer.mri_convert(brain_mgz, t1w_nii)
 
                  # Create mask
-                 self.logger.info(f"Creating brain mask from FS output...")
+                 self.logger.info("Creating brain mask from FS output...")
                  freesurfer.mri_binarize(brain_mgz, mask_nii, min_val=1)
 
              # Define new image objects
@@ -626,7 +626,6 @@ class FreeSurferStatsStep(BaseProcessingStep):
 
         subject = context.get("subject")
         session = context.get("session")
-        study = context.get("study_name")
 
         # Check if we should skip (outputs already exist)
         output_dir.mkdir(parents=True, exist_ok=True)

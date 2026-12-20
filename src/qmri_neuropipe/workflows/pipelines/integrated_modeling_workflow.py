@@ -163,7 +163,7 @@ class ModelingWorkflow(BaseWorkflow):
         self.steps = []
 
         modeling_cfg = self.config.get('dmri', {}).get('modeling') or {}
-        self.logger.info(f"Building modeling pipeline...")
+        self.logger.info("Building modeling pipeline...")
 
         # Auto-enable dependencies
         self._check_dependencies(modeling_cfg)

@@ -51,6 +51,7 @@ from ...interfaces.mriqc import run_mriqc
 from ...io.anat.bids import bids_find_t1w, bids_find_t2w, select_anatomical_candidates
 from ...io.bids import build_bids_name
 from ...lib.anat.deep_anatomical import DeepAnatomicalStep, DeepPrepStep, FastSurferStep
+from ...lib.anat.fsl_volumes import FSLVolumesStep
 from ...lib.anat.recon import FreeSurferStatsStep, ReconAllStep
 from ...lib.anat.super_synth import SuperSynthStep
 from ...lib.common.bias import BiasCorrectionStep
@@ -123,6 +124,7 @@ T1W_SKIP = (
     FreeSurferStatsStep,
     SuperSynthStep,
     DeepAnatomicalStep,
+    FSLVolumesStep,
 )
 T2W_SKIP = (
     ReconAllStep,
@@ -133,6 +135,7 @@ T2W_SKIP = (
     FreeSurferStatsStep,
     SuperSynthStep,
     DeepAnatomicalStep,
+    FSLVolumesStep,
 )
 FREESURFER_T1W_SKIP = (
     ResampleStep,
@@ -238,7 +241,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
                 self.logger,
                 self.provenance,
                 method=mask_cfg.get("method", "synthstrip"),
-                use_gpu=mask_cfg.get("use_gpu")
+                use_gpu=mask_cfg.get("use_gpu"),
+                ants_modality=mask_cfg.get("ants_modality"),
             ))
 
         # 7. Recon-all
@@ -285,6 +289,19 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
         # 10. SuperSynth segmentation + optional volume extraction
         if self.anat_config.super_synth.enabled:
             self.add_step(SuperSynthStep(self.config, self.logger, self.provenance))
+
+        # 11. FSL FAST tissue / FIRST subcortical volumes
+        fsl_cfg = self.anat_config.fsl_volumes
+        if fsl_cfg.get("enabled", False):
+            self.add_step(FSLVolumesStep(
+                self.config, self.logger, self.provenance,
+                fast=fsl_cfg.get("fast", True),
+                first=fsl_cfg.get("first", True),
+                fast_img_type=fsl_cfg.get("fast_img_type", 1),
+                fast_num_classes=fsl_cfg.get("fast_num_classes", 3),
+                first_structures=fsl_cfg.get("first_structures", "all"),
+                first_method=fsl_cfg.get("first_method", "auto"),
+            ))
 
     def _validate_outputs(self, context: dict, step_metrics: list[dict], reporter=None) -> None:
         """
@@ -2280,6 +2297,54 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
 
         return context, step_metrics
 
+    def _run_fsl_volumes(self, output_dir: Path, context: dict, reporter, step_metrics: list[dict]) -> tuple:
+        """Run FSL FAST/FIRST volume extraction if enabled and log volumes to the tracker."""
+        step = next((s for s in self.steps if isinstance(s, FSLVolumesStep)), None)
+        if not step:
+            return context, step_metrics
+        if not context.get("preprocessed_t1w"):
+            self.logger.info("Skipping FSL volumes (no preprocessed T1w available).")
+            return context, step_metrics
+
+        _update_progress(reporter, description="[cyan]FSL FAST/FIRST volumes")
+        rerun_from_step = getattr(self, "_anat_rerun_from_step", None) or get_rerun_from_step(self.config, "anat.preprocessing", "anat")
+        force = bool(getattr(self, "_anat_force_from_step_active", False)) or step_matches(step, rerun_from_step)
+        self._anat_force_from_step_active = force
+        started = time.time()
+        try:
+            context = step(context, output_dir=output_dir, force=force)
+            step_metrics.append({"Step": "FSLVolumes", "Status": "Completed",
+                                 "Duration": f"{time.time() - started:.2f}s"})
+            tracker = self.config.tracker
+            subject, session = context.get("subject"), context.get("session")
+            if tracker and subject and session:
+                fast_volumes = context.get("fast_volumes") or {}
+                icv = fast_volumes.get("TIV_mm3") or None
+                for method in ("fast", "first"):
+                    volumes = context.get(f"{method}_volumes")
+                    if volumes:
+                        tracker.log_volume_statistics(subject, session, volumes, method=method,
+                                                      icv=icv, study=self.config.get("study_name"))
+                mark_tracker_dirty(self.config)
+            if reporter:
+                details = {"Status": "Complete"}
+                for method in ("fast", "first"):
+                    table = context.get("roi_stats_files", {}).get(method)
+                    if table:
+                        details[f"{method.upper()}_Table"] = str(table)
+                self._add_anat_step("FSLVolumes", details)
+        except Exception as exc:
+            step_metrics.append({"Step": "FSLVolumes", "Status": "Failed",
+                                 "Duration": f"{time.time() - started:.2f}s"})
+            context.setdefault("errors", []).append(f"FSL volumes failed: {exc}")
+            self.logger.error("FSL volumes failed: %s", exc)
+            if reporter:
+                self._add_anat_step("FSLVolumes", {"Status": "Failed", "error": str(exc)})
+            if self.config.stop_on_error:
+                raise
+        _update_progress(reporter, advance=True)
+        return context, step_metrics
+
     def _run_segmentation(self, output_dir: Path, context: dict, final_output_dir: Path | None, reporter, step_metrics: list[dict]) -> (dict, list[dict]):
         """
         Run segmentation step if enabled.
@@ -2724,6 +2789,8 @@ class AnatPreprocessingWorkflow(BaseWorkflow):
             reporter,
             step_metrics,
         )
+
+        context, step_metrics = self._run_fsl_volumes(output_dir, context, reporter, step_metrics)
 
         context, step_metrics = self._run_segmentation(
             output_dir,

@@ -293,19 +293,6 @@ def _sidecar_nifti_path(json_path: Path) -> Path | None:
     return None
 
 
-def _is_relaxometry_sidecar(json_path: Path) -> bool:
-    entities = get_entities_from_path(_entity_source_path(json_path))
-    acq = str(entities.get("acq", "")).lower()
-    desc = str(entities.get("desc", "")).lower()
-    suffix = str(entities.get("suffix", "")).lower()
-    name = json_path.name.lower()
-    tokens = (acq, desc, suffix, name)
-    return any(
-        marker in token
-        for token in tokens
-        for marker in ("spgr", "ssfp", "irspgr", "vfa", "afi", "b1")
-    )
-
 class Dcm2NiixStep(BaseProcessingStep):
     """
     Step to convert DICOMs to NIfTI using dcm2niix.

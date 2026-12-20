@@ -242,11 +242,6 @@ def _pdb_center_ras_rel_iso_with_details(kv: dict[str, str]) -> tuple[list[float
     return center_list, details
 
 
-def _pdb_center_ras_rel_iso(kv: dict[str, str]) -> list[float]:
-    center, _details = _pdb_center_ras_rel_iso_with_details(kv)
-    return center
-
-
 def extract_ge_series_metadata(dicom_path: Path) -> GeDicomSeriesMetadata:
     ds = pydicom.dcmread(str(dicom_path), stop_before_pixels=True, force=True)
     manufacturer = str(getattr(ds, "Manufacturer", "") or "").strip()

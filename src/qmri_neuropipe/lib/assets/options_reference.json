@@ -723,7 +723,7 @@
   "path": "dmri.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -731,7 +731,7 @@
   "path": "anat.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -739,7 +739,7 @@
   "path": "relaxometry.preprocessing.brain_masking.method",
   "type": "string",
   "default": "workflow-specific",
-  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, or `hd-bet`. `ants` is not implemented and stops the run with an error; set another method.",
+  "description": "`fsl`, `mrtrix`, `freesurfer`, `synthstrip`, `hd-bet`, or `ants` (ANTsPyNet; set `ants_modality` to choose its model, e.g. `t1`, `t2`).",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -812,6 +812,30 @@
   "type": "boolean/null",
   "default": "global setting",
   "description": "GPU selection for a GPU-capable backend.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
+  "section": "Brain masking",
+  "alias_of": ""
+ },
+ {
+  "path": "relaxometry.preprocessing.brain_masking.ants_modality",
+  "type": "string/null",
+  "default": "`t2` for DWI, else `t1`",
+  "description": "ANTsPyNet model for `method: ants` (`t1`, `t2`, `t2star`, `flair`, `bold`, `fa`, `t1infant`, `t2infant`, ...). Diffusion and anatomical masking.",
   "section": "Brain masking",
   "alias_of": ""
  },
@@ -1876,6 +1900,62 @@
   "type": "path",
   "default": "`<output_dir>/<backend>`",
   "description": "Output root.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Compute FSL FAST tissue and/or FSL FIRST subcortical volumes from the preprocessed T1w. Writes `desc-fast` and `desc-first` stats TSVs and logs volumes to the tracker.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run FAST on the skull-stripped T1w; reports CSF, GM, WM and TIV (mm³). Enable brain masking for best results.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run `run_first_all` on the whole-head T1w; reports 15 subcortical structure volumes (mm³).",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast_img_type",
+  "type": "integer/string",
+  "default": "`1`",
+  "description": "FAST image type: `1`/`T1`, `2`/`T2`, `3`/`PD`.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast_num_classes",
+  "type": "integer",
+  "default": "`3`",
+  "description": "FAST tissue classes.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first_structures",
+  "type": "string",
+  "default": "`all`",
+  "description": "`all` or a comma-separated FIRST structure list, e.g. `L_Hipp,R_Hipp`.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first_method",
+  "type": "string",
+  "default": "`auto`",
+  "description": "FIRST boundary correction: `auto`, `fast`, or `none`.",
   "section": "Input selection",
   "alias_of": ""
  },

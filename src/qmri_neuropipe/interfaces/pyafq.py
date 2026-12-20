@@ -7,15 +7,73 @@ It supports both adult (default) and pediatric (BabyAFQ) profiles.
 
 from __future__ import annotations
 
+import inspect
 import logging
+import shutil
 from pathlib import Path
 from typing import Any
 
-# We delay import of AFQ to runtime to avoid hard dependency if not installed
-# import AFQ.api.group as afq_grp
-# import AFQ.api.participant as afq_part
-
 logger = logging.getLogger(__name__)
+
+# Pipeline names for PyAFQ's tracking_params["directions"].
+_DIRECTIONS = {
+    "probabilistic": "prob",
+    "prob": "prob",
+    "deterministic": "det",
+    "det": "det",
+}
+_PEDIATRIC_PROFILES = {"baby", "pediatric", "infant"}
+
+
+def build_afq_kwargs(
+    brain_mask: Path | str | None = None,
+    profile: str = "default",
+    tractography_method: str = "probabilistic",
+    segmentation_params: dict[str, Any] | None = None,
+    cleaning_params: dict[str, Any] | None = None,
+    n_cpus: int = 1,
+    **kwargs,
+) -> dict[str, Any]:
+    """Translate pipeline options into ParticipantAFQ keyword arguments.
+
+    Anything in ``kwargs`` is passed to PyAFQ unchanged and wins over the values
+    derived here (for example an explicit ``tracking_params`` or ``bundle_info``).
+    """
+    afq_kwargs = dict(kwargs)
+
+    method = str(tractography_method or "probabilistic").strip().lower()
+    if method not in _DIRECTIONS:
+        raise ValueError(
+            f"Unsupported PyAFQ tractography_method {tractography_method!r}; "
+            "use 'probabilistic' or 'deterministic'."
+        )
+    tracking = dict(afq_kwargs.pop("tracking_params", None) or {})
+    tracking.setdefault("directions", _DIRECTIONS[method])
+    afq_kwargs["tracking_params"] = tracking
+
+    segmentation = dict(segmentation_params or {})
+    if cleaning_params:
+        # PyAFQ takes cleaning settings inside segmentation_params.
+        segmentation["cleaning_params"] = {**cleaning_params, **segmentation.get("cleaning_params", {})}
+    if segmentation:
+        afq_kwargs["segmentation_params"] = segmentation
+
+    if brain_mask and "brain_mask_definition" not in afq_kwargs:
+        import AFQ.definitions.image as afq_image
+
+        afq_kwargs["brain_mask_definition"] = afq_image.ImageFile(path=str(brain_mask))
+
+    if str(profile or "default").strip().lower() in _PEDIATRIC_PROFILES:
+        if "bundle_info" not in afq_kwargs:
+            import AFQ.api.bundle_dict as afq_bundles
+
+            afq_kwargs["bundle_info"] = afq_bundles.baby_bd()
+        afq_kwargs.setdefault("reg_template_spec", "pediatric")
+
+    if n_cpus and int(n_cpus) > 0:
+        afq_kwargs.setdefault("numba_n_threads", int(n_cpus))
+    return afq_kwargs
+
 
 def run_afq(
     dwi_file: Path | str,
@@ -29,6 +87,8 @@ def run_afq(
     cleaning_params: dict[str, Any] | None = None,
     overwrite: bool = False,
     n_cpus: int = 1,
+    t1_file: Path | str | None = None,
+    exports: list[str] | tuple[str, ...] = ("bundles",),
     **kwargs
 ) -> Path:
     """
@@ -37,83 +97,55 @@ def run_afq(
     Args:
         dwi_file, bval_file, bvec_file: Input paths.
         output_dir: Output directory.
-        brain_mask: Optional brain mask.
-        profile: 'default' or 'baby' (activates pediatric bundle templates).
+        brain_mask: Optional brain mask (DWI space).
+        profile: 'default', or 'baby'/'pediatric'/'infant' for BabyAFQ
+            (pediatric bundle definitions and template).
         tractography_method: 'probabilistic' or 'deterministic'.
-        segmentation_params: Dict of segmentation configuration.
-        cleaning_params: Dict of cleaning configuration.
-        overwrite: Overwrite existing.
-        n_cpus: Number of jobs.
+        segmentation_params: PyAFQ segmentation_params.
+        cleaning_params: PyAFQ cleaning parameters (put inside segmentation_params).
+        overwrite: Delete earlier PyAFQ outputs in ``output_dir`` first.
+        n_cpus: Threads for PyAFQ's numba-parallel steps.
+        t1_file: T1w image aligned to the DWI (not resampled). Required by pyAFQ 3.
+        exports: PyAFQ outputs to export, e.g. ("bundles", "profiles").
+        **kwargs: Passed to ParticipantAFQ unchanged.
 
     Returns:
         Path to AFQ output structure.
     """
     try:
-        import AFQ.definitions.image as afq_img
         from AFQ.api.participant import ParticipantAFQ
     except ImportError as err:
-        raise ImportError("pyAFQ is not installed. Please install 'AFQ'.") from err
+        raise ImportError("pyAFQ is not installed. Install qmri-neuropipe with the pyafq extra.") from err
 
-    dwi_file = Path(dwi_file)
     output_dir = Path(output_dir)
+    if overwrite and output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Brain Mask Definition
-    # PyAFQ needs a way to find the mask. We can pass a path object.
-    brain_mask_def = None
-    if brain_mask:
-        brain_mask_def = afq_img.ImageFile(path=str(brain_mask))
-
-    # Profile Handling (BabyAFQ)
-    # If profile='baby' or 'pediatric', we typically change the bundle dictionary
-    # to use pediatric templates if available in PyAFQ, or adjust parameters.
-    # New versions of PyAFQ might have explicit definitions.
-    # Basic logic: Use standard templates unless customized.
-
-    bundle_info = None
-    if profile.lower() in ['baby', 'pediatric']:
-        # Attempt to load pediatric templates if supported
-        # For now, we assume user passes specific bundle_info via segmentation_params
-        # OR we set some defaults suitable for infants if known.
-        # Note: True "BabyAFQ" usually involves specific atlases.
-        pass
-
-    # Initialize AFQ Object
-    # We use ParticipantAFQ for single subject execution
-    # BIDS layout is implicitly handled if we pass BIDS Layout object,
-    # but here we pass direct files, so we wrap them effectively.
-
-    # Actually ParticipantAFQ expects dwi_data_file, bval_file, bvec_file
-
-    logger.info(f"Initializing PyAFQ (Profile={profile})...")
-
-    myafq = ParticipantAFQ(
-        dwi_data_file=str(dwi_file),
-        bval_file=str(bval_file),
-        bvec_file=str(bvec_file),
-        output_dir=str(output_dir),
-        brain_mask_file=str(brain_mask) if brain_mask else None,
-        # Configuration
-        # tracking_params={'n_seeds': ...} etc. handled via kwargs or defaults
-        # We can map pipeline kwargs to AFQ structure
-        overwrite=overwrite,
-        import_tract=None, # Unless we want to use existing tractography?
-        # If we want to use existing tractography (e.g. from MRTrix via TractSeg?),
-        # AFQ can import it. But typically AFQ runs its own.
-        # User request implies running AFQ segmentation.
-        # If we want to use MRTrix tractography, we pass import_tract=<path>.
+    afq_kwargs = build_afq_kwargs(
+        brain_mask=brain_mask,
+        profile=profile,
+        tractography_method=tractography_method,
+        segmentation_params=segmentation_params,
+        cleaning_params=cleaning_params,
+        n_cpus=n_cpus,
+        **kwargs,
     )
 
-    # Run
-    # myafq.export("bundles")
-    # myafq.export("profiles") # Tract profiles
+    inputs = dict(dwi_data_file=str(dwi_file), bval_file=str(bval_file), bvec_file=str(bvec_file))
+    if "t1_file" in inspect.signature(ParticipantAFQ.__init__).parameters:
+        if not t1_file:
+            raise ValueError(
+                "pyAFQ 3 needs a T1w image aligned to the DWI. Run coregistration, "
+                "or set tractography.pyafq.options.t1_file."
+            )
+        inputs["t1_file"] = str(t1_file)
 
-    # We likely want bundles (segmentation) and profiles (stats along tract)
-    logger.info("Running PyAFQ export: bundles...")
-    myafq.export("bundles")
+    logger.info(f"Initializing PyAFQ (Profile={profile}, tracking={afq_kwargs['tracking_params']})...")
+    myafq = ParticipantAFQ(output_dir=str(output_dir), **inputs, **afq_kwargs)
 
-    # logger.info("Running PyAFQ export: profiles...")
-    # myafq.export("profiles")
+    for name in exports or ("bundles",):
+        logger.info(f"Running PyAFQ export: {name}...")
+        myafq.export(name)
 
-    # Where does it save? output_dir/sub-XX...
     return output_dir
-

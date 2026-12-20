@@ -74,6 +74,7 @@ class AnatomicalConfig:
     super_synth: SuperSynthConfig = field(default_factory=SuperSynthConfig)
     fastsurfer: dict[str, Any] = field(default_factory=dict)
     deepprep: dict[str, Any] = field(default_factory=dict)
+    fsl_volumes: dict[str, Any] = field(default_factory=dict)
 
 
 def parse_anatomical_config(config: Mapping[str, Any]) -> AnatomicalConfig:
@@ -111,8 +112,13 @@ def parse_anatomical_config(config: Mapping[str, Any]) -> AnatomicalConfig:
                 raise ValueError("anat.fastsurfer.mode must be full or segmentation")
         backends[backend] = dict(settings)
 
+    fsl_volumes_cfg = anat_cfg.get("fsl_volumes", {}) or {}
+    if not isinstance(fsl_volumes_cfg, Mapping):
+        raise ValueError("anat.fsl_volumes must be a mapping")
+
     return AnatomicalConfig(
         **backends,
+        fsl_volumes=dict(fsl_volumes_cfg),
         preprocessing=PreprocessingConfig(
             resample=preprocessing_cfg.get("resample", {}),
             reorient=preprocessing_cfg.get("reorient", {}),

@@ -53,7 +53,7 @@ TRACTOGRAPHY = "dmri.modeling.tractography"
 DWI = "dmri.preprocessing"
 ANAT = "anat.preprocessing"
 RELAX = "relaxometry.preprocessing"
-STRUCTURAL_MASK_METHODS = ("fsl", "synthstrip", "hd-bet", "freesurfer")  # "ants" is not implemented
+STRUCTURAL_MASK_METHODS = ("fsl", "synthstrip", "hd-bet", "freesurfer", "ants")
 GIBBS_METHODS = ("mrtrix", "dipy")
 VOLUME_DENOISERS = ("ants", "mrtrix", "mppca", "patch2self", "nlmeans", "wavelets", "gaussian")
 
@@ -216,6 +216,9 @@ GROUPS = {
         Control("anat.deepprep.image", "DeepPrep container image", "text"),
         Control("anat.super_synth.enabled", "Run SuperSynth segmentation"),
         Control("anat.super_synth.compute_volumes", "Compute SuperSynth regional volumes"),
+        Control("anat.fsl_volumes.enabled", "Compute FSL FAST/FIRST volumes"),
+        Control("anat.fsl_volumes.fast", "FSL FAST tissue volumes (CSF, GM, WM, TIV)", "boolean"),
+        Control("anat.fsl_volumes.first", "FSL FIRST subcortical volumes", "boolean"),
     ),
     "Relaxometry": (
         Control(f"{RELAX}.reorient.enabled", "Reorient relaxometry images"),
@@ -267,7 +270,7 @@ STEP_FORMS = {
 _CURATED = {control.path for group in GROUPS.values() for control in group}
 # Choices for settings whose reference description does not start with the list.
 CHOICES = {
-    "brain_masking.method": ("fsl", "mrtrix", "synthstrip", "hd-bet", "freesurfer"),
+    "brain_masking.method": ("fsl", "mrtrix", "synthstrip", "hd-bet", "freesurfer", "ants"),
     "coregistration.method": ("ants", "fsl", "freesurfer", "synthmorph"),
     "coregistration.transform_type": ("Rigid", "Affine", "SyN", "SyNOnly"),
     "coregistration.interpolation": ("linear", "nearestNeighbor", "bSpline", "genericLabel", "sinc"),
