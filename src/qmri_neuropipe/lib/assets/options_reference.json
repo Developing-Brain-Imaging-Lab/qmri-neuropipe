@@ -1904,6 +1904,62 @@
   "alias_of": ""
  },
  {
+  "path": "anat.fsl_volumes.enabled",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Compute FSL FAST tissue and/or FSL FIRST subcortical volumes from the preprocessed T1w. Writes `desc-fast` and `desc-first` stats TSVs and logs volumes to the tracker.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run FAST on the skull-stripped T1w; reports CSF, GM, WM and TIV (mm³). Enable brain masking for best results.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Run `run_first_all` on the whole-head T1w; reports 15 subcortical structure volumes (mm³).",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast_img_type",
+  "type": "integer/string",
+  "default": "`1`",
+  "description": "FAST image type: `1`/`T1`, `2`/`T2`, `3`/`PD`.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.fast_num_classes",
+  "type": "integer",
+  "default": "`3`",
+  "description": "FAST tissue classes.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first_structures",
+  "type": "string",
+  "default": "`all`",
+  "description": "`all` or a comma-separated FIRST structure list, e.g. `L_Hipp,R_Hipp`.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
+  "path": "anat.fsl_volumes.first_method",
+  "type": "string",
+  "default": "`auto`",
+  "description": "FIRST boundary correction: `auto`, `fast`, or `none`.",
+  "section": "Input selection",
+  "alias_of": ""
+ },
+ {
   "path": "anat.preprocessing.normalization.enabled",
   "type": "boolean",
   "default": "`false`",

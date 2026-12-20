@@ -16,6 +16,10 @@ All notable changes to qmri-neuropipe are documented here.
   `cleaning_params`, `overwrite` and `n_cpus`; adds `exports` and `t1_file`.
   pyAFQ 3 needs a T1w aligned to the DWI: the step passes the coregistered T1w.
 - `freesurfer.mri_synthseg(parc=True)` now adds `--parc`; it was ignored.
+- New `anat.fsl_volumes`: FSL FAST tissue volumes (CSF, GM, WM, TIV) and FSL
+  FIRST subcortical volumes from the preprocessed T1w, written as
+  `desc-fast` / `desc-first` stats TSVs and tracker `Volume_Statistics` rows.
+  Restores the FAST/FIRST volume options removed in February 2026.
 - Fix the older-DIPY Synb0 import fallback (NameError).
 - Remove unused code: `interfaces/qc.py`, `lib/common/stats.py`, a duplicate
   `RunLedger` in `interfaces/freesurfer.py`, and unreferenced helpers.

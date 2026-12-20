@@ -102,6 +102,10 @@ anat:
         # base_id: sub-{subject}_base      # Optional; defaults per subject
   super_synth:
     enabled: false
+  fsl_volumes:
+    enabled: false
+    fast: true     # CSF/GM/WM/TIV from FAST partial-volume maps
+    first: true    # subcortical volumes from run_first_all
 ```
 
 | Step | Key | Methods | Notes |
@@ -118,6 +122,7 @@ anat:
 | Normalization | `anat.preprocessing.normalization` | `ants`, `fsl` | `ants` is the primary nonlinear mode; `fsl` is affine-oriented |
 | Segmentation/statistics | `anat.segmentation` | atlas-driven extraction | Configure `atlas_file`, `atlas_labels`, `metrics`, `atlas_threshold` |
 | SuperSynth | `anat.super_synth` | FreeSurfer `mri_super_synth` | Produces segmentation and synthetic T1w/T2w/FLAIR when available |
+| FSL volumes | `anat.fsl_volumes` | FSL `fast`, `run_first_all` | FAST on the skull-stripped T1w, FIRST on the whole-head T1w; writes `desc-fast` / `desc-first` stats TSVs and tracker `Volume_Statistics` rows (FIRST normalized by FAST TIV) |
 
 ### Anatomical Coregistration Options
 

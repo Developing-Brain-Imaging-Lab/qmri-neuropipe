@@ -216,6 +216,9 @@ GROUPS = {
         Control("anat.deepprep.image", "DeepPrep container image", "text"),
         Control("anat.super_synth.enabled", "Run SuperSynth segmentation"),
         Control("anat.super_synth.compute_volumes", "Compute SuperSynth regional volumes"),
+        Control("anat.fsl_volumes.enabled", "Compute FSL FAST/FIRST volumes"),
+        Control("anat.fsl_volumes.fast", "FSL FAST tissue volumes (CSF, GM, WM, TIV)", "boolean"),
+        Control("anat.fsl_volumes.first", "FSL FIRST subcortical volumes", "boolean"),
     ),
     "Relaxometry": (
         Control(f"{RELAX}.reorient.enabled", "Reorient relaxometry images"),

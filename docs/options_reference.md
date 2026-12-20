@@ -187,6 +187,13 @@ Shared steps live under `anat.preprocessing`. Additional anatomical controls:
 | `anat.fastsurfer.device` / `anat.deepprep.device` | string | `auto` with GPU, else `cpu` | Compute device. |
 | `anat.fastsurfer.fs_license` / `anat.deepprep.fs_license` | path | null | FreeSurfer license file. |
 | `anat.fastsurfer.output_dir` / `anat.deepprep.output_dir` | path | `<output_dir>/<backend>` | Output root. |
+| `anat.fsl_volumes.enabled` | boolean | `false` | Compute FSL FAST tissue and/or FSL FIRST subcortical volumes from the preprocessed T1w. Writes `desc-fast` and `desc-first` stats TSVs and logs volumes to the tracker. |
+| `anat.fsl_volumes.fast` | boolean | `true` | Run FAST on the skull-stripped T1w; reports CSF, GM, WM and TIV (mm³). Enable brain masking for best results. |
+| `anat.fsl_volumes.first` | boolean | `true` | Run `run_first_all` on the whole-head T1w; reports 15 subcortical structure volumes (mm³). |
+| `anat.fsl_volumes.fast_img_type` | integer/string | `1` | FAST image type: `1`/`T1`, `2`/`T2`, `3`/`PD`. |
+| `anat.fsl_volumes.fast_num_classes` | integer | `3` | FAST tissue classes. |
+| `anat.fsl_volumes.first_structures` | string | `all` | `all` or a comma-separated FIRST structure list, e.g. `L_Hipp,R_Hipp`. |
+| `anat.fsl_volumes.first_method` | string | `auto` | FIRST boundary correction: `auto`, `fast`, or `none`. |
 
 ### Anatomical normalization
 
