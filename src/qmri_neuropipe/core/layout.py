@@ -1,0 +1,128 @@
+"""
+Where reports, logs and provenance records go in a derivatives folder.
+
+The layout follows the common BIDS-Apps convention (fMRIPrep, QSIPrep):
+
+    <output_dir>/
+    ├── sub-01_ses-01.html                      per-subject/session report
+    ├── log/<run_id>/<pipeline>.log             run-level log
+    └── sub-01/ses-01/
+        ├── sub-01_ses-01_provenance.json       latest record for every output
+        └── log/<run_id>/
+            ├── sub-01_ses-01_<pipeline>.log
+            └── sub-01_ses-01_<pipeline>_provenance.json
+
+With ``log_dir`` set (``--log-dir``), every log goes under
+``<log_dir>/<run_id>/`` instead. Subject logs keep ``sub-``/``ses-`` in their
+file names, so logs from many subjects can share one folder.
+
+All path logic for these files lives here so the pipelines, the CLI and the
+viewers agree on one layout.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+RUN_ID_ENV = "QMRI_RUN_ID"
+LOG_DIRNAME = "log"
+
+
+def new_run_id(now: datetime | None = None) -> str:
+    """Return a sortable, unique run id such as ``20261220-205816_1a2b3c4d``."""
+    stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
+    return f"{stamp}_{uuid.uuid4().hex[:8]}"
+
+
+def current_run_id() -> str:
+    """
+    Return this run's id, creating it once per run.
+
+    The id is kept in ``QMRI_RUN_ID`` so parallel workers, which inherit the
+    environment, write their logs into the same run folder.
+    """
+    run_id = os.environ.get(RUN_ID_ENV)
+    if not run_id:
+        run_id = new_run_id()
+        os.environ[RUN_ID_ENV] = run_id
+    return run_id
+
+
+def subject_prefix(subject: str, session: str | None = None) -> str:
+    """Return ``sub-<label>[_ses-<label>]``; labels may carry their prefix."""
+    name = f"sub-{str(subject).removeprefix('sub-')}"
+    if session:
+        name += f"_ses-{str(session).removeprefix('ses-')}"
+    return name
+
+
+def subject_dir(output_dir: Path, subject: str, session: str | None = None) -> Path:
+    """Return ``<output_dir>/sub-<label>[/ses-<label>]``."""
+    path = Path(output_dir) / f"sub-{str(subject).removeprefix('sub-')}"
+    if session:
+        path /= f"ses-{str(session).removeprefix('ses-')}"
+    return path
+
+
+@dataclass(frozen=True)
+class DerivativeLayout:
+    """Paths for reports, logs and provenance in one derivatives folder."""
+
+    output_dir: Path
+    log_dir: Path | None = None
+    run_id: str = ""
+
+    @classmethod
+    def from_config(cls, config) -> DerivativeLayout:
+        """Build the layout from a ``PipelineConfig`` (``output_dir``, optional ``log_dir``)."""
+        log_dir = config.get("log_dir")
+        return cls(
+            output_dir=Path(config.get("output_dir")),
+            log_dir=Path(log_dir).expanduser() if log_dir else None,
+            run_id=current_run_id(),
+        )
+
+    def report_path(self, subject: str, session: str | None = None, suffix: str = ".html") -> Path:
+        """``<output_dir>/sub-01_ses-01.html``."""
+        return self.output_dir / f"{subject_prefix(subject, session)}{suffix}"
+
+    def run_log_dir(self) -> Path:
+        """Folder for the run-level log: ``<log root>/<run_id>``."""
+        root = self.log_dir if self.log_dir else self.output_dir / LOG_DIRNAME
+        return root / self.run_id
+
+    def run_log_file(self, pipeline: str) -> Path:
+        return self.run_log_dir() / f"{pipeline}.log"
+
+    def subject_log_dir(self, subject: str, session: str | None = None) -> Path:
+        """``<subject dir>/log/<run_id>``, or ``<log_dir>/<run_id>`` when overridden."""
+        if self.log_dir:
+            return self.log_dir / self.run_id
+        return subject_dir(self.output_dir, subject, session) / LOG_DIRNAME / self.run_id
+
+    def subject_log_file(self, pipeline: str, subject: str, session: str | None = None) -> Path:
+        name = f"{subject_prefix(subject, session)}_{pipeline}.log"
+        return self.subject_log_dir(subject, session) / name
+
+    def outputs_manifest(self, subject: str, session: str | None = None) -> Path:
+        """Latest provenance record for every output of one subject/session."""
+        directory = subject_dir(self.output_dir, subject, session)
+        return directory / f"{subject_prefix(subject, session)}_provenance.json"
+
+
+def report_path_for_subject_dir(directory: Path) -> Path | None:
+    """
+    Map ``<root>/sub-01[/ses-01]`` to ``<root>/sub-01[_ses-01].html``.
+
+    Returns ``None`` when ``directory`` is not a subject or session folder.
+    """
+    directory = Path(directory)
+    if directory.name.startswith("ses-") and directory.parent.name.startswith("sub-"):
+        return directory.parent.parent / f"{directory.parent.name}_{directory.name}.html"
+    if directory.name.startswith("sub-"):
+        return directory.parent / f"{directory.name}.html"
+    return None

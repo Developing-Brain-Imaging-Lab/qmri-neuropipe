@@ -3249,7 +3249,12 @@ class RelaxometryPipeline(BasePipeline):
         })
 
         report_title = f"QMRI-Neuropipe Report: sub-{subject} {ses_str}"
-        reporter = ReportGenerator(output_dir.parent, title=report_title)
+        reporter = ReportGenerator(
+            output_dir.parent,
+            title=report_title,
+            report_path=self._layout().report_path(subject, session),
+            qc_root=output_dir,
+        )
 
         part_summ = f"Participant: sub-{subject}"
         if session:
@@ -3270,6 +3275,12 @@ class RelaxometryPipeline(BasePipeline):
             self.logger.error(f"Error processing sub-{subject}: {e}")
             if self.config.stop_on_error:
                 raise e
+        finally:
+            # Per-subject report with visual QC at <derivatives>/sub-01_ses-01.html.
+            try:
+                reporter.generate()
+            except Exception as exc:
+                self.logger.warning(f"Report generation failed: {exc}")
 
 def run_relaxometry_workflow(
     config: PipelineConfig,

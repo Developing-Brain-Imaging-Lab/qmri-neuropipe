@@ -1,0 +1,53 @@
+# Real-subject container check for the optional backends that have only been
+# tested with stand-ins: ANTsPyNet (brain masking), NiFreeze (motion/eddy
+# correction) and pyAFQ (tractography and tract profiles).
+#
+# Run it with the qneuro container launcher; see docs/real_subject_check.md.
+# bids_dir/output_dir come from the launcher's --bids-dir/--output-dir.
+pipeline: dmri
+n_cpus: 8
+skip_existing: false
+
+anat:
+  preprocessing:
+    brain_masking:
+      enabled: true
+      method: ants          # ANTsPyNet brain_extraction
+      ants_modality: t1
+
+dmri:
+  preprocessing:
+    denoising:
+      enabled: true
+      method: mppca
+    motion_correction:
+      method: nifreeze      # NiFreeze model-based motion/eddy correction
+      nifreeze:
+        models: auto
+        transform: affine
+    brain_masking:
+      enabled: true
+      method: ants          # ANTsPyNet brain_extraction on the b0
+      ants_modality: t2
+      mask_input: b0
+    bias_correction:
+      enabled: true
+      method: ants
+    coregistration:
+      enabled: true         # pyAFQ needs a T1w aligned to the DWI
+      method: ants
+      reference_image: T1w
+  modeling:
+    tensor:
+      enabled: true
+      metrics: [fa, md, rd, ad]
+    tractography:
+      pyafq:
+        enabled: true
+        options:
+          tractography_method: probabilistic
+          exports: [bundles, profiles]
+
+provenance:
+  outputs: true
+  checksums: true

@@ -26,6 +26,8 @@ class _RunCommand(TyperCommand):
 
 app.command("run", cls=_RunCommand, help="Run the configured pipelines or select one by name.")(cli.main)
 app.command("inspect")(cli.inspect_command)
+app.command("group-tables")(cli.group_tables_command)
+app.command("report")(cli.report_command)
 app.command(
     "container",
     add_help_option=False,

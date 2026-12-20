@@ -5,9 +5,12 @@ import contextlib
 import json
 import logging
 import os
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from qmri_neuropipe.core.layout import report_path_for_subject_dir
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -40,9 +43,37 @@ class ReportGenerator:
     Supports structured hierarchical data and persistence across runs.
     """
 
-    def __init__(self, output_dir: Path, title: str = "QMRI-Neuropipe Report"):
+    def __init__(
+        self,
+        output_dir: Path,
+        title: str = "QMRI-Neuropipe Report",
+        *,
+        report_path: Path | None = None,
+        qc_dirs: Sequence[Path] = (),
+        qc: bool = True,
+        qc_root: Path | None = None,
+    ):
+        """
+        Args:
+            output_dir: Subject/session derivative folder; holds ``report_data.json``.
+            title: Report title.
+            report_path: Where the HTML goes. Defaults to the BIDS-Apps location
+                ``<derivatives>/sub-01_ses-01.html`` when ``output_dir`` is a
+                subject or session folder, else ``output_dir/report.html``.
+            qc_dirs: More folders (for example the models folder) to search
+                for motion tables and maps for the QC section.
+            qc: Add the visual QC section (masks, registration, motion, maps).
+            qc_root: Subject/session folder holding ``anat/`` and ``dwi/``;
+                defaults to ``output_dir``.
+        """
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.report_path = Path(report_path) if report_path else (
+            report_path_for_subject_dir(self.output_dir) or self.output_dir / "report.html"
+        )
+        self.qc_dirs = [Path(d) for d in qc_dirs if d]
+        self.qc = qc
+        self.qc_root = Path(qc_root) if qc_root else self.output_dir
         self.title = title
         self.logger = logging.getLogger("ReportGenerator")
         self.data_file = self.output_dir / "report_data.json"
@@ -324,16 +355,31 @@ class ReportGenerator:
             self.logger.warning(f"Failed to embed image {path}: {e}")
             return {"src": "", "title": "Error", "caption": "Image load failed"}
 
-    def generate(self, filename: str = "report.html"):
-        """Generate the HTML report."""
+    def _qc_sections(self) -> list[dict[str, Any]]:
+        """Visual QC sections; built at render time and not stored in report_data.json."""
+        if not self.qc:
+            return []
+        try:
+            from .qc import collect_qc_sections
+
+            return collect_qc_sections([self.qc_root, *self.qc_dirs])
+        except Exception as e:  # QC must never stop a report
+            self.logger.warning(f"QC section skipped: {e}")
+            return []
+
+    def _render(self) -> str:
+        self._refresh_command_history()
+        return self.template.render(**self.data, qc=self._qc_sections())
+
+    def generate(self, filename: str | None = None):
+        """Generate the HTML report at ``report_path`` (or ``output_dir/filename``)."""
         if not self.template:
             self.logger.error("Template not loaded. Cannot generate report.")
             return None
 
-        out_file = self.output_dir / filename
+        out_file = self.output_dir / filename if filename else self.report_path
         try:
-            self._refresh_command_history()
-            html_content = self.template.render(**self.data)
+            html_content = self._render()
             out_file.write_text(html_content, encoding='utf-8')
             self.logger.info(f"Report generated: {out_file}")
             return out_file
@@ -341,18 +387,17 @@ class ReportGenerator:
             self.logger.error(f"Failed to render report: {e}")
             return None
 
-    def generate_pdf(self, filename: str = "report.pdf"):
-        """Generate PDF report (requires weasyprint)."""
+    def generate_pdf(self, filename: str | None = None):
+        """Generate PDF report (requires weasyprint), beside the HTML report."""
         if not weasyprint:
             self.logger.debug("weasyprint not installed. Skipping PDF generation.")
             return None
 
         # Re-render to ensure latest data
         if not self.template: return None
-        self._refresh_command_history()
-        html_content = self.template.render(**self.data)
+        html_content = self._render()
 
-        out_file = self.output_dir / filename
+        out_file = self.output_dir / filename if filename else self.report_path.with_suffix(".pdf")
         try:
             weasyprint.HTML(string=html_content).write_pdf(out_file)
             self.logger.info(f"PDF Report generated: {out_file}")

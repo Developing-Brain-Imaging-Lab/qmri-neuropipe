@@ -298,7 +298,12 @@ class DMRIPipeline(BasePipeline):
 
         # Initialize reporter
         report_title = f"QMRI-Neuropipe Report: sub-{subject} {ses}"
-        reporter = ReportGenerator(output_dir.parent, title=report_title)
+        models_dir = self.config.models_dir
+        reporter = ReportGenerator(
+            output_dir.parent,
+            title=report_title,
+            qc_dirs=[models_dir / output_dir.parent.relative_to(self.config.output_dir)] if models_dir else (),
+        )
         reporter.set_participant_summary(
             f"Participant: sub-{subject}" + (f", Session: {session}" if session else ""),
             details={

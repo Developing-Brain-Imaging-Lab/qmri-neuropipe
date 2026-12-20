@@ -45,7 +45,11 @@ def _pipeline(tmp_path, fail=False):
 
 
 def _provenance_files(tmp_path):
-    return sorted((tmp_path / "out").rglob("*_provenance.json"))
+    """Run records in ``log/<run_id>/`` (the subject output manifest is separate)."""
+    return sorted(
+        path for path in (tmp_path / "out").rglob("*_provenance.json")
+        if path.parent.parent.name == "log"
+    )
 
 
 def test_successful_subject_writes_provenance_beside_its_log(tmp_path):
@@ -53,7 +57,8 @@ def test_successful_subject_writes_provenance_beside_its_log(tmp_path):
     pipeline._process_subject_with_subject_log("01", "02")
 
     [path] = _provenance_files(tmp_path)
-    assert path.parent.name == "logs"
+    assert path.parent.parent.name == "log"
+    assert path.name == "sub-01_ses-02_prov-test_provenance.json"
     record = json.loads(path.read_text())
     assert (record["subject"], record["session"]) == ("01", "02")
     assert record["execution"]["status"] == "complete"

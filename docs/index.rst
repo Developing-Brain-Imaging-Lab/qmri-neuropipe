@@ -18,6 +18,7 @@ New users: start with :doc:`GETTING_STARTED`.
    CLI_USAGE_GUIDE
    workbench
    reproducibility
+   real_subject_check
 
 .. toctree::
    :maxdepth: 2

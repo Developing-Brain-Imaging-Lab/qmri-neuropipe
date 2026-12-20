@@ -32,6 +32,7 @@ from qmri_neuropipe.core.exceptions import (
     ProcessingError,
     ValidationError,
 )
+from qmri_neuropipe.core.layout import DerivativeLayout
 from qmri_neuropipe.core.parallel import run_parallel as run_parallel_tasks
 from qmri_neuropipe.core.provenance import ProvenanceTracker
 from qmri_neuropipe.core.run import command_history_len, get_command_history
@@ -828,6 +829,8 @@ class BasePipeline(ABC):
             logger: Optional external logger (e.g. from parallel worker); falls back to _setup_logging()
         """
         self.config = config
+        # Report, log and provenance paths (BIDS-Apps derivatives layout).
+        self.layout = DerivativeLayout.from_config(config)
 
         # Set up logging infrastructure
         self.logger = logger or self._setup_logging()
@@ -1051,20 +1054,29 @@ class BasePipeline(ABC):
         }
 
     def _subject_log_file(self, subject: str, session: str | None) -> Path:
-        """Return a per-subject derivative log path for this pipeline run."""
-        log_dir = self._get_output_dir(subject, session) / "logs"
-        log_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        name = f"{self.name}_sub-{subject}"
-        if session:
-            name += f"_ses-{session}"
-        return log_dir / f"{name}_{timestamp}.log"
+        """
+        Return this run's log path for one subject/session.
+
+        ``<subject dir>/log/<run_id>/sub-01_ses-01_<pipeline>.log``, or
+        ``<log_dir>/<run_id>/sub-01_ses-01_<pipeline>.log`` with ``--log-dir``.
+        """
+        log_file = self._layout().subject_log_file(self.name, subject, session)
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        return log_file
+
+    def _layout(self) -> DerivativeLayout:
+        """The derivatives layout (built lazily for subclasses that skip ``__init__``)."""
+        layout = getattr(self, "layout", None)
+        if layout is None:
+            layout = DerivativeLayout.from_config(self.config)
+            self.layout = layout
+        return layout
 
     def _process_subject_with_subject_log(self, subject: str, session: str | None) -> None:
         """
         Process one subject while teeing logs into that subject's derivative folder.
 
-        The top-level run log remains under ``<output_dir>/logs``; this handler
+        The top-level run log remains under ``<output_dir>/log/<run_id>``; this handler
         makes parallel or split-terminal runs easier to inspect by placing the
         subject/session-specific log alongside that subject's derivatives.
         """
@@ -1103,7 +1115,10 @@ class BasePipeline(ABC):
         self, provenance, log_file: Path, subject: str, session: str | None,
         started: datetime, first_step: int, error: str | None,
     ) -> None:
-        """Write ``<log stem>_provenance.json`` beside the subject log; never raises."""
+        """
+        Write ``<log stem>_provenance.json`` beside the subject log, then
+        update the subject's output manifest. Never raises.
+        """
         path = log_file.with_name(f"{log_file.stem}_provenance.json")
         try:
             provenance.save_run(
@@ -1117,6 +1132,76 @@ class BasePipeline(ABC):
             )
         except Exception as exc:
             self.logger.warning(f"Could not save provenance to {path}: {exc}")
+        try:
+            self._update_outputs_manifest(provenance, path, subject, session, started, error)
+        except Exception as exc:
+            self.logger.warning(f"Could not update the output provenance manifest: {exc}")
+
+    def _update_outputs_manifest(
+        self, provenance, run_record_path: Path, subject: str, session: str | None,
+        started: datetime, error: str | None,
+    ) -> Path | None:
+        """
+        Record every output of this subject/session with the run that wrote it.
+
+        Writes ``sub-01/ses-01/sub-01_ses-01_provenance.json`` (see
+        ``core.output_provenance``). Set ``provenance.outputs: false`` to turn
+        it off, or ``provenance.checksums: false`` to skip SHA-256 hashing.
+        """
+        from qmri_neuropipe.core.output_provenance import (
+            input_records,
+            subject_inputs,
+            update_outputs_manifest,
+        )
+
+        settings = self.config.get("provenance") or {}
+        if not isinstance(settings, dict):
+            settings = {}
+        if settings.get("outputs", True) is False:
+            return None
+        checksums = settings.get("checksums", True) is not False
+
+        layout = self._layout()
+        output_root = self._get_output_dir(subject, session)
+        models_dir = self.config.get("models_dir")
+        model_root = model_base = None
+        if models_dir:
+            model_base = Path(models_dir)
+            model_root = model_base / output_root.relative_to(layout.output_dir)
+
+        record = provenance.provenance
+        bids_dir = self.config.get("bids_dir")
+        run_record = {
+            "pipeline": record.get("pipeline"),
+            "status": "failed" if error else "complete",
+            "error": error,
+            "started": started.isoformat(timespec="seconds"),
+            "ended": datetime.now().isoformat(timespec="seconds"),
+            "config_sha256": record.get("config_sha256"),
+            "code": (record.get("runtime") or {}).get("code"),
+            "container": (record.get("runtime") or {}).get("container"),
+            "python": ((record.get("environment") or {}).get("python") or {}).get("version"),
+            "software": (record.get("environment") or {}).get("dependencies"),
+            "inputs": input_records(
+                subject_inputs(bids_dir, subject, session),
+                Path(bids_dir) if bids_dir else Path("."),
+                checksums=checksums,
+            ),
+            "run_record": str(run_record_path),
+        }
+        return update_outputs_manifest(
+            layout.outputs_manifest(subject, session),
+            subject=subject,
+            session=session,
+            output_root=output_root,
+            output_base=layout.output_dir,
+            run_id=layout.run_id,
+            run_record=run_record,
+            started=started,
+            model_root=model_root,
+            model_base=model_base,
+            checksums=checksums,
+        )
 
     def _run_parallel(self, data, jobs):
         """Execute pipeline through the shared parallel runner."""
@@ -1265,9 +1350,9 @@ getenv = True{concurrency_directive}
         Returns:
             Configured logger instance
         """
-        # Create log directory
-        log_dir = Path(self.config.get('output_dir')) / 'logs'
-        log_dir.mkdir(parents=True, exist_ok=True)
+        # Create log directory: <output_dir>/log/<run_id>/ (or --log-dir)
+        log_file = self._layout().run_log_file(self.name)
+        log_file.parent.mkdir(parents=True, exist_ok=True)
 
         # Create logger
         logger = logging.getLogger(self.name)
@@ -1277,8 +1362,6 @@ getenv = True{concurrency_directive}
         logger.handlers.clear()
 
         # File handler (detailed logging)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        log_file = log_dir / f"{self.name}_{timestamp}.log"
         fh = logging.FileHandler(log_file)
         fh.setLevel(logging.DEBUG)
 
