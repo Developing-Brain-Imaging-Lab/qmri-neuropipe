@@ -1303,7 +1303,8 @@ def test_layer_inspector_lists_top_first_and_toggles_rows(tmp_path):
 
     assert "layer-eye-click" not in (relay(None).json or {}).get("response", {})
     assert relay(1).json["response"]["layer-eye-click"]["data"]["path"] == overlays[0]
-    assert invoke("viewer-tabs.value", "layer-base-row.n_clicks")["viewer-tabs"]["value"] == "display"
+    # The base row opens the Layer tab, which then shows the base image settings.
+    assert invoke("viewer-tabs.value", "layer-base-row.n_clicks")["viewer-tabs"]["value"] == "layers"
 
 
 def test_gpu_canvas_spec_serves_volumes_and_mirrors_display_settings(tmp_path):
@@ -1448,7 +1449,10 @@ def test_fsleyes_layout_location_panel_and_layer_toolbar(tmp_path):
     values["layer-kind.data"] = "base"
     assert invoke("layer-quick.hidden", "layer-kind.data")["base-quick"]["hidden"] is False
     opened = invoke("viewer-tabs.value", "layerbar-settings.n_clicks")
-    assert opened["viewer-tabs"]["value"] == "display" and opened["viewer-panels"]["value"] == ["bottom", "settings"]
+    assert opened["viewer-tabs"]["value"] == "layers" and opened["viewer-panels"]["value"] == ["bottom", "settings"]
+    values["viewer-tabs.value"] = "layers"
+    panels = invoke("viewer-tab-layers.hidden", "layer-kind.data")
+    assert panels["viewer-tab-display"]["hidden"] is False and panels["viewer-tab-layers"]["hidden"] is True
 
     values.update({"jump-x.value": 1, "jump-y.value": 2, "jump-z.value": 3})
     moved = invoke("slice-x.value", "jump-y.n_submit")
@@ -1716,3 +1720,17 @@ def test_review_without_panels_matches_full_review_and_caches_display_bounds(tmp
     hits = workbench._auto_base_limits.cache_info().hits
     workbench._review(*args, base_mode="robust", panels=False)
     assert workbench._auto_base_limits.cache_info().hits == hits + 1
+
+
+def test_dock_layer_tab_follows_the_selected_layer():
+    from qmri_neuropipe.lib.viewer_layout import DOCK_PANELS, dock_panels_hidden
+
+    def shown(tab, kind):
+        return [panel for panel, hidden in zip(DOCK_PANELS, dock_panels_hidden(tab, kind), strict=True) if not hidden]
+
+    assert shown("layers", "overlay") == ["layers"]
+    assert shown("layers", "mesh") == ["layers"]
+    assert shown("layers", "base") == ["display"]
+    assert shown("view", "base") == ["view"]
+    # Tab values saved by earlier versions fall back to the Layer tab.
+    assert shown("display", "base") == ["display"] and shown("export", "overlay") == ["layers"]

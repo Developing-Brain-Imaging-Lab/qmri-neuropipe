@@ -35,7 +35,12 @@ from .viewer_labels import (
     parse_label_selection,
     read_label_table,
 )
-from .viewer_layout import register_viewer_layout, viewer_layout
+from .viewer_layout import (
+    DOCK_PANELS,
+    dock_panels_hidden,
+    register_viewer_layout,
+    viewer_layout,
+)
 from .viewer_panels import (
     BASE_PALETTES,
     COLORMAPS,
@@ -472,10 +477,10 @@ def _register_viewer_shell(app):
     """Viewer tabs, live display preview, image picker, layers and region key."""
     from dash import Input, Output, State, html
 
-    @app.callback(*(Output(f"viewer-tab-{tab}", "hidden") for tab in ("layers", "display", "view", "inspect", "export")),
-                  Input("viewer-tabs", "value"))
-    def show_viewer_tab(active):
-        return tuple(tab != active for tab in ("layers", "display", "view", "inspect", "export"))
+    @app.callback(*(Output(f"viewer-tab-{panel}", "hidden") for panel in DOCK_PANELS),
+                  Input("viewer-tabs", "value"), Input("layer-kind", "data"))
+    def show_viewer_tab(active, kind):
+        return dock_panels_hidden(active, kind)
 
     app.clientside_callback(
         """function(opacity, brightDrag, windowDrag, layer, brightness, width) {
