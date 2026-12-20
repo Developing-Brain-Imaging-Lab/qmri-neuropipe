@@ -1303,7 +1303,8 @@ def test_layer_inspector_lists_top_first_and_toggles_rows(tmp_path):
 
     assert "layer-eye-click" not in (relay(None).json or {}).get("response", {})
     assert relay(1).json["response"]["layer-eye-click"]["data"]["path"] == overlays[0]
-    assert invoke("viewer-tabs.value", "layer-base-row.n_clicks")["viewer-tabs"]["value"] == "display"
+    # The base row opens the Layer tab, which then shows the base image settings.
+    assert invoke("viewer-tabs.value", "layer-base-row.n_clicks")["viewer-tabs"]["value"] == "layers"
 
 
 def test_gpu_canvas_spec_serves_volumes_and_mirrors_display_settings(tmp_path):
@@ -1448,7 +1449,10 @@ def test_fsleyes_layout_location_panel_and_layer_toolbar(tmp_path):
     values["layer-kind.data"] = "base"
     assert invoke("layer-quick.hidden", "layer-kind.data")["base-quick"]["hidden"] is False
     opened = invoke("viewer-tabs.value", "layerbar-settings.n_clicks")
-    assert opened["viewer-tabs"]["value"] == "display" and opened["viewer-panels"]["value"] == ["bottom", "settings"]
+    assert opened["viewer-tabs"]["value"] == "layers" and opened["viewer-panels"]["value"] == ["bottom", "settings"]
+    values["viewer-tabs.value"] = "layers"
+    panels = invoke("viewer-tab-layers.hidden", "layer-kind.data")
+    assert panels["viewer-tab-display"]["hidden"] is False and panels["viewer-tab-layers"]["hidden"] is True
 
     values.update({"jump-x.value": 1, "jump-y.value": 2, "jump-z.value": 3})
     moved = invoke("slice-x.value", "jump-y.n_submit")
@@ -1685,3 +1689,74 @@ def test_mac_dock_icon_is_set_now_and_again_on_the_main_thread(monkeypatch):
     reapply()  # pywebview's "shown" event, from a worker thread
     assert len(scheduled) == 1 and len(applied) == 2  # re-applied via the main thread
     assert mac_dock_icon_setter("missing.png") is None
+
+
+def test_review_without_panels_matches_full_review_and_caches_display_bounds(tmp_path):
+    from qmri_neuropipe.lib import workbench
+    from qmri_neuropipe.lib.viewer_panels import base_display_limits, intensity_limits
+
+    rng = np.random.default_rng(0)
+    base = tmp_path / "base.nii.gz"
+    overlay = tmp_path / "overlay.nii.gz"
+    resampled = tmp_path / "coarse.nii.gz"
+    base_data = rng.normal(100, 20, (12, 10, 8)).astype(np.float32)
+    overlay_data = rng.normal(0, 1, (12, 10, 8)).astype(np.float32)
+    nib.save(nib.Nifti1Image(base_data, np.eye(4)), base)
+    nib.save(nib.Nifti1Image(overlay_data, np.eye(4)), overlay)
+    nib.save(nib.Nifti1Image(overlay_data[::2, ::2, ::2], np.diag([2., 2., 2., 1.])), resampled)
+    settings = {str(resampled): {"grid": "linear"}, str(overlay): {"lower": -1.5}}
+    args = (str(base), [str(overlay), str(resampled)], 0, (30, 60, 40), "ortho", 2, 9, settings)
+    for mode in ("robust", "foreground", "full", "first"):
+        full, full_info, full_warnings = workbench._review(*args, base_mode=mode, base_max=180)
+        light, light_info, light_warnings = workbench._review(*args, base_mode=mode, base_max=180, panels=False)
+        assert light.panels == [] and full.panels
+        assert (light_info, light_warnings) == (full_info, full_warnings)
+        assert light.limits == full.limits and light.base_reference == full.base_reference
+        assert [layer.limits for layer in light.overlays] == [layer.limits for layer in full.overlays]
+        # Cached bounds equal the uncached calculation.
+        expected = base_display_limits(base_data, "robust" if mode == "first" else mode, None, 180)
+        assert full.base_reference == pytest.approx(expected)
+    assert full.overlays[0].limits == pytest.approx(intensity_limits(overlay_data, exclude_zero=True, lower=-1.5))
+    hits = workbench._auto_base_limits.cache_info().hits
+    workbench._review(*args, base_mode="robust", panels=False)
+    assert workbench._auto_base_limits.cache_info().hits == hits + 1
+
+
+def test_dock_layer_tab_follows_the_selected_layer():
+    from qmri_neuropipe.lib.viewer_layout import DOCK_PANELS, dock_panels_hidden
+
+    def shown(tab, kind):
+        return [panel for panel, hidden in zip(DOCK_PANELS, dock_panels_hidden(tab, kind), strict=True) if not hidden]
+
+    assert shown("layers", "overlay") == ["layers"]
+    assert shown("layers", "mesh") == ["layers"]
+    assert shown("layers", "base") == ["display"]
+    assert shown("view", "base") == ["view"]
+    # Tab values saved by earlier versions fall back to the Layer tab.
+    assert shown("display", "base") == ["display"] and shown("export", "overlay") == ["layers"]
+
+
+def test_nav_is_grouped_and_study_inputs_sit_in_the_shared_project_bar():
+    pytest.importorskip("dash")
+    from dash.development.base_component import Component
+
+    def find(component, predicate):
+        if isinstance(component, Component):
+            if predicate(component):
+                yield component
+            yield from find(getattr(component, "children", None), predicate)
+        elif isinstance(component, (list, tuple)):
+            for child in component:
+                yield from find(child, predicate)
+
+    app = create_workbench()
+    nav = next(find(app.layout, lambda c: getattr(c, "id", None) == "workspace-view"))
+    assert [option["value"] for option in nav.options] == [
+        "run", "builder", "qc", "viewer", "synthetic", "print", "study", "analysis", "group", "tract"]
+    bar = next(find(app.layout, lambda c: getattr(c, "className", "") == "project-bar"))
+    assert {"bids", "find", "selection", "output"} <= {getattr(c, "id", None) for c in find(bar, lambda c: True)}
+    run = next(find(app.layout, lambda c: getattr(c, "id", None) == "run-view"))
+    assert not {"bids", "selection", "output"} & {getattr(c, "id", None) for c in find(run, lambda c: True)}
+    standalone = create_workbench(images=[])
+    nav = next(find(standalone.layout, lambda c: getattr(c, "id", None) == "workspace-view"))
+    assert "synthetic" not in [option["value"] for option in nav.options]

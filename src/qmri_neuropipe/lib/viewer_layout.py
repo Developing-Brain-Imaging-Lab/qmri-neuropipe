@@ -1,9 +1,11 @@
 """FSLeyes/Freeview-style layout for the Workbench viewer.
 
 Regions (CSS grid, ``.fsl``):
-  1. Main toolbar: File menu, view mode, layout menu, pointer tool, framing, annotations, panels.
-  2. Overlay display toolbar: the selected layer's most-used settings (base or overlay).
-  3. Canvas (GPU NiiVue or classic Plotly) | settings dock (Layer, Base, View, Inspect, Export).
+  1. Main toolbar: File menu, view mode, ortho planes, layout menu, pointer tool, framing, zoom and annotations
+     menu, export menu | panels, focus, help.
+  2. Layer toolbar: the selected layer's most-used settings (base or overlay) and 4D playback.
+  3. Canvas (GPU NiiVue or classic Plotly) | settings dock (Layer, View, Inspect). The Layer tab
+     shows base settings when the base row is selected and overlay settings otherwise.
   4. Bottom strip: overlay list | location panel (coordinates and per-layer values).
 
 Component IDs are the Workbench's existing IDs, so callbacks and tests are unchanged.
@@ -46,7 +48,10 @@ from .workbench_viewer import (
     palette_options,
 )
 
-DOCK_TABS = {"layers": "Layer", "display": "Base", "view": "View", "inspect": "Inspect", "export": "Export"}
+DOCK_TABS = {"layers": "Layer", "view": "View", "inspect": "Inspect"}
+# Dock panels. "display" (base image settings) has no tab of its own: it replaces
+# "layers" while the base row is selected (see ``dock_panels_hidden``).
+DOCK_PANELS = ("layers", "display", "view", "inspect")
 SHORTCUTS = (("1 · 2 · 3 · 4", "Ortho · Lightbox · 3D · Single"), ("T", "3D view in ortho on/off"),
              ("D", "Draw tool on/off"), ("Ctrl/⌘ + Z", "Undo the last ROI stroke"), ("C", "Crosshairs on/off"),
              ("O", "Hide/show selected overlay"), ("R", "Reset zoom and centre the cursor"),
@@ -60,10 +65,17 @@ def _group(children, label, **kwargs):
                     **{"aria-label": label}, **kwargs)
 
 
-def _menu(label, children, key, title=""):
+def _menu(label, children, key, title="", align=""):
     from dash import html
     return html.Details([html.Summary(label, title=title), html.Div(children, className="fsl-menu-body")],
-                        id=key, className="fsl-menu")
+                        id=key, className=f"fsl-menu {align}".strip())
+
+
+def dock_panels_hidden(tab, kind):
+    """``hidden`` for each of DOCK_PANELS: the Layer tab shows base settings for the base row."""
+    tab = "layers" if tab in {None, "display", "export"} else tab  # Older saved tab values.
+    shown = ("display" if kind == "base" else "layers") if tab == "layers" else tab
+    return tuple(panel != shown for panel in DOCK_PANELS)
 
 
 def _segment(component_id, choices, value, **kwargs):
@@ -114,7 +126,17 @@ def viewer_layout(options, *, standalone, field, visible):
         dcc.Store(id="viewer-files", data={"paths": [item["value"] for item in options]}),
     ], "viewer-file-menu")
 
-    layout_menu = _menu(icon("sliders", "Lightbox slices and comparison"), [
+    layout_menu = _menu(icon("sliders", "Layout: ortho arrangement, lightbox slices and comparison"), [
+        html.Div([
+            html.H4("Ortho arrangement"),
+            _segment("ortho-layout", icon_options([
+                ("row", "row", "1×3 row", None), ("column", "column", "3×1 column", None),
+                ("grid", "grid", "2×2 grid", None), ("hero", "hero", "1 & 3: one large view", None)]), "row",
+                **persist),
+            html.Div([html.Span("Large view", className="fsl-mini-label"),
+                      _segment("ortho-hero", [*plane_choices, {"label": "3D", "value": 3, "title": "3D render"}], 2,
+                               **persist)], id="ortho-hero-options", hidden=True, className="fsl-field"),
+        ]),
         html.Div([
             html.H4("Lightbox"),
             html.Div([
@@ -142,7 +164,36 @@ def viewer_layout(options, *, standalone, field, visible):
         html.H4("Shortcuts"),
         html.Table(html.Tbody([html.Tr([html.Th(key), html.Td(action)]) for key, action in SHORTCUTS]),
                    className="fsl-table"),
-    ], "viewer-help")
+    ], "viewer-help", align="fsl-menu-right")
+
+    zoom_menu = _menu(icon("zoom", "Zoom and annotations"), [
+        html.H4("Zoom"),
+        html.Button(icon("zoom-out", "Zoom out", show_text=True), id="viewer-zoom-out", type="button"),
+        html.Button(icon("zoom-in", "Zoom in", show_text=True), id="viewer-zoom-in", type="button"),
+        html.H4("Annotations"),
+        dcc.Checklist(icon_options([("cursor", "crosshair", "Crosshairs", "C"),
+                                    ("orientation", "labels", "Orientation labels", None)]),
+                      ["cursor", "orientation"], inline=True, id="viewer-annotations", className="fsl-segment"),
+    ], "viewer-zoom-menu")
+
+    export_menu = _menu(icon("camera", "Snapshot and figure export"), [
+        html.H4("Snapshot"),
+        html.Button(icon("camera", "Save the canvas as PNG", show_text=True), id="viewer-snapshot", type="button"),
+        html.H4("Publication figure"),
+        *field("Figure title", "figure-title", "Optional"),
+        html.Div([
+            _labeled("Format", "figure-format", dcc.Dropdown(["png", "svg", "pdf"], "png", id="figure-format",
+                                                             clearable=False)),
+            _labeled("Resolution", "figure-dpi", dcc.Dropdown(
+                [{"label": f"{dpi} dpi", "value": dpi} for dpi in (300, 600)], 300, id="figure-dpi",
+                clearable=False)),
+        ], className="pair"),
+        html.Label("Include", htmlFor="figure-content"),
+        dcc.RadioItems({"slices": "MRI slices", "roi": "ROI plot", "combined": "Slices and ROI plot"}, "slices",
+                       id="figure-content", className="choices"),
+        html.Button("Download figure", id="save-figure", className="primary"),
+        html.Div(id="export-message", role="status"), dcc.Download(id="figure-file"),
+    ], "viewer-export-menu", align="fsl-menu-right")
 
     main_toolbar = html.Div([
         file_menu,
@@ -152,12 +203,6 @@ def viewer_layout(options, *, standalone, field, visible):
         _group([
             dcc.Checklist(plane_choices, [0, 1, 2], inline=True, id="ortho-planes", className="fsl-segment",
                           **persist),
-            _segment("ortho-layout", icon_options([
-                ("row", "row", "1×3 row", None), ("column", "column", "3×1 column", None),
-                ("grid", "grid", "2×2 grid", None), ("hero", "hero", "1 & 3: one large view", None)]), "row",
-                **persist),
-            html.Div(_segment("ortho-hero", [*plane_choices, {"label": "3D", "value": 3, "title": "3D render"}], 2,
-                              **persist), id="ortho-hero-options", hidden=True, title="Large view (1 & 3 layout)"),
             dcc.Checklist(icon_options([("render", "cube-plus", "Add a 3D view", "T")]), [], id="ortho-render",
                           className="fsl-segment", **persist),
         ], "Ortho layout", id="ortho-options"),
@@ -198,15 +243,18 @@ def viewer_layout(options, *, standalone, field, visible):
         ], "ROI editing", id="draw-options", hidden=True),
         _group([
             html.Button(icon("target", "Centre the cursor"), id="center-cursor", type="button"),
-            html.Button(icon("zoom-out", "Zoom out"), id="viewer-zoom-out", type="button"),
-            html.Button(icon("zoom-in", "Zoom in"), id="viewer-zoom-in", type="button"),
             html.Button(icon("fit", "Reset zoom and pan", shortcut="R"), id="viewer-reset-zoom", type="button"),
-            html.Button(icon("camera", "Save the canvas as PNG"), id="viewer-snapshot", type="button"),
         ], "Framing"),
-        _group(dcc.Checklist(icon_options([("cursor", "crosshair", "Crosshairs", "C"),
-                                           ("orientation", "labels", "Orientation labels", None)]),
-                             ["cursor", "orientation"], inline=True, id="viewer-annotations", className="fsl-segment"),
-               "Annotations"),
+        zoom_menu,
+        export_menu,
+        html.Div(className="fsl-spacer"),
+        _group(dcc.Checklist(icon_options([("settings", "sidebar", "Settings panel", None),
+                                           ("bottom", "bottom", "Overlay list and location panel", None)]),
+                             ["settings", "bottom"], inline=True, id="viewer-panels", className="fsl-segment",
+                             persistence=True, persistence_type="local"), "Panels"),
+        _group(dcc.Checklist(icon_options([("focus", "focus", "Focus: canvas only", None)]), [], id="viewer-focus",
+                             className="fsl-segment"), "Focus view"),
+        help_menu,
     ], className="fsl-toolbar fsl-main", role="toolbar", **{"aria-label": "Viewer"})
 
     layer_toolbar = html.Div([
@@ -239,14 +287,6 @@ def viewer_layout(options, *, standalone, field, visible):
             dcc.Interval(id="frame-clock", interval=1000, disabled=True),
         ], "4D volume", id="frame-controls", hidden=True),
         html.Button(icon("sliders", "All settings for the selected layer"), id="layerbar-settings", type="button"),
-        _group(dcc.Checklist(icon_options([("settings", "sidebar", "Settings panel", None),
-                                           ("bottom", "bottom", "Overlay list and location panel", None)]),
-                             ["settings", "bottom"], inline=True, id="viewer-panels", className="fsl-segment",
-                             persistence=True, persistence_type="local"), "Panels"),
-        _group(dcc.Checklist(icon_options([("focus", "focus", "Focus: canvas only", None)]), [], id="viewer-focus",
-                             className="fsl-segment"), "Focus view"),
-        help_menu,
-
         dcc.Store(id="layer-kind", data="overlay"),
     ], className="fsl-toolbar fsl-layerbar", role="toolbar", **{"aria-label": "Selected layer display"})
 
@@ -277,6 +317,8 @@ def viewer_layout(options, *, standalone, field, visible):
                                                                      marks={.3: ".3", 1: "1", 3: "3"})),
             html.Button("Reset base display", id="base-reset"),
             dcc.Store(id="base-display-settings", data={}),
+        ]),
+        tab("view", [
             html.H3("Colour bars"),
             dcc.Checklist({"overlay": "Overlays", "base": "Base"}, ["overlay"], id="view-toggles", className="choices"),
             *field("Base colour bar label", "base-colorbar-label", "Base intensity"),
@@ -285,8 +327,6 @@ def viewer_layout(options, *, standalone, field, visible):
                     {"right": "Right", "bottom": "Below images"}, "right", id="colorbar-position", clearable=False)),
                 _labeled("Ticks", "colorbar-ticks", dcc.Dropdown([3, 5, 7], 5, id="colorbar-ticks", clearable=False)),
             ], className="pair"),
-        ]),
-        tab("view", [
             html.H3("Canvas"),
             _labeled("Renderer", "viewer-engine", _segment(
                 "viewer-engine", {"gpu": "GPU (WebGL)", "classic": "Classic"}, "gpu",
@@ -360,22 +400,6 @@ def viewer_layout(options, *, standalone, field, visible):
                 dcc.Graph(id="roi-plot", config={"displaylogo": False}, style={"display": "none"}),
                 html.Div(className="note", id="roi-info", role="status"),
             ]),
-        ]),
-        tab("export", [
-            html.H3("Export figure"),
-            *field("Figure title", "figure-title", "Optional"),
-            html.Div([
-                _labeled("Format", "figure-format", dcc.Dropdown(["png", "svg", "pdf"], "png", id="figure-format",
-                                                                 clearable=False)),
-                _labeled("Resolution", "figure-dpi", dcc.Dropdown(
-                    [{"label": f"{dpi} dpi", "value": dpi} for dpi in (300, 600)], 300, id="figure-dpi",
-                    clearable=False)),
-            ], className="pair"),
-            html.Label("Include", htmlFor="figure-content"),
-            dcc.RadioItems({"slices": "MRI slices", "roi": "ROI plot", "combined": "Slices and ROI plot"}, "slices",
-                           id="figure-content", className="choices"),
-            html.Button("Download figure", id="save-figure", className="primary"),
-            html.Div(id="export-message", role="status"), dcc.Download(id="figure-file"),
         ]),
     ], className="fsl-dock", **{"aria-label": "Settings"})
 
@@ -493,15 +517,15 @@ def register_viewer_layout(app, load_volume, label_names):
                   Input("layerbar-settings", "n_clicks"), State("layer-kind", "data"), State("viewer-panels", "value"),
                   prevent_initial_call=True)
     def select_layer_kind(_base, _row, _mesh, _gear, kind, panels):
-        """Base row -> base settings; overlay/mesh row -> its toolbar; gear -> open the matching dock tab."""
+        """Base row -> Layer tab with base settings; overlay/mesh row -> its toolbar; gear -> open the Layer tab."""
         panels = list(panels or [])
         if ctx.triggered_id == "layer-base-row":
-            return "display", "base", no_update
+            return "layers", "base", no_update
         if ctx.triggered_id == "layer-row-click":
             return no_update, "overlay", no_update
         if ctx.triggered_id == "mesh-row-click":
             return "layers", "mesh", no_update
-        return ("display" if kind == "base" else "layers"), no_update, (
+        return "layers", no_update, (
             panels if "settings" in panels else [*panels, "settings"])
 
     @app.callback(Output("layer-quick", "hidden"), Output("base-quick", "hidden"), Output("layerbar-name", "children"),

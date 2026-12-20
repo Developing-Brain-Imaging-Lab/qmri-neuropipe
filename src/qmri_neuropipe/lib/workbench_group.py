@@ -43,7 +43,7 @@ def group_layout():
             html.Details([
                 html.Summary("Prepare native FA for TBSS"),
                 html.P("Use the image manifest with native FA maps, or find maps in a derivatives folder using a NeuroSett cohort."),
-                *field("Native FA derivatives folder", "tbss-derivatives", "Use Pipeline derivatives"),
+                *field("Native FA derivatives folder", "tbss-derivatives", "Uses the derivatives directory at the top"),
                 *field("Native FA filename pattern", "tbss-pattern", "*_FA.nii*", value="*_FA.nii*"),
                 *field("FA template (optional)", "tbss-template", "Use FSL FMRIB58"),
                 *field("Custom projection search-rule mask", "tbss-search", "/path/to/search-mask.nii.gz"),

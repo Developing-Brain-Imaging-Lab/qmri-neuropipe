@@ -26,11 +26,11 @@ def study_layout():
     return [
         html.Aside([
             html.H2("Study inputs"),
-            *field("BIDS folder", "study-bids", "Use the Pipeline BIDS folder"),
+            *field("BIDS folder", "study-bids", "Uses the BIDS directory at the top"),
             *field("NeuroSett cohort export (optional)", "study-membership", "cohort.csv or cohort.tsv"),
             *field("Participants (optional)", "study-participants", "001, 003"),
             *field("Sessions (optional)", "study-sessions", "01, 02"),
-            *field("Derivatives folder or table", "study-root", "Use the Pipeline derivatives folder"),
+            *field("Derivatives folder or table", "study-root", "Uses the derivatives directory at the top"),
             html.Label("Measurement type", htmlFor="study-kind"),
             dcc.Dropdown(KINDS, "roi", id="study-kind", clearable=False),
             html.Button("Load measurements", id="study-load"),

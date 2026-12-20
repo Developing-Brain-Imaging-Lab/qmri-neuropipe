@@ -10,6 +10,11 @@ qneuro workbench --browser  # in your web browser at http://127.0.0.1:8051
 
 It accepts connections only from this computer.
 
+Page tabs are grouped as **Run** (Pipeline, YAML Builder, QC), **View**
+(Viewer, Synthetic MRI, 3D Print) and **Analyze** (Study, Analysis, Group
+Analysis, Tractometry). The bar under the tabs holds the BIDS directory,
+participant/session and derivatives directory; every page uses them.
+
 ## Pipeline tab: jobs
 
 Fill in the run configuration and press **Run pipeline** or **Dry run**. Each

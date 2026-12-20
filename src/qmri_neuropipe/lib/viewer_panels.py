@@ -110,7 +110,8 @@ def _overlay_slice(layer, values):
     return np.where(visible, values, np.nan)
 
 
-def intensity_limits(data, *, exclude_zero=False, lower=None, upper=None):
+def auto_intensity_limits(data, *, exclude_zero=False):
+    """2nd-98th percentile bounds of ``data``, before any user override."""
     sample = data[::3, ::3, ::3]
     values = sample[np.isfinite(sample)]
     if exclude_zero:
@@ -120,29 +121,49 @@ def intensity_limits(data, *, exclude_zero=False, lower=None, upper=None):
     lo, hi = map(float, np.percentile(values, [2, 98])) if values.size else (0.0, 1.0)
     if hi <= lo:
         hi = lo + max(abs(lo) * 0.01, 1e-6)
-    lo = float(lower) if lower is not None else lo
-    hi = float(upper) if upper is not None else hi
-    if not np.isfinite([lo, hi]).all() or hi <= lo:
-        raise ValueError("Display maximum must be greater than display minimum.")
     return lo, hi
+
+
+def auto_full_limits(data):
+    """Finite minimum and maximum of ``data``, before any user override."""
+    finite = np.isfinite(data)
+    if not finite.any():
+        lo, hi = 0.0, 1.0
+    else:
+        values = data[finite]
+        lo, hi = float(values.min()), float(values.max())
+    if hi <= lo:
+        hi = lo + max(abs(lo) * .01, 1e-6)
+    return lo, hi
+
+
+def auto_base_limits(data, mode="robust"):
+    """Automatic underlay bounds for a ``base-range`` mode, before any user override."""
+    if mode == "full":
+        return auto_full_limits(data)
+    return auto_intensity_limits(data, exclude_zero=mode == "foreground")
+
+
+def override_limits(limits, lower=None, upper=None, *, message="Display maximum must be greater than display minimum."):
+    """Replace automatic bounds with exact user bounds and check the result."""
+    lo = float(lower) if lower is not None else limits[0]
+    hi = float(upper) if upper is not None else limits[1]
+    if not np.isfinite([lo, hi]).all() or hi <= lo:
+        raise ValueError(message)
+    return lo, hi
+
+
+def intensity_limits(data, *, exclude_zero=False, lower=None, upper=None):
+    return override_limits(auto_intensity_limits(data, exclude_zero=exclude_zero), lower, upper)
+
+
+def base_limits_message(mode):
+    return "Base maximum must be greater than base minimum." if mode == "full" else "Display maximum must be greater than display minimum."
 
 
 def base_display_limits(data, mode="robust", lower=None, upper=None, brightness=0, window=100):
     """Resolve the underlay window using automatic bounds or exact overrides."""
-    if mode == "full":
-        finite = np.isfinite(data)
-        if not finite.any():
-            lo, hi = 0.0, 1.0
-        else:
-            values = data[finite]
-            lo, hi = float(values.min()), float(values.max())
-        if hi <= lo:
-            hi = lo + max(abs(lo) * .01, 1e-6)
-        lo, hi = float(lower) if lower is not None else lo, float(upper) if upper is not None else hi
-        if not np.isfinite([lo, hi]).all() or hi <= lo:
-            raise ValueError("Base maximum must be greater than base minimum.")
-    else:
-        lo, hi = intensity_limits(data, exclude_zero=mode == "foreground", lower=lower, upper=upper)
+    lo, hi = override_limits(auto_base_limits(data, mode), lower, upper, message=base_limits_message(mode))
     return window_limits((lo, hi), brightness, window)
 
 
