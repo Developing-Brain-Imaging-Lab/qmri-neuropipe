@@ -196,7 +196,7 @@
     ]
    },
    "..base-display-settings.data...base-range.value...base-min.value...base-max.value...base-palette.value...base-brightness.value...base-window.value...base-interpolation.value..": {
-    "body_sha256": "c01f3bc334ee4b830e4e3f997815346a033414636690ecd9a0599d01a4fcaf6a",
+    "body_sha256": "49389ccc81db5df79ec34daa3821163a94e230633adc10c4df34aa04d9456cbe",
     "function": "remember_base_display",
     "inputs": [
      {
@@ -206,6 +206,10 @@
      {
       "id": "base",
       "property": "value"
+     },
+     {
+      "id": "viewer-scene",
+      "property": "data"
      },
      {
       "id": "base-range",
@@ -245,7 +249,7 @@
     ]
    },
    "..base.options...overlay.options...base.value...overlay.value..": {
-    "body_sha256": "b1d40cc25de5788571765b03825f45b5b55ced0f2c5f9a9f86384a005ac5aa73",
+    "body_sha256": "3b4073853600fff2a8aaf810a2145d00c09935ef8411c9a7c4ccc16630f61a27",
     "function": "browse",
     "inputs": [
      {
@@ -295,6 +299,10 @@
      {
       "id": "overlay-remove",
       "property": "n_clicks"
+     },
+     {
+      "id": "viewer-scene",
+      "property": "data"
      }
     ],
     "prevent_initial_call": null,
@@ -310,11 +318,15 @@
      {
       "id": "overlay-focus",
       "property": "value"
+     },
+     {
+      "id": "qc-follow",
+      "property": "value"
      }
     ]
    },
-   "..bottom-location.hidden...bottom-timeseries.hidden...bottom-atlas.hidden...bottom-goto.hidden..": {
-    "body_sha256": "8881542e2787eec0ae5ea3a053e4aef9a67d100f920f13890b8144b1774d38e4",
+   "..bottom-location.hidden...bottom-timeseries.hidden...bottom-atlas.hidden...bottom-roi.hidden...bottom-tracts.hidden...bottom-goto.hidden..": {
+    "body_sha256": "38ed74fef59eeac4f9604859971d1bea06f44de9bfae1bd5dee634f23495b850",
     "function": "show_bottom_tab",
     "inputs": [
      {
@@ -867,6 +879,39 @@
      }
     ]
    },
+   "..mesh-layers.data@a2995b5756c141ec2ac441e999b49ae789b90c89cfa5283aa9ccdaaf9a3a5c1f...mesh-settings.data@a2995b5756c141ec2ac441e999b49ae789b90c89cfa5283aa9ccdaaf9a3a5c1f...tract-status.children@a2995b5756c141ec2ac441e999b49ae789b90c89cfa5283aa9ccdaaf9a3a5c1f..": {
+    "body_sha256": "dc849b13ccc16f29bf8a90564228e7500be586adbbf0369c201063f724605ccc",
+    "function": "show_bundles",
+    "inputs": [
+     {
+      "id": "tract-show",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tract-hide",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-bundles",
+      "property": "value"
+     },
+     {
+      "id": "tract-catalog",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ]
+   },
    "..mesh-settings.data...mesh-status.children...mesh-color.value...mesh-opacity.value...mesh-shader.value...mesh-fiber-color.value...mesh-fiber-radius.value...mesh-fiber-length.value...mesh-decimation.value...mesh-layer.value...mesh-layer-palette.value...mesh-layer-opacity.value..": {
     "body_sha256": "6a26de1b78bae7ae52653f4fa7a14b698de7eb53b30e09e7f60de7e155843851",
     "function": "edit_mesh",
@@ -932,8 +977,37 @@
      }
     ]
    },
+   "..monitor-steps.children...monitor-step.options...monitor-step.value...monitor-rerun.disabled..": {
+    "body_sha256": "bf25d554c6108259e05e653d0fea6fb2845b97c51e6b2623914ac9d29fc81822",
+    "function": "show_steps",
+    "inputs": [
+     {
+      "id": "poll",
+      "property": "n_intervals"
+     },
+     {
+      "id": "job-select",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "monitor-step",
+      "property": "value"
+     },
+     {
+      "id": "monitor-step",
+      "property": "options"
+     }
+    ]
+   },
    "..overlay-focus.options...overlay-focus.value..": {
-    "body_sha256": "c3d6dbc5ff9de754c2b2868e3b3b8c418a0704206c6622e04e149d00b344d168",
+    "body_sha256": "cceba19fe9b8564c5baca96921b7ba591b7bde297ae5f3d2947773e95e697575",
     "function": "layer_selection",
     "inputs": [
      {
@@ -942,6 +1016,10 @@
      },
      {
       "id": "layer-row-click",
+      "property": "data"
+     },
+     {
+      "id": "viewer-scene",
       "property": "data"
      }
     ],
@@ -954,7 +1032,7 @@
     ]
    },
    "..overlay-settings.data...layer-status.children...layer-flags.value...layer-palette.value...layer-opacity.value...layer-min.value...layer-max.value...layer-threshold.value...layer-clip-above.value...layer-label.value...layer-volume.value...layer-grid.value...layer-interpolation.value...layer-display.value...layer-lut.value...layer-label-ids.value...layer-mask-color.value...layer-outline.value...layer-invert.value...layer-negative.value...layer-vector-flags.value...layer-modulate.value..": {
-    "body_sha256": "93fb3ae81717be0175e717da3fda57a01546a0db5d49b65aa9a1d85ede929733",
+    "body_sha256": "4beea63f9e83a1b9a3a195f7c5fc3129203906ab87e0d963d528cad7e262e9f6",
     "function": "edit_layer",
     "inputs": [
      {
@@ -967,6 +1045,10 @@
      },
      {
       "id": "layer-eye-click",
+      "property": "data"
+     },
+     {
+      "id": "viewer-scene",
       "property": "data"
      },
      {
@@ -1180,6 +1262,76 @@
     "prevent_initial_call": null,
     "state": []
    },
+   "..qc-rate-participant.children...qc-rate-value.value...qc-rate-notes.value...qc-rate-summary.children...qc-rate-table.children..": {
+    "body_sha256": "16d79defda7e5f5ff94b08a5ec6f7bd26f748982247959841de375795c2be6a0",
+    "function": "show",
+    "inputs": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "qc-rate-saved",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "options"
+     },
+     {
+      "id": "qc-rate-reviewer",
+      "property": "value"
+     }
+    ]
+   },
+   "..qc-rate-status.children...qc-rate-saved.data..": {
+    "body_sha256": "cf28bda80c57a555776cd2e11e00c49027940b7dce426baa6dde19fad1e7e704",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "qc-rate-save",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-rate-save-next",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "qc-rate-value",
+      "property": "value"
+     },
+     {
+      "id": "qc-rate-reviewer",
+      "property": "value"
+     },
+     {
+      "id": "qc-rate-notes",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     }
+    ]
+   },
    "..qc-review-index.options...qc-review-index.value..": {
     "body_sha256": "a599eba0e99fda49d9488c1ac94b4db6ca7902479723a4fdc6a237ff6ecd9c6a",
     "function": "decision_options",
@@ -1356,6 +1508,100 @@
     "prevent_initial_call": null,
     "state": []
    },
+   "..roi-stats-file.data...roi-stats-status.children@c5a1c4532109e534ed8178aa5e40792007ac79745a57030b32ac70024175fc1f..": {
+    "body_sha256": "71cb6e469fdd9e8e209160e3903be19ff878664e82ea5e2ccea0c2dc81d71159",
+    "function": "export_stats",
+    "inputs": [
+     {
+      "id": "roi-stats-export",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "roi-drawn",
+      "property": "data"
+     },
+     {
+      "id": "roi-stats-source",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "..roi-stats-source.options...roi-stats-source.value..": {
+    "body_sha256": "ee9074bc39bfebe065807df5fe057fe523a780f3678ada6cdd220cdfa429cc59",
+    "function": "list_sources",
+    "inputs": [
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "roi-stats-source",
+      "property": "value"
+     }
+    ]
+   },
+   "..roi-stats-table.children...roi-stats-status.children..": {
+    "body_sha256": "8c078e033c248dc752c7bacd276820a5f29aab17209e50dde0ca327b4939542f",
+    "function": "roi_stats",
+    "inputs": [
+     {
+      "id": "roi-drawn",
+      "property": "data"
+     },
+     {
+      "id": "roi-stats-source",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
    "..roi-tables.data...roi-series.options...roi-series.value...roi-load-info.children..": {
     "body_sha256": "b25135f6275325e4cfc606d97aa13a3b55403957f99a524b2bc2fde4395da28e",
     "function": "load_roi",
@@ -1444,7 +1690,7 @@
     ]
    },
    "..slice-x.value...slice-y.value...slice-z.value...jump-cursor-status.children..": {
-    "body_sha256": "e8f813a3623a76377440e0dcf8b5ac0b4915f5e2054373b3cc01d05ebde8a0db",
+    "body_sha256": "a9274991a4e20e319839d144f868196b1133f99a8a21d5f68c3b3a3b5113de29",
     "function": "navigate_slices",
     "inputs": [
      {
@@ -1474,6 +1720,10 @@
      {
       "id": "jump-z",
       "property": "n_submit"
+     },
+     {
+      "id": "viewer-scene",
+      "property": "data"
      }
     ],
     "prevent_initial_call": null,
@@ -1653,7 +1903,7 @@
     "state": []
    },
    "..status.children...log.children...job-select.options...job-table.children..": {
-    "body_sha256": "01a2929ec8d0d09cd2df17e3e3d8d3890207fa4fbb2fb61843831359b3db177a",
+    "body_sha256": "dbc0e0c83647b096a5e718beff2ea2d96e20eb262c1a7c17fc22c35ed24a1084",
     "function": "update_log",
     "inputs": [
      {
@@ -1662,6 +1912,10 @@
      },
      {
       "id": "job-select",
+      "property": "value"
+     },
+     {
+      "id": "monitor-filter",
       "property": "value"
      }
     ],
@@ -2298,6 +2552,35 @@
      }
     ]
    },
+   "..tract-catalog.data...tract-status.children...tract-bundles.options...tract-bundles.value...tract-profile-file.options...tract-profile-file.value..": {
+    "body_sha256": "e8866231f982b79ec160d293f3602c65ef5062166fef41904d1e23b158a5f2cb",
+    "function": "find",
+    "inputs": [
+     {
+      "id": "tract-find",
+      "property": "n_clicks"
+     },
+     {
+      "id": "tract-folder",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     },
+     {
+      "id": "models",
+      "property": "value"
+     }
+    ]
+   },
    "..tract-file.data...tract-export-info.children..": {
     "body_sha256": "13974a559a52f32befd937913df072a61306d9e351a1f597159ea6b23e3fe785",
     "function": "download",
@@ -2352,6 +2635,23 @@
      }
     ]
    },
+   "..tract-metric.options...tract-metric.value..": {
+    "body_sha256": "2b03c3549fb75848e7263b5ae6076f7e133ea3018dda828b003cfb1a8f7a35bb",
+    "function": "metrics",
+    "inputs": [
+     {
+      "id": "tract-profile-file",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-metric",
+      "property": "value"
+     }
+    ]
+   },
    "..tract-plot.figure...tract-plot.style...tract-info.children..": {
     "body_sha256": "65ab535e2870f08375011d226e349420b1249e73f16692f0c7430fcaf9153dcc",
     "function": "render",
@@ -2375,6 +2675,39 @@
     ],
     "prevent_initial_call": null,
     "state": []
+   },
+   "..tract-profile.figure...tract-profile.style...tract-status.children@2fd74c690ccd5c2191a168d89d49f453631c3a7105516d24c3e527a49f6bea6d..": {
+    "body_sha256": "9596313db08158ca4584b677c7fd0e886de8ab00c00d0fe1c86fe52106d4812c",
+    "function": "plot",
+    "inputs": [
+     {
+      "id": "tract-metric",
+      "property": "value"
+     },
+     {
+      "id": "tract-bundles",
+      "property": "value"
+     },
+     {
+      "id": "bottom-tab",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "tract-profile-file",
+      "property": "value"
+     },
+     {
+      "id": "tract-catalog",
+      "property": "data"
+     },
+     {
+      "id": "selection",
+      "property": "value"
+     }
+    ]
    },
    "..viewer-files.data...viewer-open-status.children..": {
     "body_sha256": "da4a52e1825f4754f3415f7b6be0c0941b595fe7dd3a7bcf9ca42aee7b10c532",
@@ -2535,7 +2868,24 @@
     "prevent_initial_call": null,
     "state": []
    },
-   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden..": {
+   "..viewer-scene.data...scene-status.children@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...mesh-layers.data@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...mesh-settings.data@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-mode.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-plane.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-count.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-toggles.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-annotations.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-coverage.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...colorbar-position.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...colorbar-ticks.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...base-colorbar-label.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...ortho-layout.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...lightbox-columns.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...ortho-planes.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-readouts.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-comparison.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-swipe.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...lightbox-order.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...view-radiological.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...ortho-render.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...canvas-background.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...crosshair-color.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...render-clip.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...render-clip-depth.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...render-shading.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...base-gamma.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...ortho-hero.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...mesh-slab.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-engine.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b...viewer-linked.value@fa54d68d09a4f818bb55a13a755d14f23acea5974dc8ee5ee894e40fa487103b..": {
+    "body_sha256": "b2966faa23e8ee21c86d4bf71add474e0e94c1682b54128ebefcde4be6f574af",
+    "function": "load",
+    "inputs": [
+     {
+      "id": "scene-load",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "scene-path",
+      "property": "value"
+     }
+    ]
+   },
+   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden...viewer-tab-qc.hidden..": {
     "body_sha256": "0e4245f4c5cb55430dada037b1b578ee0015c5e7268eb186667ea2040907218f",
     "function": "show_viewer_tab",
     "inputs": [
@@ -2646,7 +2996,7 @@
     "state": []
    },
    "..volume.max...volume.value..": {
-    "body_sha256": "0c0013f2cb284de96a2c78a9bd871aae7e32014529133d6551d0f9757a22b771",
+    "body_sha256": "18ea0afb43799489b0b65b631016ee43c1b75d4c7f55fdb56f119e4d35f8aa88",
     "function": "volume_range",
     "inputs": [
      {
@@ -2672,6 +3022,10 @@
      {
       "id": "frame-clock",
       "property": "n_intervals"
+     },
+     {
+      "id": "viewer-scene",
+      "property": "data"
      }
     ],
     "prevent_initial_call": null,
@@ -3111,6 +3465,18 @@
      }
     ]
    },
+   "job-select.value": {
+    "body_sha256": "9efd3b31d11c8383eae2f8e42fbd12d565e1957a382a8d431f925eebeff6ce62",
+    "function": "select_job",
+    "inputs": [
+     {
+      "id": "{\"index\":[\"ALL\"],\"type\":\"monitor-job\"}",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
+   },
    "layer-eye-click.data": {
     "body_sha256": "27681c1bd466383f227169b888b901f9295830efeda1a0b3ded443ddcb5e6837",
     "function": "relay_eye",
@@ -3271,6 +3637,47 @@
       "property": "data"
      }
     ]
+   },
+   "monitor-message.children": {
+    "body_sha256": "d954c0092017622d4017059c82953aff47cc14c5d4e50d15e97706d0b4c79417",
+    "function": "rerun",
+    "inputs": [
+     {
+      "id": "monitor-rerun",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "job-select",
+      "property": "value"
+     },
+     {
+      "id": "monitor-step",
+      "property": "value"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     }
+    ]
+   },
+   "monitor-table.children": {
+    "body_sha256": "1303842efc5b69c973181b04fd6b816b4d70fe5dc21a6396f35ad6b0ffc1271e",
+    "function": "show_progress",
+    "inputs": [
+     {
+      "id": "poll",
+      "property": "n_intervals"
+     },
+     {
+      "id": "output",
+      "property": "value"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": []
    },
    "ortho-hero-options.hidden": {
     "body_sha256": "80b342beec72734ba9a38bcb8d51984513dd1db16260bf25141f7c8edf17e53f",
@@ -3433,6 +3840,236 @@
      },
      {
       "id": "image",
+      "property": "value"
+     }
+    ]
+   },
+   "scene-status.children": {
+    "body_sha256": "743d88b752220ead3d11030e4c1baf14eb154506bcd93b6ea317b2b930ffe219",
+    "function": "save",
+    "inputs": [
+     {
+      "id": "scene-save",
+      "property": "n_clicks"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "scene-path",
+      "property": "value"
+     },
+     {
+      "id": "scene-flags",
+      "property": "value"
+     },
+     {
+      "id": "base",
+      "property": "value"
+     },
+     {
+      "id": "overlay",
+      "property": "value"
+     },
+     {
+      "id": "overlay-focus",
+      "property": "value"
+     },
+     {
+      "id": "volume",
+      "property": "value"
+     },
+     {
+      "id": "slice-x",
+      "property": "value"
+     },
+     {
+      "id": "slice-y",
+      "property": "value"
+     },
+     {
+      "id": "slice-z",
+      "property": "value"
+     },
+     {
+      "id": "base-range",
+      "property": "value"
+     },
+     {
+      "id": "base-min",
+      "property": "value"
+     },
+     {
+      "id": "base-max",
+      "property": "value"
+     },
+     {
+      "id": "base-palette",
+      "property": "value"
+     },
+     {
+      "id": "base-brightness",
+      "property": "value"
+     },
+     {
+      "id": "base-window",
+      "property": "value"
+     },
+     {
+      "id": "base-interpolation",
+      "property": "value"
+     },
+     {
+      "id": "view-mode",
+      "property": "value"
+     },
+     {
+      "id": "view-plane",
+      "property": "value"
+     },
+     {
+      "id": "view-count",
+      "property": "value"
+     },
+     {
+      "id": "view-toggles",
+      "property": "value"
+     },
+     {
+      "id": "viewer-annotations",
+      "property": "value"
+     },
+     {
+      "id": "view-coverage",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-position",
+      "property": "value"
+     },
+     {
+      "id": "colorbar-ticks",
+      "property": "value"
+     },
+     {
+      "id": "base-colorbar-label",
+      "property": "value"
+     },
+     {
+      "id": "ortho-layout",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-columns",
+      "property": "value"
+     },
+     {
+      "id": "ortho-planes",
+      "property": "value"
+     },
+     {
+      "id": "viewer-readouts",
+      "property": "value"
+     },
+     {
+      "id": "viewer-comparison",
+      "property": "value"
+     },
+     {
+      "id": "viewer-swipe",
+      "property": "value"
+     },
+     {
+      "id": "lightbox-order",
+      "property": "value"
+     },
+     {
+      "id": "view-radiological",
+      "property": "value"
+     },
+     {
+      "id": "ortho-render",
+      "property": "value"
+     },
+     {
+      "id": "canvas-background",
+      "property": "value"
+     },
+     {
+      "id": "crosshair-color",
+      "property": "value"
+     },
+     {
+      "id": "render-clip",
+      "property": "value"
+     },
+     {
+      "id": "render-clip-depth",
+      "property": "value"
+     },
+     {
+      "id": "render-shading",
+      "property": "value"
+     },
+     {
+      "id": "base-gamma",
+      "property": "value"
+     },
+     {
+      "id": "ortho-hero",
+      "property": "value"
+     },
+     {
+      "id": "mesh-slab",
+      "property": "value"
+     },
+     {
+      "id": "viewer-engine",
+      "property": "value"
+     },
+     {
+      "id": "viewer-linked",
+      "property": "value"
+     },
+     {
+      "id": "overlay-settings",
+      "property": "data"
+     },
+     {
+      "id": "mesh-layers",
+      "property": "data"
+     },
+     {
+      "id": "mesh-settings",
+      "property": "data"
+     }
+    ]
+   },
+   "selection.value@5d9e2291b527ae33ce1e394d3b0f429bfe21c2550140293026d88341bb1af6be": {
+    "body_sha256": "e917312f6da4fc91df7ff0804310424a3b912c8ed48b9a7b3d7a1b152ad7ef4d",
+    "function": "step_participant",
+    "inputs": [
+     {
+      "id": "qc-rate-prev",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-rate-next",
+      "property": "n_clicks"
+     },
+     {
+      "id": "qc-rate-saved",
+      "property": "data"
+     }
+    ],
+    "prevent_initial_call": null,
+    "state": [
+     {
+      "id": "selection",
+      "property": "options"
+     },
+     {
+      "id": "selection",
       "property": "value"
      }
     ]
@@ -3608,7 +4245,7 @@
     "state": []
    },
    "viewer-canvas-spec.data": {
-    "body_sha256": "c31816cb05c8507fd49d3591c43ea7168de52ed1f0e952e1e0be29888f4000ed",
+    "body_sha256": "8e64241213a3f7749bae3e9ec933f0ffde2007b09815182d1b4e06ac9ec2723b",
     "function": "describe_canvas",
     "inputs": [
      {
@@ -3769,6 +4406,10 @@
      },
      {
       "id": "mesh-slab",
+      "property": "value"
+     },
+     {
+      "id": "viewer-linked",
       "property": "value"
      },
      {
@@ -3965,8 +4606,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 478221,
-  "layout_sha256": "6dde3938fcc37ac5c20e644441cab50274e65a08347b63af35ad024b3cb5b807",
+  "layout_bytes": 488790,
+  "layout_sha256": "ab5db1035ec9c15c7c037131676866d0d4a332479ed2822e307340e5a9c5d6ee",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -3979,6 +4620,7 @@
    "/assets/<path:filename> ['GET'] _dash_assets.static",
    "/static/<path:filename> ['GET'] static",
    "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/roi-mask ['POST'] receive_drawing",
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
@@ -3986,7 +4628,7 @@
  },
  "desktop": {
   "callbacks": {
-   "sha256": "be0522c36fc63d6eb830d98e67f4ba46ddc53016209d5b28e12efaff08f0bc30"
+   "sha256": "d6206c4c67128abb7f584e0e116976c0e5c934e76b3fbc596de66bae15e5420c"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4085,8 +4727,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 487414,
-  "layout_sha256": "4681d28e8ee93c8d26a793fbf0fbda72d45c8eb2dd663ff755fddd05a2fc4ef4",
+  "layout_bytes": 497983,
+  "layout_sha256": "5797fe1dae365e61108e7183317f1cba41c3e31e4b7c568a218bc84505949c80",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4099,6 +4741,7 @@
    "/assets/<path:filename> ['GET'] _dash_assets.static",
    "/static/<path:filename> ['GET'] static",
    "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/roi-mask ['POST'] receive_drawing",
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
@@ -4106,7 +4749,7 @@
  },
  "open_images": {
   "callbacks": {
-   "sha256": "2f34fea9fb27732f3845ae0dbfeb805e0ecf3fe5f984a2e5810f2c8fb3b0dffe"
+   "sha256": "f05c38d5729176e23137fbb65bf7495025b5c1b2d981b691ce34ed759276c252"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4125,8 +4768,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 478390,
-  "layout_sha256": "250a0cb28f95861011c9e9768519741b55eba59121ebb890969ca08374f26073",
+  "layout_bytes": 488959,
+  "layout_sha256": "61aa1a98e8e32d40ca12ed7f2f347a1164d083bd2c4516d0c5b0bb6a04f3523d",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4139,6 +4782,7 @@
    "/assets/<path:filename> ['GET'] _dash_assets.static",
    "/static/<path:filename> ['GET'] static",
    "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/roi-mask ['POST'] receive_drawing",
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
@@ -4146,7 +4790,7 @@
  },
  "print_meshes": {
   "callbacks": {
-   "sha256": "2f34fea9fb27732f3845ae0dbfeb805e0ecf3fe5f984a2e5810f2c8fb3b0dffe"
+   "sha256": "f05c38d5729176e23137fbb65bf7495025b5c1b2d981b691ce34ed759276c252"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4165,8 +4809,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 478347,
-  "layout_sha256": "880882c72e5ee3e32961d86a5a24678bb1f06de2bfcd839cda70954063b9d155",
+  "layout_bytes": 488916,
+  "layout_sha256": "81388acdb971783f9dc3109f1629fa2fd354f3de422aa8f39a2035916582cbf4",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4179,6 +4823,7 @@
    "/assets/<path:filename> ['GET'] _dash_assets.static",
    "/static/<path:filename> ['GET'] static",
    "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/roi-mask ['POST'] receive_drawing",
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],
@@ -4186,7 +4831,7 @@
  },
  "standalone_viewer": {
   "callbacks": {
-   "sha256": "35b5240dcd3b4ac38ade48d22f2ef87f9173a7a40e4e8dbbaf5e6df47a9aed62"
+   "sha256": "fd133ea9052115c55cf3c608583604a688a67197e16ac18fe7ec24a8dfbb7970"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4203,8 +4848,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 460120,
-  "layout_sha256": "0e07a34f13d112d313069e8d848c5370a207ba47bf1170e234f5a0c053af1de0",
+  "layout_bytes": 470677,
+  "layout_sha256": "2774670ecd7cbe4085c9307adf253bff21d499158bca436451f72a827e80ed57",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4217,6 +4862,7 @@
    "/assets/<path:filename> ['GET'] _dash_assets.static",
    "/static/<path:filename> ['GET'] static",
    "/viewer/open-files ['POST'] open_browser_files",
+   "/viewer/roi-mask ['POST'] receive_drawing",
    "/viewer/save-roi ['POST'] save_drawing",
    "/viewer/volume/<token>/<path:_name> ['GET'] serve_volume"
   ],

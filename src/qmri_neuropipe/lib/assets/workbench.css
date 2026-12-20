@@ -244,6 +244,32 @@ border-bottom:2px solid transparent;cursor:pointer}
 #bottom-atlas details summary{margin-top:6px;font-size:11px;color:#8fa3b8}
 #bottom-atlas input:not([type=checkbox]){margin:4px 0}
 .fsl-messages:not(:has(:not(:empty))){display:none}
+/* Linked views: one panel per layer under the main canvas (qneuro_canvas.js). */
+.nv-linked{display:none}
+.viewer-canvas.is-gpu.is-linked #nv-stage{bottom:34%}
+.viewer-canvas.is-gpu.is-linked .nv-linked{position:absolute;left:0;right:0;bottom:0;height:34%;z-index:2;display:grid;
+grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;background:#0b0e12;border-top:1px solid #2a323d}
+.nv-linked-panel{position:relative;margin:0;min-width:0;min-height:0}
+.nv-linked-panel canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+.nv-linked-panel figcaption{position:absolute;left:6px;top:4px;max-width:calc(100% - 12px);overflow:hidden;
+text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#cfe9e3;pointer-events:none;text-shadow:0 1px 2px #000}
+/* ROI statistics, tracts and QC rating. */
+.fsl-roi-stats{overflow:auto}.fsl-roi-stats td.fsl-mono{text-align:right}
+.tract-bundles{margin:4px 0;max-height:72px;overflow:auto}
+.qc-rate-segment{margin:8px 0}.qc-rate-notes{min-height:64px}
+.qc-rate-pass{color:#7fe0a0}.qc-rate-check{color:#f2c86b}.qc-rate-fail{color:#ff8a80}.qc-rate-none{color:#6f8193}
+/* Run monitor. */
+.run-monitor{margin:10px 0}
+.monitor-bar{width:110px;height:8px;border-radius:4px;background:#24303c;overflow:hidden}
+.monitor-bar-fill{height:100%;background:#87e6d4}
+.monitor-detail{color:#ffb4a8;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.monitor-state-failed{color:#ff8a80}.monitor-state-running{color:#87e6d4}.monitor-state-finished{color:#7fe0a0}
+.monitor-step-list{margin:4px 0;padding-left:22px;font-size:12px}
+.monitor-step-list li{display:flex;gap:8px;align-items:baseline;padding:1px 0}
+.monitor-symbol{width:14px}.monitor-done{color:#7fe0a0}.monitor-running{color:#87e6d4}.monitor-failed{color:#ff8a80}
+.monitor-stopped{color:#f2c86b}
+.monitor-rerun{display:flex;gap:6px;align-items:center;margin:6px 0}
+.link-button{background:none;border:0;padding:0;color:#87e6d4;text-decoration:underline;cursor:pointer}
 @media(max-width:900px){.fsl{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(320px,60dvh) auto auto;height:auto}
 .fsl-dock{grid-column:1;grid-row:5;border-left:0;border-top:1px solid #2a323d}
 .fsl-bottom{grid-row:4;grid-template-columns:minmax(0,1fr)}.fsl-overlays{border-right:0}}

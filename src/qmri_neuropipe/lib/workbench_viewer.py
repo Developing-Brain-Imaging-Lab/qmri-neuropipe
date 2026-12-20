@@ -433,9 +433,12 @@ def register_overlay_controls(app):
         return [{"label": Path(path).name, "value": path, "title": path} for path in dict.fromkeys(sources)]
 
     @app.callback(Output("overlay-focus", "options"), Output("overlay-focus", "value"),
-                  Input("overlay", "value"), Input("layer-row-click", "data"), State("overlay-focus", "value"))
-    def layer_selection(paths, row_click, selected):
+                  Input("overlay", "value"), Input("layer-row-click", "data"), Input("viewer-scene", "data"),
+                  State("overlay-focus", "value"))
+    def layer_selection(paths, row_click, scene, selected):
         paths = paths or []
+        if scene and "viewer-scene.data" in ctx.triggered_prop_ids and scene.get("focus") in paths:
+            selected = scene["focus"]
         if ctx.triggered_id == "layer-row-click":
             path = (row_click or {}).get("path")
             return no_update, path if path in paths else no_update
@@ -503,10 +506,10 @@ def register_overlay_controls(app):
     @app.callback(Output("overlay-settings", "data"), Output("layer-status", "children"),
                   *(Output(key, "value") for key in fields),
                   Input("layer-toggle", "n_clicks"), Input("layer-reset", "n_clicks"), Input("layer-eye-click", "data"),
-                  Input("overlay", "value"), Input("overlay-focus", "value"),
+                  Input("viewer-scene", "data"), Input("overlay", "value"), Input("overlay-focus", "value"),
                   *(Input(key, "value") for key in fields),
                   State("overlay-settings", "data"), State("layer-volume", "max"))
-    def edit_layer(_toggle, _reset, eye_click, paths, selected, *args):
+    def edit_layer(_toggle, _reset, eye_click, scene, paths, selected, *args):
         values = args[:len(fields)]
         settings, max_frame = args[-2:]
         settings = settings or {}
@@ -516,7 +519,12 @@ def register_overlay_controls(app):
                      if path not in settings}
         settings = {**settings, **additions} if additions else settings
         initial_settings = settings if additions else no_update
-        if ctx.triggered_id == "layer-eye-click":
+        # A loaded viewer scene brings its own layer settings (see viewer_scenes.py).
+        scene_loaded = bool(scene) and "viewer-scene.data" in ctx.triggered_prop_ids
+        if scene_loaded:
+            settings = {**settings, **(scene.get("overlay_settings") or {})}
+            initial_settings = settings
+        if not scene_loaded and ctx.triggered_id == "layer-eye-click":
             # Eye toggles act on their own row without changing the selected layer.
             target = (eye_click or {}).get("path")
             if target not in paths:
@@ -526,7 +534,7 @@ def register_overlay_controls(app):
         if selected not in paths:
             return initial_settings, "", *untouched
 
-        action = ctx.triggered_id
+        action = "overlay" if scene_loaded else ctx.triggered_id
         layer = settings[selected]
         if action in (None, "overlay-focus", "overlay", "layer-reset"):
             defaults = dict(layer_defaults(selected, paths.index(selected)), opacity=60, volume=0, grid="strict",

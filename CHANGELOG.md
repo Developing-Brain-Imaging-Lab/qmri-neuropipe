@@ -4,6 +4,20 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Workbench review tools
+
+- Viewer: live ROI statistics (voxels, volume, mean, SD, median, min, max)
+  for the drawn ROI, per label value, or inside a mask/segmentation overlay,
+  with TSV export.
+- Viewer: save and open scenes (`.qneuro-scene.json`) with images, layer
+  settings, cursor, frame and view options.
+- Viewer: QC tab to rate each participant/session Pass, Check or Fail while
+  browsing; ratings go to `<derivatives>/qc/qneuro_qc_ratings.tsv`.
+- Viewer: linked views, one panel per layer with a shared cursor, and a
+  Tracts tab for pyAFQ bundles and along-tract profiles.
+- Pipeline page: run monitor with per-participant step progress, a filter for
+  warnings and errors, and rerun from a failed step.
+
 ### Workbench and viewer layout
 
 - Page tabs are grouped as Run (Pipeline, YAML Builder, QC), View (Viewer,
