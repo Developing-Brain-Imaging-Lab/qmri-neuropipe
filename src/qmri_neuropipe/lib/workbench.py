@@ -87,6 +87,20 @@ from .workbench_viewer import (
 
 _PIPELINES = {"dmri": "Diffusion", "anat": "Anatomical", "relaxometry": "Relaxometry"}
 
+# Top-level pages in nav order, grouped as Run / View / Analyze. The first page
+# of each group carries the group caption (see .nav rules in assets/workbench.css).
+_NAV_GROUPS = (
+    ("Run", {"run": "Pipeline", "builder": "YAML Builder", "qc": "QC"}),
+    ("View", {"viewer": "Viewer", "synthetic": "Synthetic MRI", "print": "3D Print"}),
+    ("Analyze", {"study": "Study", "analysis": "Analysis", "group": "Group Analysis", "tract": "Tractometry"}),
+)
+
+
+def _nav_options(standalone):
+    return [{"label": label, "value": value, "title": f"{group} · {label}"}
+            for group, pages in _NAV_GROUPS for value, label in pages.items()
+            if not (standalone and value == "synthetic")]
+
 
 def _selection(value):
     if not value:
@@ -409,23 +423,28 @@ def _workbench_layout(standalone, options, print_paths, synthetic_maps=None):
             html.H1([html.Img(src="assets/qneuro_logo.svg", alt="", className="app-logo"),
                      html.Span("qNeuro"), " Viewer" if standalone else " Workbench"]),
             html.Div(dcc.RadioItems(
-                {"run": "Pipeline", "builder": "YAML Builder", "viewer": "Viewer", "study": "Study", "qc": "QC",
-                 "analysis": "Analysis", "group": "Group Analysis", "tract": "Tractometry", "print": "3D Print",
-                 **({} if standalone else {"synthetic": "Synthetic MRI"})},
+                _nav_options(standalone),
                 "synthetic" if synthetic_maps else "viewer" if standalone or options else "print" if print_paths else "run",
                 id="workspace-view", inline=True, className="nav",
             ), style={"display": "none"} if standalone else {}),
+            # Study inputs shared by every page (Pipeline, QC, Viewer, Tractometry, 3D Print, Study).
+            html.Div([
+                html.Div([*field("BIDS directory", "bids", "/path/to/study"),
+                          html.Button("Find sessions", id="find")], className="project-field project-bids"),
+                html.Div([html.Label("Participant / session", htmlFor="selection"), dcc.Dropdown(id="selection")],
+                         className="project-field project-selection"),
+                html.Div(field("Derivatives directory", "output", "/path/to/derivatives"),
+                         className="project-field project-output"),
+            ], className="project-bar", role="group", **{"aria-label": "Study"},
+               style={"display": "none"} if standalone else {}),
         ]),
         html.Div(id="run-view", className="workspace",
                  style={"display": "none"} if standalone or print_paths or options else {}, children=[
             html.Section([
                 html.H2("Run configuration"),
-                *field("BIDS directory", "bids", "/path/to/study"),
-                html.Button("Find sessions", id="find"),
-                html.Label("Participant / session", htmlFor="selection"),
-                dcc.Dropdown(id="selection"),
+                html.P("Uses the BIDS directory, participant/session and derivatives directory above.",
+                       className="note"),
                 *field("Configuration file", "config", "/path/to/config.yaml"),
-                *field("Derivatives directory", "output", "/path/to/derivatives"),
                 html.Label("Pipeline", htmlFor="pipeline"),
                 dcc.Dropdown({"config": "From YAML", **_PIPELINES}, "dmri", id="pipeline", clearable=False),
                 html.Details([

@@ -1734,3 +1734,29 @@ def test_dock_layer_tab_follows_the_selected_layer():
     assert shown("view", "base") == ["view"]
     # Tab values saved by earlier versions fall back to the Layer tab.
     assert shown("display", "base") == ["display"] and shown("export", "overlay") == ["layers"]
+
+
+def test_nav_is_grouped_and_study_inputs_sit_in_the_shared_project_bar():
+    pytest.importorskip("dash")
+    from dash.development.base_component import Component
+
+    def find(component, predicate):
+        if isinstance(component, Component):
+            if predicate(component):
+                yield component
+            yield from find(getattr(component, "children", None), predicate)
+        elif isinstance(component, (list, tuple)):
+            for child in component:
+                yield from find(child, predicate)
+
+    app = create_workbench()
+    nav = next(find(app.layout, lambda c: getattr(c, "id", None) == "workspace-view"))
+    assert [option["value"] for option in nav.options] == [
+        "run", "builder", "qc", "viewer", "synthetic", "print", "study", "analysis", "group", "tract"]
+    bar = next(find(app.layout, lambda c: getattr(c, "className", "") == "project-bar"))
+    assert {"bids", "find", "selection", "output"} <= {getattr(c, "id", None) for c in find(bar, lambda c: True)}
+    run = next(find(app.layout, lambda c: getattr(c, "id", None) == "run-view"))
+    assert not {"bids", "selection", "output"} & {getattr(c, "id", None) for c in find(run, lambda c: True)}
+    standalone = create_workbench(images=[])
+    nav = next(find(standalone.layout, lambda c: getattr(c, "id", None) == "workspace-view"))
+    assert "synthetic" not in [option["value"] for option in nav.options]

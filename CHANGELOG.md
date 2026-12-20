@@ -4,6 +4,24 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Workbench and viewer layout
+
+- Page tabs are grouped as Run (Pipeline, YAML Builder, QC), View (Viewer,
+  Synthetic MRI, 3D Print) and Analyze (Study, Analysis, Group Analysis,
+  Tractometry).
+- The BIDS directory, participant/session and derivatives directory move
+  from the Pipeline page to a bar under the tabs, shown on every page.
+- Viewer: each toolbar fits one row. Panels, Focus and Help sit at the right
+  of the main toolbar; zoom and annotation toggles are in a "Zoom and
+  annotations" menu; the ortho arrangement is in the Layout menu.
+- Viewer dock tabs are Layer, View and Inspect. Selecting the base row shows
+  base image settings in the Layer tab; colour bar settings are in View.
+  The canvas snapshot and figure export share one camera menu.
+- Faster cursor moves on the GPU canvas: the server no longer cuts Plotly
+  slice images it does not show, and automatic display ranges are cached
+  per file and frame.
+- Page styles moved to `lib/assets/workbench.css`; unused rules removed.
+
 ### Brain masking, PyAFQ and SynthSeg fixes
 
 - Behaviour change: `brain_masking.method: ants` now runs ANTsPyNet

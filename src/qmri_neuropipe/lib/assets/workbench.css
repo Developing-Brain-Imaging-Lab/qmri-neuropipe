@@ -75,6 +75,22 @@ padding-bottom:6px;border-bottom:1px solid #2a323d}
 .nav label{background:#202e40;color:#eaf2fa}.nav label:hover{background:#30445b}
 .nav label{border:1px solid #45596f;padding:7px 10px;border-radius:7px;cursor:pointer}
 .nav label:has(input:checked){background:#9af2df;color:#102923;border-color:#9af2df}
+/* Page groups (Run / View / Analyze): the first page of a group carries the caption. */
+header{flex-wrap:wrap;gap:10px 18px}
+.nav{gap:6px;align-items:flex-end;flex-wrap:wrap;padding-top:14px}
+.nav label{position:relative;white-space:nowrap;padding:6px 10px;font-size:13px}
+.nav label:has(input[value=viewer]),.nav label:has(input[value=study]){margin-left:18px}
+.nav label:is(:has(input[value=run]),:has(input[value=viewer]),:has(input[value=study]))::before{position:absolute;left:1px;top:-17px;
+font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7d8ea1;pointer-events:none}
+.nav label:has(input[value=run])::before{content:"Run"}.nav label:has(input[value=viewer])::before{content:"View"}
+.nav label:has(input[value=study])::before{content:"Analyze"}
+/* Study inputs shared by every page. */
+.project-bar{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px}
+.project-field{min-width:0}.project-field label{margin:0 0 4px}
+.project-bids{flex:2 1 320px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
+.project-bids>label{grid-column:1/-1}
+.project-selection{flex:1 1 220px}.project-output{flex:2 1 300px}
+.project-bar button{margin:0}.project-bar input:not([type=radio]):not([type=checkbox]){padding:6px 8px}
 .nav input{position:absolute;opacity:0}.nav label:focus-within{outline:2px solid #84e1d0}
 summary{color:#c8dce5;cursor:pointer;margin-top:12px}
 .Select-control,.Select-menu-outer,button.dash-dropdown,.dash-dropdown-content{
