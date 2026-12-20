@@ -1513,7 +1513,7 @@
     ]
    },
    "..slices.figure...image-info.children..": {
-    "body_sha256": "651cae2ae2e826ac44bbbc241c56a3dc3b7526b46be13ec97b7b45ab9be83402",
+    "body_sha256": "2551e381596d77b43259717c261a23e0e55579554dd8a2635129c741eaec1fe6",
     "function": "render",
     "inputs": [
      {
@@ -2535,20 +2535,24 @@
     "prevent_initial_call": null,
     "state": []
    },
-   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden...viewer-tab-export.hidden..": {
-    "body_sha256": "786d4467042a0de71ec5a42c64b3b0108ba8ca21c79bf34a3bb9c68d594de716",
+   "..viewer-tab-layers.hidden...viewer-tab-display.hidden...viewer-tab-view.hidden...viewer-tab-inspect.hidden..": {
+    "body_sha256": "0e4245f4c5cb55430dada037b1b578ee0015c5e7268eb186667ea2040907218f",
     "function": "show_viewer_tab",
     "inputs": [
      {
       "id": "viewer-tabs",
       "property": "value"
+     },
+     {
+      "id": "layer-kind",
+      "property": "data"
      }
     ],
     "prevent_initial_call": null,
     "state": []
    },
    "..viewer-tabs.value...layer-kind.data...viewer-panels.value..": {
-    "body_sha256": "5f106f8d3f3c94ae0e7e1de29e43afae0401382756c3f24ac69fd2a4a7b47475",
+    "body_sha256": "898535535ce45fceb9df03186d62da0ba5679a59babbb098ba3b60b90a6cce31",
     "function": "select_layer_kind",
     "inputs": [
      {
@@ -3604,7 +3608,7 @@
     "state": []
    },
    "viewer-canvas-spec.data": {
-    "body_sha256": "81170f6ae82a71edd79d84deec6057d6333641ea0c4914da8db7289c8bba89c6",
+    "body_sha256": "c31816cb05c8507fd49d3591c43ea7168de52ed1f0e952e1e0be29888f4000ed",
     "function": "describe_canvas",
     "inputs": [
      {
@@ -3952,7 +3956,7 @@
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "935e299d17c44e29690e571fe7881f047b058db7da486857e6bb4b3982c067a9",
+  "index_string_sha256": "f95ebde022dbdc0be67393f3d4c0cfa29e483ffc40829e2a86599e5279543e80",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
    "bfd9465a9fa2ff81a32038ac7662e4f8e67ce0104314b0b60e157c4a240196e3",
@@ -3961,8 +3965,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 475049,
-  "layout_sha256": "2eeb7d6e8b01ce2f971bb2e4c1b61005ea1137905b46418bfcd91539ff39983f",
+  "layout_bytes": 478221,
+  "layout_sha256": "6dde3938fcc37ac5c20e644441cab50274e65a08347b63af35ad024b3cb5b807",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -3982,7 +3986,7 @@
  },
  "desktop": {
   "callbacks": {
-   "sha256": "4bc16e6c9f64f40fe526ee63274e4db3aec8a4cd38926aba2c84137e10168cd2"
+   "sha256": "be0522c36fc63d6eb830d98e67f4ba46ddc53016209d5b28e12efaff08f0bc30"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4032,11 +4036,11 @@
    "a1e569f9b6026e1ef668870e39ee71e90261fef92605b716f3f976d17df241fc",
    "ec1dfb72c52cf864e672d9d0e94ab9c6ba9951c8a13c3f72714d85b58e20ecb2"
   ],
-  "index_string_sha256": "935e299d17c44e29690e571fe7881f047b058db7da486857e6bb4b3982c067a9",
+  "index_string_sha256": "f95ebde022dbdc0be67393f3d4c0cfa29e483ffc40829e2a86599e5279543e80",
   "inline_scripts_sha256": [
    "94e7b18a81793a670eec58150b774377dd47df37ad0c0cace949d013c8ec9797",
-   "5016e639056401a4f37fdf544a54bdad75c6f8a473ac3f7ddd82966e0f207935",
    "f90f59749400cfc6c553a68c06abd5ab922bda6e7033fd323b4eeae0ba2c4e70",
+   "5016e639056401a4f37fdf544a54bdad75c6f8a473ac3f7ddd82966e0f207935",
    "0adf5e0c53aef131113ab18dae074009f5153dd2d24a0c57e90c311f36b5b43c",
    "02fe4e44dcba7f86a40044b90a62ec2bc807e3ca54b9fd4632550a77fef5bc6c",
    "c24590195f23942019ea323cc9920eae024de4c82354beee42f20b9c76552a0c",
@@ -4081,8 +4085,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 484242,
-  "layout_sha256": "83b20f91d905707f631cd6cf1c665e422026a82f5b971dfd32b2ec0b5e499e49",
+  "layout_bytes": 487414,
+  "layout_sha256": "4681d28e8ee93c8d26a793fbf0fbda72d45c8eb2dd663ff755fddd05a2fc4ef4",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4102,7 +4106,7 @@
  },
  "open_images": {
   "callbacks": {
-   "sha256": "f403d61b2f7cef106e96b2d46957013d0015d647a8a289de0a396f36e5d13547"
+   "sha256": "2f34fea9fb27732f3845ae0dbfeb805e0ecf3fe5f984a2e5810f2c8fb3b0dffe"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4112,7 +4116,7 @@
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "935e299d17c44e29690e571fe7881f047b058db7da486857e6bb4b3982c067a9",
+  "index_string_sha256": "f95ebde022dbdc0be67393f3d4c0cfa29e483ffc40829e2a86599e5279543e80",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
    "bfd9465a9fa2ff81a32038ac7662e4f8e67ce0104314b0b60e157c4a240196e3",
@@ -4121,8 +4125,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 475218,
-  "layout_sha256": "ca9b406d4a12801fb0e776989ef497e727ebb405434f0e23d1b40199b604472a",
+  "layout_bytes": 478390,
+  "layout_sha256": "250a0cb28f95861011c9e9768519741b55eba59121ebb890969ca08374f26073",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4142,7 +4146,7 @@
  },
  "print_meshes": {
   "callbacks": {
-   "sha256": "f403d61b2f7cef106e96b2d46957013d0015d647a8a289de0a396f36e5d13547"
+   "sha256": "2f34fea9fb27732f3845ae0dbfeb805e0ecf3fe5f984a2e5810f2c8fb3b0dffe"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4152,7 +4156,7 @@
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "935e299d17c44e29690e571fe7881f047b058db7da486857e6bb4b3982c067a9",
+  "index_string_sha256": "f95ebde022dbdc0be67393f3d4c0cfa29e483ffc40829e2a86599e5279543e80",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
    "bfd9465a9fa2ff81a32038ac7662e4f8e67ce0104314b0b60e157c4a240196e3",
@@ -4161,8 +4165,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 475175,
-  "layout_sha256": "cc75c169d9c612527383003fefa87ea6c2bcedc5678279debb00079b585d7c6f",
+  "layout_bytes": 478347,
+  "layout_sha256": "880882c72e5ee3e32961d86a5a24678bb1f06de2bfcd839cda70954063b9d155",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
@@ -4182,7 +4186,7 @@
  },
  "standalone_viewer": {
   "callbacks": {
-   "sha256": "0627440bcf1ca59e9df27f143bda905fb131cc6ec4388078152904eb7a60dc4a"
+   "sha256": "35b5240dcd3b4ac38ade48d22f2ef87f9173a7a40e4e8dbbaf5e6df47a9aed62"
   },
   "clientside_sha256": [
    "5b2d2ec1cc8cee1e794dac57cbc723c2062c3fc93f3d608957b4f53989b8f8e8",
@@ -4191,7 +4195,7 @@
    "6e5064d0847f24fd65d962e89d3f7f960657f830254c38b104db119e910e3649",
    "8cf2688cb3b37a701fe26dc94cd9354f88957b7c89c77a418a2543cf266b1e77"
   ],
-  "index_string_sha256": "935e299d17c44e29690e571fe7881f047b058db7da486857e6bb4b3982c067a9",
+  "index_string_sha256": "f95ebde022dbdc0be67393f3d4c0cfa29e483ffc40829e2a86599e5279543e80",
   "inline_scripts_sha256": [
    "f8adaf9c1b0306479e86cc1e9bd64e910e106213cd6d5ff0083f1baf132b8d8e",
    "bfd9465a9fa2ff81a32038ac7662e4f8e67ce0104314b0b60e157c4a240196e3",
@@ -4199,8 +4203,8 @@
    "6ac0acf1731a8b4b3af821d29fdc1c950d5350d6dddb72b3832c9fa344b7a946",
    "ded4b1f87f7f00197f89c9c702ceb8daf6be5533c0341156faee6760ca311880"
   ],
-  "layout_bytes": 456989,
-  "layout_sha256": "65d71280e124fb3beacf84871bdf327031722d05d5dcab7550c4384293116e37",
+  "layout_bytes": 460120,
+  "layout_sha256": "0e07a34f13d112d313069e8d848c5370a207ba47bf1170e234f5a0c053af1de0",
   "routes": [
    "/ ['GET'] /",
    "/<path:path> ['GET'] /<path:path>",
