@@ -4,7 +4,7 @@ import shlex
 import sys
 import sysconfig
 from dataclasses import replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from shutil import which
 from time import monotonic_ns
@@ -41,11 +41,14 @@ from .viewer_panels import (
     COLORMAPS,
     PLANES,
     Overlay,
-    base_display_limits,
+    Sheet,
+    auto_base_limits,
+    auto_intensity_limits,
+    base_limits_message,
     export_sheet,
-    intensity_limits,
     make_sheet,
     overlay_name,
+    override_limits,
     plotly_sheet,
     position_to_voxel,
     window_limits,
@@ -202,6 +205,25 @@ def _resampled_overlay(path, frame, version, shape, affine_values, order):
     return aligned
 
 
+# Automatic display bounds (percentiles or min/max) need a pass over the whole
+# volume. They depend only on the file, frame and grid, so they are cached and
+# cursor moves or display tweaks do not recompute them.
+@lru_cache(maxsize=64)
+def _auto_base_limits(path, frame, version, mode):
+    return auto_base_limits(_volume(path, frame, version)[0], mode)
+
+
+@lru_cache(maxsize=64)
+def _auto_overlay_limits(path, frame, version, exclude_zero):
+    return auto_intensity_limits(_volume(path, frame, version)[0], exclude_zero=exclude_zero)
+
+
+@lru_cache(maxsize=32)
+def _auto_resampled_limits(path, frame, version, shape, affine_values, order, exclude_zero):
+    data = _resampled_overlay(path, frame, version, shape, affine_values, order)
+    return auto_intensity_limits(data, exclude_zero=exclude_zero)
+
+
 @lru_cache(maxsize=16)
 def _volume_label_ids(path, frame, version):
     data, _ = _volume(path, frame, version)
@@ -226,7 +248,12 @@ def _review(base_path, overlay_paths, volume, positions, mode, plane, count, set
             coverage=(15, 85), *, base_mode="robust", base_min=None, base_max=None, base_palette="Gray",
             brightness=0, window=100, readouts=("voxel", "world", "values"), ortho_layout="row",
             lightbox_columns=None, base_interpolation="nearest", ortho_planes=None,
-            comparison=None, comparison_path=None, swipe=50, reverse_slices=False):
+            comparison=None, comparison_path=None, swipe=50, reverse_slices=False, panels=True):
+    """Resolve the displayed layers and cursor readout.
+
+    ``panels=False`` skips cutting slice images (the GPU canvas draws its own)
+    and returns a sheet without panels; limits, layers and text are the same.
+    """
     base, affine = _load_volume(base_path, volume)
     warnings, layers = [], []
     notes = list(file_geometry(base_path).notes)
@@ -271,13 +298,18 @@ def _review(base_path, overlay_paths, volume, positions, mode, plane, count, set
                 resolved = Path(path).resolve()
                 stat = resolved.stat()
                 order = int(grid == "linear" and not categories)
-                data = _resampled_overlay(str(resolved), frame, (stat.st_mtime_ns, stat.st_size), base.shape,
-                                          tuple(affine.ravel()), order)
+                resample = (str(resolved), frame, (stat.st_mtime_ns, stat.st_size), base.shape,
+                            tuple(affine.ravel()), order)
+                data = _resampled_overlay(*resample)
+                auto_range = partial(_auto_resampled_limits, *resample, not show_zero)
                 notes.append(f"{Path(path).name} resampled for display ({'linear' if order else 'nearest'})")
+            else:
+                overlay_file, overlay_version = volume_signature(path)
+                auto_range = partial(_auto_overlay_limits, overlay_file, int(frame or 0), overlay_version, not show_zero)
             if comparison and categories:
                 raise ValueError("Choose a visible intensity overlay for comparison.")
             layer_range = ((-.5, len(categories) - .5) if categories else
-                           intensity_limits(data, exclude_zero=not show_zero, lower=layer.get("lower"), upper=layer.get("upper")))
+                           override_limits(auto_range(), layer.get("lower"), layer.get("upper")))
             notes.extend(f"{Path(path).name}: {note}" for note in file_geometry(path).notes)
             layers.append(Overlay(data, layer.get("label") or overlay_name(path), palette, layer_range, threshold,
                                   opacity=layer.get("opacity", 60) / 100, colorbar=layer.get("colorbar", True),
@@ -296,14 +328,20 @@ def _review(base_path, overlay_paths, volume, positions, mode, plane, count, set
             warnings.append("Choose a visible intensity layer in Layers for comparison.")
     if base_palette not in BASE_PALETTES:
         raise ValueError("Select a base image palette.")
-    range_data = _load_volume(base_path, 0)[0] if base_mode == "first" else base
-    reference = base_display_limits(range_data, base_mode, base_min, base_max)
+    base_file, base_version = volume_signature(base_path)
+    range_frame = 0 if base_mode == "first" else int(volume or 0)
+    reference = override_limits(_auto_base_limits(base_file, range_frame, base_version, base_mode),
+                                base_min, base_max, message=base_limits_message(base_mode))
     limits = window_limits(reference, brightness, window)
-    sheet, indices = make_sheet(base, affine, layers, positions, mode, plane, count, coverage,
-                                limits=limits, base_palette=base_palette, base_reference=reference,
-                                ortho_layout=ortho_layout, lightbox_columns=lightbox_columns,
-                                base_interpolation=base_interpolation, ortho_planes=ortho_planes,
-                                comparison=comparison, swipe=swipe, reverse_slices=reverse_slices)
+    if panels:
+        sheet, indices = make_sheet(base, affine, layers, positions, mode, plane, count, coverage,
+                                    limits=limits, base_palette=base_palette, base_reference=reference,
+                                    ortho_layout=ortho_layout, lightbox_columns=lightbox_columns,
+                                    base_interpolation=base_interpolation, ortho_planes=ortho_planes,
+                                    comparison=comparison, swipe=swipe, reverse_slices=reverse_slices)
+    else:
+        indices = position_to_voxel(base.shape, positions)
+        sheet = Sheet([], layers, 0, 0, limits, base_palette, reference, base_interpolation, mode == "lightbox")
     space = base_space or "Unspecified"
     info = [f"Space: {space}"]
     if "voxel" in readouts:
@@ -1098,7 +1136,9 @@ def _register_slice_viewer(app, registry):
     def read_review(base, overlays, volume, x, y, z, mode, plane, count, toggles, annotations, coverage,
                     base_mode, base_min, base_max, base_palette, brightness, window, base_interpolation,
                     colorbar_position, colorbar_ticks, base_colorbar_label, ortho_layout, lightbox_columns,
-                    ortho_planes, readouts, comparison_mode, selected_layer, swipe, lightbox_order, layer_settings):
+                    ortho_planes, readouts, comparison_mode, selected_layer, swipe, lightbox_order, layer_settings,
+                    *, panels=True):
+        """``panels=False``: layers, limits and text only, for the GPU canvas (it cuts its own slices)."""
         annotations = annotations or ()
         comparison = comparison_mode if overlays and comparison_mode in {"checker", "swipe"} else None
         sheet, info, warnings = _review(base, [] if comparison_mode == "base" else overlays, volume, (x, y, z),
@@ -1111,7 +1151,7 @@ def _register_slice_viewer(app, registry):
                                         base_interpolation=base_interpolation or "nearest",
                                         comparison=comparison, comparison_path=selected_layer,
                                         swipe=50 if swipe is None else swipe,
-                                        reverse_slices="reverse" in (lightbox_order or ()))
+                                        reverse_slices="reverse" in (lightbox_order or ()), panels=panels)
         display = dict(colorbars=toggles or (), crosshairs="cursor" in annotations,
                        show_orientation="orientation" in annotations,
                        colorbar_position=colorbar_position or "right", colorbar_ticks=colorbar_ticks or 5,
@@ -1248,7 +1288,8 @@ def _register_slice_viewer(app, registry):
             return empty, "Choose an image to inspect."
         try:
             if gpu_canvas(engine, values[review_fields.index("viewer-comparison")], values[1]):
-                return no_update, read_review(*values[:-1])[1]
+                # The GPU canvas moves slices in the browser; only the readout text comes from here.
+                return no_update, read_review(*values[:-1], panels=False)[1]
             sheet, info, _, display = read_review(*values[:-1])
             if values[review_fields.index("view-mode")] == "render":
                 info += " · 3D rendering needs the GPU canvas; showing one plane"
@@ -1303,7 +1344,7 @@ def _register_slice_viewer(app, registry):
         if not gpu_canvas(engine, comparison, overlays):
             return {"engine": engine, "fallback": True, "volumes": []}
         try:
-            sheet = read_review(*(state[key] for key, _ in review_properties))[0]
+            sheet = read_review(*(state[key] for key, _ in review_properties), panels=False)[0]
             annotations = state["viewer-annotations"] or ()
             spec = canvas_spec(
                 registry, base=base, base_frame=state["volume"], sheet=sheet,

@@ -1685,3 +1685,34 @@ def test_mac_dock_icon_is_set_now_and_again_on_the_main_thread(monkeypatch):
     reapply()  # pywebview's "shown" event, from a worker thread
     assert len(scheduled) == 1 and len(applied) == 2  # re-applied via the main thread
     assert mac_dock_icon_setter("missing.png") is None
+
+
+def test_review_without_panels_matches_full_review_and_caches_display_bounds(tmp_path):
+    from qmri_neuropipe.lib import workbench
+    from qmri_neuropipe.lib.viewer_panels import base_display_limits, intensity_limits
+
+    rng = np.random.default_rng(0)
+    base = tmp_path / "base.nii.gz"
+    overlay = tmp_path / "overlay.nii.gz"
+    resampled = tmp_path / "coarse.nii.gz"
+    base_data = rng.normal(100, 20, (12, 10, 8)).astype(np.float32)
+    overlay_data = rng.normal(0, 1, (12, 10, 8)).astype(np.float32)
+    nib.save(nib.Nifti1Image(base_data, np.eye(4)), base)
+    nib.save(nib.Nifti1Image(overlay_data, np.eye(4)), overlay)
+    nib.save(nib.Nifti1Image(overlay_data[::2, ::2, ::2], np.diag([2., 2., 2., 1.])), resampled)
+    settings = {str(resampled): {"grid": "linear"}, str(overlay): {"lower": -1.5}}
+    args = (str(base), [str(overlay), str(resampled)], 0, (30, 60, 40), "ortho", 2, 9, settings)
+    for mode in ("robust", "foreground", "full", "first"):
+        full, full_info, full_warnings = workbench._review(*args, base_mode=mode, base_max=180)
+        light, light_info, light_warnings = workbench._review(*args, base_mode=mode, base_max=180, panels=False)
+        assert light.panels == [] and full.panels
+        assert (light_info, light_warnings) == (full_info, full_warnings)
+        assert light.limits == full.limits and light.base_reference == full.base_reference
+        assert [layer.limits for layer in light.overlays] == [layer.limits for layer in full.overlays]
+        # Cached bounds equal the uncached calculation.
+        expected = base_display_limits(base_data, "robust" if mode == "first" else mode, None, 180)
+        assert full.base_reference == pytest.approx(expected)
+    assert full.overlays[0].limits == pytest.approx(intensity_limits(overlay_data, exclude_zero=True, lower=-1.5))
+    hits = workbench._auto_base_limits.cache_info().hits
+    workbench._review(*args, base_mode="robust", panels=False)
+    assert workbench._auto_base_limits.cache_info().hits == hits + 1
