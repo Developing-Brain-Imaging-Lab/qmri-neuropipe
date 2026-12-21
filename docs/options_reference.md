@@ -218,7 +218,7 @@ All keys below are under `dmri.preprocessing`.
 | --- | --- | --- | --- |
 | `merging.enabled` | boolean | `true` for multiple series | Merge compatible DWI runs when downstream correction needs one series. |
 | `grad_check.enabled` | boolean | `false` | Run MRtrix `dwigradcheck` and use/export corrected gradients. |
-| `distcorr.method` | string | `none` | `none`, `topup`, `synb0`, `drbuddi`, or `topup+drbuddi`. |
+| `distcorr.method` | string | `none` | `none`, `topup`, `synb0`, `drbuddi`, or `topup+drbuddi`. FSL Eddy applies the TOPUP field itself; after `ants`, `ants_native`, `nifreeze`, `shoreline` or `shard` motion correction the field is applied to the corrected series with `applytopup` (Jacobian modulation, each volume with its own phase-encoding row). |
 | `distcorr.fallback` | boolean | `false` | Use Synb0 when TOPUP was requested but reverse-PE data are unavailable. |
 | `distcorr.config` | path | FSL default | TOPUP configuration file. |
 | `distcorr.coregister_inputs` | boolean | `false` | Coregister reverse-PE inputs before TOPUP. |
@@ -237,6 +237,7 @@ All keys below are under `dmri.preprocessing`.
 | `motion_correction.reference_selection` | object | disabled | Automatic b0 reference, as `eddy.reference_selection`. |
 | `eddy.enabled` | boolean | `false` | Legacy switch for Eddy motion correction. |
 | `eddy.method` | string | `eddy` | FSL: `eddy`, `eddy-correct`, or `two-pass`. Model-based: `nifreeze` (alias `niifreeze`), `shoreline`, or `shard` run [Model-based motion correction](#model-based-motion-correction) instead of FSL Eddy, with options read from `motion_correction.<method>` or `eddy.<method>`. |
+| `eddy.second_pass` | string | `eddy-correct` | Second stage of `eddy.method: two-pass`, run after FSL Eddy: `eddy-correct`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. FSL Eddy applies TOPUP in the first stage. Model-based options come from `motion_correction.<method>` or `eddy.<method>`. |
 | `eddy.mask_dilation` | integer | `3` | Dilation passes for the temporary Eddy mask. |
 | `eddy.options` | object | `{}` | FSL Eddy options. Keys become `--key=value`; `true` becomes a bare flag and `false` omits it. Pipeline-generated `imain`, `mask`, `index`, `acqp`, `bvecs`, `bvals`, `out`, `topup`, and `field` are set by the pipeline. `json: true` passes the DWI JSON sidecar. See [Eddy options](#eddy-options). |
 | `eddy.optimize_memory` | boolean | `false` | Convert the input to int16 before Eddy to reduce memory use. |

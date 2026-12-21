@@ -11,6 +11,13 @@ All notable changes to qmri-neuropipe are documented here.
   eddy-current correction as `motion_correction.method`, instead of failing
   with "Unknown eddy current correction method". Option blocks are read from
   `motion_correction.<method>` or `eddy.<method>`.
+- TOPUP is now applied after `ants`, `ants_native`, `nifreeze`, `shoreline`
+  and `shard` motion correction. Before, the TOPUP field was only applied
+  inside FSL Eddy, so these methods left susceptibility distortion
+  uncorrected. Each volume is unwarped with the TOPUP row of its own phase
+  encoding (`applytopup --method=jac`).
+- `eddy.second_pass` chooses the second stage of `eddy.method: two-pass`:
+  `eddy-correct` (default, unchanged), `nifreeze`, `shoreline` or `shard`.
 - Workbench: the menu is now labeled "Motion and eddy-current correction" and
   shows the model-based method when a config sets it through `eddy.method`.
 

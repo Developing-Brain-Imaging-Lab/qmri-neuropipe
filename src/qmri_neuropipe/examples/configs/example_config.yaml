@@ -146,6 +146,8 @@ dmri:
     # FSL Eddy settings, used when motion_correction.method is eddy.
     # eddy.method: eddy, eddy-correct or two-pass (FSL); nifreeze, shoreline
     # or shard here run that motion and eddy-current correction instead.
+    # two-pass runs FSL Eddy, then second_pass: eddy-correct (default),
+    # nifreeze, shoreline or shard.
     eddy:
       enabled: true
       use_gpu: false         # Use GPU-accelerated eddy if available
