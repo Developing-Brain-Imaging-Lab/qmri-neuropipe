@@ -163,6 +163,32 @@
         <p><span class="header-label">Work Directory:</span> {{ header.work_dir }}</p>
     </div>
 
+    {% if qc %}
+    <!-- Visual quality control -->
+    <div class="section">
+        <h2>Quality Control</h2>
+        {% for section in qc %}
+        <div class="sub-section">
+            <h3>{{ section.title }}</h3>
+            {% if section.description %}<p>{{ section.description }}</p>{% endif %}
+            {% if section.details %}
+            <div class="step-details">
+                {% for key, value in section.details.items() %}
+                <span class="step-param"><span class="step-param-key">{{ key }}:</span> {{ value }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% for fig in section.figures %}
+            <div class="figure-container">
+                <img src="{{ fig.src }}" alt="{{ fig.title }}">
+                <p class="caption">{{ fig.caption }}</p>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     <!-- Participant Summary -->
     {% if participant and (participant.summary != "N/A" or participant.details) %}
     <div class="section">

@@ -9,8 +9,11 @@ settings that keep runs repeatable.
 Each participant/session run writes one provenance file beside its log:
 
 ```text
-<output_dir>/sub-<label>/[ses-<label>/]logs/<log name>_provenance.json
+<output_dir>/sub-<label>/[ses-<label>/]log/<run_id>/sub-<label>[_ses-<label>]_<pipeline>_provenance.json
 ```
+
+With `--log-dir LOG_DIR` it goes to `LOG_DIR/<run_id>/` instead (see
+[Data Organization](data_organization.md#reports-and-logs)).
 
 It is written when the run succeeds **and** when it fails. A problem writing it
 is logged; it never stops the run.
@@ -30,6 +33,41 @@ Checksums use SHA-256. Older runs used MD5; compare like with like.
 Command records are also written to the log at DEBUG level and to the
 HTML/PDF report command appendix. See
 [Command and Provenance Reporting](configuration_reference.md#command-and-provenance-reporting).
+
+## Output provenance manifest
+
+Each participant/session also has one manifest that lists **every output
+file** with the run that wrote it:
+
+```text
+<output_dir>/sub-<label>/[ses-<label>/]sub-<label>[_ses-<label>]_provenance.json
+```
+
+| Key | Content |
+| --- | --- |
+| `outputs` | One entry per file under the subject folder (logs excluded), keyed by its path relative to `output_dir`: `sha256`, `size_bytes`, `modified`, and `run_id` |
+| `model_outputs` | The same for files under `models_dir`, when it is a separate folder |
+| `runs` | One entry per `run_id` still referenced: pipeline name/version, `status`, start/end, `config_sha256`, code version and git commit, container image and digest, Python version, `software` (versions of Python packages and of FSL, ANTs, FreeSurfer, MRtrix3, TORTOISE), `inputs` (each raw BIDS file of the subject/session with its SHA-256), and the path of the per-run file above |
+
+To find how an output was made, look up its path in `outputs`, then its
+`run_id` in `runs`.
+
+- The manifest is merged on every run: files that were not rewritten keep
+  their old `run_id`, deleted files are dropped, and runs no file points to
+  are removed.
+- A file that was already there before the manifest existed gets
+  `"run_id": null`.
+- Files are re-hashed only when their size or modification time changed.
+- One manifest per subject/session, rather than a file beside each output,
+  keeps the derivative tree clean and leaves the BIDS sidecars untouched.
+
+Settings:
+
+```yaml
+provenance:
+  outputs: true     # false: do not write the manifest
+  checksums: true   # false: skip SHA-256 of outputs and inputs (faster on slow storage)
+```
 
 ## Derivative `dataset_description.json`
 
@@ -100,6 +138,6 @@ written; quote paths inside them yourself.
 1. Run through the container launcher, with isolation left on.
 2. Keep the pipeline YAML under version control; its SHA-256 is in each
    provenance file.
-3. Keep `logs/` with the derivatives. Do not delete `*_provenance.json`.
+3. Keep `log/` (or your `--log-dir`) with the derivatives. Do not delete `*_provenance.json`.
 4. When you upgrade the image or package, note it: `dataset_description.json`
    will now name the new version.

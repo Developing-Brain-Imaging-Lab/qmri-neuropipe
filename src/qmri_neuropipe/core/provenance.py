@@ -15,6 +15,7 @@ Classes:
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -105,6 +106,84 @@ def container_identity() -> dict[str, Any] | None:
         "sha256": os.environ.get(CONTAINER_SHA256_ENV) or None,
         "name": os.environ.get("APPTAINER_NAME") or os.environ.get("SINGULARITY_NAME"),
     }
+
+
+# Python distributions whose versions go into every provenance record. The
+# first eight were recorded by earlier versions and keep their keys.
+PYTHON_PACKAGES = (
+    "numpy", "scipy", "nibabel", "dipy", "nilearn", "nipype", "bids", "pybids",
+    "pandas", "antspyx", "antspynet", "dmipy-fit", "dmri-amico", "pyAFQ",
+    "nifreeze", "TractSeg", "torch", "tensorflow", "HD-BET", "mriqc",
+)
+# Distribution names differ from import names for these two keys.
+_DISTRIBUTION_ALIASES = {"bids": "pybids"}
+
+# Command-line tools: (key, command). FSL's version is read from $FSLDIR.
+EXTERNAL_TOOLS = (
+    ("ants", ("antsRegistration", "--version")),
+    ("freesurfer", ("mri_convert", "--version")),
+    ("mrtrix3", ("mrconvert", "--version")),
+    ("tortoise", ("DIFFPREP", "--version")),
+)
+
+
+def _package_version(name: str) -> str:
+    from importlib import metadata
+
+    try:
+        return metadata.version(_DISTRIBUTION_ALIASES.get(name, name))
+    except metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def _command_version(command: tuple[str, ...]) -> str:
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+    except (subprocess.TimeoutExpired, OSError, subprocess.SubprocessError):
+        return "not found"
+    lines = [line.strip() for line in (result.stdout or result.stderr or "").splitlines() if line.strip()]
+    return lines[0] if lines else "unknown"
+
+
+def _fsl_version() -> str:
+    fsldir = os.environ.get("FSLDIR")
+    if fsldir:
+        try:
+            return (Path(fsldir) / "etc" / "fslversion").read_text(encoding="utf-8").split(":")[0].strip()
+        except OSError:
+            pass
+    return "not found"
+
+
+@functools.lru_cache(maxsize=1)
+def software_versions() -> tuple[tuple[str, str], ...]:
+    """
+    Versions of the Python packages and external tools a run can use.
+
+    Package versions come from installed metadata, so nothing heavy is
+    imported. The result is cached per process: every subject a worker runs
+    shares one lookup instead of re-running each tool's ``--version``.
+    """
+    versions = [(name, _package_version(name)) for name in PYTHON_PACKAGES]
+    versions.append(("fsl", _fsl_version()))
+    versions.extend((key, _command_version(command)) for key, command in EXTERNAL_TOOLS)
+    return tuple(versions)
+
+
+def write_json_atomic(path: Path, record: Any) -> Path:
+    """Write ``record`` as indented JSON via a temporary file and rename."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(record, stream, indent=2, default=str)
+            stream.write("\n")
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+    return path
 
 
 class ProvenanceTracker:
@@ -207,45 +286,7 @@ class ProvenanceTracker:
         Returns:
             Dictionary mapping package names to versions
         """
-        deps = {}
-
-        # Python packages
-        packages = [
-            'numpy', 'scipy', 'nibabel', 'dipy', 'nilearn',
-            'nipype', 'bids', 'pybids'
-        ]
-
-        for package in packages:
-            try:
-                mod = __import__(package)
-                version = getattr(mod, '__version__', 'unknown')
-                deps[package] = version
-            except ImportError:
-                deps[package] = 'not installed'
-
-        # External tools (FSL, ANTs, FreeSurfer)
-        external_tools = {
-            'fsl': ['fslversion'],
-            'ants': ['antsRegistration', '--version'],
-            'freesurfer': ['mri_convert', '--version'],
-            'mrtrix3': ['mrconvert', '--version']
-        }
-
-        for tool, cmd in external_tools.items():
-            try:
-                result = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                # Extract version from output (first line usually)
-                version = result.stdout.split('\n')[0] if result.stdout else 'unknown'
-                deps[tool] = version
-            except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.CalledProcessError):
-                deps[tool] = 'not found'
-
-        return deps
+        return dict(software_versions())
 
     def log_step(
         self,
@@ -389,17 +430,7 @@ class ProvenanceTracker:
         }
         record['steps'] = self.provenance['steps'][first_step:]
 
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                json.dump(record, stream, indent=2, default=str)
-                stream.write("\n")
-            os.replace(temp_name, path)
-        except BaseException:
-            Path(temp_name).unlink(missing_ok=True)
-            raise
+        path = write_json_atomic(path, record)
         logger.info(f"Saved provenance to {path}")
         return path
 

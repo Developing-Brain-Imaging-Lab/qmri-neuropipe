@@ -352,6 +352,56 @@ def inspect_command(
         _print_inventory(inventory, details=details)
 
 
+@app.command("group-tables")
+def group_tables_command(
+    output_dir: Path = typer.Argument(..., help="qmri-neuropipe derivatives folder (holds sub-*).", exists=True, file_okay=False),
+    bids_dir: Path | None = typer.Option(None, "--bids-dir", help="Raw BIDS folder; joins participants.tsv and sessions.tsv."),
+    destination: Path | None = typer.Option(None, "--destination", "-o", help="Where to write the tables (default: OUTPUT_DIR/group)."),
+    statistic: list[str] = typer.Option(["mean"], "--statistic", help="Statistic for a wide table: mean, median, std or count. Repeat for more."),
+    jobs: int = typer.Option(8, "--jobs", "-j", min=1, help="Threads used to read the ROI tables."),
+):
+    """Gather every subject's ROI tables (DTI, DESPOT, volumes, ...) into tidy group CSVs."""
+    from qmri_neuropipe.lib.group_tables import STATISTICS, build_group_tables
+
+    unknown = sorted(set(statistic) - set(STATISTICS))
+    if unknown:
+        raise typer.BadParameter(f"unknown statistic(s): {', '.join(unknown)}", param_hint="--statistic")
+    result = build_group_tables(
+        output_dir, output_dir=destination, bids_dir=bids_dir, statistics=statistic, jobs=jobs,
+    )
+    n_visits = len(result.long[["participant_id", "session_id"]].drop_duplicates())
+    console.print(f"[green]{len(result.long)} values from {n_visits} subject/session visits.[/green]")
+    for path in result.paths.values():
+        console.print(f"  {path}")
+    if result.skipped:
+        console.print(f"[yellow]{len(result.skipped)} table(s) skipped; see {result.paths['metadata'].name}.[/yellow]")
+
+
+@app.command("report")
+def report_command(
+    output_dir: Path = typer.Argument(..., help="qmri-neuropipe derivatives folder.", exists=True, file_okay=False),
+    participant_label: list[str] = typer.Option(..., "--participant-label", "-p", help="Participant label; repeat for more."),
+    session_label: str | None = typer.Option(None, "--session-label", "-s", help="Session label."),
+    models_dir: Path | None = typer.Option(None, "--models-dir", help="Separate models folder to search for maps."),
+):
+    """Rebuild the per-subject HTML report (with visual QC) from existing derivatives."""
+    from qmri_neuropipe.core.layout import subject_dir
+    from qmri_neuropipe.lib.reporting.report import ReportGenerator
+
+    session = _normalize_optional_bids_label(session_label, "ses-")
+    for label in participant_label:
+        subject = _normalize_optional_bids_label(label, "sub-")
+        folder = subject_dir(output_dir, subject, session)
+        if not folder.is_dir():
+            console.print(f"[bold red]Not found:[/bold red] {folder}")
+            raise typer.Exit(code=1)
+        qc_dirs = [subject_dir(models_dir, subject, session)] if models_dir else []
+        path = ReportGenerator(folder, title=f"QMRI-Neuropipe Report: {folder.relative_to(output_dir)}", qc_dirs=qc_dirs).generate()
+        if path is None:
+            raise typer.Exit(code=1)
+        console.print(f"[green]Report written to:[/green] {path}")
+
+
 @app.command(
     "container",
     add_help_option=False,
@@ -1001,6 +1051,16 @@ def main(
         "--work-dir",
         help="Path to working directory for temporary files"
     ),
+    log_dir: Path | None = typer.Option(
+        None,
+        "--log-dir",
+        help=(
+            "Write logs under LOG_DIR/<run-id>/ instead of <output-dir>/log/<run-id>/ and "
+            "<output-dir>/sub-*/[ses-*/]log/<run-id>/. Subject log names keep sub-/ses- labels."
+        ),
+        file_okay=False,
+        dir_okay=True,
+    ),
 
     # Config file
     config_file: Path | None = typer.Option(
@@ -1261,6 +1321,7 @@ def main(
             'output_dir': output_dir,
             'models_dir': models_dir,
             'work_dir': work_dir,
+            'log_dir': str(log_dir.expanduser().resolve()) if log_dir else None,
             'participant_label': participant_label,
             'session_label': session_label,
             'subjects_file': subjects_file,

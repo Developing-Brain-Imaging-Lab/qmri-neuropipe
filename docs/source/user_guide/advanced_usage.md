@@ -49,7 +49,7 @@ What you see:
 - **Log:** each retry is logged as a warning (`... failed on attempt 1 of 2; retrying`), each timeout and final failure as an error.
 - **Run summary:** failed subjects list `attempts` and, for timeouts, `timed_out`.
 - **Provenance:** when either setting is used, each subject's
-  `logs/<log name>_provenance.json` has `runtime.scheduler`: the attempt
+  `log/<run_id>/*_provenance.json` has `runtime.scheduler`: the attempt
   number, `max_attempts`, `timeout_hours`, and the reason for each earlier
   attempt. A subject stopped by a timeout cannot write its own provenance;
   the retry that follows records the timeout.
