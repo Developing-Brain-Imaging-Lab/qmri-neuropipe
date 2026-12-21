@@ -219,6 +219,7 @@ def canvas_spec(registry, *, base, base_frame, sheet, overlay_paths, settings, v
                 "frame4D": int(base_frame or 0), "colorbar": bool(base_colorbar)}]
     resolved = {layer.source: layer for layer in sheet.overlays}
     outline = False
+    linked_only = []  # Layers the main view rejects (other grid or space) still get a linked panel.
     for path in overlay_paths or ():
         layer_settings = (settings or {}).get(path, {})
         if path == base or not layer_settings.get("visible", True):
@@ -233,7 +234,12 @@ def canvas_spec(registry, *, base, base_frame, sheet, overlay_paths, settings, v
             continue
         layer = resolved.get(path)
         if layer is None:
-            continue  # Rejected by the review (grid or space mismatch); its warning is in the readout.
+            # Rejected by the review (grid or space mismatch); its warning is in the readout. A linked
+            # panel shows it on its own grid, with NiiVue's automatic range.
+            palette = layer_settings.get("palette") or "Gray"
+            linked_only.append({**entry, "opacity": 1.0, "colorbar": False,
+                                "colormap": _register(colormaps, colormap_nodes(palette))})
+            continue
         entry.update(opacity=.6 if layer.opacity is None else float(layer.opacity), colorbar=bool(layer.colorbar))
         if layer.categories and not layer.mask:
             entry.update(labels=_label_colormap(layer.categories, layer.data), colorbar=False)
@@ -281,7 +287,9 @@ def canvas_spec(registry, *, base, base_frame, sheet, overlay_paths, settings, v
                    "gamma": float(view.get("gamma") or 1),
                    # Freeview "1 & 3": one large view and three small ones.
                    "hero": view.get("ortho_layout") == "hero",
-                   "heroType": HERO_TYPES.get(view.get("hero"), 0)}
+                   "heroType": HERO_TYPES.get(view.get("hero"), 0),
+                   # One panel per volume beside the main view, cursors linked (qneuro_canvas.js).
+                   "linked": bool(view.get("linked"))}
     if mode == "lightbox":
         canvas_view["mosaic"] = _mosaic(geometry, plane, view.get("count"), view.get("coverage") or (15, 85),
                                         view.get("columns"), view.get("reverse"))
@@ -290,5 +298,6 @@ def canvas_spec(registry, *, base, base_frame, sheet, overlay_paths, settings, v
                               lambda palette: _register(colormaps, colormap_nodes(palette)))
     affine = geometry.display_affine
     return {"volumes": volumes, "colormaps": colormaps, "view": canvas_view, "meshes": surface_items,
+            "linkedOnly": linked_only,
             "grid": {"base": str(base), "frame": int(base_frame or 0), "shape": list(geometry.display_shape),
                      "affine": affine.tolist(), "inverse": np.linalg.inv(affine).tolist()}}

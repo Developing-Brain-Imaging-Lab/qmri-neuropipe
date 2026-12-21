@@ -58,6 +58,10 @@ from .viewer_panels import (
     position_to_voxel,
     window_limits,
 )
+from .viewer_qc_rating import register_qc_rating
+from .viewer_roi_stats import register_roi_stats
+from .viewer_scenes import register_scenes
+from .viewer_tracts import register_tracts
 from .viewer_volumes import (
     file_geometry,
     is_viewer_image,
@@ -69,9 +73,10 @@ from .viewer_volumes import (
 from .workbench_analysis import analysis_layout, register_analysis
 from .workbench_config import builder_css, builder_layout, register_builder
 from .workbench_desktop import add_native_pickers
-from .workbench_discovery import session_file_options
+from .workbench_discovery import participant_path, session_file_options
 from .workbench_group import group_layout, register_group
 from .workbench_jobs import JobQueue, read_log_tail
+from .workbench_monitor import filter_log, monitor_layout, register_monitor
 from .workbench_print import print_layout, register_print_view
 from .workbench_qc import qc_layout, register_qc
 from .workbench_study import register_study, study_layout
@@ -381,6 +386,14 @@ def _review(base_path, overlay_paths, volume, positions, mode, plane, count, set
     return sheet, " · ".join([*info, *notes, *warnings]), warnings
 
 
+def _display_layers(base_path, overlay_paths, volume, settings):
+    """Base frame and overlay layers on the base display grid, as the viewer resolves them (ROI statistics)."""
+    base, affine = _load_volume(base_path, volume)
+    sheet, _, warnings = _review(base_path, overlay_paths, volume, (50, 50, 50), "ortho", 2, 9, settings,
+                                 panels=False)
+    return base, affine, [(layer.source, layer) for layer in sheet.overlays], warnings
+
+
 
 # Page shell. Global styles live in assets/workbench.css (Dash serves assets/
 # automatically); ``_index_string`` adds the viewer's interaction script and the
@@ -468,6 +481,7 @@ def _workbench_layout(standalone, options, print_paths, synthetic_maps=None):
                 html.P("Jobs run one at a time, in order. Logs are kept in <derivatives>/logs/workbench.",
                        className="note"),
                 html.Table(id="job-table", className="job-table"),
+                monitor_layout(),
                 html.Label("Job", htmlFor="job-select"),
                 dcc.Dropdown(id="job-select", placeholder="Latest job"),
                 html.Button("Cancel job", id="job-cancel"),
@@ -678,15 +692,17 @@ def _register_run_controls(app, jobs):
 
     @app.callback(Output("status", "children"), Output("log", "children"),
                   Output("job-select", "options"), Output("job-table", "children"),
-                  Input("poll", "n_intervals"), Input("job-select", "value"),
+                  Input("poll", "n_intervals"), Input("job-select", "value"), Input("monitor-filter", "value"),
                   State("output", "value"), State("status", "children"), State("log", "children"),
                   State("job-select", "options"))
-    def update_log(_, selected, output, previous_status, previous_log, previous_options):
+    def update_log(_, selected, problems_only, output, previous_status, previous_log, previous_options):
         listed = jobs.jobs(output)[:50]
         current, _waiting = jobs.counts()
         shown = next((job for job in listed if job.id == selected), None) or current or next(iter(listed), None)
         status = jobs.status_line()
         log = read_log_tail(shown.log_path) if shown else ""
+        if log and "problems" in (problems_only or ()):
+            log = filter_log(log)
         options = [{"label": _job_label(job), "value": job.id} for job in listed]
         return (no_update if status == previous_status else status,
                 no_update if log == previous_log else log,
@@ -754,9 +770,11 @@ def _register_image_browser(app):
                   Input("status", "children"), Input("qc-volume-target", "data"), Input("group-viewer", "data"),
                   Input("viewer-files", "data"), Input("bids", "value"),
                   Input("overlay-up", "n_clicks"), Input("overlay-down", "n_clicks"), Input("overlay-remove", "n_clicks"),
-                  State("base", "value"), State("overlay", "value"), State("overlay-focus", "value"))
+                  Input("viewer-scene", "data"),
+                  State("base", "value"), State("overlay", "value"), State("overlay-focus", "value"),
+                  State("qc-follow", "value"))
     def browse(_refresh, selection, output, models, _status, target, group_viewer, local_files, bids,
-               _up, _down, _remove, base, overlay, layer):
+               _up, _down, _remove, scene, base, overlay, layer, follow):
         action = ctx.triggered_id
         overlay = list(overlay or [])
         if action == "overlay-remove":
@@ -785,7 +803,22 @@ def _register_image_browser(app):
                 catalog.setdefault(path, f"Group · {Path(path).name}")
 
         chosen, layers = no_update, no_update
-        if action == "qc-volume-target" and target:
+        if action == "viewer-scene" and scene:
+            chosen, layers = scene["base"], scene["overlays"]
+            for path in [chosen, *layers]:
+                catalog.setdefault(path, f"Scene · {Path(path).name}")
+        elif action == "selection" and selection and base and "follow" in (follow or ()):
+            # QC browsing: open the same images for the newly selected participant/session.
+            try:
+                subject, session = _selection(selection)
+                mapped = [participant_path(path, subject, session) for path in [base, *overlay]]
+            except (OSError, ValueError):
+                mapped = [None]
+            if mapped[0]:
+                chosen, layers = mapped[0], [path for path in mapped[1:] if path]
+                for path in [chosen, *layers]:
+                    catalog.setdefault(path, Path(path).name)
+        elif action == "qc-volume-target" and target:
             chosen, layers = target["path"], []
         elif action == "group-viewer" and group_viewer:
             chosen, layers = group_viewer["path"], [group_viewer["overlay"]]
@@ -807,12 +840,15 @@ def _register_image_browser(app):
     @app.callback(Output("volume", "max"), Output("volume", "value"), Input("base", "value"),
                   Input("qc-volume-target", "data"), Input("voxel-profile", "clickData"),
                   Input("frame-prev", "n_clicks"), Input("frame-next", "n_clicks"), Input("frame-clock", "n_intervals"),
+                  Input("viewer-scene", "data"),
                   State("volume", "value"), State("frame-play", "value"), State("workspace-view", "value"))
-    def volume_range(path, target, profile_click, _prev, _next, _tick, current, play, workspace):
+    def volume_range(path, target, profile_click, _prev, _next, _tick, scene, current, play, workspace):
         try:
             shape = open_volume(path).shape if path else ()
             last = max(0, shape[3] - 1) if len(shape) == 4 else 0
             action = ctx.triggered_id
+            if scene and "viewer-scene.data" in ctx.triggered_prop_ids and scene["base"] == path:
+                return last, min(scene["frame"], last)
             if action in {"frame-prev", "frame-next", "frame-clock"}:
                 if not last or (action == "frame-clock" and (not play or workspace != "viewer")):
                     return no_update, no_update
@@ -939,13 +975,17 @@ def _register_slice_viewer(app, registry):
         return sheet, info, warnings, display
 
     @app.callback(Output("base-display-settings", "data"), *(Output(key, "value") for key in base_display_fields),
-                  Input("base-reset", "n_clicks"), Input("base", "value"),
+                  Input("base-reset", "n_clicks"), Input("base", "value"), Input("viewer-scene", "data"),
                   *(Input(key, "value") for key in base_display_fields),
                   State("base-display-settings", "data"), prevent_initial_call=True)
-    def remember_base_display(_click, base, *args):
+    def remember_base_display(_click, base, scene, *args):
         current, settings = args[:-1], args[-1] or {}
         defaults = ("robust", None, None, "Gray", 0, 100, "nearest")
         untouched = (no_update,) * len(defaults)
+        if scene and "viewer-scene.data" in ctx.triggered_prop_ids and scene["base"] == base:
+            saved = tuple(value if value is not None or key in {"base-min", "base-max"} else default
+                          for (key, value), default in zip(scene["base_display"].items(), defaults, strict=True))
+            return {**settings, base: saved}, *saved
         if ctx.triggered_id == "base":
             return no_update, *settings.get(base, defaults)
         if not base:
@@ -961,14 +1001,17 @@ def _register_slice_viewer(app, registry):
                   Output("jump-cursor-status", "children"),
                   Input("slices", "clickData"), Input("viewer-nav", "data"), Input("center-cursor", "n_clicks"),
                   Input("jump-cursor", "n_clicks"), *(Input(f"jump-{axis}", "n_submit") for axis in "xyz"),
+                  Input("viewer-scene", "data"),
                   State("jump-units", "value"),
                   *(State(f"jump-{axis}", "value") for axis in "xyz"),
                   State("slices", "figure"),
                   State("base", "value"), State("volume", "value"), State("nav-tool", "value"),
                   prevent_initial_call=True)
-    def navigate_slices(click, gesture, _center, _jump, _x, _y, _z, units, i, j, k, figure, base, volume, tool):
+    def navigate_slices(click, gesture, _center, _jump, _x, _y, _z, scene, units, i, j, k, figure, base, volume, tool):
         unchanged = (no_update,) * 3
         action = ctx.triggered_id
+        if action == "viewer-scene":
+            return (*scene["cursor"], "") if scene else (*unchanged, no_update)
         if action in {"jump-x", "jump-y", "jump-z"}:
             action = "jump-cursor"  # Enter in a location field moves the cursor there.
         if not base:
@@ -1094,7 +1137,7 @@ def _register_slice_viewer(app, registry):
 
     canvas_keys = [key for key, _ in review_properties if key not in {"slice-x", "slice-y", "slice-z"}]
     canvas_options = ("view-radiological", "ortho-render", "canvas-background", "crosshair-color", "render-clip",
-                      "render-clip-depth", "render-shading", "base-gamma", "ortho-hero", "mesh-slab")
+                      "render-clip-depth", "render-shading", "base-gamma", "ortho-hero", "mesh-slab", "viewer-linked")
 
     app.clientside_callback(
         """function(mode, value, size, tool) {
@@ -1140,7 +1183,8 @@ def _register_slice_viewer(app, registry):
                       "background": extra["canvas-background"], "crosshair_color": extra["crosshair-color"],
                       "clip": "clip" in (extra["render-clip"] or ()), "clip_depth": extra["render-clip-depth"],
                       "shading": extra["render-shading"], "gamma": extra["base-gamma"],
-                      "hero": extra["ortho-hero"], "mesh_slab": extra["mesh-slab"]},
+                      "hero": extra["ortho-hero"], "mesh_slab": extra["mesh-slab"],
+                      "linked": "linked" in (extra["viewer-linked"] or ())},
                 meshes=meshes or [], mesh_settings=mesh_settings,
             )
         except (OSError, ValueError, np.linalg.LinAlgError, nib.filebasedimages.ImageFileError) as exc:
@@ -1280,7 +1324,12 @@ def create_workbench(images=None, print_meshes=(), *, open_images=(), desktop=Fa
 
     _register_navigation(app, standalone, plane_choices)
     _register_run_controls(app, jobs)
+    register_monitor(app, jobs)
     _register_image_browser(app)
     read_review, review_properties = _register_slice_viewer(app, registry)
     _register_roi_and_export(app, read_review, review_properties)
+    register_roi_stats(app, _display_layers)
+    register_scenes(app)
+    register_qc_rating(app, _selection)
+    register_tracts(app, _selection)
     return app

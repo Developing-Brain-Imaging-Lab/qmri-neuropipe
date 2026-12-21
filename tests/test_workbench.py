@@ -443,8 +443,10 @@ def test_infqc_click_resolves_the_scored_acquisition_and_opens_its_original_inde
             ("models", "value", None), ("status", "children", "Ready"), ("qc-volume-target", "data", opened),
             ("group-viewer", "data", None), ("viewer-files", "data", None), ("bids", "value", None),
             ("overlay-up", "n_clicks", None), ("overlay-down", "n_clicks", None), ("overlay-remove", "n_clicks", None),
+            ("viewer-scene", "data", None),
         )],
-        "state": [{"id": key, "property": "value", "value": None} for key in ("base", "overlay", "overlay-focus")],
+        "state": [{"id": key, "property": "value", "value": None}
+                  for key in ("base", "overlay", "overlay-focus", "qc-follow")],
         "changedPropIds": ["qc-volume-target.data"],
     })
     assert options.json["response"]["base"]["value"] == str(raw.resolve())
@@ -456,7 +458,8 @@ def test_infqc_click_resolves_the_scored_acquisition_and_opens_its_original_inde
                    {"id": "voxel-profile", "property": "clickData", "value": None},
                    {"id": "frame-prev", "property": "n_clicks", "value": None},
                    {"id": "frame-next", "property": "n_clicks", "value": None},
-                   {"id": "frame-clock", "property": "n_intervals", "value": 0}],
+                   {"id": "frame-clock", "property": "n_intervals", "value": 0},
+                   {"id": "viewer-scene", "property": "data", "value": None}],
         "state": [{"id": key, "property": "value", "value": value}
                   for key, value in (("volume", 0), ("frame-play", []), ("workspace-view", "viewer"))],
         "changedPropIds": ["base.value"],

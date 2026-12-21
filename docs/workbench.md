@@ -41,6 +41,19 @@ Status values: `queued`, `running`, `finished`, `failed`, `cancelled`, and
 The list shows these saved jobs too, so earlier runs stay visible after the
 Workbench restarts. Jobs started from the QC tab are listed the same way.
 
+**Run monitor.** Under the jobs table, one row per participant/session shows
+its latest run: status, a progress bar, steps done and the current step or the
+last error. Steps are read from the job log (each step logs `Starting …`,
+`… completed successfully` or `… failed`). The progress bar appears once the
+same pipeline has finished for any participant, because that run sets the
+expected number of steps.
+
+| Control | What it does |
+| --- | --- |
+| Participant link | Shows that job's steps and log |
+| **Rerun from step** | Queues the job's command again, for real, with `--rerun-from-step <step>`. The failed step is chosen for you |
+| **Show only warnings and errors** | Filters the job log |
+
 ## YAML Builder tab
 
 The form sets the common choices for each workflow: pipelines and resources
@@ -195,3 +208,48 @@ laptop).
 ROIs drawn in the viewer are saved on the base image's grid. The file is
 written next to the target and moved into place when complete, so a failed
 save never damages an existing ROI.
+
+## Viewer: ROI statistics
+
+Open **ROI stats** in the bottom panel. The table updates after each stroke
+you draw (press **D**) and when layers or the frame change. Each drawn label
+value (the **#** box) is its own region. Choose a mask or segmentation overlay
+instead of the drawing to get statistics inside it (one region per label).
+Values are read on the base image's grid, as the viewer shows them; hidden
+layers are included, overlays on another grid need display resampling.
+**Save table…** downloads the rows as TSV.
+
+## Viewer: scenes
+
+**File > Scenes** saves the images, layer settings, cursor, frame and view
+options to a `.qneuro-scene.json` file and opens it again. Paths are stored
+absolute and relative to the scene, so a scene kept inside a study folder
+opens after the folder moves. Missing files are listed and left out.
+
+## Viewer: QC ratings
+
+The **QC** dock tab rates the selected participant/session Pass, Check or
+Fail with notes. **Save and next** moves to the next participant; with
+**Open the same images for each participant** ticked, the viewer opens the
+same files for that participant (matching `sub-`/`ses-` labels). Ratings are
+kept in one table, one row per participant, session and reviewer:
+
+```text
+<derivatives>/qc/qneuro_qc_ratings.tsv    participant_id, session_id, reviewer, rating, notes, image, rated_at
+<derivatives>/qc/qneuro_qc_ratings.json   column descriptions
+```
+
+## Viewer: linked views and pyAFQ tracts
+
+**Layout > Linked views** (or **L**) adds one small panel per layer under the
+GPU canvas, each on its own voxel grid. Moving the cursor in any panel moves
+it in all of them and in the main view, in the browser, so it stays real-time.
+Layers on a different grid, which the main view rejects, still get a panel.
+Up to six panels are shown.
+
+The **Tracts** bottom tab finds the selected participant's pyAFQ outputs
+(any `*afq*` folder under the derivatives or models directory, or a folder you
+enter). Tick bundles and press **Show bundles** to draw them as streamlines,
+one colour per bundle; the profile plot uses the same colours. A group
+profiles CSV (with `subjectID`) is drawn as the group mean ± SD with this
+participant on top.

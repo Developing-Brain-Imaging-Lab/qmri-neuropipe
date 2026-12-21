@@ -34,12 +34,16 @@ from .viewer_meshes import (
     open_meshes,
 )
 from .viewer_panels import BASE_PALETTES, PLANES, overlay_name, position_to_voxel
+from .viewer_qc_rating import qc_rating_layout
+from .viewer_roi_stats import roi_stats_layout
+from .viewer_scenes import scene_menu_layout
 from .viewer_timeseries import (
     SCALES,
     series_at_world,
     sidecar_bvalues,
     timeseries_figure,
 )
+from .viewer_tracts import tracts_layout
 from .workbench_viewer import (
     image_picker_layout,
     layer_form_layout,
@@ -48,13 +52,16 @@ from .workbench_viewer import (
     palette_options,
 )
 
-DOCK_TABS = {"layers": "Layer", "view": "View", "inspect": "Inspect"}
+DOCK_TABS = {"layers": "Layer", "view": "View", "inspect": "Inspect", "qc": "QC"}
 # Dock panels. "display" (base image settings) has no tab of its own: it replaces
 # "layers" while the base row is selected (see ``dock_panels_hidden``).
-DOCK_PANELS = ("layers", "display", "view", "inspect")
+DOCK_PANELS = ("layers", "display", "view", "inspect", "qc")
+BOTTOM_TABS = {"location": "Location", "timeseries": "Time series", "atlas": "Atlases", "roi": "ROI stats",
+               "tracts": "Tracts"}
 SHORTCUTS = (("1 · 2 · 3 · 4", "Ortho · Lightbox · 3D · Single"), ("T", "3D view in ortho on/off"),
              ("D", "Draw tool on/off"), ("Ctrl/⌘ + Z", "Undo the last ROI stroke"), ("C", "Crosshairs on/off"),
              ("O", "Hide/show selected overlay"), ("R", "Reset zoom and centre the cursor"),
+             ("L", "Linked views on/off"),
              ("Left click / drag", "Move the cursor"), ("Right drag", "Window/level (base image)"),
              ("Middle drag", "Pan"), ("Scroll", "Change slice"))
 
@@ -122,11 +129,19 @@ def viewer_layout(options, *, standalone, field, visible):
                 value=[item["value"] for item in options[1:]])),
             html.Div(html.Button("Refresh images", id="refresh"), style={"display": "none"} if standalone else {}),
         ], open=False),
+        scene_menu_layout(),
         dcc.Store(id="viewer-picked"), dcc.Store(id="viewer-native-picked"),
         dcc.Store(id="viewer-files", data={"paths": [item["value"] for item in options]}),
     ], "viewer-file-menu")
 
     layout_menu = _menu(icon("sliders", "Layout: ortho arrangement, lightbox slices and comparison"), [
+        html.Div([
+            html.H4("Linked views"),
+            dcc.Checklist({"linked": "One panel per layer, cursors linked (L)"}, [], id="viewer-linked",
+                          className="choices", **persist),
+            html.P("GPU canvas. Each layer is shown on its own grid beside the main view; moving the cursor in "
+                   "any panel moves it in all of them.", className="note"),
+        ]),
         html.Div([
             html.H4("Ortho arrangement"),
             _segment("ortho-layout", icon_options([
@@ -293,6 +308,7 @@ def viewer_layout(options, *, standalone, field, visible):
     canvas = html.Div([
         html.Div([html.Canvas(id="nv-canvas", tabIndex="0"),
                   html.Div(id="nv-status", className="nv-status", role="status")], id="nv-stage"),
+        html.Div(id="nv-linked", className="nv-linked", hidden=True),
         dcc.Graph(id="slices", responsive=True, config={"displaylogo": False, "scrollZoom": True}),
         dcc.Store(id="viewer-canvas-spec"), dcc.Store(id="viewer-canvas-applied"), dcc.Store(id="viewer-canvas-position"),
         dcc.Store(id="viewer-nav"), dcc.Store(id="viewer-display-preview"),
@@ -302,7 +318,8 @@ def viewer_layout(options, *, standalone, field, visible):
         return html.Div(children, id=f"viewer-tab-{name}", className="viewer-tab", hidden=name != "layers")
 
     dock = html.Aside([
-        dcc.RadioItems(DOCK_TABS, "layers", id="viewer-tabs", inline=True, className="fsl-tabs", **persist),
+        dcc.RadioItems({key: label for key, label in DOCK_TABS.items() if not (standalone and key == "qc")}, "layers",
+                       id="viewer-tabs", inline=True, className="fsl-tabs", **persist),
         tab("layers", [html.Div(layer_form_layout(item["value"] for item in options[1:]), id="volume-layer-form"),
                        mesh_form_layout()]),
         tab("display", [
@@ -401,6 +418,7 @@ def viewer_layout(options, *, standalone, field, visible):
                 html.Div(className="note", id="roi-info", role="status"),
             ]),
         ]),
+        tab("qc", qc_rating_layout()),
     ], className="fsl-dock", **{"aria-label": "Settings"})
 
     goto = html.Div([
@@ -458,11 +476,11 @@ def viewer_layout(options, *, standalone, field, visible):
     bottom = html.Div([
         html.Section([layer_list_layout()], className="fsl-panel fsl-overlays", **{"aria-label": "Overlay list"}),
         html.Section([
-            html.Div([_segment("bottom-tab", {"location": "Location", "timeseries": "Time series",
-                                              "atlas": "Atlases"}, "location", **persist)],
-                     className="fsl-panel-header"),
+            html.Div([_segment("bottom-tab", BOTTOM_TABS, "location", **persist)], className="fsl-panel-header"),
             html.Div([html.Div(goto, id="bottom-goto"), coordinates], id="bottom-location"), timeseries, atlases,
-        ], className="fsl-panel fsl-location-panel", **{"aria-label": "Location, time series and atlases"}),
+            roi_stats_layout(), tracts_layout(),
+        ], className="fsl-panel fsl-location-panel",
+            **{"aria-label": "Location, time series, atlases, ROI statistics and tracts"}),
         html.Div([html.Div(id="viewer-open-status", role="status"),
                   html.Div(id="viewer-snapshot-status", role="status")], className="fsl-messages"),
     ], className="fsl-bottom")
@@ -579,11 +597,11 @@ def register_viewer_layout(app, load_volume, label_names):
         shown = [round(float(value), 2) for value in world] if units == "world" else list(voxel)
         return [header, table], *shown
 
-    @app.callback(Output("bottom-location", "hidden"), Output("bottom-timeseries", "hidden"),
-                  Output("bottom-atlas", "hidden"), Output("bottom-goto", "hidden"), Input("bottom-tab", "value"))
+    @app.callback(*(Output(f"bottom-{name}", "hidden") for name in BOTTOM_TABS), Output("bottom-goto", "hidden"),
+                  Input("bottom-tab", "value"))
     def show_bottom_tab(tab):
-        tab = tab or "location"
-        return tab != "location", tab != "timeseries", tab != "atlas", tab != "location"
+        tab = tab if tab in BOTTOM_TABS else "location"
+        return (*(name != tab for name in BOTTOM_TABS), tab != "location")
 
     @app.callback(Output("draw-options", "hidden"), Input("nav-tool", "value"))
     def show_draw_tools(tool):

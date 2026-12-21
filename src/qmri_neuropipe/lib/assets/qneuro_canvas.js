@@ -1,14 +1,19 @@
 /* qNeuro GPU slice canvas: applies Python-built display specs to NiiVue (assets/niivue.umd.js).
  * Python decides what is shown; this file only draws it and reports cursor moves back.
- * Slice changes, window/level drags, zoom and 3D rotation stay in the browser. */
+ * Slice changes, window/level drags, zoom and 3D rotation stay in the browser.
+ * Linked views (one small NiiVue per layer) follow the cursor in the browser too; the
+ * drawn ROI is posted to the server after each stroke for live ROI statistics. */
 (() => {
     "use strict";
     const SLICE = {AXIAL: 0, MULTIPLANAR: 3, RENDER: 4};
     const DRAG = {contrast: 1, measurement: 2, pan: 3, slicer3D: 4, crosshair: 8, windowing: 9};
+    const MAX_LINKED = 6;  // Each panel is a WebGL context; browsers allow about 16.
     const S = {nv: null, canvas: null, attached: null, key: null, loading: null, spec: null,
                colormaps: new Set(), synced: null, pending: null, timer: null, sequence: 0,
                active: false, wanted: null, vectors: new WeakSet(),
-               drawing: {mode: "pen", value: 1, size: 1, active: false}};
+               drawing: {mode: "pen", value: 1, size: 1, active: false},
+               roiSignature: null, roiTimer: null, roiSequence: 0};
+    const L = {views: [], key: null, building: null, build: null};  // Linked views.
     const byId = (id) => document.getElementById(id);
     const setProps = (id, props) => window.dash_clientside?.set_props?.(id, props);
     const clamp = (value, max) => Math.max(0, Math.min(max, value));
@@ -42,9 +47,10 @@
     const multiply = (m, v) => [0, 1, 2].map((r) => m[r][0] * v[0] + m[r][1] * v[1] + m[r][2] * v[2] + m[r][3]);
 
     // Cursor: NiiVue -> Dash. Coalesced like the classic canvas so dragging never floods the server.
-    function onLocation(location) {
+    function onLocation(location, source = S.nv) {
         const grid = S.spec?.grid;
         if (!grid || !location?.mm) return;
+        syncLinked(location.mm, source);
         const voxel = multiply(grid.inverse, location.mm).map((value, axis) => clamp(Math.round(value), grid.shape[axis] - 1));
         const key = voxel.join(",");
         if (key === S.synced) return;
@@ -83,6 +89,7 @@
         nv.scene.crosshairPos = nv.mm2frac(mm);
         if (S.spec.view.mode === "ortho" && S.spec.view.planes.length < 3) orthoMosaic(mm);
         nv.drawScene();
+        syncLinked(mm, nv);
     }
 
     function orthoMosaic(mm) {
@@ -115,35 +122,41 @@
         return task;
     }
 
+    // One volume's display. ``modulation`` is the index of the brightness source for vector layers, or -1.
+    function styleVolume(nv, volume, entry, modulation) {
+        volume.opacity = entry.opacity;
+        volume.colorbarVisible = Boolean(entry.colorbar);
+        if (entry.vector) {
+            // loadImgV1 converts the image in place, so convert each loaded volume once.
+            if (!S.vectors.has(volume)) {
+                if (volume.loadImgV1()) S.vectors.add(volume);
+                else status(`${entry.name}: vector display needs three frames (x, y, z).`);
+            }
+            volume.modulationImage = modulation >= 0 ? modulation : null;
+            return;
+        }
+        if (entry.labels) {
+            volume.setColormapLabel(entry.labels);
+        } else {
+            volume.colormapLabel = null;
+            volume.colormap = entry.colormap;
+            // Linked-only panels leave the range to NiiVue (robust automatic limits).
+            if (entry.cal_min !== undefined) volume.cal_min = entry.cal_min;
+            if (entry.cal_max !== undefined) volume.cal_max = entry.cal_max;
+        }
+        volume.colormapNegative = entry.negative || "";
+        if ((volume.nFrame4D || 1) > 1 && volume.frame4D !== (entry.frame4D || 0)) {
+            nv.setFrame4D(volume.id, Math.min(entry.frame4D || 0, volume.nFrame4D - 1));
+        }
+    }
+
     function style(spec) {
         const nv = S.nv;
         spec.volumes.forEach((entry, index) => {
             const volume = nv.volumes[index];
             if (!volume) return;
-            volume.opacity = entry.opacity;
-            volume.colorbarVisible = Boolean(entry.colorbar);
-            if (entry.vector) {
-                // loadImgV1 converts the image in place, so convert each loaded volume once.
-                if (!S.vectors.has(volume)) {
-                    if (volume.loadImgV1()) S.vectors.add(volume);
-                    else status(`${entry.name}: vector display needs three frames (x, y, z).`);
-                }
-                const source = entry.modulate ? spec.volumes.findIndex((other) => other.url === entry.modulate) : -1;
-                volume.modulationImage = source >= 0 ? source : null;
-                return;
-            }
-            if (entry.labels) {
-                volume.setColormapLabel(entry.labels);
-            } else {
-                volume.colormapLabel = null;
-                volume.colormap = entry.colormap;
-                volume.cal_min = entry.cal_min;
-                volume.cal_max = entry.cal_max;
-            }
-            volume.colormapNegative = entry.negative || "";
-            if ((volume.nFrame4D || 1) > 1 && volume.frame4D !== (entry.frame4D || 0)) {
-                nv.setFrame4D(volume.id, Math.min(entry.frame4D || 0, volume.nFrame4D - 1));
-            }
+            const source = entry.modulate ? spec.volumes.findIndex((other) => other.url === entry.modulate) : -1;
+            styleVolume(nv, volume, entry, source);
         });
         nv.opts.isV1SliceShader = spec.volumes.some((entry) => entry.vector && entry.lines);
         nv.opts.isColorbar = spec.volumes.some((entry) => entry.colorbar);
@@ -210,11 +223,46 @@
         const node = byId("draw-volume"), nv = S.nv, bitmap = nv?.drawBitmap;
         if (!node) return;
         if (!bitmap || !nv.volumes.length) { node.textContent = ""; return; }
-        let count = 0;
-        for (let index = 0; index < bitmap.length; index++) if (bitmap[index]) count++;
+        let count = 0, checksum = 0;
+        for (let index = 0; index < bitmap.length; index++) {
+            if (bitmap[index]) { count++; checksum = (checksum + (index + 1) * bitmap[index]) % 2147483647; }
+        }
         const dims = nv.volumes[0].hdr?.pixDims || [1, 1, 1, 1];
         const voxel = Math.abs(dims[1] * dims[2] * dims[3]) || 1;
         node.textContent = `${count} vox · ${(count * voxel).toFixed(1)} mm³`;
+        const signature = `${S.spec?.grid?.base}|${bitmap.length}|${count}|${checksum}`;
+        if (signature !== S.roiSignature) {
+            S.roiSignature = signature;
+            clearTimeout(S.roiTimer);
+            S.roiTimer = setTimeout(sendDrawing, 250);
+        }
+    }
+
+    // Live ROI statistics: the server keeps the latest drawing; Dash recomputes the table (viewer_roi_stats.py).
+    async function sendDrawing() {
+        const nv = S.nv, base = S.spec?.grid?.base, sequence = ++S.roiSequence;
+        if (!S.active || !nv?.drawBitmap || !base) return;
+        try {
+            let bytes = await nv.saveImage({filename: "", isSaveDrawing: true, volumeByIndex: 0});
+            if (!(bytes instanceof Uint8Array)) return;
+            let compressed = "0";
+            if (window.CompressionStream) {
+                const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+                bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+                compressed = "1";
+            }
+            const response = await fetch("viewer/roi-mask", {
+                method: "POST", body: bytes,
+                headers: {"Content-Type": "application/octet-stream", "X-Qneuro-Base": encodeURIComponent(base),
+                          "X-Qneuro-Gzip": compressed},
+            });
+            const result = await response.json();
+            if (sequence !== S.roiSequence) return;  // A newer stroke is on its way.
+            if (response.ok) setProps("roi-drawn", {data: {token: result.token, base, voxels: result.voxels}});
+            else setProps("roi-stats-status", {children: result.error});
+        } catch (error) {
+            setProps("roi-stats-status", {children: "Could not update ROI statistics. " + (error?.message || "")});
+        }
     }
 
     async function saveDrawing() {
@@ -241,6 +289,104 @@
         } catch (error) {
             say("Could not save the ROI. " + (error?.message || ""));
         }
+    }
+
+    // ---- Linked views: one NiiVue per layer beside the main canvas, sharing the cursor in world (mm) space.
+    function syncLinked(mm, source) {
+        for (const panel of L.views) {
+            if (panel.nv === source || !panel.ready) continue;
+            panel.nv.scene.crosshairPos = panel.nv.mm2frac(mm);
+            panel.nv.drawScene();
+        }
+        if (source !== S.nv && S.nv?.volumes.length) {
+            S.nv.scene.crosshairPos = S.nv.mm2frac(mm);
+            S.nv.drawScene();
+        }
+    }
+
+    function dropLinked() {
+        for (const panel of L.views) {
+            panel.nv.gl?.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+        L.views = [];
+        const host = byId("nv-linked");
+        if (host) host.replaceChildren();
+    }
+
+    async function buildLinked(spec, entries) {
+        const host = byId("nv-linked"), build = {};
+        dropLinked();
+        L.build = build;  // A newer layer list starts its own build; this one stops at its next step.
+        for (const entry of entries) {
+            if (L.build !== build) return;
+            const figure = document.createElement("figure");
+            figure.className = "nv-linked-panel";
+            const canvas = document.createElement("canvas");
+            const caption = document.createElement("figcaption");
+            caption.textContent = entry.name;  // textContent: file names are not markup.
+            caption.title = entry.name;
+            figure.append(canvas, caption);
+            host.append(figure);
+            const nv = new window.niivue.Niivue({
+                backColor: spec.view.background, crosshairColor: spec.view.crosshairColor, crosshairWidth: 0.5,
+                crosshairWidthUnit: "percent", isColorbar: false, dragAndDropEnabled: false, loadingText: "",
+                logLevel: "error", isOrientationTextVisible: false, multiplanarShowRender: 0, tileMargin: 2,
+                clipPlaneHotKey: "", cycleClipPlaneHotKey: "", viewModeHotKey: "", textHeight: 0.05,
+            });
+            const panel = {nv, entry, ready: false, colormaps: new Set()};
+            L.views.push(panel);
+            await nv.attachToCanvas(canvas);
+            if (L.build !== build) return;
+            nv.onLocationChange = (location) => location?.mm && onLocation(location, nv);
+            try {
+                await nv.loadVolumes([{url: entry.url, name: entry.name, colormap: "gray", opacity: 1,
+                                       frame4D: entry.frame4D || 0}]);
+                panel.ready = true;
+            } catch (error) {
+                caption.textContent = `${entry.name}: could not open`;
+            }
+        }
+    }
+
+    async function linked(spec) {
+        const host = byId("nv-linked"), canvas = document.querySelector(".viewer-canvas");
+        if (!host) return;
+        const on = Boolean(spec.view.linked) && spec.view.mode !== "render";
+        host.hidden = !on;
+        canvas?.classList.toggle("is-linked", on);
+        if (!on) {
+            if (L.views.length) dropLinked();
+            L.key = null;
+            return;
+        }
+        const entries = [...spec.volumes, ...(spec.linkedOnly || [])].slice(0, MAX_LINKED);
+        const key = entries.map((entry) => entry.url).join("|");
+        if (key !== L.key) {
+            L.key = key;
+            L.building = buildLinked(spec, entries);
+        }
+        await L.building;
+        if (S.spec !== spec) return;
+        const sliceType = spec.view.mode === "ortho" ? SLICE.MULTIPLANAR : spec.view.sliceType;
+        L.views.forEach((panel, index) => {
+            const nv = panel.nv, entry = entries[index], volume = nv.volumes[0];
+            if (!panel.ready || !entry || !volume) return;
+            for (const [name, colormap] of Object.entries(spec.colormaps || {})) {
+                if (!panel.colormaps.has(name)) { nv.addColormap(name, colormap); panel.colormaps.add(name); }
+            }
+            // Each panel shows its layer alone and fully opaque; vector brightness modulation stays in the main view.
+            styleVolume(nv, volume, {...entry, opacity: 1, colorbar: false}, -1);
+            nv.opts.isV1SliceShader = Boolean(entry.vector && entry.lines);
+            nv.opts.backColor = spec.view.background;
+            nv.setCrosshairColor(spec.view.crosshairColor);
+            nv.setRadiologicalConvention(spec.view.radiological);
+            nv.setInterpolation(spec.view.nearest);
+            nv.opts.dragModePrimary = DRAG.crosshair;
+            if (spec.view.mode === "ortho") nv.setMultiplanarLayout(spec.view.layout);
+            nv.setSliceType(sliceType);
+            nv.updateGLVolume();
+        });
+        if (S.nv?.volumes.length) syncLinked(S.nv.frac2mm(S.nv.scene.crosshairPos), S.nv);
     }
 
     function view(spec) {
@@ -280,7 +426,14 @@
         S.active = Boolean(spec && spec.engine === "gpu" && !spec.fallback && spec.volumes?.length);
         host?.classList.toggle("is-gpu", Boolean(spec && spec.engine === "gpu" && !spec.fallback));
         if (spec?.error) status(spec.error);
-        if (!S.active) return;
+        if (!S.active) {
+            if (L.views.length) dropLinked();
+            L.key = null;
+            host?.classList.remove("is-linked");
+            const strip = byId("nv-linked");
+            if (strip) strip.hidden = true;
+            return;
+        }
         const nv = ensure();
         if (!nv) {
             setTimeout(() => S.spec === spec && apply(spec), 150);
@@ -314,6 +467,7 @@
         if (S.spec !== spec) return;
         applyDrawing();
         position(S.wanted || spec.position || [50, 50, 50]);
+        await linked(spec);
     }
 
     // Toolbar buttons act on the GPU canvas while it is showing.
@@ -379,6 +533,7 @@
         else if (key === "c") toggleChoice("viewer-annotations", "cursor");
         else if (key === "t") toggleChoice("ortho-render", "render");
         else if (key === "d") setProps("nav-tool", {value: S.drawing.active ? "cursor" : "draw"});
+        else if (key === "l") toggleChoice("viewer-linked", "linked");
         else if (key === "o") byId("layer-toggle")?.click();
         else if (key === "r") { byId("viewer-reset-zoom")?.click(); byId("center-cursor")?.click(); }
         else return;

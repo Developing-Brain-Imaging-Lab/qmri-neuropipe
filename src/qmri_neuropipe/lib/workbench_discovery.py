@@ -8,6 +8,7 @@ the results, and labels each option ``"<root label> · <relative path>"``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -50,3 +51,22 @@ def session_file_options(roots, subject: str, session: str | None, match: Match 
         for path in session_files(root, subject, session, match):
             options.setdefault(str(path), f"{label} · {path.relative_to(directory)}")
     return [{"label": label, "value": path} for path, label in options.items()]
+
+
+_ENTITY = re.compile(r"(?<![A-Za-z0-9])(sub|ses)-([A-Za-z0-9]+)")
+
+
+def participant_path(path, subject: str, session: str | None) -> str | None:
+    """The same file for another participant/session, or None when it does not exist.
+
+    ``sub-``/``ses-`` labels are replaced in every folder and in the file name,
+    so ``.../sub-01/ses-02/dwi/sub-01_ses-02_desc-FA.nii.gz`` maps to
+    ``.../sub-07/ses-01/dwi/sub-07_ses-01_desc-FA.nii.gz``.
+    """
+    text = str(path)
+    found = dict(match.groups() for match in _ENTITY.finditer(text))
+    if "sub" not in found or ("ses" in found) != bool(session):
+        return None
+    labels = {"sub": subject, "ses": session}
+    candidate = Path(_ENTITY.sub(lambda match: f"{match.group(1)}-{labels[match.group(1)]}", text))
+    return str(candidate) if candidate.is_file() else None
