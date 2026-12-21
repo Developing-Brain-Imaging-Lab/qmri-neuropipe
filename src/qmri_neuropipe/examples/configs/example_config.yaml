@@ -143,6 +143,11 @@ dmri:
       enabled: true
       
     # Eddy current and motion correction
+    # FSL Eddy settings, used when motion_correction.method is eddy.
+    # eddy.method: eddy, eddy-correct or two-pass (FSL); nifreeze, shoreline
+    # or shard here run that motion and eddy-current correction instead.
+    # two-pass runs FSL Eddy, then second_pass: eddy-correct (default),
+    # nifreeze, shoreline or shard.
     eddy:
       enabled: true
       use_gpu: false         # Use GPU-accelerated eddy if available
@@ -241,7 +246,8 @@ dmri:
       # executable: /opt/tortoise/bin/TORTOISEProcess
       options: {}
 
-    # Unified motion/eddy backend for non-integrated alternatives. Existing
+    # Unified motion and eddy-current correction: none, eddy, ants,
+    # ants_native, nifreeze, shoreline or shard. Existing
     # configurations may continue using motion_correction.method: tortoise_v4
     # with a nested tortoise_v4 block as a compatibility alias.
     motion_correction:

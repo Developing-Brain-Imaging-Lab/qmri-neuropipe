@@ -21,7 +21,8 @@ dmri:
       enabled: true
       method: mppca
     motion_correction:
-      method: nifreeze      # NiFreeze model-based motion/eddy correction
+      method: nifreeze      # NiFreeze model-based motion and eddy-current correction
+                            # (eddy.method: nifreeze is accepted too)
       nifreeze:
         models: auto
         transform: affine

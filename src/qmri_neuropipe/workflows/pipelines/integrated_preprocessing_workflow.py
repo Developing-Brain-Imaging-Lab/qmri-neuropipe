@@ -19,7 +19,7 @@ from qmri_neuropipe.lib.common.mask import BrainMaskingStep
 from qmri_neuropipe.lib.common.registration import CoregistrationStep
 from qmri_neuropipe.lib.common.resample import ResampleStep
 from qmri_neuropipe.lib.dmri.ants_motion import AntsDiffusionMotionCorrectionStep
-from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
+from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep, PostMotionTopupStep
 from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
 from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
 from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
@@ -30,7 +30,7 @@ from qmri_neuropipe.lib.dmri.grad_nonlin import (
 from qmri_neuropipe.lib.dmri.infqc import InfQCStep
 from qmri_neuropipe.lib.dmri.merge import MergeStep
 from qmri_neuropipe.lib.dmri.motion import (
-    NIFREEZE_METHODS,
+    MODEL_BASED_METHODS,
     SHARD_METHODS,
     SHORELINE_METHODS,
     NiFreezeMotionCorrectionStep,
@@ -47,6 +47,55 @@ from qmri_neuropipe.utils.data_io import DataIOManager
 from qmri_neuropipe.utils.execution_engine import ExecutionEngine
 
 _TORTOISE_V4_METHODS = {'tortoise_v4', 'tortoise-v4', 'tortoise'}
+
+
+def _resolve_motion_method(dmri_cfg: dict) -> str:
+    """Return the motion/eddy correction method a diffusion config selects.
+
+    ``motion_correction.method`` wins.  Without it, the legacy ``eddy.enabled``
+    switch selects ``eddy``.  NiFreeze, SHORELine and SHARD correct both motion
+    and eddy currents, so ``eddy.method`` may also name one of them; it then
+    replaces FSL Eddy whenever the selected method is ``eddy``.
+    """
+    motion_cfg = dmri_cfg.get('motion_correction', {}) or {}
+    eddy_cfg = dmri_cfg.get('eddy', {}) or {}
+    method = motion_cfg.get('method')
+    if not method:
+        method = 'eddy' if eddy_cfg.get('enabled', False) else 'none'
+    eddy_method = str(eddy_cfg.get('method') or 'eddy').lower()
+    if method == 'eddy' and eddy_method in MODEL_BASED_METHODS:
+        return eddy_method
+    return method
+
+
+# Motion/eddy methods that do not apply the TOPUP field themselves (FSL Eddy
+# does, through --topup); the field is applied to their output instead.
+_POST_MOTION_TOPUP_METHODS = (
+    {'ants', 'native', 'ants_native', 'native_ants'} | MODEL_BASED_METHODS
+)
+_TWO_PASS_SECOND_PASSES = {'eddy-correct'} | MODEL_BASED_METHODS
+
+
+def _two_pass_second_pass(eddy_cfg: dict) -> str:
+    """Second stage of ``eddy.method: two-pass`` (default ``eddy-correct``)."""
+    value = str(eddy_cfg.get('second_pass') or 'eddy-correct').lower()
+    if value not in _TWO_PASS_SECOND_PASSES:
+        raise ValueError(
+            f"Unknown eddy.second_pass '{value}'; use one of "
+            f"{', '.join(sorted(_TWO_PASS_SECOND_PASSES))}"
+        )
+    return 'nifreeze' if value == 'niifreeze' else value
+
+
+def _model_based_options(dmri_cfg: dict, method: str) -> dict:
+    """Options for a model-based method, from ``motion_correction`` or ``eddy``."""
+    keys = [method, 'niifreeze'] if method == 'nifreeze' else [method]
+    for block in ('motion_correction', 'eddy'):
+        cfg = dmri_cfg.get(block, {}) or {}
+        for key in keys:
+            if cfg.get(key):
+                return dict(cfg[key])
+    return {}
 
 
 def _resolve_tortoise_v4_config(
@@ -608,15 +657,26 @@ class PreprocessingWorkflow(BaseWorkflow):
             ))
             return
 
-        motion_method = motion_cfg.get('method')
-        if not motion_method:
-            if legacy_eddy_cfg.get('enabled', False):
-                motion_method = 'eddy'
-            else:
-                motion_method = 'none'
+        motion_method = _resolve_motion_method(dmri_cfg)
 
         if motion_method == 'eddy':
             method = legacy_eddy_cfg.get('method', 'eddy')
+            second_pass = _two_pass_second_pass(legacy_eddy_cfg) if method == 'two-pass' else None
+            if second_pass in MODEL_BASED_METHODS:
+                # Two-pass with a model-based second stage: FSL Eddy (which
+                # also applies TOPUP), then NiFreeze/SHORELine/SHARD.
+                self.logger.info(
+                    f"Adding two-pass correction: EddyCorrectionStep (eddy) -> {second_pass}"
+                )
+                self.add_step(EddyCorrectionStep(
+                    config=self.config,
+                    logger=self.logger,
+                    provenance=self.provenance,
+                    method='eddy',
+                    mask_dilation=legacy_eddy_cfg.get('mask_dilation', 3)
+                ))
+                self._add_model_based_step(dmri_cfg, second_pass)
+                return
             self.logger.info(f"Adding EddyCorrectionStep (method={method})")
             self.add_step(EddyCorrectionStep(
                 config=self.config,
@@ -664,36 +724,47 @@ class PreprocessingWorkflow(BaseWorkflow):
                 registration_options=options.get('registration_options', {}),
             ))
 
-        elif motion_method in NIFREEZE_METHODS | SHORELINE_METHODS:
-            method = 'shoreline' if motion_method in SHORELINE_METHODS else 'nifreeze'
-            options = dict(
-                motion_cfg.get(method)
-                or (motion_cfg.get('niifreeze') if method == 'nifreeze' else None)
-                or {}
-            )
-            self.logger.info(f"Adding NiFreezeMotionCorrectionStep (method={method})")
-            self.add_step(NiFreezeMotionCorrectionStep(
-                config=self.config,
-                logger=self.logger,
-                provenance=self.provenance,
-                method=method,
-                options=options,
-                reference_selection=motion_cfg.get('reference_selection', {}),
-            ))
-
-        elif motion_method in SHARD_METHODS:
-            self.logger.info("Adding ShardMotionCorrectionStep (SHARD slice-to-volume)")
-            self.add_step(ShardMotionCorrectionStep(
-                config=self.config,
-                logger=self.logger,
-                provenance=self.provenance,
-                options=dict(motion_cfg.get('shard', {}) or {}),
-            ))
+        elif motion_method in MODEL_BASED_METHODS:
+            self._add_model_based_step(dmri_cfg, motion_method)
 
         elif motion_method == 'none':
             self.logger.info("Motion correction disabled")
         else:
             self.logger.warning(f"Unknown motion method '{motion_method}'")
+
+        if motion_method in _POST_MOTION_TOPUP_METHODS and context.get('do_topup'):
+            # Only FSL Eddy applies the TOPUP field internally (--topup).
+            self.logger.info(f"Adding PostMotionTopupStep (apply TOPUP after {motion_method})")
+            self.add_step(PostMotionTopupStep(
+                config=self.config,
+                logger=self.logger,
+                provenance=self.provenance,
+                method=(dmri_cfg.get('distcorr', {}) or {}).get('apply_method', 'jac'),
+            ))
+
+    def _add_model_based_step(self, dmri_cfg: dict, motion_method: str) -> None:
+        """Add the NiFreeze, SHORELine or SHARD motion and eddy-current step."""
+        motion_cfg = dmri_cfg.get('motion_correction', {}) or {}
+        if motion_method in SHARD_METHODS:
+            self.logger.info("Adding ShardMotionCorrectionStep (SHARD slice-to-volume)")
+            self.add_step(ShardMotionCorrectionStep(
+                config=self.config,
+                logger=self.logger,
+                provenance=self.provenance,
+                options=_model_based_options(dmri_cfg, 'shard'),
+            ))
+            return
+        method = 'shoreline' if motion_method in SHORELINE_METHODS else 'nifreeze'
+        options = _model_based_options(dmri_cfg, method)
+        self.logger.info(f"Adding NiFreezeMotionCorrectionStep (method={method})")
+        self.add_step(NiFreezeMotionCorrectionStep(
+            config=self.config,
+            logger=self.logger,
+            provenance=self.provenance,
+            method=method,
+            options=options,
+            reference_selection=motion_cfg.get('reference_selection', {}),
+        ))
 
     def _add_post_eddy_distortion_refinement_step(self, dmri_cfg: dict, context: dict):
         """Add native DRBUDDI-like refinement after Eddy when requested."""
@@ -704,11 +775,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         if dist_method not in {'drbuddi', 'topup+drbuddi'}:
             return
 
-        motion_cfg = dmri_cfg.get('motion_correction', {})
-        legacy_eddy_cfg = dmri_cfg.get('eddy', {})
-        motion_method = motion_cfg.get('method')
-        if not motion_method:
-            motion_method = 'eddy' if legacy_eddy_cfg.get('enabled', False) else 'none'
+        motion_method = _resolve_motion_method(dmri_cfg)
 
         if motion_method not in {'eddy', 'tortoise_v4', 'tortoise-v4', 'tortoise', 'native', 'ants_native', 'native_ants'}:
             self.logger.warning("Native DRBUDDI requested but no compatible motion/eddy method is enabled. Skipping native DRBUDDI step.")
