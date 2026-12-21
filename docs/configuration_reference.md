@@ -251,8 +251,8 @@ dmri:
 | Gradient check | `dmri.preprocessing.grad_check` | MRtrix `dwigradcheck` | Exports corrected FSL gradient tables |
 | Denoising | `dmri.preprocessing.denoising` | `mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, `gaussian` | MP-PCA uses `patch_radius`, `block_radius`, `pca_method` |
 | Gibbs unringing | `dmri.preprocessing.degibbs` | `mrtrix`, `dipy` | Removes Gibbs ringing |
-| Motion/eddy correction | `dmri.preprocessing.motion_correction.method` | `none`, `eddy`, `ants`, `ants_native`, `nifreeze`, `shoreline`, `shard` | `eddy` delegates to `dmri.preprocessing.eddy.method`; `nifreeze`/`shoreline` need the `nifreeze` extra (Python >= 3.12); `shard` needs MRtrix3 shard-recon |
-| Eddy backend | `dmri.preprocessing.eddy.method` | `eddy`, `eddy-correct`, `two-pass` | `eddy` also enables EddyQuad QC |
+| Motion and eddy-current correction | `dmri.preprocessing.motion_correction.method` | `none`, `eddy`, `ants`, `ants_native`, `nifreeze`, `shoreline`, `shard` | `eddy` delegates to `dmri.preprocessing.eddy.method`; `ants_native`, `nifreeze`, `shoreline` and `shard` correct motion and eddy currents without FSL; `nifreeze`/`shoreline` need the `nifreeze` extra (Python >= 3.12); `shard` needs MRtrix3 shard-recon |
+| Eddy backend | `dmri.preprocessing.eddy.method` | `eddy`, `eddy-correct`, `two-pass`, `nifreeze`, `shoreline`, `shard` | `eddy` also enables EddyQuad QC; `nifreeze`, `shoreline` and `shard` run the model-based correction, the same as setting them in `motion_correction.method` |
 | Native DRBUDDI refinement | `dmri.preprocessing.distcorr.drbuddi` | ANTs registration | Requires eddy-corrected data for current workflow |
 | Outlier removal | `dmri.preprocessing.outliers.method` | `manual`, `threshold`, `eddy_qc`, `deep_learning` | `deep_learning` is a placeholder/experimental method path |
 | Bias correction | `dmri.preprocessing.bias_correction` | `ants`, `mrtrix` | `mrtrix` uses `dwibiascorrect` |

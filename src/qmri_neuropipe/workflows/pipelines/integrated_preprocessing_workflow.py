@@ -30,6 +30,7 @@ from qmri_neuropipe.lib.dmri.grad_nonlin import (
 from qmri_neuropipe.lib.dmri.infqc import InfQCStep
 from qmri_neuropipe.lib.dmri.merge import MergeStep
 from qmri_neuropipe.lib.dmri.motion import (
+    MODEL_BASED_METHODS,
     NIFREEZE_METHODS,
     SHARD_METHODS,
     SHORELINE_METHODS,
@@ -47,6 +48,36 @@ from qmri_neuropipe.utils.data_io import DataIOManager
 from qmri_neuropipe.utils.execution_engine import ExecutionEngine
 
 _TORTOISE_V4_METHODS = {'tortoise_v4', 'tortoise-v4', 'tortoise'}
+
+
+def _resolve_motion_method(dmri_cfg: dict) -> str:
+    """Return the motion/eddy correction method a diffusion config selects.
+
+    ``motion_correction.method`` wins.  Without it, the legacy ``eddy.enabled``
+    switch selects ``eddy``.  NiFreeze, SHORELine and SHARD correct both motion
+    and eddy currents, so ``eddy.method`` may also name one of them; it then
+    replaces FSL Eddy whenever the selected method is ``eddy``.
+    """
+    motion_cfg = dmri_cfg.get('motion_correction', {}) or {}
+    eddy_cfg = dmri_cfg.get('eddy', {}) or {}
+    method = motion_cfg.get('method')
+    if not method:
+        method = 'eddy' if eddy_cfg.get('enabled', False) else 'none'
+    eddy_method = str(eddy_cfg.get('method') or 'eddy').lower()
+    if method == 'eddy' and eddy_method in MODEL_BASED_METHODS:
+        return eddy_method
+    return method
+
+
+def _model_based_options(dmri_cfg: dict, method: str) -> dict:
+    """Options for a model-based method, from ``motion_correction`` or ``eddy``."""
+    keys = [method, 'niifreeze'] if method == 'nifreeze' else [method]
+    for block in ('motion_correction', 'eddy'):
+        cfg = dmri_cfg.get(block, {}) or {}
+        for key in keys:
+            if cfg.get(key):
+                return dict(cfg[key])
+    return {}
 
 
 def _resolve_tortoise_v4_config(
@@ -608,12 +639,7 @@ class PreprocessingWorkflow(BaseWorkflow):
             ))
             return
 
-        motion_method = motion_cfg.get('method')
-        if not motion_method:
-            if legacy_eddy_cfg.get('enabled', False):
-                motion_method = 'eddy'
-            else:
-                motion_method = 'none'
+        motion_method = _resolve_motion_method(dmri_cfg)
 
         if motion_method == 'eddy':
             method = legacy_eddy_cfg.get('method', 'eddy')
@@ -666,11 +692,7 @@ class PreprocessingWorkflow(BaseWorkflow):
 
         elif motion_method in NIFREEZE_METHODS | SHORELINE_METHODS:
             method = 'shoreline' if motion_method in SHORELINE_METHODS else 'nifreeze'
-            options = dict(
-                motion_cfg.get(method)
-                or (motion_cfg.get('niifreeze') if method == 'nifreeze' else None)
-                or {}
-            )
+            options = _model_based_options(dmri_cfg, method)
             self.logger.info(f"Adding NiFreezeMotionCorrectionStep (method={method})")
             self.add_step(NiFreezeMotionCorrectionStep(
                 config=self.config,
@@ -687,7 +709,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 config=self.config,
                 logger=self.logger,
                 provenance=self.provenance,
-                options=dict(motion_cfg.get('shard', {}) or {}),
+                options=_model_based_options(dmri_cfg, 'shard'),
             ))
 
         elif motion_method == 'none':
@@ -704,11 +726,7 @@ class PreprocessingWorkflow(BaseWorkflow):
         if dist_method not in {'drbuddi', 'topup+drbuddi'}:
             return
 
-        motion_cfg = dmri_cfg.get('motion_correction', {})
-        legacy_eddy_cfg = dmri_cfg.get('eddy', {})
-        motion_method = motion_cfg.get('method')
-        if not motion_method:
-            motion_method = 'eddy' if legacy_eddy_cfg.get('enabled', False) else 'none'
+        motion_method = _resolve_motion_method(dmri_cfg)
 
         if motion_method not in {'eddy', 'tortoise_v4', 'tortoise-v4', 'tortoise', 'native', 'ants_native', 'native_ants'}:
             self.logger.warning("Native DRBUDDI requested but no compatible motion/eddy method is enabled. Skipping native DRBUDDI step.")

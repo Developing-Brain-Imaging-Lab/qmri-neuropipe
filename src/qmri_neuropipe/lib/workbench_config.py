@@ -110,7 +110,7 @@ GROUPS = {
         Control(f"{DWI}.tortoise_v4.repol", "TORTOISE: outlier replacement"),
         Control(f"{DWI}.tortoise_v4.niter", "TORTOISE iterations", "integer"),
         Control(f"{DWI}.tortoise_v4.use_reverse_pe", "TORTOISE: use acquired reverse-PE DWIs"),
-        Control(f"{DWI}.motion_correction.method", "Motion correction", "select",
+        Control(f"{DWI}.motion_correction.method", "Motion and eddy-current correction", "select",
                 ("none", "eddy", "ants", "ants_native", "nifreeze", "shoreline", "shard")),
         Control(f"{DWI}.eddy.mask_dilation", "Eddy mask dilation (voxels)", "integer", minimum=0),
         Control(f"{DWI}.eddy.optimize_memory", "Eddy: convert input to int16 to save memory"),
@@ -251,7 +251,7 @@ STEP_FORMS = {
     "Diffusion": tuple((f"{DWI}.{step}", label) for step, label in (
         ("reorient", "reorientation"), ("resample", "resampling"), ("grad_nonlin", "gradient nonlinearity"),
         ("denoising", "denoising"), ("degibbs", "Gibbs"), ("tortoise_v4", "TORTOISE"),
-        ("motion_correction", "motion correction"), ("eddy", "Eddy"), ("distcorr", "susceptibility correction"),
+        ("motion_correction", "motion and eddy-current correction"), ("eddy", "Eddy"), ("distcorr", "susceptibility correction"),
         ("bias_correction", "bias correction"), ("coregistration", "alignment"))),
     "Diffusion models": tuple((f"dmri.modeling.{model}", label) for model, label in (
         ("dti", "DTI"), ("dki", "DKI"), ("fwe_dti", "free-water DTI"), ("mapmri", "MAP-MRI"), ("csd", "CSD"),
@@ -538,7 +538,7 @@ STEP_SETTINGS = {
     **{f"{DWI}.{step}": f"Diffusion · {label}" for step, label in (
         ("reorient", "Reorientation"), ("resample", "Resampling"), ("grad_check", "Gradient check"),
         ("grad_nonlin", "Gradient nonlinearity"), ("denoising", "Denoising"), ("degibbs", "Gibbs unringing"),
-        ("motion_correction", "Motion correction"), ("eddy", "Eddy"), ("distcorr", "Susceptibility correction"),
+        ("motion_correction", "Motion and eddy-current correction"), ("eddy", "Eddy"), ("distcorr", "Susceptibility correction"),
         ("tortoise_v4", "TORTOISE v4"), ("outliers", "Outliers and infQC"), ("bias_correction", "Bias correction"),
         ("coregistration", "Alignment to anatomy"), ("brain_masking", "Brain masking"),
     )},
@@ -655,6 +655,12 @@ def control_values(text):
             value = _get(data, control.fallback)
         if control.path == f"{DWI}.motion_correction.method" and value is None and _get(data, f"{DWI}.eddy.enabled") is True:
             value = "eddy"  # legacy eddy.enabled; shown only, not written unless changed
+        if control.path == f"{DWI}.motion_correction.method" and value == "eddy":
+            from .dmri.motion import MODEL_BASED_METHODS
+
+            eddy_method = str(_get(data, f"{DWI}.eddy.method") or "").lower()
+            if eddy_method in MODEL_BASED_METHODS:
+                value = "nifreeze" if eddy_method == "niifreeze" else eddy_method  # eddy.method: nifreeze etc.
         if control.path == f"{DWI}.tortoise_v4.enabled" and value is None:
             value = _get(data, f"{DWI}.tortoise_v4") is not None or _legacy_tortoise(data)
         if control.path in {"skip_existing", "n_cpus"}:

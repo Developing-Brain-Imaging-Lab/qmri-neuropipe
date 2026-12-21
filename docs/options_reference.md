@@ -225,7 +225,7 @@ All keys below are under `dmri.preprocessing`.
 | `distcorr.topup_inputs` | string | `all` | `all`, `fmap_only`, `fmap_align_b0`, or `fmap_register`. Which b=0 images TOPUP estimates the field from when the DWI has dedicated reverse-PE fieldmaps; see [Choosing TOPUP inputs](workflows/diffusion.md#choosing-topup-inputs). |
 | `distcorr.fmap_registration.cost` | string | `corratio` | `corratio`, `normcorr`, `normmi`, `mutualinfo`, or `leastsq`. FLIRT cost for `topup_inputs: fmap_register`. |
 | `distcorr.fmap_registration.interp` | string | `spline` | `spline`, `sinc`, `trilinear`, or `nearestneighbour`. FLIRT interpolation used to resample the fieldmap onto the DWI grid for `topup_inputs: fmap_register`. |
-| `motion_correction.method` | string | `none` | `none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction). |
+| `motion_correction.method` | string | `none` | Motion and eddy-current correction: `none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction). |
 | `motion_correction.ants.transform_type` | string | `Rigid` | ANTs volume-to-volume transform for `ants`. |
 | `motion_correction.ants.interpolator` | string | `linear` | Resampling interpolator for `ants`. |
 | `motion_correction.ants.slice_to_volume` | boolean | `false` | Slice-to-volume correction for `ants`. |
@@ -236,7 +236,7 @@ All keys below are under `dmri.preprocessing`.
 | `motion_correction.native.registration_options` | object | `{}` | Extra ANTsPy registration arguments for `ants_native`. |
 | `motion_correction.reference_selection` | object | disabled | Automatic b0 reference, as `eddy.reference_selection`. |
 | `eddy.enabled` | boolean | `false` | Legacy switch for Eddy motion correction. |
-| `eddy.method` | string | `eddy` | `eddy`, `eddy-correct`, or `two-pass`. |
+| `eddy.method` | string | `eddy` | FSL: `eddy`, `eddy-correct`, or `two-pass`. Model-based: `nifreeze` (alias `niifreeze`), `shoreline`, or `shard` run [Model-based motion correction](#model-based-motion-correction) instead of FSL Eddy, with options read from `motion_correction.<method>` or `eddy.<method>`. |
 | `eddy.mask_dilation` | integer | `3` | Dilation passes for the temporary Eddy mask. |
 | `eddy.options` | object | `{}` | FSL Eddy options. Keys become `--key=value`; `true` becomes a bare flag and `false` omits it. Pipeline-generated `imain`, `mask`, `index`, `acqp`, `bvecs`, `bvals`, `out`, `topup`, and `field` are set by the pipeline. `json: true` passes the DWI JSON sidecar. See [Eddy options](#eddy-options). |
 | `eddy.optimize_memory` | boolean | `false` | Convert the input to int16 before Eddy to reduce memory use. |
@@ -261,7 +261,10 @@ key.
 
 ### Model-based motion correction
 
-Keys under `dmri.preprocessing.motion_correction`. `nifreeze` and `shoreline`
+Keys under `dmri.preprocessing.motion_correction`. These methods correct
+both motion and eddy currents, and are selected with either
+`motion_correction.method` or `eddy.method`; their option blocks may sit
+under either heading. `nifreeze` and `shoreline`
 need `pip install 'qmri-neuropipe[nifreeze]'` (NiFreeze 0.2, Python >= 3.12)
 and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
 [shard-recon](https://github.com/dchristiaens/shard-recon) module on `PATH`.

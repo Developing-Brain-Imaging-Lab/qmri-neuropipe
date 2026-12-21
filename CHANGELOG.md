@@ -4,6 +4,16 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Model-based eddy-current correction
+
+- `dmri.preprocessing.eddy.method` now accepts `nifreeze` (alias `niifreeze`),
+  `shoreline` and `shard`. They run the same model-based motion and
+  eddy-current correction as `motion_correction.method`, instead of failing
+  with "Unknown eddy current correction method". Option blocks are read from
+  `motion_correction.<method>` or `eddy.<method>`.
+- Workbench: the menu is now labeled "Motion and eddy-current correction" and
+  shows the model-based method when a config sets it through `eddy.method`.
+
 ### Workbench review tools
 
 - Viewer: live ROI statistics (voxels, volume, mean, SD, median, min, max)

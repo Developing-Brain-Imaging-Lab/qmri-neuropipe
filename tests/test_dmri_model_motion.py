@@ -377,3 +377,56 @@ def test_workflow_selects_model_based_backends(tmp_path: Path, method, step_type
         assert steps[0].models == ["shoreline"] * 3
     elif expected == "nifreeze":
         assert steps[0].models == ["avgdwi", "dti"]
+
+
+@pytest.mark.parametrize(
+    ("eddy_block", "motion_block", "step_type", "expected"),
+    [
+        ({"method": "nifreeze", "nifreeze": {"models": ["dti"]}}, {"method": "eddy"},
+         NiFreezeMotionCorrectionStep, "nifreeze"),
+        ({"enabled": True, "method": "niifreeze"}, None, NiFreezeMotionCorrectionStep, "nifreeze"),
+        ({"enabled": True, "method": "SHORELine"}, None, NiFreezeMotionCorrectionStep, "shoreline"),
+        ({"method": "shard", "shard": {"mb": 2}}, {"method": "eddy"}, ShardMotionCorrectionStep, None),
+    ],
+)
+def test_eddy_method_selects_model_based_backends(tmp_path: Path, eddy_block, motion_block, step_type, expected):
+    preprocessing = {"eddy": eddy_block}
+    if motion_block is not None:
+        preprocessing["motion_correction"] = motion_block
+    workflow = PreprocessingWorkflow(_config(tmp_path, preprocessing))
+    workflow._add_motion_correction_step(preprocessing, {})
+    steps = workflow.steps
+    assert len(steps) == 1 and isinstance(steps[0], step_type)
+    if expected:
+        assert steps[0].method == expected
+    if eddy_block.get("nifreeze"):
+        assert steps[0].models == ["dti"]
+
+
+def test_motion_correction_method_still_wins_over_eddy_method(tmp_path: Path):
+    from qmri_neuropipe.lib.dmri.ants_motion import AntsDiffusionMotionCorrectionStep
+
+    preprocessing = {"motion_correction": {"method": "ants"}, "eddy": {"method": "nifreeze"}}
+    workflow = PreprocessingWorkflow(_config(tmp_path, preprocessing))
+    workflow._add_motion_correction_step(preprocessing, {})
+    assert [type(step) for step in workflow.steps] == [AntsDiffusionMotionCorrectionStep]
+
+
+def test_eddy_method_disabled_eddy_block_adds_nothing(tmp_path: Path):
+    preprocessing = {"eddy": {"enabled": False, "method": "nifreeze"}}
+    workflow = PreprocessingWorkflow(_config(tmp_path, preprocessing))
+    workflow._add_motion_correction_step(preprocessing, {})
+    assert workflow.steps == []
+
+
+def test_workbench_shows_model_based_eddy_method():
+    from qmri_neuropipe.lib.workbench_config import CONTROLS, control_values
+
+    document = (
+        "pipeline: dmri\n"
+        "dmri:\n  preprocessing:\n    motion_correction:\n      method: eddy\n"
+        "    eddy:\n      method: nifreeze\n"
+    )
+    keys = [control.path for control in CONTROLS]
+    values = control_values(document)
+    assert values[keys.index("dmri.preprocessing.motion_correction.method")] == "nifreeze"

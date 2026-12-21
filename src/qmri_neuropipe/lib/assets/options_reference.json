@@ -2115,7 +2115,7 @@
   "path": "dmri.preprocessing.motion_correction.method",
   "type": "string",
   "default": "`none`",
-  "description": "`none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction).",
+  "description": "Motion and eddy-current correction: `none`, `eddy`, `ants`, `ants_native`, `nifreeze` (alias `niifreeze`), `shoreline`, or `shard`. Enabling the legacy `eddy` block implies `eddy`; TORTOISE v4 replaces this step. See [Model-based motion correction](#model-based-motion-correction).",
   "section": "Diffusion preprocessing",
   "alias_of": ""
  },
@@ -2203,7 +2203,7 @@
   "path": "dmri.preprocessing.eddy.method",
   "type": "string",
   "default": "`eddy`",
-  "description": "`eddy`, `eddy-correct`, or `two-pass`.",
+  "description": "FSL: `eddy`, `eddy-correct`, or `two-pass`. Model-based: `nifreeze` (alias `niifreeze`), `shoreline`, or `shard` run [Model-based motion correction](#model-based-motion-correction) instead of FSL Eddy, with options read from `motion_correction.<method>` or `eddy.<method>`.",
   "section": "Diffusion preprocessing",
   "alias_of": ""
  },
