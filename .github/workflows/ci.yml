@@ -27,6 +27,12 @@ jobs:
       - name: Test
         env:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
-        run: pytest -q
+        run: pytest -q -m "not real_data"
+      - name: Real-data smoke test
+        # End to end on DIPY's bundled small_101D dataset (no download):
+        # DTI fit, ROI statistics, report with QC, provenance, group tables.
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: pytest -q -m real_data -rA
       - name: Lint
         run: ruff check src/qmri_neuropipe tests

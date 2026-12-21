@@ -62,7 +62,7 @@ Every command executed through `qmri_neuropipe.core.run.run_cmd()` is recorded w
 - explicit environment overrides, when provided
 - return code
 
-Command records are written to the normal log at DEBUG level, attached to per-step records in the run's `logs/<log name>_provenance.json` ([Reproducibility and Provenance](reproducibility.md)), and included in the HTML/PDF report command appendix. dMRI steps reported through the execution engine also show their step-specific commands in the step section.
+Command records are written to the normal log at DEBUG level, attached to per-step records in the run's `log/<run_id>/*_provenance.json` ([Reproducibility and Provenance](reproducibility.md)), and included in the HTML/PDF report command appendix. dMRI steps reported through the execution engine also show their step-specific commands in the step section.
 
 ## Anatomical Workflow
 

@@ -18,6 +18,7 @@ SETTING_KEYS = {
     "output_dir",
     "models_dir",
     "work_dir",
+    "log_dir",
     "freesurfer_license",
     "gnl_coeff_file",
     "subject",
@@ -91,7 +92,7 @@ def pipeline_path_defaults(path: Path) -> dict[str, object]:
     data = load_settings_file(path)
     return {
         key: data[key]
-        for key in ("bids_dir", "output_dir", "models_dir", "work_dir")
+        for key in ("bids_dir", "output_dir", "models_dir", "work_dir", "log_dir")
         if data.get(key) not in (None, "")
     }
 
@@ -380,8 +381,11 @@ def build_container_command(
     output_dir = Path(args.output_dir).expanduser().absolute()
     models_dir = Path(args.models_dir).expanduser().absolute() if args.models_dir else None
     work_dir = Path(args.work_dir).expanduser().absolute() if args.work_dir else output_dir / "work"
+    log_dir = Path(args.log_dir).expanduser().absolute() if getattr(args, "log_dir", "") else None
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    if log_dir:
+        log_dir.mkdir(parents=True, exist_ok=True)
     if models_dir:
         models_dir.mkdir(parents=True, exist_ok=True)
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -419,6 +423,8 @@ def build_container_command(
     ])
     if models_dir:
         cmd.extend(["--bind", bind_arg(models_dir, "/models")])
+    if log_dir:
+        cmd.extend(["--bind", bind_arg(log_dir, "/logs")])
 
     for extra_bind in args.bind:
         cmd.extend(["--bind", extra_bind])
@@ -446,6 +452,8 @@ def build_container_command(
     ])
     if models_dir:
         cmd.extend(["--models-dir", "/models"])
+    if log_dir:
+        cmd.extend(["--log-dir", "/logs"])
 
     if args.pipeline:
         cmd.extend(["--pipeline", args.pipeline])
@@ -482,6 +490,7 @@ def run(args: argparse.Namespace) -> int:
     args.output_dir = args.output_dir or config_defaults.get("output_dir")
     args.models_dir = args.models_dir or config_defaults.get("models_dir") or ""
     args.work_dir = args.work_dir or config_defaults.get("work_dir") or ""
+    args.log_dir = args.log_dir or config_defaults.get("log_dir") or ""
     if not args.bids_dir or not args.output_dir:
         raise ValueError(
             "bids_dir and output_dir must be provided either in --config or as "
@@ -580,6 +589,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", default="", help="Host output directory. Defaults to output_dir in --config.")
     parser.add_argument("--models-dir", default="", help="Optional host diffusion models directory. Defaults to models_dir in --config.")
     parser.add_argument("--work-dir", default="", help="Host work directory. Defaults to work_dir in --config, then <output-dir>/work.")
+    parser.add_argument("--log-dir", default="", help="Optional host log directory, bound to /logs. Defaults to log_dir in --config, then logs inside the derivatives.")
     parser.add_argument("--freesurfer-license", default="", help="Optional FreeSurfer license file.")
     parser.add_argument("--gnl-coeff-file", default="", help="Optional GNL coefficient file copied into /config.")
 

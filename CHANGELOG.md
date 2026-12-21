@@ -18,6 +18,39 @@ All notable changes to qmri-neuropipe are documented here.
 - Pipeline page: run monitor with per-participant step progress, a filter for
   warnings and errors, and rerun from a failed step.
 
+### Provenance, QC reports, group tables and log layout
+
+- Reports and logs follow the BIDS-Apps layout: the report is
+  `<derivatives>/sub-01_ses-01.html`; logs go in `log/<run_id>/` at the
+  derivative root (run log) and in each subject folder (subject log, named
+  `sub-01_ses-01_<pipeline>.log`). Older `report.html` and `logs/` files are
+  left in place. `report_data.json` stays in the session folder.
+- New `--log-dir` (CLI, `log_dir:` in the config, and the `qneuro container`
+  launcher) puts every log in `<log-dir>/<run_id>/`.
+- New output provenance manifest per subject/session,
+  `sub-01_ses-01_provenance.json`: every output with its SHA-256 and the run
+  that wrote it; each run with its config hash, code and container identity,
+  software versions and the raw inputs with their SHA-256. Settings
+  `provenance.outputs` and `provenance.checksums`.
+- Software versions in provenance now cover the optional backends
+  (ANTsPyNet, pyAFQ, NiFreeze, TractSeg, ...), are read from package metadata
+  without importing them, are looked up once per process, and read FSL's
+  version from `$FSLDIR/etc/fslversion`.
+- The report opens with a Quality Control section: brain-mask and
+  registration overlays, motion plots (motion tables and FSL eddy) and map
+  snapshots. The relaxometry pipeline now writes the report too. New
+  `qmri-neuropipe report` rebuilds a report from existing derivatives.
+- New `qmri-neuropipe group-tables`: one tidy CSV of every ROI value (DTI,
+  DESPOT, volumes, ...) across subjects, plus wide tables with
+  `participants.tsv`/`sessions.tsv` columns joined. It reads the per-subject
+  ROI tables, needs no lock and can run while subjects are processing. The
+  study tracker workbook is unchanged.
+- CI runs an end-to-end test on DIPY's bundled real dataset (`small_101D`):
+  DTI fit, ROI statistics, report, provenance and group tables, checked
+  against recorded values (`pytest -m real_data`).
+- HTCondor output collection keeps the root-level report and `log/` folder in
+  place.
+
 ### Workbench and viewer layout
 
 - Page tabs are grouped as Run (Pipeline, YAML Builder, QC), View (Viewer,

@@ -152,3 +152,29 @@ anat:
 ```
 
 With this configuration the tracker will produce an Excel workbook containing `Diffusion_Status`, `Relaxometry_Status`, `Anatomical_Status`, `JHU_Metrics`, `Volume_Statistics`, and the other standard sheets, with matching CSVs exported to `/data/derivatives/MyStudy/tracker_reports/` after each subject.
+
+## Group tables (recommended for analysis)
+
+The tracker workbook is rewritten under a file lock after every subject, so
+it slows down as a study grows and parallel runs wait on each other. For
+analysis, build the group tables instead. They are read straight from each
+subject's ROI tables (`*_desc-<source>_stats.tsv`), need no lock, and give
+the same result however often you run them:
+
+```bash
+qmri-neuropipe group-tables /data/derivatives/MyStudy --bids-dir /data/bids \
+    --statistic mean --statistic median
+```
+
+This writes to `/data/derivatives/MyStudy/group/`:
+
+| File | Content |
+| --- | --- |
+| `roi_stats_long.csv` | Tidy table, one value per row: `participant_id`, `session_id`, `datatype` (anat, dwi, relax), `source` (atlas or segmentation), `roi_id`, `roi_name`, `model`, `metric`, BIDS strata (`acq`, `run`, ...), `statistic`, `value`, `derivative_file` |
+| `roi_stats_wide_<statistic>.csv` | One row per participant/session; one column per `datatype:source:model:metric:roi`; `participants.tsv` and `sessions.tsv` columns joined in front |
+| `roi_stats_long.json` | Column descriptions, every source table with its size and date, and any table that was skipped |
+
+Where a folder has a combined `desc-roiStats` table, the per-atlas tables it
+already holds are not counted twice. Volumes (FreeSurfer, FSL FAST/FIRST,
+SuperSynth) are rows with `model` `Structural` and `metric` `Volume`. The
+tracker keeps working as before; you can use both.

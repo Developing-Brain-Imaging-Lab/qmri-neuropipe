@@ -1510,6 +1510,10 @@ def normalize_output_member_path(
 
     expected_subject = f"sub-{subject}"
     expected_session = f"ses-{session}" if session else ""
+    report_stem = f"{expected_subject}_{expected_session}" if expected_session else expected_subject
+    if len(parts) == 1 and parts[0] in {f"{report_stem}.html", f"{report_stem}.pdf"}:
+        # Per-subject/session report at the derivative root.
+        return Path(*parts)
     if parts[0].startswith("sub-"):
         if parts[0] != expected_subject:
             raise ValueError(
@@ -1526,7 +1530,7 @@ def normalize_output_member_path(
                 )
         return Path(*parts)
 
-    if parts[0] in {"dataset_description.json", "README", "CHANGES", "logs", "figures"}:
+    if parts[0] in {"dataset_description.json", "README", "CHANGES", "log", "logs", "figures"}:
         return Path(*parts)
 
     prefix = [expected_subject]

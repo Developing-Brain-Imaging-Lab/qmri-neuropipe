@@ -117,6 +117,9 @@ all = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "real_data: end-to-end checks on the small real dataset bundled with DIPY",
+]
 
 [tool.ruff]
 target-version = "py310"
