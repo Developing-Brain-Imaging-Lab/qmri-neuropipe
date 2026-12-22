@@ -49,9 +49,7 @@ def test_default_layout_paths(tmp_path):
     assert layout.report_path("01", "02") == tmp_path / "sub-01_ses-02.html"
     assert layout.report_path("01") == tmp_path / "sub-01.html"
     assert layout.run_log_file("dmri") == tmp_path / "log" / "RUN" / "dmri.log"
-    assert layout.subject_log_file("dmri", "01", "02") == (
-        tmp_path / "sub-01" / "ses-02" / "log" / "RUN" / "sub-01_ses-02_dmri.log"
-    )
+    assert layout.subject_log_file("dmri", "01", "02") == tmp_path / "log" / "RUN" / "sub-01_ses-02_dmri.log"
     assert layout.outputs_manifest("01", "02") == tmp_path / "sub-01" / "ses-02" / "sub-01_ses-02_provenance.json"
 
 
@@ -88,11 +86,13 @@ def test_pipeline_writes_run_and_subject_logs_in_run_folders(tmp_path):
     pipeline._process_subject_with_subject_log("01", "02")
     out = tmp_path / "out"
     run_log = out / "log" / "20261220-120000_abcd1234" / "layout-test.log"
-    subject_log = out / "sub-01" / "ses-02" / "log" / "20261220-120000_abcd1234" / "sub-01_ses-02_layout-test.log"
+    subject_log = run_log.with_name("sub-01_ses-02_layout-test.log")
     assert run_log.is_file()
     assert "hello from 01" in subject_log.read_text()
     assert subject_log.with_name("sub-01_ses-02_layout-test_provenance.json").is_file()
     assert not (out / "logs").exists()
+    # No log folders inside the subject tree (next to anat/, dwi/, ...).
+    assert not [p for p in (out / "sub-01").rglob("*") if p.is_dir() and p.name in {"log", "logs"}]
 
 
 def test_pipeline_honours_log_dir(tmp_path):
@@ -151,7 +151,7 @@ def test_container_wrapper_without_log_dir_adds_nothing(tmp_path):
 @pytest.mark.parametrize("member, expected", [
     ("out/sub-01_ses-02.html", Path("sub-01_ses-02.html")),
     ("out/log/RUN/dmri.log", Path("log/RUN/dmri.log")),
-    ("out/sub-01/ses-02/log/RUN/sub-01_ses-02_dmri.log", Path("sub-01/ses-02/log/RUN/sub-01_ses-02_dmri.log")),
+    ("out/log/RUN/sub-01_ses-02_dmri.log", Path("log/RUN/sub-01_ses-02_dmri.log")),
 ])
 def test_condor_archives_keep_reports_and_logs_in_place(member, expected):
     from qmri_neuropipe.hpc.condor.qneuro_condor import normalize_output_member_path

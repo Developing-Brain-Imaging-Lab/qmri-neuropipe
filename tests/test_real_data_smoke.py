@@ -159,7 +159,7 @@ def test_report_logs_and_provenance(processed):
     for section in ("Quality Control", "Brain masks", "Quantitative maps"):
         assert section in html
     assert (out / "log" / RUN_ID / "realdata.log").is_file()
-    log_dir = out / "sub-01" / "ses-01" / "log" / RUN_ID
+    log_dir = out / "log" / RUN_ID
     assert "StatsExtractionStep completed" in (log_dir / "sub-01_ses-01_realdata.log").read_text()
 
     run = json.loads((log_dir / "sub-01_ses-01_realdata_provenance.json").read_text())

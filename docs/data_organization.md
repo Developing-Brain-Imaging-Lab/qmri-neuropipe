@@ -101,16 +101,14 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 ├── sub-01_ses-01.html         (per-subject report with visual QC)
 ├── log/
 │   └── <run_id>/
-│       └── <pipeline>.log     (run-level log)
+│       ├── <pipeline>.log                          (run-level log)
+│       ├── sub-01_ses-01_<pipeline>.log            (subject/session log)
+│       └── sub-01_ses-01_<pipeline>_provenance.json
 ├── group/                     (group tables, from `qmri-neuropipe group-tables`)
 ├── sub-01/
 │   ├── ses-01/
 │   │   ├── sub-01_ses-01_provenance.json   (provenance of every output)
 │   │   ├── report_data.json
-│   │   ├── log/
-│   │   │   └── <run_id>/
-│   │   │       ├── sub-01_ses-01_<pipeline>.log
-│   │   │       └── sub-01_ses-01_<pipeline>_provenance.json
 │   │   ├── anat/
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.nii.gz
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.json
@@ -140,8 +138,10 @@ BIDS itself has no rule for logs or reports.
 - **Run id:** each run gets an id such as `20261220-205816_1a2b3c4d`. Every
   log of that run, including those of parallel workers, goes in a folder
   with that name, so runs never overwrite each other.
-- **Logs:** the run log is `<derivatives>/log/<run_id>/<pipeline>.log`;
-  each subject's log is `sub-*/[ses-*/]log/<run_id>/sub-*_[ses-*_]<pipeline>.log`.
+- **Logs:** every log of a run is in `<derivatives>/log/<run_id>/`: the run
+  log `<pipeline>.log` and each subject's `sub-*_[ses-*_]<pipeline>.log`
+  with its `_provenance.json`. Nothing log-related is written inside the
+  subject folders.
 - **`--log-dir LOG_DIR`** (or `log_dir:` in the config, or `--log-dir` on
   the `qneuro container` launcher) puts every log in `LOG_DIR/<run_id>/`
   instead. Subject logs keep `sub-` and `ses-` in their names, so one folder

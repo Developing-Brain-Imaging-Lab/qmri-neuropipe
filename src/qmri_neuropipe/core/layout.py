@@ -5,16 +5,17 @@ The layout follows the common BIDS-Apps convention (fMRIPrep, QSIPrep):
 
     <output_dir>/
     ├── sub-01_ses-01.html                      per-subject/session report
-    ├── log/<run_id>/<pipeline>.log             run-level log
+    ├── log/<run_id>/
+    │   ├── <pipeline>.log                      run-level log
+    │   ├── sub-01_ses-01_<pipeline>.log        subject/session log
+    │   └── sub-01_ses-01_<pipeline>_provenance.json
     └── sub-01/ses-01/
-        ├── sub-01_ses-01_provenance.json       latest record for every output
-        └── log/<run_id>/
-            ├── sub-01_ses-01_<pipeline>.log
-            └── sub-01_ses-01_<pipeline>_provenance.json
+        └── sub-01_ses-01_provenance.json       latest record for every output
 
-With ``log_dir`` set (``--log-dir``), every log goes under
-``<log_dir>/<run_id>/`` instead. Subject logs keep ``sub-``/``ses-`` in their
-file names, so logs from many subjects can share one folder.
+Logs never go inside the subject folders. With ``log_dir`` set
+(``--log-dir``), the ``log/`` tree moves to ``<log_dir>/<run_id>/``. Subject
+logs keep ``sub-``/``ses-`` in their file names, so logs from many subjects
+share one folder per run.
 
 All path logic for these files lives here so the pipelines, the CLI and the
 viewers agree on one layout.
@@ -99,10 +100,11 @@ class DerivativeLayout:
         return self.run_log_dir() / f"{pipeline}.log"
 
     def subject_log_dir(self, subject: str, session: str | None = None) -> Path:
-        """``<subject dir>/log/<run_id>``, or ``<log_dir>/<run_id>`` when overridden."""
-        if self.log_dir:
-            return self.log_dir / self.run_id
-        return subject_dir(self.output_dir, subject, session) / LOG_DIRNAME / self.run_id
+        """The run's log folder (``<output_dir>/log/<run_id>`` or ``<log_dir>/<run_id>``).
+
+        Subject logs share it with the run log; their names carry sub/ses.
+        """
+        return self.run_log_dir()
 
     def subject_log_file(self, pipeline: str, subject: str, session: str | None = None) -> Path:
         name = f"{subject_prefix(subject, session)}_{pipeline}.log"

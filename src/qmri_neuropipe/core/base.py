@@ -1057,7 +1057,7 @@ class BasePipeline(ABC):
         """
         Return this run's log path for one subject/session.
 
-        ``<subject dir>/log/<run_id>/sub-01_ses-01_<pipeline>.log``, or
+        ``<output_dir>/log/<run_id>/sub-01_ses-01_<pipeline>.log``, or
         ``<log_dir>/<run_id>/sub-01_ses-01_<pipeline>.log`` with ``--log-dir``.
         """
         log_file = self._layout().subject_log_file(self.name, subject, session)
@@ -1076,7 +1076,7 @@ class BasePipeline(ABC):
         """
         Process one subject while teeing logs into that subject's derivative folder.
 
-        The top-level run log remains under ``<output_dir>/log/<run_id>``; this handler
+        The run log and every subject log share ``<output_dir>/log/<run_id>``; this handler
         makes parallel or split-terminal runs easier to inspect by placing the
         subject/session-specific log alongside that subject's derivatives.
         """

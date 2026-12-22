@@ -4,6 +4,14 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Subject logs move to the derivatives root
+
+- Subject/session logs and their per-run provenance files are now written to
+  `<derivatives>/log/<run_id>/` beside the run log (named
+  `sub-01_ses-01_<pipeline>.log`), not to `sub-*/ses-*/log/`. Subject folders
+  hold no log folders. Old `log/` and `logs/` folders from earlier runs are
+  left in place and can be deleted.
+
 ### Model-based eddy-current correction
 
 - `dmri.preprocessing.eddy.method` now accepts `nifreeze` (alias `niifreeze`),
