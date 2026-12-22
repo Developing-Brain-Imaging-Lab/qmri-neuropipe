@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from qmri_neuropipe.core.layout import report_path_for_subject_dir
+from qmri_neuropipe.core.layout import report_data_path, report_path_for_subject_dir
 
 try:
     from jinja2 import Environment, FileSystemLoader
@@ -68,15 +68,17 @@ class ReportGenerator:
         """
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.report_path = Path(report_path) if report_path else (
-            report_path_for_subject_dir(self.output_dir) or self.output_dir / "report.html"
-        )
+        subject_report = Path(report_path) if report_path else report_path_for_subject_dir(self.output_dir)
+        self.report_path = subject_report or self.output_dir / "report.html"
+        # Subject reports keep their data beside them in reports/; anything
+        # else keeps the older report_data.json in output_dir.
+        self.legacy_data_file = self.output_dir / "report_data.json"
+        self.data_file = report_data_path(subject_report) if subject_report else self.legacy_data_file
         self.qc_dirs = [Path(d) for d in qc_dirs if d]
         self.qc = qc
         self.qc_root = Path(qc_root) if qc_root else self.output_dir
         self.title = title
         self.logger = logging.getLogger("ReportGenerator")
-        self.data_file = self.output_dir / "report_data.json"
 
         # Default Structured Data Storage
         self.data = {
@@ -128,10 +130,11 @@ class ReportGenerator:
             self.template = None
 
     def _load_data(self):
-        """Load data from JSON file if it exists."""
-        if self.data_file.exists():
+        """Load data from JSON file if it exists (older runs: ``output_dir/report_data.json``)."""
+        source = self.data_file if self.data_file.exists() else self.legacy_data_file
+        if source.exists():
             try:
-                with open(self.data_file) as f:
+                with open(source) as f:
                     loaded_data = json.load(f)
                     # Deep merge or just update top-level keys?
                     # For a robust merge, we update keys that exist.
@@ -141,7 +144,7 @@ class ReportGenerator:
                                 self.data[key].update(loaded_data[key])
                             else:
                                 self.data[key] = loaded_data[key]
-                self.logger.info(f"Loaded existing report data from {self.data_file}")
+                self.logger.info(f"Loaded existing report data from {source}")
             except Exception as e:
                 self.logger.warning(f"Failed to load existing report data: {e}")
 
@@ -154,6 +157,7 @@ class ReportGenerator:
             # However, the user wants the information retained.
             # For now, let's save everything.
             # Note: Figures contain 'src' which is the base64 string.
+            self.data_file.parent.mkdir(parents=True, exist_ok=True)
             with open(self.data_file, 'w') as f:
                 json.dump(self.data, f, indent=4)
         except Exception as e:
@@ -380,6 +384,7 @@ class ReportGenerator:
         out_file = self.output_dir / filename if filename else self.report_path
         try:
             html_content = self._render()
+            out_file.parent.mkdir(parents=True, exist_ok=True)
             out_file.write_text(html_content, encoding='utf-8')
             self.logger.info(f"Report generated: {out_file}")
             return out_file
@@ -399,6 +404,7 @@ class ReportGenerator:
 
         out_file = self.output_dir / filename if filename else self.report_path.with_suffix(".pdf")
         try:
+            out_file.parent.mkdir(parents=True, exist_ok=True)
             weasyprint.HTML(string=html_content).write_pdf(out_file)
             self.logger.info(f"PDF Report generated: {out_file}")
             return out_file

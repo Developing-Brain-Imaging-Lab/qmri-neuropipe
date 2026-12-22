@@ -4,15 +4,18 @@ Where reports, logs and provenance records go in a derivatives folder.
 The layout follows the common BIDS-Apps convention (fMRIPrep, QSIPrep):
 
     <output_dir>/
-    ├── sub-01_ses-01.html                      per-subject/session report
+    ├── reports/
+    │   ├── sub-01_ses-01.html                  per-subject/session report
+    │   └── sub-01_ses-01_report-data.json      data the report is rebuilt from
+    ├── provenance/
+    │   └── sub-01_ses-01_provenance.json       latest record for every output
     ├── log/<run_id>/
     │   ├── <pipeline>.log                      run-level log
     │   ├── sub-01_ses-01_<pipeline>.log        subject/session log
     │   └── sub-01_ses-01_<pipeline>_provenance.json
-    └── sub-01/ses-01/
-        └── sub-01_ses-01_provenance.json       latest record for every output
+    └── sub-01/ses-01/                          imaging derivatives only
 
-Logs never go inside the subject folders. With ``log_dir`` set
+Reports, provenance and logs never go inside the subject folders. With ``log_dir`` set
 (``--log-dir``), the ``log/`` tree moves to ``<log_dir>/<run_id>/``. Subject
 logs keep ``sub-``/``ses-`` in their file names, so logs from many subjects
 share one folder per run.
@@ -31,6 +34,9 @@ from pathlib import Path
 
 RUN_ID_ENV = "QMRI_RUN_ID"
 LOG_DIRNAME = "log"
+REPORTS_DIRNAME = "reports"
+PROVENANCE_DIRNAME = "provenance"
+REPORT_DATA_SUFFIX = "_report-data.json"
 
 
 def new_run_id(now: datetime | None = None) -> str:
@@ -88,8 +94,8 @@ class DerivativeLayout:
         )
 
     def report_path(self, subject: str, session: str | None = None, suffix: str = ".html") -> Path:
-        """``<output_dir>/sub-01_ses-01.html``."""
-        return self.output_dir / f"{subject_prefix(subject, session)}{suffix}"
+        """``<output_dir>/reports/sub-01_ses-01.html``."""
+        return self.output_dir / REPORTS_DIRNAME / f"{subject_prefix(subject, session)}{suffix}"
 
     def run_log_dir(self) -> Path:
         """Folder for the run-level log: ``<log root>/<run_id>``."""
@@ -111,20 +117,41 @@ class DerivativeLayout:
         return self.subject_log_dir(subject, session) / name
 
     def outputs_manifest(self, subject: str, session: str | None = None) -> Path:
-        """Latest provenance record for every output of one subject/session."""
-        directory = subject_dir(self.output_dir, subject, session)
-        return directory / f"{subject_prefix(subject, session)}_provenance.json"
+        """``<output_dir>/provenance/sub-01_ses-01_provenance.json``: every output's record."""
+        return self.output_dir / PROVENANCE_DIRNAME / f"{subject_prefix(subject, session)}_provenance.json"
 
 
 def report_path_for_subject_dir(directory: Path) -> Path | None:
     """
-    Map ``<root>/sub-01[/ses-01]`` to ``<root>/sub-01[_ses-01].html``.
+    Map ``<root>/sub-01[/ses-01]`` to ``<root>/reports/sub-01[_ses-01].html``.
 
     Returns ``None`` when ``directory`` is not a subject or session folder.
     """
     directory = Path(directory)
     if directory.name.startswith("ses-") and directory.parent.name.startswith("sub-"):
-        return directory.parent.parent / f"{directory.parent.name}_{directory.name}.html"
+        return directory.parent.parent / REPORTS_DIRNAME / f"{directory.parent.name}_{directory.name}.html"
     if directory.name.startswith("sub-"):
-        return directory.parent / f"{directory.name}.html"
+        return directory.parent / REPORTS_DIRNAME / f"{directory.name}.html"
     return None
+
+
+def report_data_path(report_path: Path) -> Path:
+    """``reports/sub-01_ses-01.html`` -> ``reports/sub-01_ses-01_report-data.json``."""
+    report_path = Path(report_path)
+    return report_path.with_name(f"{report_path.stem}{REPORT_DATA_SUFFIX}")
+
+
+def report_data_candidates(directory: Path) -> list[Path]:
+    """
+    Where a subject/session folder's report data may be, newest layout first.
+
+    ``reports/<prefix>_report-data.json``, then the older
+    ``<subject dir>/report_data.json``.
+    """
+    directory = Path(directory)
+    candidates = []
+    report = report_path_for_subject_dir(directory)
+    if report is not None:
+        candidates.append(report_data_path(report))
+    candidates.append(directory / "report_data.json")
+    return candidates

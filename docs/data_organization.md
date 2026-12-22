@@ -98,7 +98,11 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 ```text
 /path/to/derivatives/
 ├── dataset_description.json   (BIDS derivative metadata; see Reproducibility)
-├── sub-01_ses-01.html         (per-subject report with visual QC)
+├── reports/
+│   ├── sub-01_ses-01.html                (per-subject report with visual QC)
+│   └── sub-01_ses-01_report-data.json    (data the report is rebuilt from)
+├── provenance/
+│   └── sub-01_ses-01_provenance.json     (provenance of every output)
 ├── log/
 │   └── <run_id>/
 │       ├── <pipeline>.log                          (run-level log)
@@ -107,8 +111,6 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 ├── group/                     (group tables, from `qmri-neuropipe group-tables`)
 ├── sub-01/
 │   ├── ses-01/
-│   │   ├── sub-01_ses-01_provenance.json   (provenance of every output)
-│   │   ├── report_data.json
 │   │   ├── anat/
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.nii.gz
 │   │   │   ├── sub-01_ses-01_desc-preproc_T1w.json
@@ -124,17 +126,22 @@ Outputs are saved to the specified `--output-dir`. A `derivatives/qmri-neuropipe
 └── ...
 ```
 
-### Reports and logs
+### Reports, provenance and logs
 
-The layout follows the BIDS-Apps convention used by fMRIPrep and QSIPrep.
-BIDS itself has no rule for logs or reports.
+BIDS has no rule for logs or reports. qmri-neuropipe keeps them out of the
+subject folders, which hold only imaging derivatives. Each kind of file has
+one folder at the derivatives root:
 
-- **Report:** `<derivatives>/sub-<label>[_ses-<label>].html` (and `.pdf`
+- **Report:** `<derivatives>/reports/sub-<label>[_ses-<label>].html` (and `.pdf`
   when WeasyPrint is installed). It opens with a Quality Control section:
   brain masks over the T1w and mean b=0, T1w contours over the mean b=0
   (registration), motion plots from `*_motion.tsv` and FSL eddy output, and
   snapshots of FA, MD, T1 and other maps. Rebuild it from existing
   derivatives with `qmri-neuropipe report <derivatives> -p 01 -s 01`.
+  The data it is built from is `reports/sub-*_[ses-*_]report-data.json`.
+- **Provenance:** `<derivatives>/provenance/sub-<label>[_ses-<label>]_provenance.json`
+  lists every output with its checksum and the run that wrote it (see
+  [Reproducibility and Provenance](reproducibility.md)).
 - **Run id:** each run gets an id such as `20261220-205816_1a2b3c4d`. Every
   log of that run, including those of parallel workers, goes in a folder
   with that name, so runs never overwrite each other.
@@ -145,11 +152,14 @@ BIDS itself has no rule for logs or reports.
 - **`--log-dir LOG_DIR`** (or `log_dir:` in the config, or `--log-dir` on
   the `qneuro container` launcher) puts every log in `LOG_DIR/<run_id>/`
   instead. Subject logs keep `sub-` and `ses-` in their names, so one folder
-  holds all subjects without clashes. The report and the provenance manifest
-  stay with the derivatives.
+  holds all subjects without clashes. `reports/` and `provenance/` stay in
+  the derivatives folder.
 
-Runs made before this layout wrote `report.html` inside the session folder
-and logs to `logs/`. Those files are left where they are.
+Runs made before this layout wrote `report.html`, `report_data.json` and
+`sub-*_provenance.json` inside the session folders and logs to `log/` or
+`logs/` there. Those files are left where they are; the next run reads the
+old `report_data.json` once and writes the new files. The old files can then
+be deleted.
 
 `dataset_description.json` and the `log/` provenance files are described in
 [Reproducibility and Provenance](reproducibility.md). Keep both with the

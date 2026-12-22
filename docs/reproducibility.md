@@ -40,7 +40,7 @@ Each participant/session also has one manifest that lists **every output
 file** with the run that wrote it:
 
 ```text
-<output_dir>/sub-<label>/[ses-<label>/]sub-<label>[_ses-<label>]_provenance.json
+<output_dir>/provenance/sub-<label>[_ses-<label>]_provenance.json
 ```
 
 | Key | Content |

@@ -155,7 +155,7 @@ def test_roi_statistics_and_group_tables(processed):
 
 def test_report_logs_and_provenance(processed):
     _, bids, out = processed
-    html = (out / "sub-01_ses-01.html").read_text()
+    html = (out / "reports" / "sub-01_ses-01.html").read_text()
     for section in ("Quality Control", "Brain masks", "Quantitative maps"):
         assert section in html
     assert (out / "log" / RUN_ID / "realdata.log").is_file()
@@ -166,7 +166,7 @@ def test_report_logs_and_provenance(processed):
     assert run["execution"]["status"] == "complete"
     assert [s["step"] for s in run["steps"]] == ["StatsExtractionStep"]
 
-    manifest = json.loads((out / "sub-01" / "ses-01" / "sub-01_ses-01_provenance.json").read_text())
+    manifest = json.loads((out / "provenance" / "sub-01_ses-01_provenance.json").read_text())
     fa_key = "sub-01/ses-01/dwi/models/sub-01_ses-01_model-DTI_FA.nii.gz"
     assert manifest["outputs"][fa_key]["sha256"] == hashlib.sha256((out / fa_key).read_bytes()).hexdigest()
     assert manifest["outputs"][fa_key]["run_id"] == RUN_ID

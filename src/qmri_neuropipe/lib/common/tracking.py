@@ -67,6 +67,22 @@ def _session_root(output_dir: Path) -> Path:
     return output_dir.parent if output_dir.name in SESSION_SUBDIRS else output_dir
 
 
+def _report_data_file(output_dir: Path) -> Path | None:
+    """
+    The report data for a modality folder (``.../sub-01/ses-01/dwi``).
+
+    Looks in ``<derivatives>/reports/sub-01_ses-01_report-data.json`` first,
+    then the older ``report_data.json`` in the session and modality folders.
+    """
+    from ...core.layout import report_data_candidates
+
+    output_dir = Path(output_dir)
+    for candidate in (*report_data_candidates(output_dir.parent), output_dir / "report_data.json"):
+        if candidate.exists():
+            return candidate
+    return None
+
+
 def _atlas_from_name(name: str) -> str | None:
     """Atlas label from a stats file's ``desc-`` entity, or ``None``."""
     if 'desc-' not in name:
@@ -399,9 +415,9 @@ class TrackingStep(BaseProcessingStep):
                     qc_metrics['DWI_Motion_FD_Mean'] = qc_metrics[k]  # Alias Rel to FD Mean
 
     def _recover_report_qc_metrics(self, qc_metrics, output_dir) -> None:
-        """Fallback: read QC tables from ``report_data.json`` when eddy_quad files are gone."""
-        report_data_file = output_dir.parent / "report_data.json"
-        if not report_data_file.exists():
+        """Fallback: read QC tables from the report data when eddy_quad files are gone."""
+        report_data_file = _report_data_file(output_dir)
+        if report_data_file is None:
             return
         try:
             self.logger.debug(f"Attempting to recover metrics from {report_data_file}")
@@ -540,10 +556,8 @@ class TrackingStep(BaseProcessingStep):
 
     def _import_report_details(self, tracker, output_dir, subject, session, study) -> None:
         """Copy step details and table rows from ``report_data.json`` into the tracker."""
-        report_data_file = output_dir.parent / "report_data.json"
-        if not report_data_file.exists():
-            report_data_file = output_dir / "report_data.json"
-        if not report_data_file.exists():
+        report_data_file = _report_data_file(output_dir)
+        if report_data_file is None:
             return
         try:
             with open(report_data_file) as f:

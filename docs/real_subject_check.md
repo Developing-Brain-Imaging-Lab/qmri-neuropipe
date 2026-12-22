@@ -43,11 +43,11 @@ On a machine with an image built from this branch, leave out the
 grep -h -E "ERROR|Traceback|completed successfully" "$OUT"/../realcheck-logs/*/*.log | tail -20
 
 # Report with visual QC: open it in a browser
-ls "$OUT"/sub-${SUB}_ses-${SES}.html
+ls "$OUT"/reports/sub-${SUB}_ses-${SES}.html
 
 # Output provenance: every output, its SHA-256 and the run that wrote it
 python -c "import json,sys; m=json.load(open(sys.argv[1])); print(len(m['outputs']), 'outputs'); [print(k, v['run_id']) for k, v in list(m['outputs'].items())[:5]]" \
-  "$OUT/sub-$SUB/ses-$SES/sub-${SUB}_ses-${SES}_provenance.json"
+  "$OUT/provenance/sub-${SUB}_ses-${SES}_provenance.json"
 
 # Group table (also works on a whole study)
 qneuro group-tables "$OUT" --bids-dir "$BIDS"

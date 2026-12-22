@@ -4,8 +4,16 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
-### Subject logs move to the derivatives root
+### Reports, provenance and logs move to the derivatives root
 
+- Subject folders now hold only imaging derivatives.
+- Reports: `<derivatives>/reports/sub-01_ses-01.html`, with the report data
+  beside it as `sub-01_ses-01_report-data.json` (was `report_data.json` in
+  the session folder; the old file is still read, and the tracker finds
+  either).
+- Provenance: `<derivatives>/provenance/sub-01_ses-01_provenance.json` (was
+  in the session folder).
+- HTCondor output collection keeps `reports/` and `provenance/` at the root.
 - Subject/session logs and their per-run provenance files are now written to
   `<derivatives>/log/<run_id>/` beside the run log (named
   `sub-01_ses-01_<pipeline>.log`), not to `sub-*/ses-*/log/`. Subject folders

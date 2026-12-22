@@ -46,11 +46,11 @@ def _pipeline(tmp_path, **extra):
 
 def test_default_layout_paths(tmp_path):
     layout = DerivativeLayout(tmp_path, run_id="RUN")
-    assert layout.report_path("01", "02") == tmp_path / "sub-01_ses-02.html"
-    assert layout.report_path("01") == tmp_path / "sub-01.html"
+    assert layout.report_path("01", "02") == tmp_path / "reports" / "sub-01_ses-02.html"
+    assert layout.report_path("01") == tmp_path / "reports" / "sub-01.html"
     assert layout.run_log_file("dmri") == tmp_path / "log" / "RUN" / "dmri.log"
     assert layout.subject_log_file("dmri", "01", "02") == tmp_path / "log" / "RUN" / "sub-01_ses-02_dmri.log"
-    assert layout.outputs_manifest("01", "02") == tmp_path / "sub-01" / "ses-02" / "sub-01_ses-02_provenance.json"
+    assert layout.outputs_manifest("01", "02") == tmp_path / "provenance" / "sub-01_ses-02_provenance.json"
 
 
 def test_log_dir_override_keeps_subject_and_session_in_names(tmp_path):
@@ -59,7 +59,7 @@ def test_log_dir_override_keeps_subject_and_session_in_names(tmp_path):
     assert layout.subject_log_file("anat", "01", None) == tmp_path / "logs" / "RUN" / "sub-01_anat.log"
     assert layout.subject_log_file("anat", "02", "b") == tmp_path / "logs" / "RUN" / "sub-02_ses-b_anat.log"
     # The report and manifest stay with the derivatives.
-    assert layout.report_path("01") == tmp_path / "out" / "sub-01.html"
+    assert layout.report_path("01") == tmp_path / "out" / "reports" / "sub-01.html"
 
 
 def test_labels_may_carry_their_prefix():
@@ -76,8 +76,8 @@ def test_run_id_is_created_once_and_shared(monkeypatch):
 
 
 def test_report_path_for_subject_dir(tmp_path):
-    assert report_path_for_subject_dir(tmp_path / "sub-01" / "ses-02") == tmp_path / "sub-01_ses-02.html"
-    assert report_path_for_subject_dir(tmp_path / "sub-01") == tmp_path / "sub-01.html"
+    assert report_path_for_subject_dir(tmp_path / "sub-01" / "ses-02") == tmp_path / "reports" / "sub-01_ses-02.html"
+    assert report_path_for_subject_dir(tmp_path / "sub-01") == tmp_path / "reports" / "sub-01.html"
     assert report_path_for_subject_dir(tmp_path / "other") is None
 
 
@@ -150,6 +150,8 @@ def test_container_wrapper_without_log_dir_adds_nothing(tmp_path):
 
 @pytest.mark.parametrize("member, expected", [
     ("out/sub-01_ses-02.html", Path("sub-01_ses-02.html")),
+    ("out/reports/sub-01_ses-02.html", Path("reports/sub-01_ses-02.html")),
+    ("out/provenance/sub-01_ses-02_provenance.json", Path("provenance/sub-01_ses-02_provenance.json")),
     ("out/log/RUN/dmri.log", Path("log/RUN/dmri.log")),
     ("out/log/RUN/sub-01_ses-02_dmri.log", Path("log/RUN/sub-01_ses-02_dmri.log")),
 ])
@@ -167,12 +169,39 @@ def test_report_generator_writes_to_the_derivatives_root(tmp_path):
     session = tmp_path / "sub-01" / "ses-02"
     reporter = ReportGenerator(session, title="t", qc=False)
     path = reporter.generate()
-    assert path == tmp_path / "sub-01_ses-02.html"
+    assert path == tmp_path / "reports" / "sub-01_ses-02.html"
     assert path.is_file()
-    assert (session / "report_data.json").is_file()  # the tracker still reads it here
-    assert not (session / "report.html").exists()
+    assert (tmp_path / "reports" / "sub-01_ses-02_report-data.json").is_file()
+    assert not list(session.iterdir()), "nothing is written inside the session folder"
     # An explicit file name keeps the old location.
     assert reporter.generate("report.html") == session / "report.html"
+
+
+def test_report_data_from_older_runs_is_still_read(tmp_path):
+    import json
+
+    from qmri_neuropipe.lib.reporting.report import ReportGenerator
+
+    session = tmp_path / "sub-01" / "ses-02"
+    session.mkdir(parents=True)
+    (session / "report_data.json").write_text(json.dumps({"participant": {"summary": "old run"}}))
+    reporter = ReportGenerator(session, title="t", qc=False)
+    assert reporter.data["participant"]["summary"] == "old run"
+
+
+def test_tracker_finds_report_data_in_both_layouts(tmp_path):
+    from qmri_neuropipe.lib.common.tracking import _report_data_file
+
+    dwi = tmp_path / "sub-01" / "ses-02" / "dwi"
+    dwi.mkdir(parents=True)
+    assert _report_data_file(dwi) is None
+    legacy = dwi.parent / "report_data.json"
+    legacy.write_text("{}")
+    assert _report_data_file(dwi) == legacy
+    new = tmp_path / "reports" / "sub-01_ses-02_report-data.json"
+    new.parent.mkdir()
+    new.write_text("{}")
+    assert _report_data_file(dwi) == new
 
 
 def test_parallel_workers_share_the_run_id(tmp_path):

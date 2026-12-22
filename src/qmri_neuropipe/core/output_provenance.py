@@ -2,7 +2,7 @@
 Provenance for every output file of one subject/session.
 
 After each subject run the pipeline updates one manifest,
-``sub-01/ses-01/sub-01_ses-01_provenance.json``, that maps every output file
+``provenance/sub-01_ses-01_provenance.json`` at the derivatives root, that maps every output file
 to the run that wrote it::
 
     {

@@ -1144,7 +1144,7 @@ class BasePipeline(ABC):
         """
         Record every output of this subject/session with the run that wrote it.
 
-        Writes ``sub-01/ses-01/sub-01_ses-01_provenance.json`` (see
+        Writes ``<output_dir>/provenance/sub-01_ses-01_provenance.json`` (see
         ``core.output_provenance``). Set ``provenance.outputs: false`` to turn
         it off, or ``provenance.checksums: false`` to skip SHA-256 hashing.
         """
