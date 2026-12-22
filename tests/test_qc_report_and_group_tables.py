@@ -70,10 +70,11 @@ def test_a_broken_input_skips_only_its_figure(tmp_path):
 def test_report_embeds_the_qc_section(tmp_path):
     session = _subject(tmp_path)
     path = ReportGenerator(session, title="QC test").generate()
-    assert path == tmp_path / "sub-01_ses-01.html"
+    assert path == tmp_path / "reports" / "sub-01_ses-01.html"
     html = path.read_text()
     assert "Quality Control" in html and "Head motion" in html
-    assert "base64" not in (session / "report_data.json").read_text(), "QC images are not stored in report data"
+    data = tmp_path / "reports" / "sub-01_ses-01_report-data.json"
+    assert "base64" not in data.read_text(), "QC images are not stored in report data"
 
 
 def test_report_cli_rebuilds_from_derivatives(tmp_path):
@@ -82,7 +83,7 @@ def test_report_cli_rebuilds_from_derivatives(tmp_path):
     _subject(tmp_path)
     result = CliRunner().invoke(app, ["report", str(tmp_path), "-p", "01", "-s", "01"])
     assert result.exit_code == 0, result.output
-    assert (tmp_path / "sub-01_ses-01.html").is_file()
+    assert (tmp_path / "reports" / "sub-01_ses-01.html").is_file()
 
 
 # ----------------------------------------------------------------- group tables

@@ -1055,8 +1055,8 @@ def main(
         None,
         "--log-dir",
         help=(
-            "Write logs under LOG_DIR/<run-id>/ instead of <output-dir>/log/<run-id>/ and "
-            "<output-dir>/sub-*/[ses-*/]log/<run-id>/. Subject log names keep sub-/ses- labels."
+            "Write logs under LOG_DIR/<run-id>/ instead of <output-dir>/log/<run-id>/. "
+            "Subject log names keep sub-/ses- labels."
         ),
         file_okay=False,
         dir_okay=True,
