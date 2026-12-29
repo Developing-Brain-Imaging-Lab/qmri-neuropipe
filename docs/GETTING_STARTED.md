@@ -314,7 +314,7 @@ Confirm all of the following:
 
 - the terminal reports success for the requested participant/session;
 - expected derivative NIfTI files and sidecars exist under the output directory;
-- `log/<run_id>/*_provenance.json`, the logs and `sub-*_provenance.json` identify the commands, settings, code version and container used (see [Reproducibility and Provenance](reproducibility.md));
+- `log/<run_id>/*_provenance.json`, the logs and `provenance/sub-*_provenance.json` identify the commands, settings, code version and container used (see [Reproducibility and Provenance](reproducibility.md));
 - the HTML/PDF report, when enabled, opens successfully;
 - brain masks, registrations, distortion correction, motion correction, gradients, and model maps pass visual QC;
 - available disk space is still sufficient for the cohort and the work directory.

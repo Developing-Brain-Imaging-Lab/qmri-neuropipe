@@ -9,7 +9,7 @@ settings that keep runs repeatable.
 Each participant/session run writes one provenance file beside its log:
 
 ```text
-<output_dir>/sub-<label>/[ses-<label>/]log/<run_id>/sub-<label>[_ses-<label>]_<pipeline>_provenance.json
+<output_dir>/log/<run_id>/sub-<label>[_ses-<label>]_<pipeline>_provenance.json
 ```
 
 With `--log-dir LOG_DIR` it goes to `LOG_DIR/<run_id>/` instead (see
@@ -40,7 +40,7 @@ Each participant/session also has one manifest that lists **every output
 file** with the run that wrote it:
 
 ```text
-<output_dir>/sub-<label>/[ses-<label>/]sub-<label>[_ses-<label>]_provenance.json
+<output_dir>/provenance/sub-<label>[_ses-<label>]_provenance.json
 ```
 
 | Key | Content |

@@ -51,7 +51,7 @@ def _pipeline(tmp_path, run_id, monkeypatch, **extra):
 
 
 def _manifest(tmp_path):
-    return json.loads((tmp_path / "out" / "sub-01" / "sub-01_provenance.json").read_text())
+    return json.loads((tmp_path / "out" / "provenance" / "sub-01_provenance.json").read_text())
 
 
 def test_manifest_records_outputs_inputs_and_the_run(tmp_path, monkeypatch):
@@ -142,7 +142,7 @@ def test_models_dir_outputs_are_listed_separately(tmp_path, monkeypatch):
 def test_manifest_settings(tmp_path, monkeypatch, settings, exists, hashed):
     pipeline = _pipeline(tmp_path, "RUN1", monkeypatch, provenance=settings)
     pipeline._process_subject_with_subject_log("01", None)
-    path = tmp_path / "out" / "sub-01" / "sub-01_provenance.json"
+    path = tmp_path / "out" / "provenance" / "sub-01_provenance.json"
     assert path.exists() == exists
     if exists:
         manifest = json.loads(path.read_text())

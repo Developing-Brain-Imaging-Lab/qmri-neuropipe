@@ -1530,7 +1530,7 @@ def normalize_output_member_path(
                 )
         return Path(*parts)
 
-    if parts[0] in {"dataset_description.json", "README", "CHANGES", "log", "logs", "figures"}:
+    if parts[0] in {"dataset_description.json", "README", "CHANGES", "log", "logs", "figures", "reports", "provenance"}:
         return Path(*parts)
 
     prefix = [expected_subject]
