@@ -4,6 +4,12 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Relaxometry
+
+- mcDESPOT now fits with `gsc` by default instead of `src`, in the workflow, the
+  Python interface and `qneuro` command line. This matches the default of the qMRI fitters.
+  Set `relaxometry.modeling.mcdespot.algo: src` to keep the earlier behavior.
+
 ### Model-based eddy-current correction
 
 - `dmri.preprocessing.eddy.method` now accepts `nifreeze` (alias `niifreeze`),

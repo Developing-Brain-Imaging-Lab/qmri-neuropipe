@@ -472,7 +472,7 @@ class TestR6RelaxModelSpecs:
             "out_dir": fit_dir,
             "mask_file": mask,
             "out_base": "sub-01_model-mcDESPOT",
-            "algo": "src",
+            "algo": "gsc",
             "nthreads": 6,
             "verbose": False,
             "cuda": True,

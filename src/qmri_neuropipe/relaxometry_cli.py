@@ -125,7 +125,7 @@ def jsr(
 def mcdespot(
     spgr: _SPGR, ssfp: _SSFP, b1: _B1, params: _Params, output_dir: _Output,
     f0: _F0 = None, mask: _Mask = None, basename: _Basename = None,
-    algo: _Algorithm = "SRC", nthreads: _Threads = 1, device: _Device = None,
+    algo: _Algorithm = "GSC", nthreads: _Threads = 1, device: _Device = None,
     model: Annotated[PoolModel, typer.Option(help="Compartment model.")] = PoolModel.TWO,
     cuda: Annotated[bool, typer.Option("--cuda", help="Use an installed CUDA fitter.")] = False,
     n_gpus: Annotated[int | None, typer.Option("--n-gpus", min=1, help="Number of GPUs for a CUDA fit.")] = None,

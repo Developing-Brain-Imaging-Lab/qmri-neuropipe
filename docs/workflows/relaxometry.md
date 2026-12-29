@@ -406,7 +406,7 @@ relaxometry:
     mcdespot:
       enabled: true
       cuda: false       # true = GPU-accelerated fitting
-      algo: src
+      algo: gsc
       nthreads: 4
       verbose: false
 ```
@@ -416,7 +416,7 @@ relaxometry:
 | --- | --- | --- | --- |
 | `relaxometry.modeling.mcdespot.enabled` | bool | false | Enable mcDESPOT fitting |
 | `relaxometry.modeling.mcdespot.cuda` | bool | false | GPU-accelerated fitting; uses `qmri_fit_mcdespot_cuda` |
-| `relaxometry.modeling.mcdespot.algo` | str | `src` | Fitting algorithm |
+| `relaxometry.modeling.mcdespot.algo` | str | `gsc` | Fitting algorithm |
 | `relaxometry.modeling.mcdespot.nthreads` | int | global `n_cpus` | CPU threads (when `cuda: false`) |
 | `relaxometry.modeling.mcdespot.verbose` | bool | false | Verbose fitting output |
 
@@ -647,7 +647,7 @@ relaxometry:
     mcdespot:
       enabled: true
       cuda: false
-      algo: src
+      algo: gsc
       nthreads: 8
 
   normalization:
