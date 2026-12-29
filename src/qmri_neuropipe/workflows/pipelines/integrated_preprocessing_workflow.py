@@ -41,6 +41,10 @@ from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
 from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
 from qmri_neuropipe.lib.dmri.synb0 import Synb0EstimationStep
 from qmri_neuropipe.lib.dmri.synthetic_reverse_pe import SyntheticReversePEStep
+from qmri_neuropipe.lib.dmri.t2w_distcorr import (
+    T2wDistortionCorrectionStep,
+    is_t2w_distcorr,
+)
 from qmri_neuropipe.lib.dmri.topup import TopupStep
 from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
 from qmri_neuropipe.utils.data_io import DataIOManager
@@ -296,7 +300,8 @@ class PreprocessingWorkflow(BaseWorkflow):
             )
         else:
             self.logger.info(
-                f"Effective distortion plan: distcorr.method={method} before motion correction"
+                f"Effective distortion plan: distcorr.method={method} "
+                f"{'after' if is_t2w_distcorr(method) else 'before'} motion correction"
             )
 
     def _add_reorientation_step(self, dmri_cfg: dict):
@@ -482,6 +487,9 @@ class PreprocessingWorkflow(BaseWorkflow):
         elif dist_method == 'drbuddi':
             context['do_drbuddi'] = True
 
+        elif is_t2w_distcorr(dist_method):
+            self._check_t2w_distcorr(tortoise_enabled, context)
+
         elif dist_method == 'none':
             self.logger.info("Distortion correction disabled")
         else:
@@ -489,6 +497,17 @@ class PreprocessingWorkflow(BaseWorkflow):
 
         if dist_method == 'topup+drbuddi':
             context['do_drbuddi'] = True
+
+    @staticmethod
+    def _check_t2w_distcorr(tortoise_enabled: bool, context: dict) -> None:
+        """Stop early when T2w registration cannot correct this subject."""
+        if tortoise_enabled:
+            raise ValueError(
+                "distcorr.method: registration runs without TORTOISE; with TORTOISEV4 "
+                "enabled use tortoise_v4.epi: T2Wreg"
+            )
+        if not any(context.get(key) for key in ("t2w_files", "t1w_files", "anatomical_files")):
+            raise ValueError("distcorr.method: registration requires a T2w or another anatomical image")
 
     def _add_post_tortoise_distortion_correction_steps(self, dmri_cfg: dict, context: dict):
         """Add the opt-in TORTOISE -> Synb0 -> topup -> applytopup chain."""
@@ -767,11 +786,20 @@ class PreprocessingWorkflow(BaseWorkflow):
         ))
 
     def _add_post_eddy_distortion_refinement_step(self, dmri_cfg: dict, context: dict):
-        """Add native DRBUDDI-like refinement after Eddy when requested."""
+        """Add T2w-based correction or native DRBUDDI-like refinement after Eddy when requested."""
         if context.get('tortoise_owns_distcorr'):
             return
         distcorr_cfg = dmri_cfg.get('distcorr', {})
         dist_method = distcorr_cfg.get('method', 'none')
+        if is_t2w_distcorr(dist_method):
+            options = dict(distcorr_cfg.get('registration') or {})
+            if distcorr_cfg.get('skull_strip') is not None:
+                options.setdefault('skull_strip', distcorr_cfg['skull_strip'])
+            self.logger.info("Adding T2wDistortionCorrectionStep")
+            self.add_step(T2wDistortionCorrectionStep(
+                self.config, self.logger, self.provenance, options=options,
+            ))
+            return
         if dist_method not in {'drbuddi', 'topup+drbuddi'}:
             return
 

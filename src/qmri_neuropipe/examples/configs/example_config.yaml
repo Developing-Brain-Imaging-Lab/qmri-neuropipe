@@ -318,7 +318,7 @@ dmri:
     # Workflow code uses `distcorr`; `topup+drbuddi` runs Topup pre-merge and
     # a native DRBUDDI-like reverse-PE refinement after Eddy.
     distcorr:
-      method: topup          # Options: none, topup, synb0, drbuddi, topup+drbuddi
+      method: topup          # Options: none, topup, synb0, drbuddi, topup+drbuddi, registration
       # To run TORTOISE denoising/Gibbs/motion/eddy first, set method: synb0,
       # application: post_tortoise, apply_method: jac, and tortoise_v4.epi: off.
       # This hybrid currently supports one acquired PE stream and performs a
@@ -351,6 +351,13 @@ dmri:
       #   method: synthstrip
       #   strip_moving: true
       #   strip_fixed: true
+      # `method: registration` (alias t2wreg) warps the mean b0 to a T2w after
+      # motion correction. It needs no reverse-PE data and no TORTOISE.
+      registration:
+        t2w_fallback:
+          source: auto         # auto, acquired, synthesized (SuperSynth)
+        interpolator: spline   # spline, linear
+        jacobian: true
       drbuddi:
         transform_type: SyNOnly
         interpolator: linear

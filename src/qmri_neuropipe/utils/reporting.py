@@ -58,6 +58,7 @@ def report_preprocessing_step(
     from qmri_neuropipe.lib.dmri.outliers import OutlierRemovalStep
     from qmri_neuropipe.lib.dmri.qc import EddyQuadStep
     from qmri_neuropipe.lib.dmri.reorient import DMRIReorientStep
+    from qmri_neuropipe.lib.dmri.t2w_distcorr import T2wDistortionCorrectionStep
     from qmri_neuropipe.lib.dmri.topup import TopupStep
     from qmri_neuropipe.lib.reporting.viz import create_ortho_view, plot_comparison
 
@@ -113,6 +114,29 @@ def report_preprocessing_step(
 
     elif isinstance(step, ApplyTopupStep):
         details = {"Method": f"ApplyTopup (FSL, {step.method})"}
+
+    elif isinstance(step, T2wDistortionCorrectionStep):
+        details = {
+            "Method": "Mean b0 registered to T2w (ANTs SyN, phase-encoding axis only)",
+            "Interpolator": step.interpolator,
+            "Jacobian Modulation": str(step.jacobian),
+        }
+        if curr_img_obj:
+            work_dir = curr_img_obj.img.parent / f"{get_nifti_stem(curr_img_obj.img)}_work"
+            for name, image, caption in (
+                ("Before", "before_meanb0", "Mean b0 before T2w distortion correction"),
+                ("After", "after_meanb0", "Mean b0 after T2w distortion correction"),
+                ("T2w", "t2w_to_b0_Warped", "T2w used as the target, aligned to the mean b0"),
+            ):
+                source = work_dir / f"{image}.nii.gz"
+                if source.exists():
+                    fig_out = figures_dir / f"t2wdistcorr_{name.lower()}_{stem}.png"
+                    create_ortho_view(source, fig_out, title=caption)
+                    figures_list.append({
+                        "path": str(fig_out),
+                        "title": f"T2w Distortion Correction: {name}",
+                        "caption": caption,
+                    })
 
     elif isinstance(step, NativeDrbuddiStep):
         details = {

@@ -498,6 +498,53 @@ def registration(fixed_file: ImageLike | Path, moving_file: ImageLike | Path, ou
 
     return warped_out, mytx['fwdtransforms']
 
+
+def phase_encode_displacement(
+    fixed: np.ndarray,
+    moving: np.ndarray,
+    spacing: tuple[float, float, float],
+    axis: int,
+    out_prefix: Path,
+    nthreads: int = 1,
+    **options,
+) -> np.ndarray:
+    """Estimate a SyN displacement that only moves voxels along one voxel axis.
+
+    ``fixed`` and ``moving`` are arrays on the same grid. ANTs restricts a
+    displacement field per physical axis, not per voxel axis, so the arrays are
+    registered in a frame without rotation: the restriction then follows the
+    voxel axis for oblique acquisitions too.
+
+    Returns:
+        Displacement in millimetres along ``axis``, on the shared grid. The
+        aligned image is ``moving(x + displacement(x))``.
+    """
+    if fixed.shape != moving.shape or fixed.ndim != 3:
+        raise ValueError(f"Images must share one 3D grid, got {fixed.shape} and {moving.shape}")
+    set_thread_env(nthreads, ITK_THREAD_VARS)
+    import ants
+
+    out_prefix = Path(out_prefix)
+    out_prefix.parent.mkdir(parents=True, exist_ok=True)
+    spacing = tuple(float(value) for value in spacing)
+    settings = _normalize_registration_schedule_kwargs(options)
+    if isinstance(settings.get("reg_iterations"), list):
+        settings["reg_iterations"] = tuple(settings["reg_iterations"])
+    result = ants.registration(
+        fixed=ants.from_numpy(np.asarray(fixed, dtype=np.float32), spacing=spacing),
+        moving=ants.from_numpy(np.asarray(moving, dtype=np.float32), spacing=spacing),
+        type_of_transform="SyNOnly",
+        initial_transform="Identity",
+        restrict_transformation=tuple(int(index == axis) for index in range(3)),
+        outprefix=str(out_prefix),
+        **settings,
+    )
+    warps = [path for path in result["fwdtransforms"] if str(path).endswith(".nii.gz")]
+    if len(warps) != 1:
+        raise RuntimeError(f"Expected one displacement field, got: {result['fwdtransforms']}")
+    return ants.image_read(str(warps[0])).numpy()[..., axis]
+
+
 def iMath(in_file: ImageLike | Path, out_file: Path, operation: str, *args, nthreads: int = 1, **kwargs):
     """
     Wrapper for ANTs iMath.

@@ -218,7 +218,7 @@ All keys below are under `dmri.preprocessing`.
 | --- | --- | --- | --- |
 | `merging.enabled` | boolean | `true` for multiple series | Merge compatible DWI runs when downstream correction needs one series. |
 | `grad_check.enabled` | boolean | `false` | Run MRtrix `dwigradcheck` and use/export corrected gradients. |
-| `distcorr.method` | string | `none` | `none`, `topup`, `synb0`, `drbuddi`, or `topup+drbuddi`. FSL Eddy applies the TOPUP field itself; after `ants`, `ants_native`, `nifreeze`, `shoreline` or `shard` motion correction the field is applied to the corrected series with `applytopup` (Jacobian modulation, each volume with its own phase-encoding row). |
+| `distcorr.method` | string | `none` | `none`, `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, or `registration` (alias `t2wreg`: warp the mean b0 to a T2w after motion correction). FSL Eddy applies the TOPUP field itself; after `ants`, `ants_native`, `nifreeze`, `shoreline` or `shard` motion correction the field is applied to the corrected series with `applytopup` (Jacobian modulation, each volume with its own phase-encoding row). |
 | `distcorr.fallback` | boolean | `false` | Use Synb0 when TOPUP was requested but reverse-PE data are unavailable. |
 | `distcorr.config` | path | FSL default | TOPUP configuration file. |
 | `distcorr.coregister_inputs` | boolean | `false` | Coregister reverse-PE inputs before TOPUP. |
@@ -303,7 +303,7 @@ and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
 | `shard.nonnegative` | boolean | `true` | Clip negative amplitudes when sampling the corrected series. |
 | `shard.mask` | string | `auto` | `auto` (pipeline mask if present, else SHARD's `dwi2mask`) or `none`. |
 
-### Synb0 and DRBUDDI
+### Synb0, T2w registration and DRBUDDI
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
 | `distcorr.synb0.anatomical_input` | string | `auto` | Preferred acquired anatomical contrast. |
 | `distcorr.synb0.anatomical_series_mode` | string | `mean` | How multiple volumes in the anatomical input are reduced. |
 | `distcorr.synb0.anatomical_series_index` | integer | `0` | Volume used by index-based selection. |
-| `distcorr.skull_strip` | object | null | Skull-strip the Synb0 registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` is not set. |
+| `distcorr.skull_strip` | object | null | Skull-strip the Synb0 or T2w registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` or `distcorr.registration.skull_strip` is not set. |
 | `distcorr.synb0.registration_method` | string | `direct` | `direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`. |
 | `distcorr.synb0.registration_tool` | string | `fsl` | Registration backend. Alias: `registration_backend`. |
 | `distcorr.synb0.skull_strip_registration_inputs` | boolean | `false` | Mask inputs before Synb0 registration. |
@@ -322,6 +322,16 @@ and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
 | `distcorr.synb0.supersynth_mode` | string | anatomical setting | SuperSynth mode. |
 | `distcorr.synb0.supersynth_device` | string/null | anatomical setting | SuperSynth device, independent of TensorFlow device. |
 | `distcorr.synb0.supersynth_sharpen_synths` | boolean | anatomical setting | Sharpen synthetic T1w. |
+| `distcorr.registration.t2w_fallback.source` | string | `auto` | `auto` (acquired T2w, else SuperSynth), `acquired`, or `synthesized`. |
+| `distcorr.registration.t2w_fallback.enabled` | boolean | `true` | Allow SuperSynth to make a T2w. |
+| `distcorr.registration.t2w_fallback.anatomical_input` | string | `auto` | `auto`, `T1w`, `T2w`, or `other`. Image SuperSynth starts from. |
+| `distcorr.registration.t2w_fallback.mode` | string | anatomical setting | SuperSynth mode. |
+| `distcorr.registration.t2w_fallback.device` | string/null | anatomical setting | SuperSynth device. |
+| `distcorr.registration.t2w_fallback.sharpen_synths` | boolean | anatomical setting | Sharpen the synthetic T2w. |
+| `distcorr.registration.interpolator` | string | `spline` | `spline` or `linear`. Final resampling interpolation. |
+| `distcorr.registration.jacobian` | boolean | `true` | Scale intensities by the Jacobian to restore stretched or piled-up signal. |
+| `distcorr.registration.skull_strip` | object | `distcorr.skull_strip` | Estimate the registration from brain-only images; same keys as `coregistration.skull_strip`. |
+| `distcorr.registration.registration_options` | object | `{}` | ANTsPy SyN arguments, for example `reg_iterations: [100, 60, 20]`. |
 | `distcorr.drbuddi.transform_type` | string | `SyNOnly` | ANTs transform for reverse-PE refinement. |
 | `distcorr.drbuddi.interpolator` | string | `linear` | Final resampling interpolation. |
 | `distcorr.drbuddi.symmetric_pairwise` | boolean | `true` | Estimate symmetric half-warps. |

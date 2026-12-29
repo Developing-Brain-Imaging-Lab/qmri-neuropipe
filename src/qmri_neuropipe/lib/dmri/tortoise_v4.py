@@ -12,7 +12,6 @@ import numpy as np
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.types import DWIFile, ImageFile
-from ...interfaces import freesurfer
 from ...interfaces.tortoise import (
     normalize_output_data_combination,
     tortoise_v4_motion_eddy,
@@ -26,6 +25,7 @@ from ..anat.super_synth import ensure_supersynth_outputs_for_image
 from ..common.mask import BrainMaskingStep
 from .b0_reference import select_optimal_b0
 from .reorient import normalize_target_orientation, reorient_image_to_orientation
+from .t2w_reference import first_context_path, select_t2w_reference, synthesize_t2w
 
 
 def _nifti_json_path(path: Path) -> Path:
@@ -92,12 +92,7 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
             requested = "RAS"
         return normalize_target_orientation(requested) if requested is not None else None
 
-    @staticmethod
-    def _first_path(context: dict | None, key: str) -> Path | None:
-        values = (context or {}).get(key) or []
-        if not values:
-            return None
-        return Path(getattr(values[0], "img", values[0]))
+    _first_path = staticmethod(first_context_path)
 
     def _select_anatomical_reference(self, context: dict | None) -> Path | None:
         coreg = self._coregistration_config()
@@ -134,53 +129,16 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         output_dir: Path,
         force: bool,
     ) -> Path | None:
-        configured = self.options.get("t2w_fallback", {})
-        if configured is False or (
-            isinstance(configured, dict) and not configured.get("enabled", True)
-        ):
-            return None
-        fallback_cfg = dict(configured) if isinstance(configured, dict) else {}
-        source_preference = str(fallback_cfg.get("anatomical_input", "auto")).lower()
-        source_keys = {
-            "t1w": ("t1w_files",),
-            "t2w": ("t2w_files",),
-            "other": ("anatomical_files",),
-            "anatomical": ("anatomical_files",),
-            "auto": ("t1w_files", "anatomical_files", "t2w_files"),
-        }.get(
-            source_preference,
-            ("t1w_files", "anatomical_files", "t2w_files"),
-        )
-        source = next(
-            (candidate for key in source_keys if (candidate := self._first_path(context, key))),
-            None,
-        )
-        if source is None:
-            return None
-
-        synth_dir = output_dir / "supersynth_t2w"
-        synth_dir.mkdir(parents=True, exist_ok=True)
-        outputs = ensure_supersynth_outputs_for_image(
-            source,
-            synth_dir,
+        synth_t2w = synthesize_t2w(
+            context,
+            self.options.get("t2w_fallback", {}),
+            output_dir,
             self.config,
             self.logger,
-            mode=fallback_cfg.get("mode"),
-            device=fallback_cfg.get("device"),
-            sharpen_synths=fallback_cfg.get("sharpen_synths"),
             force=force,
+            run_supersynth=ensure_supersynth_outputs_for_image,
         )
-        synth_t2w = outputs.get("synth_t2w")
-        if not synth_t2w:
-            raise ProcessingError(
-                f"mri_super_synth did not create a synthesized T2w from {source}"
-            )
-        synth_t2w = Path(synth_t2w)
-        if synth_t2w.suffix.lower() == ".mgz":
-            converted = synth_dir / "desc-supersynth_T2w.nii.gz"
-            freesurfer.mri_convert(in_file=synth_t2w, out_file=converted)
-            synth_t2w = converted
-        if context is not None:
+        if synth_t2w is not None and context is not None:
             context["tortoise_t2w"] = synth_t2w
             context["tortoise_t2w_source"] = "mri_super_synth"
         return synth_t2w
@@ -192,30 +150,16 @@ class TortoiseV4CorrectionStep(BaseProcessingStep):
         force: bool,
     ) -> Path | None:
         """Select an acquired or SuperSynth T2w for TORTOISE EPI correction."""
-        configured = self.options.get("t2w_fallback", {})
-        fallback_cfg = dict(configured) if isinstance(configured, dict) else {}
-        source = str(fallback_cfg.get("source", "auto")).strip().lower()
-        if source not in {"auto", "acquired", "synthesized"}:
-            raise ValidationError(
-                "TORTOISEV4 t2w_fallback.source must be auto, acquired, or synthesized"
-            )
-
-        acquired = self._first_path(context, "t2w_files")
-        if source in {"auto", "acquired"} and acquired:
-            if context is not None:
-                context["tortoise_t2w"] = acquired
-                context["tortoise_t2w_source"] = "acquired"
-            return acquired
-        if source == "acquired":
-            return None
-        if source == "synthesized" and (
-            configured is False or not fallback_cfg.get("enabled", True)
-        ):
-            raise ValidationError(
-                "TORTOISEV4 t2w_fallback.source=synthesized requires "
-                "t2w_fallback.enabled=true"
-            )
-        return self._synthesize_t2w(context, output_dir, force)
+        selected, source = select_t2w_reference(
+            context,
+            self.options.get("t2w_fallback", {}),
+            lambda: self._synthesize_t2w(context, output_dir, force),
+            label="TORTOISEV4",
+        )
+        if source == "acquired" and context is not None:
+            context["tortoise_t2w"] = selected
+            context["tortoise_t2w_source"] = source
+        return selected
 
     def _select_structural(
         self,

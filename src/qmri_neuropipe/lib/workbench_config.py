@@ -118,7 +118,7 @@ GROUPS = {
         Control(f"{DWI}.eddy.options.cnr_maps", "Eddy: write CNR maps (--cnr_maps)"),
         Control(f"{DWI}.eddy.options.data_is_shelled", "Eddy: data are shelled (--data_is_shelled)"),
         Control(f"{DWI}.eddy.options.mporder", "Eddy slice-to-volume order (--mporder)", "integer", minimum=0),
-        Control(f"{DWI}.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi")),
+        Control(f"{DWI}.distcorr.method", "Susceptibility correction", "select", ("none", "topup", "synb0", "drbuddi", "topup+drbuddi", "registration", "t2wreg")),
         Control(f"{DWI}.distcorr.fallback", "Allow Synb0 fallback when TOPUP has no reverse phase encoding"),
         Control(f"{DWI}.distcorr.config", "TOPUP configuration file", "text"),
         Control(f"{DWI}.distcorr.synb0.device", "Synb0 device", "select", ("cpu", "gpu")),
@@ -299,7 +299,8 @@ METHOD_GATES = {
     f"{DWI}.distcorr": (("synb0.", "method", ("synb0",)), ("drbuddi.", "method", ("drbuddi", "topup+drbuddi")),
                         ("coregister_inputs", "method", ("topup", "topup+drbuddi")),
                         ("topup_inputs", "method", ("topup", "topup+drbuddi")),
-                        ("fmap_registration.", "method", ("topup", "topup+drbuddi"))),
+                        ("fmap_registration.", "method", ("topup", "topup+drbuddi")),
+                        ("registration.", "method", ("registration", "t2wreg"))),
     **{f"{workflow}.denoising": (("patch_radius", "method", ("mppca", "nlmeans")),
                                  ("block_radius", "method", ("nlmeans",)), ("pca_method", "method", ("mppca",)),
                                  ("model", "method", ("patch2self",)), ("sigma", "method", ("nlmeans", "gaussian")),
@@ -481,7 +482,7 @@ CONTROL_BY_PATH = {control.path: control for control in CONTROLS}
 STEP_SWITCH = {
     f"{DWI}.motion_correction": _when((f"{DWI}.tortoise_v4.enabled", ((),))),
     f"{DWI}.eddy": _when((f"{DWI}.tortoise_v4.enabled", ((),)), (f"{DWI}.motion_correction.method", ("eddy",))),
-    f"{DWI}.distcorr": _when((f"{DWI}.distcorr.method", ("topup", "synb0", "drbuddi", "topup+drbuddi"))),
+    f"{DWI}.distcorr": _when((f"{DWI}.distcorr.method", ("topup", "synb0", "drbuddi", "topup+drbuddi", "registration", "t2wreg"))),
 }
 
 
