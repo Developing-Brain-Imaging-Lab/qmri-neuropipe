@@ -2059,7 +2059,7 @@
   "path": "dmri.preprocessing.distcorr.method",
   "type": "string",
   "default": "`none`",
-  "description": "`none`, `topup`, `synb0`, `drbuddi`, or `topup+drbuddi`. FSL Eddy applies the TOPUP field itself; after `ants`, `ants_native`, `nifreeze`, `shoreline` or `shard` motion correction the field is applied to the corrected series with `applytopup` (Jacobian modulation, each volume with its own phase-encoding row).",
+  "description": "`none`, `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, or `registration` (alias `t2wreg`: warp the mean b0 to a T2w after motion correction). FSL Eddy applies the TOPUP field itself; after `ants`, `ants_native`, `nifreeze`, `shoreline` or `shard` motion correction the field is applied to the corrected series with `applytopup` (Jacobian modulation, each volume with its own phase-encoding row).",
   "section": "Diffusion preprocessing",
   "alias_of": ""
  },
@@ -2580,7 +2580,7 @@
   "type": "string",
   "default": "`cpu`",
   "description": "`cpu` or `gpu`; CPU hides CUDA devices from TensorFlow.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2588,7 +2588,7 @@
   "type": "integer/list/string",
   "default": "global `gpu_ids`",
   "description": "GPUs exposed to Synb0.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2596,7 +2596,7 @@
   "type": "string",
   "default": "`raw`",
   "description": "`raw`, `supersynth`, `prefer_supersynth`, `dwi_supersynth`, or documented aliases `supersynth_dwi`, `diffusion_supersynth`, `b0_supersynth`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2604,7 +2604,7 @@
   "type": "string",
   "default": "`auto`",
   "description": "`auto`, `T1w`, `T2w`, `dwi`, `b0`, `diffusion`, or `mean_b0`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2612,7 +2612,7 @@
   "type": "string",
   "default": "`auto`",
   "description": "Preferred acquired anatomical contrast.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2620,7 +2620,7 @@
   "type": "string",
   "default": "`mean`",
   "description": "How multiple volumes in the anatomical input are reduced.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2628,15 +2628,15 @@
   "type": "integer",
   "default": "`0`",
   "description": "Volume used by index-based selection.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
   "path": "dmri.preprocessing.distcorr.skull_strip",
   "type": "object",
   "default": "null",
-  "description": "Skull-strip the Synb0 registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` is not set.",
-  "section": "Synb0 and DRBUDDI",
+  "description": "Skull-strip the Synb0 or T2w registration inputs; same keys as `coregistration.skull_strip`. Used when `distcorr.synb0.skull_strip` or `distcorr.registration.skull_strip` is not set.",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2644,7 +2644,7 @@
   "type": "string",
   "default": "`direct`",
   "description": "`direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2652,7 +2652,7 @@
   "type": "string",
   "default": "`direct`",
   "description": "`direct` or `supersynth` (contrast-matched SuperSynth registration). Alias: `registration`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": "dmri.preprocessing.distcorr.synb0.registration_method"
  },
  {
@@ -2660,7 +2660,7 @@
   "type": "string",
   "default": "`fsl`",
   "description": "Registration backend. Alias: `registration_backend`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2668,7 +2668,7 @@
   "type": "string",
   "default": "`fsl`",
   "description": "Registration backend. Alias: `registration_backend`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": "dmri.preprocessing.distcorr.synb0.registration_tool"
  },
  {
@@ -2676,7 +2676,7 @@
   "type": "boolean",
   "default": "`false`",
   "description": "Mask inputs before Synb0 registration.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2684,7 +2684,7 @@
   "type": "string",
   "default": "`synthstrip`",
   "description": "Masking backend for those inputs.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2692,7 +2692,7 @@
   "type": "string",
   "default": "anatomical setting",
   "description": "SuperSynth mode.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2700,7 +2700,7 @@
   "type": "string/null",
   "default": "anatomical setting",
   "description": "SuperSynth device, independent of TensorFlow device.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2708,7 +2708,87 @@
   "type": "boolean",
   "default": "anatomical setting",
   "description": "Sharpen synthetic T1w.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.source",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto` (acquired T2w, else SuperSynth), `acquired`, or `synthesized`.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.enabled",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Allow SuperSynth to make a T2w.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.anatomical_input",
+  "type": "string",
+  "default": "`auto`",
+  "description": "`auto`, `T1w`, `T2w`, or `other`. Image SuperSynth starts from.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.mode",
+  "type": "string",
+  "default": "anatomical setting",
+  "description": "SuperSynth mode.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.device",
+  "type": "string/null",
+  "default": "anatomical setting",
+  "description": "SuperSynth device.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.t2w_fallback.sharpen_synths",
+  "type": "boolean",
+  "default": "anatomical setting",
+  "description": "Sharpen the synthetic T2w.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.interpolator",
+  "type": "string",
+  "default": "`spline`",
+  "description": "`spline` or `linear`. Final resampling interpolation.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.jacobian",
+  "type": "boolean",
+  "default": "`true`",
+  "description": "Scale intensities by the Jacobian to restore stretched or piled-up signal.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.skull_strip",
+  "type": "object",
+  "default": "`distcorr.skull_strip`",
+  "description": "Estimate the registration from brain-only images; same keys as `coregistration.skull_strip`.",
+  "section": "Synb0, T2w registration and DRBUDDI",
+  "alias_of": ""
+ },
+ {
+  "path": "dmri.preprocessing.distcorr.registration.registration_options",
+  "type": "object",
+  "default": "`{}`",
+  "description": "ANTsPy SyN arguments, for example `reg_iterations: [100, 60, 20]`.",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2716,7 +2796,7 @@
   "type": "string",
   "default": "`SyNOnly`",
   "description": "ANTs transform for reverse-PE refinement.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2724,7 +2804,7 @@
   "type": "string",
   "default": "`linear`",
   "description": "Final resampling interpolation.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2732,7 +2812,7 @@
   "type": "boolean",
   "default": "`true`",
   "description": "Estimate symmetric half-warps.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2740,7 +2820,7 @@
   "type": "number",
   "default": "`1.0`",
   "description": "Warp constraint along the PE axis, from `0` to `1`.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2748,7 +2828,7 @@
   "type": "object",
   "default": "`{}`",
   "description": "Extra ANTs registration keyword arguments.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2756,7 +2836,7 @@
   "type": "boolean",
   "default": "`false`",
   "description": "Experimental Synb0/TOPUP field forward-warp into b0-only synthetic reverse-PE data for TORTOISE DRBUDDI.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2764,7 +2844,7 @@
   "type": "string",
   "default": "`fugue`",
   "description": "Forward-distortion backend; currently only FSL FUGUE is supported.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2772,7 +2852,7 @@
   "type": "string",
   "default": "`auto`",
   "description": "FUGUE voxel-axis direction (`x`, `x-`, `y`, `y-`, `z`, `z-`); protocol validation is recommended, especially for the x axis.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2780,7 +2860,7 @@
   "type": "boolean",
   "default": "`true`",
   "description": "Request FUGUE pixel-shift intensity correction.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2788,7 +2868,7 @@
   "type": "integer",
   "default": "`2`",
   "description": "Number of duplicate synthetic b0 volumes supplied as the down series.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2796,7 +2876,7 @@
   "type": "string",
   "default": "`disable`",
   "description": "`disable`, `error`, or `allow`; protects b0-only synthetic down processing.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2804,7 +2884,7 @@
   "type": "number/null",
   "default": "BIDS metadata",
   "description": "Explicit FUGUE dwell-time override in seconds.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {
@@ -2812,7 +2892,7 @@
   "type": "number/null",
   "default": "BIDS metadata",
   "description": "Readout-time override used to derive echo spacing and write synthetic metadata.",
-  "section": "Synb0 and DRBUDDI",
+  "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },
  {

@@ -1169,7 +1169,7 @@ def test_tortoise_synthesizes_t2w_when_only_t1w_exists(tmp_path: Path, monkeypat
         nib.save(nib.Nifti1Image(np.ones((4, 5, 6)), np.eye(4)), out_file)
 
     monkeypatch.setattr(
-        "qmri_neuropipe.lib.dmri.tortoise_v4.freesurfer.mri_convert", fake_convert
+        "qmri_neuropipe.lib.dmri.t2w_reference.freesurfer.mri_convert", fake_convert
     )
     config = PipelineConfig(
         bids_dir=tmp_path, output_dir=tmp_path,
@@ -1221,7 +1221,7 @@ def test_tortoise_can_prefer_synthesized_t2w_over_acquired(
         nib.save(nib.Nifti1Image(np.ones((4, 5, 6)), np.eye(4)), out_file)
 
     monkeypatch.setattr(
-        "qmri_neuropipe.lib.dmri.tortoise_v4.freesurfer.mri_convert", fake_convert
+        "qmri_neuropipe.lib.dmri.t2w_reference.freesurfer.mri_convert", fake_convert
     )
     config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path, config_data={})
     step = TortoiseV4CorrectionStep(
@@ -1324,7 +1324,7 @@ def test_tortoise_coregistration_can_target_synthesized_t2w(
         nib.save(nib.Nifti1Image(np.ones((7, 8, 9)), np.eye(4)), out_file)
 
     monkeypatch.setattr(
-        "qmri_neuropipe.lib.dmri.tortoise_v4.freesurfer.mri_convert", fake_convert
+        "qmri_neuropipe.lib.dmri.t2w_reference.freesurfer.mri_convert", fake_convert
     )
     config = PipelineConfig(bids_dir=tmp_path, output_dir=tmp_path, config_data={})
     step = TortoiseV4CorrectionStep(

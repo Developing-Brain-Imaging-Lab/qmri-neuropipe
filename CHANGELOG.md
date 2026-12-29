@@ -4,6 +4,17 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### EPI distortion correction from a T2w
+
+- New `dmri.preprocessing.distcorr.method: registration` (alias `t2wreg`)
+  corrects susceptibility distortion without reverse phase-encoded data or
+  TORTOISE. The mean b0 is warped to a T2w along the phase-encoding axis, and
+  every volume is resampled once, with Jacobian modulation. Without an
+  acquired T2w, SuperSynth makes one. Options are under
+  `distcorr.registration`.
+- `method: registration` was not recognised before: the pipeline logged
+  "Unknown distcorr method" and left the data uncorrected.
+
 ### Relaxometry
 
 - mcDESPOT now fits with `gsc` by default instead of `src`, in the workflow, the

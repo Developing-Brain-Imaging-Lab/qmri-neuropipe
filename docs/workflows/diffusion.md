@@ -13,7 +13,7 @@ The pipeline handles single-shell and multi-shell data and supports advanced dis
 | Reorient | `dmri.preprocessing.reorient` | `mrtrix` (`mrconvert` stride standardization with b-vector rotation) |
 | Resample | `dmri.preprocessing.resample` | `freesurfer` (`mri_convert`) |
 | Gradient check | `dmri.preprocessing.grad_check` | `mrtrix` (`dwigradcheck`) |
-| Distortion correction | `dmri.preprocessing.distcorr` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `none` |
+| Distortion correction | `dmri.preprocessing.distcorr` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration`, `none` |
 | Denoising | `dmri.preprocessing.denoising` | `mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, `gaussian` |
 | Gibbs unringing | `dmri.preprocessing.degibbs` | `mrtrix`, `dipy` |
 | Eddy correction | `dmri.preprocessing.eddy` | `eddy`, `eddy-correct`, `two-pass` |
@@ -111,7 +111,7 @@ Corrects for susceptibility-induced distortions.
 *   **Synb0**: Synthesizes a distortion-free b0 from T1w (useful if no reverse-PE data exists).
 *   **Native DRBUDDI**: ANTs-based reverse-PE refinement that runs after Eddy on the merged DWI.
 *   **Combined Topup + DRBUDDI**: Runs Topup before merge, then Eddy, then the native DRBUDDI refinement.
-*   **Method Config**: `dmri.preprocessing.distcorr.method` (`synb0`, `topup`, `drbuddi`, `topup+drbuddi`, `none`).
+*   **Method Config**: `dmri.preprocessing.distcorr.method` (`synb0`, `topup`, `drbuddi`, `topup+drbuddi`, `registration`, `none`).
 
 `synb0` uses DIPY's TensorFlow-backed Synb0 model. Install the `synb0` extra
 for local runs, or rebuild the container from a source tree where `.[all]`
@@ -121,6 +121,7 @@ includes TensorFlow.
 *   `topup` (FSL)
 *   `synb0` (DIPY Synb0)
 *   `drbuddi` (native ANTs-based reverse-PE refinement)
+*   `registration` (mean b0 warped to a T2w; see [Correction from a T2w](#correction-from-a-t2w))
 *   `none` (skip)
 
 **Config**
@@ -150,7 +151,7 @@ dmri:
 **Parameters**
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `dmri.preprocessing.distcorr.method` | str | `none` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `none` |
+| `dmri.preprocessing.distcorr.method` | str | `none` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration`, `none` |
 | `dmri.preprocessing.distcorr.fallback` | bool | false | Allow Synb0 fallback when reverse-PE data is missing |
 | `dmri.preprocessing.distcorr.synb0.device` | str | `cpu` | `cpu` hides GPUs from TensorFlow; use `gpu` only when the container TensorFlow/CUDA stack is compatible with the host driver |
 | `dmri.preprocessing.distcorr.synb0.gpu_ids` | list\|int\|str | global `gpu_ids` | GPU IDs exposed to TensorFlow when `device: gpu` |
@@ -165,6 +166,39 @@ dmri:
 | `dmri.preprocessing.distcorr.drbuddi.symmetric_pairwise` | bool | true | Use symmetric blip-up/blip-down half-warps |
 | `dmri.preprocessing.distcorr.drbuddi.pe_axis_constraint` | float | 1.0 | Constrain warp to the PE axis (0.0–1.0) |
 | `dmri.preprocessing.distcorr.drbuddi.registration_options` | dict | {} | Extra ANTs registration kwargs passed through to the registration call |
+
+### Correction from a T2w
+
+Use `method: registration` (alias `t2wreg`) when there is no reverse
+phase-encoded scan. It follows the idea of TORTOISE's T2Wreg without needing
+TORTOISE. After motion/eddy correction it:
+
+1. aligns the T2w to the mean b0 (rigid);
+2. warps the mean b0 to the T2w with ANTs SyN, along the phase-encoding axis only;
+3. resamples each volume once with that warp and scales it by the Jacobian.
+
+```yaml
+dmri:
+  preprocessing:
+    distcorr:
+      method: registration
+      registration:
+        t2w_fallback:
+          source: auto        # auto | acquired | synthesized
+        interpolator: spline  # spline | linear
+        jacobian: true
+```
+
+- `source: auto` uses the acquired T2w. Without one, SuperSynth makes a T2w
+  from the T1w. A T1w is not used directly, because its contrast is too
+  different from a b0.
+- The series must have one phase-encoding direction. With reverse
+  phase-encoded data use `topup`.
+- With TORTOISE enabled use `tortoise_v4.epi: T2Wreg` instead.
+- A failure stops the subject; the pipeline does not continue with
+  uncorrected data.
+- The displacement in millimetres is saved beside the corrected DWI. The
+  report shows the mean b0 before and after, and the T2w.
 
 ### Choosing TOPUP inputs
 

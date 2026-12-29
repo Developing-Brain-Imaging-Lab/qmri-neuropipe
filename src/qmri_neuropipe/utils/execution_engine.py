@@ -495,7 +495,7 @@ class ExecutionEngine:
                         )
 
             except Exception as e:
-                if step_name in {"EddyCorrectionStep", "InfQCStep"} or self.config.get("stop_on_error", False):
+                if step_name in {"EddyCorrectionStep", "InfQCStep", "T2wDistortionCorrectionStep"} or self.config.get("stop_on_error", False):
                     raise
                 self.logger.error(f"Step {step_name} failed on {dwi.img.name}: {e}")
                 new_dwis.append(dwi)

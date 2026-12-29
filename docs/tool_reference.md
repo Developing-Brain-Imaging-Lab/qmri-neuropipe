@@ -26,7 +26,7 @@ This page lists the implemented tools for each workflow step and the matching co
 | Reorient | `dmri.preprocessing.reorient` | `mrtrix` (`mrconvert` stride standardization with b-vector rotation) |
 | Resample | `dmri.preprocessing.resample` | `freesurfer` (`mri_convert`) |
 | Gradient check | `dmri.preprocessing.grad_check` | `mrtrix` (`dwigradcheck`) |
-| Distortion correction | `dmri.preprocessing.distcorr` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `none` |
+| Distortion correction | `dmri.preprocessing.distcorr` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration`, `none` |
 | Denoising | `dmri.preprocessing.denoising` | `mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, `gaussian` |
 | Gibbs unringing | `dmri.preprocessing.degibbs` | `mrtrix`, `dipy` |
 | Eddy correction | `dmri.preprocessing.eddy` | `eddy`, `eddy-correct`, `two-pass` |
@@ -367,6 +367,7 @@ dmri:
 - `topup` (FSL)
 - `synb0` (DIPY Synb0)
 - `drbuddi` (native ANTs-based reverse-PE refinement)
+- `registration` (mean b0 warped to a T2w; no reverse-PE data needed)
 - `none` (skip)
 
 **Config**
@@ -388,7 +389,7 @@ dmri:
 **Parameters**
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `method` | str | `none` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `none` |
+| `method` | str | `none` | `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration`, `none` |
 | `fallback` | bool | false | Allow Synb0 fallback |
 | `synb0.device` | str | `cpu` | `cpu` hides GPUs from TensorFlow; use `gpu` only when TensorFlow/CUDA is compatible with the host driver |
 | `synb0.gpu_ids` | list\|int\|str | global `gpu_ids` | GPU IDs exposed to TensorFlow when `synb0.device: gpu` |

@@ -271,7 +271,7 @@ This lets users audit the exact tools and arguments used for each run.
 | Brain masking | `dmri.preprocessing.brain_masking` |
 
 Common methods:
-- `distcorr`: `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `none`
+- `distcorr`: `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration`, `none`
 - `denoising`: `mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, `gaussian`
 - `degibbs`: `mrtrix`, `dipy`
 - `eddy`: `eddy`, `eddy-correct`, `two-pass`

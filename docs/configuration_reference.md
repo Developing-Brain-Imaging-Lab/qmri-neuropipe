@@ -246,7 +246,7 @@ dmri:
 | Merge | `dmri.preprocessing.merging` | internal merge | Used when multiple DWI series need shared downstream correction |
 | Reorient | `dmri.preprocessing.reorient` | MRtrix `mrconvert` | Standardizes stride/orientation and gradient sidecars |
 | Resample | `dmri.preprocessing.resample` | FreeSurfer `mri_convert` | Configure `resolution` |
-| Distortion correction | `dmri.preprocessing.distcorr.method` | `none`, `topup`, `synb0`, `drbuddi`, `topup+drbuddi` | `topup+drbuddi` runs native TOPUP then native DRBUDDI refinement |
+| Distortion correction | `dmri.preprocessing.distcorr.method` | `none`, `topup`, `synb0`, `drbuddi`, `topup+drbuddi`, `registration` | `topup+drbuddi` runs native TOPUP then native DRBUDDI refinement |
 | Gradient nonlinearity | `dmri.preprocessing.grad_nonlin` | `tortoise`, `native_ge`, `native`, `latest_native` | Aliases normalize to TORTOISE or native GE paths |
 | Gradient check | `dmri.preprocessing.grad_check` | MRtrix `dwigradcheck` | Exports corrected FSL gradient tables |
 | Denoising | `dmri.preprocessing.denoising` | `mrtrix`, `ants`, `mppca`, `patch2self`, `nlmeans`, `wavelets`, `gaussian` | MP-PCA uses `patch_radius`, `block_radius`, `pca_method` |
