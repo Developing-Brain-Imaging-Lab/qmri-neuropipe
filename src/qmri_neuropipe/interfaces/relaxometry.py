@@ -464,7 +464,7 @@ def fit_mcdespot(
     f0_file: ImageLike | Path | None = None,
     mask_file: ImageLike | Path | None = None,
     out_base: str = "mcdespot",
-    algo: str = "src",
+    algo: str = "gsc",
     nthreads: int = 1,
     verbose: bool = False,
     cuda: bool = False,

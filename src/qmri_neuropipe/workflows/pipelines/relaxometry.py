@@ -94,7 +94,7 @@ DESPOT_SPECS = (
         "mcDESPOT",
         "mcdespot",
         fit_mcdespot,
-        "src",
+        "gsc",
         extra_excludes=frozenset({"cuda"}),
         include_spgr=True,
         supports_cuda=True,
