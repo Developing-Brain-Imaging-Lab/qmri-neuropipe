@@ -4,6 +4,13 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Outlier removal on merged series
+
+- Removing outlier volumes from merged runs now also removes them from Eddy's
+  index file and from the per-run volume ranges used by native DRBUDDI. Before,
+  both still described the full series, so Eddy received more index entries
+  than volumes.
+
 ### Relaxometry
 
 - mcDESPOT now fits with `gsc` by default instead of `src`, in the workflow, the
