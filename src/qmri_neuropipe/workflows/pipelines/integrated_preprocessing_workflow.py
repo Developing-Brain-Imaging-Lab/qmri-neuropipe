@@ -20,6 +20,7 @@ from qmri_neuropipe.lib.common.registration import CoregistrationStep
 from qmri_neuropipe.lib.common.resample import ResampleStep
 from qmri_neuropipe.lib.dmri.ants_motion import AntsDiffusionMotionCorrectionStep
 from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep, PostMotionTopupStep
+from qmri_neuropipe.lib.dmri.b0_first import OptimalB0FirstStep
 from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
 from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
 from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
@@ -89,6 +90,41 @@ def _two_pass_second_pass(eddy_cfg: dict) -> str:
             f"{', '.join(sorted(_TWO_PASS_SECOND_PASSES))}"
         )
     return 'nifreeze' if value == 'niifreeze' else value
+
+
+def _b0_reorder_config(dmri_cfg: dict) -> dict | None:
+    """``reference_selection`` block with ``reorder: true``, or None."""
+    motion_cfg = dmri_cfg.get('motion_correction') or {}
+    blocks = (
+        motion_cfg, dmri_cfg.get('eddy') or {},
+        dmri_cfg.get('tortoise_v4') or {}, motion_cfg.get('tortoise_v4') or {},
+    )
+    selected = next(
+        (cfg for block in blocks if (cfg := block.get('reference_selection') or {}).get('reorder')),
+        None,
+    )
+    if selected is None:
+        return None
+    options = (dmri_cfg.get('eddy') or {}).get('options') or {}
+    for name, value in (
+        ('reference_selection.index', selected.get('index')),
+        ('eddy.options.ref_scan_no', options.get('ref_scan_no')),
+        ('tortoise_v4.b0_id', (dmri_cfg.get('tortoise_v4') or {}).get('b0_id')),
+    ):
+        if value is not None and int(value) > 0:
+            raise ValueError(
+                f"{name} cannot be combined with reference_selection.reorder: true, "
+                "which makes the best b0 volume 0. Remove one of them."
+            )
+    return dict(selected)
+
+
+def _motion_reference_selection(dmri_cfg: dict) -> dict:
+    """``reference_selection`` for non-FSL backends; volume 0 after reordering."""
+    reorder = _b0_reorder_config(dmri_cfg)
+    if reorder is not None:
+        return {**reorder, 'index': 0}
+    return (dmri_cfg.get('motion_correction', {}) or {}).get('reference_selection', {})
 
 
 def _model_based_options(dmri_cfg: dict, method: str) -> dict:
@@ -248,6 +284,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 batch_size=outliers.get("batch_size", 1),
                 remove=outliers.get("remove", False),
             ))
+        self._add_b0_reorder_step(dmri_cfg, context)
         self._add_merge_step(dmri_cfg, context)
         self._add_reorientation_step(dmri_cfg)
         self._add_resample_step(dmri_cfg)
@@ -568,6 +605,24 @@ class PreprocessingWorkflow(BaseWorkflow):
             method=distcorr_cfg.get('apply_method', 'jac'),
         ))
 
+    def _add_b0_reorder_step(self, dmri_cfg: dict, context: dict):
+        """Move the best b0 to volume 0 before merging and TOPUP, if requested."""
+        reorder = _b0_reorder_config(dmri_cfg)
+        if reorder is None:
+            return
+        outliers = dmri_cfg.get('outliers', {}) or {}
+        manual = outliers.get('enabled', False) and outliers.get('method') == 'manual'
+        self.logger.info("Adding OptimalB0FirstStep")
+        self.add_step(OptimalB0FirstStep(
+            self.config,
+            self.logger,
+            self.provenance,
+            threshold=reorder.get('b0_threshold', 50.0),
+            local_radius=reorder.get('local_radius', 3),
+            pool=self.should_merge(dmri_cfg, context),
+            manual_outliers=outliers if manual else None,
+        ))
+
     def _add_merge_step(self, dmri_cfg: dict, context: dict):
         """Add merge step if multiple DWI files need to be combined."""
         if self.should_merge(dmri_cfg, context):
@@ -667,6 +722,9 @@ class PreprocessingWorkflow(BaseWorkflow):
             tortoise_options.setdefault(
                 'reference_selection', motion_cfg.get('reference_selection', {})
             )
+            if _b0_reorder_config(dmri_cfg) is not None:
+                tortoise_options['reference_selection'] = {'enabled': False}
+                tortoise_options['b0_id'] = 0
             self.logger.info("Adding integrated TORTOISEV4 preprocessing stream")
             self.add_step(TortoiseV4CorrectionStep(
                 config=self.config,
@@ -722,7 +780,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 provenance=self.provenance,
                 mode='motion',
                 slice_to_volume=options.get('slice_to_volume', False),
-                reference_selection=motion_cfg.get('reference_selection', {}),
+                reference_selection=_motion_reference_selection(dmri_cfg),
                 transform_type=options.get('transform_type', 'Rigid'),
                 interpolator=options.get('interpolator', 'linear'),
                 registration_options=options.get('registration_options', {}),
@@ -737,7 +795,7 @@ class PreprocessingWorkflow(BaseWorkflow):
                 provenance=self.provenance,
                 mode='motion_eddy',
                 slice_to_volume=options.get('slice_to_volume', True),
-                reference_selection=motion_cfg.get('reference_selection', {}),
+                reference_selection=_motion_reference_selection(dmri_cfg),
                 transform_type=options.get('transform_type', 'Affine'),
                 interpolator=options.get('interpolator', 'linear'),
                 registration_options=options.get('registration_options', {}),
@@ -763,7 +821,6 @@ class PreprocessingWorkflow(BaseWorkflow):
 
     def _add_model_based_step(self, dmri_cfg: dict, motion_method: str) -> None:
         """Add the NiFreeze, SHORELine or SHARD motion and eddy-current step."""
-        motion_cfg = dmri_cfg.get('motion_correction', {}) or {}
         if motion_method in SHARD_METHODS:
             self.logger.info("Adding ShardMotionCorrectionStep (SHARD slice-to-volume)")
             self.add_step(ShardMotionCorrectionStep(
@@ -782,7 +839,7 @@ class PreprocessingWorkflow(BaseWorkflow):
             provenance=self.provenance,
             method=method,
             options=options,
-            reference_selection=motion_cfg.get('reference_selection', {}),
+            reference_selection=_motion_reference_selection(dmri_cfg),
         ))
 
     def _add_post_eddy_distortion_refinement_step(self, dmri_cfg: dict, context: dict):
@@ -1001,7 +1058,8 @@ class PreprocessingWorkflow(BaseWorkflow):
         # Calculate total tasks
         GLOBAL_STEPS = (
             Synb0EstimationStep, TopupStep, ApplyTopupStep,
-            SyntheticReversePEStep, GradientCheckStep, DMRIReorientStep, MergeStep
+            SyntheticReversePEStep, GradientCheckStep, DMRIReorientStep, MergeStep,
+            OptimalB0FirstStep,
         )
         calc_total = sum(
             1 if isinstance(s, GLOBAL_STEPS) else len(dwi_files)

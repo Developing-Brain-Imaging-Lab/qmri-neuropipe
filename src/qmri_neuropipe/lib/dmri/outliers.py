@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import glob
 import json
+import logging
 from pathlib import Path
 
 import nibabel as nib
@@ -61,6 +62,96 @@ def _resolve_volumes_file(
             f"{resolved_pattern!r} matched {len(matches)} files: {names}"
         )
     return matches[0] if matches else None
+
+
+def manual_outlier_indices(
+    manual_indices: list[int] | None,
+    volumes_file: str | None,
+    entities: dict,
+    image_name: str,
+    logger: logging.Logger,
+) -> list[int]:
+    """Read the manually listed outlier volumes (zero-based, acquisition order)."""
+    if manual_indices:
+        logger.info(f"Using manual outlier indices from config: {manual_indices}")
+        return manual_indices
+    if not volumes_file:
+        return []
+    v_file = _resolve_volumes_file(volumes_file, entities)
+    if v_file is None:
+        logger.warning(
+            "No manual outlier file matched volumes_file pattern "
+            f"{volumes_file!r} for {image_name}."
+        )
+        return []
+    logger.info(f"Reading manual outlier indices from file: {v_file}")
+    try:
+        return [int(idx) for idx in v_file.read_text().replace(",", " ").split()]
+    except Exception as e:
+        logger.error(f"Failed to read outlier volumes file {v_file}: {e}")
+        return []
+
+
+def _stem(path: Path) -> str:
+    return Path(path).name.split(".nii", 1)[0]
+
+
+def _kept_volumes_file(out_path: Path) -> Path:
+    return out_path.with_name(f"{_stem(out_path)}_keptvolumes.json")
+
+
+def _load_kept_volumes(out_path: Path) -> dict | None:
+    """Which input volumes an existing cleaned series holds, if recorded."""
+    try:
+        record = json.loads(_kept_volumes_file(out_path).read_text())
+        if len(record["kept"]) == nib.load(out_path).shape[3]:
+            return record
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        pass
+    return None
+
+
+def update_volume_bookkeeping(
+    context: dict, kept: list[int], n_volumes: int, out_path: Path, logger=None,
+) -> None:
+    """Drop removed volumes from the per-volume records of a merged series.
+
+    MergeStep stores Eddy's index file (one entry per volume) and the volume
+    range of each source file. Both describe the series before removal. The
+    updated values are put in ``context`` and in ``context["volume_bookkeeping"]``,
+    which the execution engine copies to the shared workflow context.
+    """
+    updates = {}
+    index = context.get("index")
+    if index and Path(index).is_file():
+        entries = Path(index).read_text().split()
+        if len(entries) == n_volumes:
+            new_index = out_path.with_name(f"{_stem(out_path)}_index.txt")
+            content = " ".join(entries[i] for i in kept) + "\n"
+            # Rewrite only on change: Eddy re-runs when this file is newer.
+            if not new_index.is_file() or new_index.read_text() != content:
+                new_index.write_text(content)
+            updates["index"] = new_index
+            if context.get("merged_index") == index:
+                updates["merged_index"] = new_index
+        elif logger:
+            logger.warning(
+                f"Eddy index {index} has {len(entries)} entries for {n_volumes} volumes; not updated."
+            )
+
+    sources = context.get("merge_source_info")
+    if sources and sources[-1]["stop"] == n_volumes:
+        updated, start = [], 0
+        for source in sources:
+            count = sum(source["start"] <= i < source["stop"] for i in kept)
+            if count:
+                updated.append({**source, "start": start, "stop": start + count, "n_vols": count})
+            start += count
+        updates["merge_source_info"] = updated
+
+    if updates:
+        context.update(updates)
+        context["volume_bookkeeping"] = updates
 
 
 class OutlierRemovalStep(BaseProcessingStep):
@@ -123,7 +214,10 @@ class OutlierRemovalStep(BaseProcessingStep):
              in_mtime = current_img.img.stat().st_mtime
              out_mtime = out_path.stat().st_mtime
 
-             if in_mtime > out_mtime:
+             kept_record = _load_kept_volumes(out_path)
+             if kept_record is None and (context.get("index") or context.get("merge_source_info")):
+                 self.logger.info("Existing outlier output does not record which volumes were kept. Re-running.")
+             elif in_mtime > out_mtime:
                  self.logger.info(f"Outlier input ({current_img.img.name}) is newer than output. Re-running.")
                  self.logger.debug(f"Debug: Input mtime={in_mtime}, Output mtime={out_mtime}, Diff={in_mtime-out_mtime:.2f}s")
              else:
@@ -179,6 +273,11 @@ class OutlierRemovalStep(BaseProcessingStep):
                      )
 
                      context["current_image"] = new_dwi_file
+                     if kept_record is not None:
+                         update_volume_bookkeeping(
+                             context, kept_record["kept"], kept_record["input_volumes"],
+                             out_path, self.logger,
+                         )
 
                      # Attempt to load stats if possible?
                      # For now, just return context to ensure downstream steps get the CLEAN image.
@@ -186,26 +285,16 @@ class OutlierRemovalStep(BaseProcessingStep):
 
         # 1. Identify Bad Indices
         if self.method == "manual":
-             if self.manual_indices:
-                  bad_indices = self.manual_indices
-                  self.logger.info(f"Using manual outlier indices from config: {bad_indices}")
-             elif self.volumes_file:
-                  v_file = _resolve_volumes_file(
-                      self.volumes_file,
-                      current_img.entities,
-                  )
-                  if v_file is not None:
-                       self.logger.info(f"Reading manual outlier indices from file: {v_file}")
-                       try:
-                            content = v_file.read_text().replace(",", " ").split()
-                            bad_indices = [int(idx) for idx in content]
-                       except Exception as e:
-                            self.logger.error(f"Failed to read outlier volumes file {v_file}: {e}")
-                  else:
-                       self.logger.warning(
-                           "No manual outlier file matched volumes_file pattern "
-                           f"{self.volumes_file!r} for {current_img.img.name}."
-                       )
+             bad_indices = manual_outlier_indices(
+                 self.manual_indices, self.volumes_file,
+                 current_img.entities, current_img.img.name, self.logger,
+             )
+             order = (context.get("dwi_volume_order") or {}).get(str(current_img.img))
+             if bad_indices and order:
+                 # Indices are written in acquisition order; the best b0 has
+                 # since been moved to the front of the series.
+                 bad_indices = [order.index(i) for i in bad_indices if i in order]
+                 self.logger.info(f"Manual outlier positions after b0 reordering: {bad_indices}")
 
         elif self.method == "eddy_qc" or self.method == "threshold":
              # Look for eddy outlier report associated with the current image
@@ -327,6 +416,10 @@ class OutlierRemovalStep(BaseProcessingStep):
         # Atomic replace
         tmp_path.replace(out_path)
         self.logger.info(f"Saved outlier-removed DWI to: {out_path} (dims: {new_data.shape})")
+        _kept_volumes_file(out_path).write_text(
+            json.dumps({"input_volumes": n_vols, "kept": keep_indices}) + "\n"
+        )
+        update_volume_bookkeeping(context, keep_indices, n_vols, out_path, self.logger)
 
         # Handle bvals/bvecs
         new_bval_path = None

@@ -136,6 +136,7 @@ class ExecutionEngine:
         """Get tuple of step types that are executed globally (not per-image)."""
         try:
             from qmri_neuropipe.lib.dmri.apply_topup import ApplyTopupStep
+            from qmri_neuropipe.lib.dmri.b0_first import OptimalB0FirstStep
             from qmri_neuropipe.lib.dmri.drbuddi import NativeDrbuddiStep
             from qmri_neuropipe.lib.dmri.grad_check import GradientCheckStep
             from qmri_neuropipe.lib.dmri.merge import MergeStep
@@ -147,7 +148,7 @@ class ExecutionEngine:
             from qmri_neuropipe.lib.dmri.topup import TopupStep
             from qmri_neuropipe.lib.dmri.tortoise_v4 import TortoiseV4CorrectionStep
 
-            return (Synb0EstimationStep, TopupStep, ApplyTopupStep, SyntheticReversePEStep, GradientCheckStep, DMRIReorientStep, MergeStep, NativeDrbuddiStep, TortoiseV4CorrectionStep)
+            return (OptimalB0FirstStep, Synb0EstimationStep, TopupStep, ApplyTopupStep, SyntheticReversePEStep, GradientCheckStep, DMRIReorientStep, MergeStep, NativeDrbuddiStep, TortoiseV4CorrectionStep)
         except ImportError as e:
             self.logger.warning(f"Could not import step types: {e}")
             return tuple()
@@ -212,6 +213,15 @@ class ExecutionEngine:
 
         context["topup_groups"] = remapped_groups
 
+    def _remap_volume_order(self, context: dict, image_mapping: dict[Any, Any]) -> None:
+        """Carry the acquisition order of reordered volumes to each new image."""
+        orders = context.get("dwi_volume_order")
+        if orders:
+            context["dwi_volume_order"] = {
+                **orders,
+                **{str(new.img): orders[old] for old, new in image_mapping.items() if old in orders},
+            }
+
     def _remap_topup_map(self, context: dict, image_mapping: dict[Any, Any]) -> None:
         topup_map = context.get("topup_map")
         if not topup_map:
@@ -273,6 +283,7 @@ class ExecutionEngine:
             image_mapping = self._build_image_mapping(old_dwis, current_dwis)
             self._remap_topup_groups(context, image_mapping)
             self._remap_topup_map(context, image_mapping)
+            self._remap_volume_order(context, image_mapping)
 
             native_ref_map = context.setdefault("gnl_native_reference_map", {})
             transform_map = context.setdefault("gnl_transform_map", {})
@@ -384,6 +395,9 @@ class ExecutionEngine:
                         result_map = result.get(map_name)
                         if isinstance(result_map, dict):
                             context.setdefault(map_name, {}).update(result_map)
+
+                    # Removing volumes changes the per-volume records of a merged series.
+                    context.update(result.pop("volume_bookkeeping", {}))
 
                 # Extract outputs
                 out_dwi = result.get("current_image", dwi) if isinstance(result, dict) else result
@@ -521,6 +535,7 @@ class ExecutionEngine:
                             )
             self._remap_topup_groups(context, image_mapping)
             self._remap_topup_map(context, image_mapping)
+            self._remap_volume_order(context, image_mapping)
 
         return new_dwis, new_masks
 

@@ -15,6 +15,21 @@ All notable changes to qmri-neuropipe are documented here.
 - `method: registration` was not recognised before: the pipeline logged
   "Unknown distcorr method" and left the data uncorrected.
 
+### Best b0 first
+
+- `dmri.preprocessing.motion_correction.reference_selection.reorder: true`
+  moves the best b0 to volume 0 before merging and TOPUP, so TOPUP and
+  motion/eddy-current correction use the same image. b-values, b-vectors,
+  diffusion timings, acquisition rows and manual outlier indices stay matched
+  to their volumes. Off by default.
+
+### Outlier removal on merged series
+
+- Removing outlier volumes from merged runs now also removes them from Eddy's
+  index file and from the per-run volume ranges used by native DRBUDDI. Before,
+  both still described the full series, so Eddy received more index entries
+  than volumes.
+
 ### Relaxometry
 
 - mcDESPOT now fits with `gsc` by default instead of `src`, in the workflow, the

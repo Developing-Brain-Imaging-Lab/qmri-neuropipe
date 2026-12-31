@@ -17,11 +17,13 @@ from qmri_neuropipe.core.step_control import step_matches
 from qmri_neuropipe.core.types import DWIFile, ImageFile
 from qmri_neuropipe.lib.common.registration import CoregistrationStep
 from qmri_neuropipe.lib.dmri import t2w_distcorr
+from qmri_neuropipe.lib.dmri.b0_first import OptimalB0FirstStep
 from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
 from qmri_neuropipe.lib.dmri.t2w_distcorr import (
     T2wDistortionCorrectionStep,
     unwarp_volume,
 )
+from qmri_neuropipe.utils.execution_engine import ExecutionEngine
 from qmri_neuropipe.workflows.pipelines.integrated_preprocessing_workflow import (
     PreprocessingWorkflow,
 )
@@ -228,3 +230,46 @@ def test_real_registration_follows_the_voxel_axis_of_an_oblique_scan(tmp_path):
     corrected = nib.load(str(result["current_image"].img)).get_fdata()[..., 0]
     before = np.abs(distorted - truth)[inside].mean()
     assert np.abs(corrected - truth)[inside].mean() < 0.5 * before
+
+
+def _plan(tmp_path):
+    preprocessing = {
+        "eddy": {"enabled": True, "reference_selection": {"reorder": True}},
+        "distcorr": {"method": "registration"},
+        "coregistration": {"enabled": True},
+    }
+    return _build(tmp_path, preprocessing, t2w_files=[object()])
+
+
+def test_best_b0_first_and_t2w_correction_are_planned_together(tmp_path):
+    kinds = [type(step) for step in _plan(tmp_path)]
+    expected = [OptimalB0FirstStep, EddyCorrectionStep, T2wDistortionCorrectionStep, CoregistrationStep]
+    assert [kind for kind in kinds if kind in expected] == expected
+
+
+def test_t2w_correction_keeps_the_best_b0_first(tmp_path, fake_registration):
+    """Image, b-values and recorded order still match after both steps run."""
+    context, data = _subject(tmp_path)
+    dwi = context["current_image"]
+    # Volume 0 is a corrupted b0; volumes 2 and 4 are a matching pair.
+    good = gaussian_filter(np.random.default_rng(3).normal(size=SHAPE), 1.5) * 200 + 100
+    series = np.stack([data[..., 0], data[..., 1], good, data[..., 3], good + 1], axis=-1)
+    nib.save(nib.Nifti1Image(series.astype(np.float32), nib.load(str(dwi.img)).affine), dwi.img)
+    np.savetxt(dwi.bval, [[0, 1000, 0, 2000, 0]], fmt="%d")
+    np.savetxt(dwi.bvec, np.eye(3, 5), fmt="%g")
+    config = _config(tmp_path)
+    steps = [
+        OptimalB0FirstStep(config, LOGGER),
+        T2wDistortionCorrectionStep(config, LOGGER, options={"jacobian": False}),
+    ]
+    result = ExecutionEngine(config, LOGGER).execute_steps(
+        steps, {"dwi_files": [dwi], "t2w_files": context["t2w_files"]}, tmp_path / "work"
+    )
+
+    output = result["preprocessed_dwis"][0]
+    order = [2, 0, 1, 3, 4]
+    assert json.loads(output.json.read_text())["B0FirstVolumeOrder"] == order
+    np.testing.assert_array_equal(np.loadtxt(output.bval), np.array([0, 1000, 0, 2000, 0])[order])
+    np.testing.assert_allclose(np.loadtxt(output.bvec), np.eye(3, 5)[:, order])
+    corrected = nib.load(str(output.img)).get_fdata()
+    np.testing.assert_allclose(corrected[:, :-2], series[:, 2:][..., order], rtol=1e-3)

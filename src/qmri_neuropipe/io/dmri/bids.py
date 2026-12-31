@@ -109,6 +109,9 @@ _SMALL_DELTA_JSON_KEYS = (
     "GradientDuration",
 )
 
+DIFFUSION_TIMING_JSON_KEYS = _BIG_DELTA_JSON_KEYS + _SMALL_DELTA_JSON_KEYS
+"""JSON keys that may hold one diffusion timing value per volume."""
+
 
 def _load_json_payload(json_path: Path | None) -> dict[str, Any]:
     if not json_path or not Path(json_path).exists():
