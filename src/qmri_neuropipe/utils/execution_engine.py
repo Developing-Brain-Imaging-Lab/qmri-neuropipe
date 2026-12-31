@@ -396,6 +396,9 @@ class ExecutionEngine:
                         if isinstance(result_map, dict):
                             context.setdefault(map_name, {}).update(result_map)
 
+                    # Removing volumes changes the per-volume records of a merged series.
+                    context.update(result.pop("volume_bookkeeping", {}))
+
                 # Extract outputs
                 out_dwi = result.get("current_image", dwi) if isinstance(result, dict) else result
                 out_mask = result.get("current_mask") if isinstance(result, dict) else None

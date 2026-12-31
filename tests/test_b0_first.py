@@ -247,6 +247,17 @@ def test_manual_outliers_keep_their_acquisition_numbering(tmp_path, fake_fsl):
     assert _labels(fake_fsl["eddy"]["imain"]) == [3, 1, 4]
 
 
+def test_manual_outliers_of_a_reordered_merged_series(tmp_path, fake_fsl):
+    context = _run(tmp_path, _multi_run(tmp_path), {
+        "motion_correction": _reorder(),
+        "outliers": {"enabled": True, "method": "manual", "manual_indices": [2, 6]},
+    })
+    eddy = fake_fsl["eddy"]
+    assert _labels(eddy["imain"]) == [5, 4, 7, 0, 1, 3]
+    assert Path(eddy["index"]).read_text().split() == ["1"] * 5 + ["2"]
+    assert [(i["start"], i["stop"]) for i in context["merge_source_info"]] == [(0, 3), (3, 5), (5, 6)]
+
+
 def test_synb0_topup_uses_only_the_first_b0(tmp_path):
     dwi = _dwi(tmp_path, "sub-01", [0, 1000, 0])
     step = Synb0EstimationStep(_config(tmp_path, {}), logging.getLogger(__name__))
