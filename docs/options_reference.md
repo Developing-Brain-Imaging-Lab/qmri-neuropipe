@@ -244,6 +244,7 @@ All keys below are under `dmri.preprocessing`.
 | `eddy.reference_selection.enabled` | boolean | `false` | Choose the Eddy reference b0 automatically (sets `ref_scan_no`). Also read from `motion_correction.reference_selection`. |
 | `eddy.reference_selection.b0_threshold` | number | `50` | b-value at or below which a volume counts as b0. |
 | `eddy.reference_selection.local_radius` | integer | `3` | Neighbourhood radius used when scoring b0 pairs. |
+| `eddy.reference_selection.reorder` | boolean | `false` | Move the best b0 to volume 0 before merging and TOPUP, so TOPUP and motion/eddy correction share it. Works without `enabled`, and with every motion method. See [Best b0 first](workflows/diffusion.md#best-b0-first). |
 | `outliers.enabled` | boolean | `false` | Enable volume/slice outlier removal. |
 | `outliers.method` | string | `threshold` | `manual`, `threshold`, `eddy_qc`, or `infqc` (alias `deep_learning`). |
 | `outliers.manual_indices` | integer list | null | Zero-based volumes removed by `manual`. |

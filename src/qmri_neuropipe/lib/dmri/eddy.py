@@ -283,7 +283,9 @@ class EddyCorrectionStep(BaseProcessingStep):
             or {}
         )
         b0_selection = None
-        if self.method in {'eddy', 'two-pass'} and reference_cfg.get('enabled', False):
+        if context is not None and context.get('b0_first'):
+            self.logger.info("The best b0 is already volume 0; Eddy uses it as its reference.")
+        elif self.method in {'eddy', 'two-pass'} and reference_cfg.get('enabled', False):
             b0_selection = select_optimal_b0(
                 input_img,
                 output_dir / 'b0_reference',

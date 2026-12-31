@@ -33,6 +33,10 @@ squared normalized cross-correlation, writes the best pair average, and uses
 one member of that pair as the zero-based reference index. Selection metrics
 are written to `optimal_b0_selection.json`.
 
+`reference_selection.reorder: true` runs the same selector on the input series,
+before merging and TOPUP, and moves the chosen b0 to volume 0. Every backend
+then uses volume 0 as its reference instead of selecting again.
+
 For slice-to-volume ANTs correction, a single 3xN FSL bvec table can represent
 only the global volume rotation. The backend therefore also writes
 `*_slicewise.bvec.npy` with shape `(volume, slice, xyz)` and records its path in

@@ -166,6 +166,44 @@ dmri:
 | `dmri.preprocessing.distcorr.drbuddi.pe_axis_constraint` | float | 1.0 | Constrain warp to the PE axis (0.0–1.0) |
 | `dmri.preprocessing.distcorr.drbuddi.registration_options` | dict | {} | Extra ANTs registration kwargs passed through to the registration call |
 
+### Best b0 first
+
+FSL Eddy aligns every volume to volume 0, and the TOPUP field is defined in the
+space of the first TOPUP volume. By default both use the first b0 acquired. To
+use the best b0 instead:
+
+```yaml
+dmri:
+  preprocessing:
+    motion_correction:
+      method: eddy
+      reference_selection:
+        reorder: true       # default: false
+        b0_threshold: 50    # b-values at or below this count as b0
+        local_radius: 3     # neighbourhood of the similarity score (voxels)
+```
+
+- The step runs before merging, TOPUP and denoising. The best b0 is taken from
+  the pair of b0s that match each other best (mean local squared correlation
+  after aligning their centers). A b0 with motion or artifacts matches the
+  others poorly and is not chosen. The earlier volume of the pair is used, so a
+  series with only two b0s always keeps the first one.
+- The image, b-values, b-vectors and diffusion timings are reordered together.
+  The other volumes keep their order. The preprocessed output is in the new
+  order, and the JSON sidecar lists it in `B0FirstVolumeOrder` (0-based input
+  volumes, before any outlier removal).
+- When several files are merged, all b0s with the same grid, phase encoding and
+  readout as the first file compete. The file with the best b0 is merged first.
+- `outliers.manual_indices` and `outliers.volumes_file` keep the original
+  numbering. Volumes listed there are never chosen.
+- With Synb0, TOPUP uses the best b0 instead of the mean b0.
+- `topup_inputs: fmap_only` still starts from the fieldmap, not from the DWI.
+- It cannot be combined with a nonzero `eddy.options.ref_scan_no`.
+- The selection is saved in `optimalb0first/*_b0first.json` in the work
+  directory. For subjects that are already processed, set
+  `rerun_from_step: b0_first` after turning this on, or `force: true` after
+  turning it off.
+
 ### Choosing TOPUP inputs
 
 Some protocols acquire the DWI in one phase-encoding (PE) direction and add

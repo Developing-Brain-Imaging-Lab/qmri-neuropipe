@@ -2264,6 +2264,14 @@
   "alias_of": ""
  },
  {
+  "path": "dmri.preprocessing.eddy.reference_selection.reorder",
+  "type": "boolean",
+  "default": "`false`",
+  "description": "Move the best b0 to volume 0 before merging and TOPUP, so TOPUP and motion/eddy correction share it. Works without `enabled`, and with every motion method. See [Best b0 first](workflows/diffusion.md#best-b0-first).",
+  "section": "Diffusion preprocessing",
+  "alias_of": ""
+ },
+ {
   "path": "dmri.preprocessing.outliers.enabled",
   "type": "boolean",
   "default": "`false`",

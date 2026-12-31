@@ -4,6 +4,14 @@ All notable changes to qmri-neuropipe are documented here.
 
 ## Unreleased
 
+### Best b0 first
+
+- `dmri.preprocessing.motion_correction.reference_selection.reorder: true`
+  moves the best b0 to volume 0 before merging and TOPUP, so TOPUP and
+  motion/eddy-current correction use the same image. b-values, b-vectors,
+  diffusion timings, acquisition rows and manual outlier indices stay matched
+  to their volumes. Off by default.
+
 ### Relaxometry
 
 - mcDESPOT now fits with `gsc` by default instead of `src`, in the workflow, the

@@ -7,6 +7,7 @@ and generating index/acqparams files for Topup/Eddy.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from ...io.dmri.bids import (
     infer_fsl_phase_encoding_direction,
     infer_phase_encoding_direction,
 )
+from .b0_first import VOLUME_ORDER_KEY
 
 
 class MergeStep(BaseProcessingStep):
@@ -66,8 +68,7 @@ class MergeStep(BaseProcessingStep):
 
         # Determine output filename
         # Use entities of first file, but update description
-        first_dwi = dwi_files[0]
-        ents = first_dwi.entities.copy()
+        ents = dwi_files[0].entities.copy()
         ents['desc'] = 'merged'
         # Remove dir entity if present, as merged file contains multiple directions
         if not (
@@ -83,6 +84,10 @@ class MergeStep(BaseProcessingStep):
             if len({dwi.entities.get(key) or None for dwi in dwi_files}) > 1:
                 ents.pop(key, None)
 
+        # The file holding the best b0 is merged first, so that b0 is volume 0.
+        dwi_files, volume_order = self._best_b0_first(context, dwi_files)
+        first_dwi = dwi_files[0]
+
         out_name = build_bids_name(ents)
         out_nii = merge_dir / out_name
         out_bval = out_nii.with_suffix("").with_suffix(".bval")
@@ -94,7 +99,13 @@ class MergeStep(BaseProcessingStep):
         out_acqp = merge_dir / "acqparams.txt"
 
         # Check if outputs exist and are valid (>100 bytes)
+        order_file = merge_dir / "volume_order.json"
+        order_record = None if volume_order is None else {
+            "sources": [str(dwi.img) for dwi in dwi_files], "volume_order": volume_order,
+        }
+        saved_order = json.loads(order_file.read_text()) if order_file.is_file() else None
         outputs_valid = (
+            saved_order == order_record and
             self.check_output_validity(out_nii) and
             self.check_output_validity(out_bval, min_size=5) and
             self.check_output_validity(out_bvec, min_size=5) and
@@ -115,13 +126,15 @@ class MergeStep(BaseProcessingStep):
                 entities=ents,
                 bval=out_bval,
                 bvec=out_bvec,
-                json=first_dwi.json, # Approximate JSON from first file
+                json=self._merged_json(first_dwi, out_nii, volume_order), # Approximate JSON from first file
                 Delta=out_Delta if out_Delta.exists() else None,
                 delta=out_delta if out_delta.exists() else None
             )
 
             # Update context
             context["dwi_files"] = [merged_dwi] # Replace list with single file
+            if volume_order is not None:
+                context["dwi_volume_order"] = {str(merged_dwi.img): volume_order}
             context["merged_index"] = out_index
             context["merged_acqp"] = out_acqp
             merge_source_info = self._build_merge_source_info(dwi_files)
@@ -293,6 +306,11 @@ class MergeStep(BaseProcessingStep):
         with open(out_acqp, 'w') as f:
             f.write('\n'.join(acq_params_list))
 
+        if order_record is None:
+            order_file.unlink(missing_ok=True)
+        else:
+            order_file.write_text(json.dumps(order_record, indent=2) + "\n")
+
         self.logger.info(f"Merge complete. Output: {out_nii}")
 
         # Update context
@@ -301,12 +319,14 @@ class MergeStep(BaseProcessingStep):
             entities=ents,
             bval=out_bval,
             bvec=out_bvec,
-            json=first_dwi.json,
+            json=self._merged_json(first_dwi, out_nii, volume_order),
             Delta=out_Delta if out_Delta and out_Delta.exists() else None,
             delta=out_delta if out_delta and out_delta.exists() else None
         )
 
         context["dwi_files"] = [merged_dwi]
+        if volume_order is not None:
+            context["dwi_volume_order"] = {str(merged_dwi.img): volume_order}
         context["merged_index"] = out_index
         context["merged_acqp"] = out_acqp
         merge_source_info = self._build_merge_source_info(dwi_files)
@@ -327,6 +347,43 @@ class MergeStep(BaseProcessingStep):
         )
 
         return context
+
+    def _best_b0_first(
+        self, context: dict[str, Any], dwi_files: list[DWIFile]
+    ) -> tuple[list[DWIFile], list[int] | None]:
+        """Order the files after best-b0 reordering (see ``b0_first``).
+
+        Returns the files with the best b0's file first, and the acquisition
+        index of every merged volume, counted across the files in input order.
+        The order is None when best-b0 reordering did not run.
+        """
+        lead = context.pop("b0_first_lead", None)
+        if lead is None:
+            return dwi_files, None
+        file_orders = context.get("dwi_volume_order") or {}
+        acquired = {}
+        start = 0
+        for info in self._build_merge_source_info(dwi_files):
+            count = info["n_vols"]
+            acquired[info["img"]] = [start + i for i in file_orders.get(info["img"], range(count))]
+            start += count
+        ordered = sorted(dwi_files, key=lambda dwi: str(dwi.img) != lead)
+        return ordered, [i for dwi in ordered for i in acquired[str(dwi.img)]]
+
+    @staticmethod
+    def _merged_json(first_dwi: DWIFile, out_nii: Path, volume_order: list[int] | None) -> Path | None:
+        """First file's sidecar, or a copy that records the merged volume order."""
+        if volume_order is None:
+            return first_dwi.json
+        payload = {}
+        if first_dwi.json and Path(first_dwi.json).is_file():
+            payload = json.loads(Path(first_dwi.json).read_text())
+        payload[VOLUME_ORDER_KEY] = volume_order
+        content = json.dumps(payload, indent=2) + "\n"
+        merged_json = out_nii.with_suffix("").with_suffix(".json")
+        if not merged_json.is_file() or merged_json.read_text() != content:
+            merged_json.write_text(content)
+        return merged_json
 
     def _build_merge_source_info(self, dwi_files: list[DWIFile]) -> list[dict[str, Any]]:
         source_info: list[dict[str, Any]] = []
@@ -397,9 +454,11 @@ class MergeStep(BaseProcessingStep):
             if isinstance(group, dict) and any(str(item.img) not in source_paths for item in group["inputs"]):
                 # Keep dedicated or borrowed fieldmap inputs. The execution engine
                 # otherwise remaps the first source onto the merged DWI.
+                # TOPUP starts from the same file as the merged series.
+                lead = str(merge_source_info[0]["img"])
                 context["topup_groups"] = [{
                     **group,
-                    "inputs": list(group["inputs"]),
+                    "inputs": sorted(group["inputs"], key=lambda item: str(item.img) != lead),
                     "targets": [merged_dwi],
                     "preserve_inputs_on_merge": True,
                 }]

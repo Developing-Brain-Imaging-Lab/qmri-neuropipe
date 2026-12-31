@@ -555,7 +555,9 @@ class Synb0EstimationStep(BaseProcessingStep):
             output_image=output_dir / "t1w_mni.nii.gz",
         )
 
-    def _extract_mean_b0(self, input_dwi: DWIFile, b0_path: Path, force: bool = False, as_4d: bool = True) -> Path:
+    def _extract_mean_b0(self, input_dwi: DWIFile, b0_path: Path, force: bool = False, as_4d: bool = True,
+                         first_only: bool = False) -> Path:
+        """Write the mean b0, or only volume 0 when ``first_only`` is set."""
         if b0_path.exists() and not force:
             try:
                 if (
@@ -588,7 +590,7 @@ class Synb0EstimationStep(BaseProcessingStep):
 
         data = img.get_fdata()
         b0_vol = data[..., 0]
-        if input_dwi.bval and input_dwi.bval.exists():
+        if not first_only and input_dwi.bval and input_dwi.bval.exists():
             try:
                 bvals = np.loadtxt(str(input_dwi.bval))
                 if bvals.ndim == 2:
@@ -1012,10 +1014,14 @@ class Synb0EstimationStep(BaseProcessingStep):
         syn_b0_structural_path = output_dir / "syn_b0_desc-undistortedStructural.nii.gz"
         syn_json_path = syn_b0_path.with_suffix(".json")
         b0_path = output_dir / "real_b0.nii.gz"
+        first_only = bool(context.get("b0_first"))
+        if first_only:
+            # TOPUP must start from the volume Eddy uses as its reference.
+            b0_path = output_dir / "real_b0_desc-first.nii.gz"
         dummy_bval_path = output_dir / "b0.bval"
         dummy_bvec_path = output_dir / "b0.bvec"
 
-        self._extract_mean_b0(input_dwi, b0_path, force=force)
+        self._extract_mean_b0(input_dwi, b0_path, force=force, first_only=first_only)
 
         t1w_ref = self._prepare_anatomical_t1w(
             context,

@@ -254,6 +254,7 @@ dmri:
       method: eddy
       reference_selection:
         enabled: false       # Set true to choose a TORTOISE-like optimal b0
+        reorder: false       # Set true to move the best b0 to volume 0 before TOPUP
         method: native
         b0_threshold: 50
         local_radius: 3

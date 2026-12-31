@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import glob
 import json
+import logging
 from pathlib import Path
 
 import nibabel as nib
@@ -61,6 +62,34 @@ def _resolve_volumes_file(
             f"{resolved_pattern!r} matched {len(matches)} files: {names}"
         )
     return matches[0] if matches else None
+
+
+def manual_outlier_indices(
+    manual_indices: list[int] | None,
+    volumes_file: str | None,
+    entities: dict,
+    image_name: str,
+    logger: logging.Logger,
+) -> list[int]:
+    """Read the manually listed outlier volumes (zero-based, acquisition order)."""
+    if manual_indices:
+        logger.info(f"Using manual outlier indices from config: {manual_indices}")
+        return manual_indices
+    if not volumes_file:
+        return []
+    v_file = _resolve_volumes_file(volumes_file, entities)
+    if v_file is None:
+        logger.warning(
+            "No manual outlier file matched volumes_file pattern "
+            f"{volumes_file!r} for {image_name}."
+        )
+        return []
+    logger.info(f"Reading manual outlier indices from file: {v_file}")
+    try:
+        return [int(idx) for idx in v_file.read_text().replace(",", " ").split()]
+    except Exception as e:
+        logger.error(f"Failed to read outlier volumes file {v_file}: {e}")
+        return []
 
 
 class OutlierRemovalStep(BaseProcessingStep):
@@ -186,26 +215,16 @@ class OutlierRemovalStep(BaseProcessingStep):
 
         # 1. Identify Bad Indices
         if self.method == "manual":
-             if self.manual_indices:
-                  bad_indices = self.manual_indices
-                  self.logger.info(f"Using manual outlier indices from config: {bad_indices}")
-             elif self.volumes_file:
-                  v_file = _resolve_volumes_file(
-                      self.volumes_file,
-                      current_img.entities,
-                  )
-                  if v_file is not None:
-                       self.logger.info(f"Reading manual outlier indices from file: {v_file}")
-                       try:
-                            content = v_file.read_text().replace(",", " ").split()
-                            bad_indices = [int(idx) for idx in content]
-                       except Exception as e:
-                            self.logger.error(f"Failed to read outlier volumes file {v_file}: {e}")
-                  else:
-                       self.logger.warning(
-                           "No manual outlier file matched volumes_file pattern "
-                           f"{self.volumes_file!r} for {current_img.img.name}."
-                       )
+             bad_indices = manual_outlier_indices(
+                 self.manual_indices, self.volumes_file,
+                 current_img.entities, current_img.img.name, self.logger,
+             )
+             order = (context.get("dwi_volume_order") or {}).get(str(current_img.img))
+             if bad_indices and order:
+                 # Indices are written in acquisition order; the best b0 has
+                 # since been moved to the front of the series.
+                 bad_indices = [order.index(i) for i in bad_indices if i in order]
+                 self.logger.info(f"Manual outlier positions after b0 reordering: {bad_indices}")
 
         elif self.method == "eddy_qc" or self.method == "threshold":
              # Look for eddy outlier report associated with the current image
