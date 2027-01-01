@@ -15,6 +15,13 @@ All notable changes to qmri-neuropipe are documented here.
 - `method: registration` was not recognised before: the pipeline logged
   "Unknown distcorr method" and left the data uncorrected.
 
+### Full disk during an ANTs step
+
+- When the disk or quota fills up while ANTs writes an image, the step now
+  stops with an error that says so and removes the partial file. Before, ANTs
+  reported nothing: coregistration failed with "output is corrupt/truncated",
+  and other steps could pass the partial file on.
+
 ### Best b0 first
 
 - `dmri.preprocessing.motion_correction.reference_selection.reorder: true`

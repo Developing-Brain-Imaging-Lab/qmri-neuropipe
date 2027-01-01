@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import shlex
 import shutil
@@ -73,6 +74,50 @@ def _read_image(ants, path: Path):
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
+def _write_image(ants, image, path: Path) -> None:
+    """Write an image with ANTsPy and check that all of it reached the disk.
+
+    When the disk or quota is full, ANTsPy leaves a cut-off file and raises
+    nothing. That file is removed and an error that names the cause is raised.
+    """
+    path = Path(path)
+    ants.image_write(image, str(path))
+    if not _is_cut_off(path):
+        return
+    written = path.stat().st_size
+    path.unlink()
+    free = shutil.disk_usage(path.parent).free
+    raise OSError(
+        f"Could not write all of {path}: the write stopped after {written / 1e9:.2f} GB. "
+        f"The disk or your quota is probably full ({free / 1e9:.2f} GB free in "
+        f"{path.parent} after removing the partial file). Free some space or use a "
+        "larger voxel size, then run again."
+    )
+
+
+def _is_cut_off(path: Path) -> bool:
+    """True when a NIfTI holds less data than its header says.
+
+    A gzip file ends with its uncompressed size (modulo 2**32), so large
+    images are checked without being decompressed.
+    """
+    import nibabel as nib
+
+    if not path.name.endswith((".nii", ".nii.gz")) or not path.is_file():
+        return False
+    try:
+        stored = nib.load(str(path)).dataobj
+    except Exception:  # not even the header was written
+        return True
+    expected = stored.offset + math.prod(stored.shape) * stored.dtype.itemsize
+    if path.suffix != ".gz":
+        return path.stat().st_size < expected
+    with path.open("rb") as stream:
+        stream.seek(-4, os.SEEK_END)
+        recorded = int.from_bytes(stream.read(4), "little")
+    return recorded != expected % 2**32
+
+
 # Lazy import ants inside functions to allow thread setting
 
 def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink: int | None = 2, iters=None, mask: Path | None=None, bias_field: Path | None=None):
@@ -122,7 +167,7 @@ def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink:
         n4_img = ants.from_numpy(corrected_np, origin=image.origin, spacing=image.spacing, direction=image.direction)
 
         if bf_p:
-            ants.image_write(b_field, str(bf_p))
+            _write_image(ants, b_field, bf_p)
 
     else:
         # Standard 2D/3D case
@@ -137,9 +182,9 @@ def n4bias(in_file: ImageLike | Path, out_file: Path, nthreads: int = 1, shrink:
                                                     convergence={'iters': iters, 'tol':1e-7},
                                                     mask=ants_mask,
                                                     return_bias_field=True)
-            ants.image_write(b_field, str(bf_p))
+            _write_image(ants, b_field, bf_p)
 
-    ants.image_write( n4_img, str(out_p) )
+    _write_image(ants, n4_img, out_p)
 
     return str(out_p), (str(bf_p) if bf_p else None)
 
@@ -160,7 +205,7 @@ def denoise_image(in_file: ImageLike | Path, out_file: Path, noise_model: str = 
                                  noise_model=noise_model,
                                  mask=ants.image_read( str(mask_p) ) if mask_p else None )
 
-    ants.image_write( den_img, str(out_p) )
+    _write_image(ants, den_img, out_p)
 
     return out_p, (nm_p if nm_p else None)
 
@@ -231,10 +276,10 @@ def ants_brain_extraction(
     mask = ants.iMath(mask, "GetLargestComponent")
     mask = ants.iMath(mask, "FillHoles").astype("uint8")
 
-    ants.image_write(image * mask, str(out))
+    _write_image(ants, image * mask, out)
     if mask_out:
         Path(mask_out).parent.mkdir(parents=True, exist_ok=True)
-        ants.image_write(mask, str(mask_out))
+        _write_image(ants, mask, mask_out)
     return out, mask_out
 
 
@@ -395,7 +440,7 @@ def apply_transforms(fixed_file: ImageLike | Path, moving_file: ImageLike | Path
         **call_kwargs,
     )
 
-    ants.image_write(warped_img, str(out))
+    _write_image(ants, warped_img, out)
     return out
 
 
@@ -558,7 +603,7 @@ def iMath(in_file: ImageLike | Path, out_file: Path, operation: str, *args, nthr
     image = ants.image_read(str(in_p))
     result = ants.iMath(image, operation, *args, **kwargs)
 
-    ants.image_write(result, str(out_p))
+    _write_image(ants, result, out_p)
     return out_p
 
 def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike | Path, out_file: Path, interpolator: str = "linear", nthreads: int = 1) -> Path:
@@ -589,6 +634,6 @@ def resample_to_image(source_file: ImageLike | Path, reference_file: ImageLike |
         interp_type=ants_interp
     )
 
-    ants.image_write(resampled, str(out_p))
+    _write_image(ants, resampled, out_p)
 
     return out_p
