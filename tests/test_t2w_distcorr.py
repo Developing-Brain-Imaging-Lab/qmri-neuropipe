@@ -12,7 +12,7 @@ import pytest
 from scipy.ndimage import gaussian_filter
 from scipy.spatial.transform import Rotation
 
-from qmri_neuropipe.core import PipelineConfig, ProcessingError
+from qmri_neuropipe.core import PipelineConfig, ProcessingError, ValidationError
 from qmri_neuropipe.core.step_control import step_matches
 from qmri_neuropipe.core.types import DWIFile, ImageFile
 from qmri_neuropipe.lib.common.registration import CoregistrationStep
@@ -21,6 +21,7 @@ from qmri_neuropipe.lib.dmri.b0_first import OptimalB0FirstStep
 from qmri_neuropipe.lib.dmri.eddy import EddyCorrectionStep
 from qmri_neuropipe.lib.dmri.t2w_distcorr import (
     T2wDistortionCorrectionStep,
+    match_contrast,
     unwarp_volume,
 )
 from qmri_neuropipe.utils.execution_engine import ExecutionEngine
@@ -273,3 +274,70 @@ def test_t2w_correction_keeps_the_best_b0_first(tmp_path, fake_registration):
     np.testing.assert_allclose(np.loadtxt(output.bvec), np.eye(3, 5)[:, order])
     corrected = nib.load(str(output.img)).get_fdata()
     np.testing.assert_allclose(corrected[:, :-2], series[:, 2:][..., order], rtol=1e-3)
+
+
+def _with_image(context, tmp_path, suffix, key):
+    path = tmp_path / f"sub-01_{suffix}.nii.gz"
+    path.write_bytes(context["t2w_files"][0].img.read_bytes())
+    context.setdefault(key, []).append(ImageFile(img=path, entities={"suffix": suffix}))
+    return path
+
+
+@pytest.mark.parametrize(
+    ("reference", "image", "contrast"),
+    [
+        ("T1w", "sub-01_T1w.nii.gz", "T1w"),
+        ("flair", "sub-01_FLAIR.nii.gz", "FLAIR"),
+        ("{root}/sub-{subject}_FLAIR.nii.gz", "sub-01_FLAIR.nii.gz", "file"),
+    ],
+)
+def test_reference_image_uses_any_structural_image(tmp_path, fake_registration, monkeypatch, reference, image, contrast):
+    context, _ = _subject(tmp_path)
+    context["subject"] = "01"
+    _with_image(context, tmp_path, "T1w", "t1w_files")
+    _with_image(context, tmp_path, "FLAIR", "anatomical_files")
+    monkeypatch.setattr(t2w_distcorr, "synthesize_t2w", lambda *args, **kwargs: pytest.fail("synthesized a T2w"))
+    options = {"reference_image": reference.replace("{root}", str(tmp_path))}
+    step = T2wDistortionCorrectionStep(_config(tmp_path), LOGGER, options=options)
+    step.check_reference(context)
+    for _ in range(2):  # the second run reuses the output
+        result = step.run(dict(context), tmp_path / "work")
+    assert len(fake_registration) == 1
+    metadata = json.loads(result["current_image"].json.read_text())["T2wDistortionCorrection"]
+    assert (metadata["ReferenceImage"], metadata["ReferenceContrast"]) == (image, contrast)
+    assert metadata["ContrastMatchedToB0"] is True
+
+
+def test_only_other_contrasts_are_matched(tmp_path, fake_registration, monkeypatch):
+    context, _ = _subject(tmp_path)
+    monkeypatch.setattr(t2w_distcorr, "match_contrast", lambda *args: pytest.fail("matched a T2w"))
+    for reference in ("auto", "T2w"):
+        step = T2wDistortionCorrectionStep(_config(tmp_path), LOGGER, options={"reference_image": reference})
+        step.run(dict(context), tmp_path / reference)
+
+
+@pytest.mark.parametrize(
+    ("registration", "message"),
+    [
+        ({"reference_image": "FLAIR"}, "FLAIR was not found.*images found: T1w"),
+        ({"reference_image": "/missing/T1w.nii.gz"}, "not found: /missing/T1w.nii.gz"),
+        ({"t2w_fallback": {"source": "acquired"}}, "no T2w.*reference_image"),
+    ],
+)
+def test_missing_reference_stops_before_processing(tmp_path, registration, message):
+    distcorr = {"method": "registration", "registration": registration}
+    with pytest.raises(ValidationError, match=message):
+        _build(tmp_path, {"distcorr": distcorr}, t1w_files=[object()])
+
+
+def test_match_contrast_gives_a_t1w_the_b0_contrast():
+    """CSF is dark in the T1w and bright in the b0; the background stays zero."""
+    tissue = np.zeros((40, 40, 40), int)
+    tissue[4:36, 4:36, 4:36], tissue[8:32, 8:32, 8:32], tissue[13:27, 13:27, 13:27] = 1, 2, 3
+    noise = np.random.default_rng(0).normal(0, 2, tissue.shape) * (tissue > 0)
+    t1w = np.array([0, 30, 60, 100.0])[tissue] + noise
+    b0 = np.array([0, 300, 150, 100.0])[tissue]
+    matched = match_contrast(t1w, np.roll(b0, 1, axis=1))  # the b0 is still distorted
+    assert not matched[tissue == 0].any()
+    for label, expected in ((1, 300), (2, 150), (3, 100)):
+        assert np.median(matched[tissue == label]) == pytest.approx(expected, abs=5)

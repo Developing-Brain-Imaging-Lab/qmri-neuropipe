@@ -525,7 +525,7 @@ class PreprocessingWorkflow(BaseWorkflow):
             context['do_drbuddi'] = True
 
         elif is_t2w_distcorr(dist_method):
-            self._check_t2w_distcorr(tortoise_enabled, context)
+            self._check_t2w_distcorr(tortoise_enabled, dmri_cfg.get('distcorr', {}), context)
 
         elif dist_method == 'none':
             self.logger.info("Distortion correction disabled")
@@ -536,14 +536,15 @@ class PreprocessingWorkflow(BaseWorkflow):
             context['do_drbuddi'] = True
 
     @staticmethod
-    def _check_t2w_distcorr(tortoise_enabled: bool, context: dict) -> None:
+    def _check_t2w_distcorr(tortoise_enabled: bool, distcorr_cfg: dict, context: dict) -> None:
         """Stop early when T2w registration cannot correct this subject."""
         if tortoise_enabled:
             raise ValueError(
                 "distcorr.method: registration runs without TORTOISE; with TORTOISEV4 "
                 "enabled use tortoise_v4.epi: T2Wreg"
             )
-        if not any(context.get(key) for key in ("t2w_files", "t1w_files", "anatomical_files")):
+        named = str(((distcorr_cfg.get('registration') or {}).get('reference_image')) or 'auto').lower() != 'auto'
+        if not named and not any(context.get(key) for key in ("t2w_files", "t1w_files", "anatomical_files")):
             raise ValueError("distcorr.method: registration requires a T2w or another anatomical image")
 
     def _add_post_tortoise_distortion_correction_steps(self, dmri_cfg: dict, context: dict):
@@ -853,9 +854,11 @@ class PreprocessingWorkflow(BaseWorkflow):
             if distcorr_cfg.get('skull_strip') is not None:
                 options.setdefault('skull_strip', distcorr_cfg['skull_strip'])
             self.logger.info("Adding T2wDistortionCorrectionStep")
-            self.add_step(T2wDistortionCorrectionStep(
+            step = T2wDistortionCorrectionStep(
                 self.config, self.logger, self.provenance, options=options,
-            ))
+            )
+            step.check_reference(context)
+            self.add_step(step)
             return
         if dist_method not in {'drbuddi', 'topup+drbuddi'}:
             return

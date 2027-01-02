@@ -1,7 +1,8 @@
-"""Choose the T2w image that guides T2w-based EPI distortion correction.
+"""Choose the structural image that guides EPI distortion correction.
 
-Shared by the TORTOISEV4 step and ``T2wDistortionCorrectionStep`` so both read
-the same ``t2w_fallback`` options and pick the same image.
+The ``t2w_fallback`` functions are shared by the TORTOISEV4 step and
+``T2wDistortionCorrectionStep``, so both pick the same T2w.
+``find_structural_reference`` serves ``distcorr.registration.reference_image``.
 """
 
 from __future__ import annotations
@@ -30,6 +31,43 @@ def first_context_path(context: dict | None, key: str) -> Path | None:
     if not values:
         return None
     return Path(getattr(values[0], "img", values[0]))
+
+
+def find_structural_reference(context: dict | None, name: str) -> tuple[Path, str]:
+    """Return the image a ``reference_image`` setting names, and its contrast.
+
+    ``name`` is a BIDS suffix (``T1w``, ``T2w``, ``FLAIR``, ``PDw``, ...) or a
+    NIfTI path, which may contain ``{subject}`` and ``{session}``. The contrast
+    of a path is ``file``.
+    """
+    context = context or {}
+    name = str(name).strip()
+    if "/" in name or name.lower().endswith((".nii", ".nii.gz")):
+        for key in ("subject", "session"):
+            if "{" + key + "}" in name:
+                if not context.get(key):
+                    raise ValidationError(f"distcorr.registration.reference_image: no {key} to fill in {name}")
+                name = name.replace("{" + key + "}", str(context[key]))
+        path = Path(name).expanduser()
+        if not path.is_file():
+            raise ValidationError(f"distcorr.registration.reference_image not found: {path}")
+        return path, "file"
+
+    images = {"t1w": list(context.get("t1w_files") or []), "t2w": list(context.get("t2w_files") or [])}
+    labels = {"t1w": "T1w", "t2w": "T2w"}
+    for image in context.get("anatomical_files") or []:
+        suffix = str(getattr(image, "entities", {}).get("suffix") or "")
+        if suffix and suffix.lower() not in {"t1w", "t2w"}:
+            images.setdefault(suffix.lower(), []).append(image)
+            labels[suffix.lower()] = suffix
+    found = images.get(name.lower())
+    if not found:
+        available = ", ".join(labels[key] for key, values in images.items() if values) or "none"
+        raise ValidationError(
+            f"distcorr.registration.reference_image: {name} was not found for this subject "
+            f"(structural images found: {available})"
+        )
+    return Path(getattr(found[0], "img", found[0])), labels[name.lower()]
 
 
 def synthesize_t2w(

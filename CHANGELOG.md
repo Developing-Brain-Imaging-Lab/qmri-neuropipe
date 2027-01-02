@@ -12,6 +12,10 @@ All notable changes to qmri-neuropipe are documented here.
   every volume is resampled once, with Jacobian modulation. Without an
   acquired T2w, SuperSynth makes one. Options are under
   `distcorr.registration`.
+- `distcorr.registration.reference_image` registers to any acquired structural
+  image (`T1w`, `FLAIR`, ... or a file) instead of a T2w. Its contrast is
+  matched to the b0 first. Default `auto` keeps the T2w behaviour.
+- A missing reference image now stops the subject before processing starts.
 - `method: registration` was not recognised before: the pipeline logged
   "Unknown distcorr method" and left the data uncorrected.
 

@@ -1,4 +1,4 @@
-"""EPI distortion correction by registering the mean b0 to a T2w image.
+"""EPI distortion correction by registering the mean b0 to a structural image.
 
 ``distcorr.method: registration`` (alias ``t2wreg``) is the pipeline's own
 version of TORTOISE's T2Wreg, for data without a reverse phase-encoded scan.
@@ -10,6 +10,12 @@ It runs after motion/eddy correction:
    only along the phase-encoding axis.
 4. Resample every volume once with that displacement and scale it by the
    Jacobian, which restores signal that was stretched or piled up.
+
+The target is a T2w unless ``reference_image`` names another structural image.
+Other contrasts do not look like a b0 (in a T1w the CSF is as dark as the
+background), which misleads the registration. After step 2 such an image is
+therefore recoloured: each of its intensities is replaced by the typical b0
+intensity found at the same voxels.
 
 The output stays on the input DWI grid. b-vectors do not change, because the
 warp follows the susceptibility field and does not rotate the head.
@@ -24,7 +30,12 @@ from typing import Any
 
 import nibabel as nib
 import numpy as np
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import (
+    binary_fill_holes,
+    gaussian_filter,
+    gaussian_filter1d,
+    map_coordinates,
+)
 
 from ...core import BaseProcessingStep, ProcessingError, ValidationError
 from ...core.caching import outputs_current
@@ -35,7 +46,11 @@ from ...io.bids import build_bids_name
 from ...io.dmri.bids import infer_fsl_phase_encoding_direction
 from ..common.json_metadata import copy_json_with_metadata
 from ..common.registration import prepare_registration_images
-from .t2w_reference import select_t2w_reference, synthesize_t2w
+from .t2w_reference import (
+    find_structural_reference,
+    select_t2w_reference,
+    synthesize_t2w,
+)
 
 T2W_DISTCORR_METHODS = {"registration", "t2wreg"}
 """``distcorr.method`` values that select this step."""
@@ -70,8 +85,30 @@ def unwarp_volume(
     return result if jacobian is None else result * jacobian
 
 
+def match_contrast(reference: np.ndarray, b0: np.ndarray, bins: int = 64) -> np.ndarray:
+    """Give a structural image, already aligned to ``b0``, the contrast of ``b0``.
+
+    Every reference intensity inside the head is replaced by the median b0
+    intensity at the voxels that have it. Anatomy stays where the reference has
+    it, because only intensities change. The background becomes zero.
+    """
+    reference = np.nan_to_num(np.asarray(reference, dtype=np.float32))
+    head = binary_fill_holes(gaussian_filter(reference, 1) > 0.1 * np.percentile(reference, 98))
+    values, targets = reference[head], np.asarray(b0, dtype=np.float32)[head]
+    edges = np.unique(np.quantile(values, np.linspace(0, 1, bins + 1))) if values.size else values
+    if edges.size < 3:
+        raise ProcessingError("The structural reference has no usable contrast after alignment to the b0")
+    index = np.clip(np.searchsorted(edges, values, side="right") - 1, 0, edges.size - 2)
+    filled = np.unique(index)
+    typical = gaussian_filter1d(np.array([np.median(targets[index == i]) for i in filled]), 1)
+    centers = ((edges[:-1] + edges[1:]) / 2)[filled]
+    matched = np.zeros_like(reference)
+    matched[head] = np.interp(values, centers, typical)
+    return matched
+
+
 class T2wDistortionCorrectionStep(BaseProcessingStep):
-    """Correct susceptibility distortion of one DWI series using a T2w image."""
+    """Correct susceptibility distortion of one DWI series using a structural image."""
 
     def __init__(self, config, logger=None, provenance=None, *, options: dict[str, Any] | None = None):
         super().__init__(config, logger, provenance)
@@ -82,6 +119,7 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
                 f"distcorr.registration.interpolator must be one of {', '.join(sorted(_SPLINE_ORDER))}, "
                 f"not {self.interpolator!r}"
             )
+        self.reference_image = str(self.options.get("reference_image") or "auto").strip()
         self.jacobian = bool(self.options.get("jacobian", True))
         self.registration_options = {
             **_DEFAULT_REGISTRATION_OPTIONS,
@@ -123,7 +161,27 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
             )
         return direction
 
-    def _t2w_reference(self, context: dict, step_dir: Path, force: bool) -> tuple[Path, str]:
+    def check_reference(self, context: dict) -> None:
+        """Raise before any processing when the configured image does not exist."""
+        fallback = self.options.get("t2w_fallback") or {}
+        if self.reference_image.lower() != "auto":
+            find_structural_reference(context, self.reference_image)
+        elif (
+            isinstance(fallback, dict)
+            and str(fallback.get("source", "auto")).strip().lower() == "acquired"
+            and not context.get("t2w_files")
+        ):
+            raise ValidationError(
+                "distcorr.registration.t2w_fallback.source is acquired, but this subject has no T2w. "
+                "Use source: auto to synthesize one, or set distcorr.registration.reference_image "
+                "(for example T1w) to register to another structural image."
+            )
+
+    def _reference(self, context: dict, step_dir: Path, force: bool) -> tuple[Path, str]:
+        """The registration target and its origin or contrast."""
+        if self.reference_image.lower() != "auto":
+            path, contrast = find_structural_reference(context, self.reference_image)
+            return path, "acquired" if contrast == "T2w" else contrast
         fallback = self.options.get("t2w_fallback", {})
         path, source = select_t2w_reference(
             context,
@@ -155,9 +213,11 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
         displacement_path = step_dir / f"{stem}_displacement.nii.gz"
         settings_path = work_dir / "settings.json"
 
-        t2w, t2w_source = self._t2w_reference(context, step_dir, force)
+        t2w, t2w_source = self._reference(context, step_dir, force)
+        other_contrast = t2w_source not in {"acquired", "mri_super_synth"}
         settings = json.dumps(
             {
+                **({"contrast_matched": True} if other_contrast else {}),
                 "dwi": str(dwi.img),
                 "t2w": str(t2w),
                 "phase_encoding": direction,
@@ -179,9 +239,11 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
         if current:
             self.logger.info("Reusing T2w distortion correction output %s", out_img.name)
         else:
-            self.logger.info("T2w distortion correction: %s T2w, phase encoding %s", t2w_source, direction)
+            self.logger.info(
+                "Registration distortion correction: %s (%s), phase encoding %s", t2w.name, t2w_source, direction
+            )
             settings_path.unlink(missing_ok=True)
-            self._correct(dwi, t2w, axis, out_img, displacement_path, work_dir)
+            self._correct(dwi, t2w, axis, out_img, displacement_path, work_dir, other_contrast)
             # copyfile, not copy2: an old copied timestamp would look out of date.
             shutil.copyfile(dwi.bval, out_bval)
             shutil.copyfile(dwi.bvec, out_bvec)
@@ -211,7 +273,7 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
             context["current_mask"] = mask
         return context
 
-    def _correct(self, dwi, t2w, axis, out_img, displacement_path, work_dir) -> None:
+    def _correct(self, dwi, t2w, axis, out_img, displacement_path, work_dir, other_contrast=False) -> None:
         """Estimate the displacement and write the corrected series."""
         source = nib.load(str(dwi.img))
         data = np.asarray(source.dataobj, dtype=np.float32)
@@ -244,9 +306,14 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
             transform_type="Rigid", nthreads=nthreads,
         )
         spacing = source.header.get_zooms()[:3]
+        target = nib.load(str(aligned_t2w)).get_fdata(dtype=np.float32)
+        b0_for_registration = nib.load(str(fixed)).get_fdata(dtype=np.float32).reshape(mean_b0.shape)
+        if other_contrast:
+            target = match_contrast(target, b0_for_registration)
+            save(target, work_dir / "reference_b0_contrast.nii.gz")
         displacement_mm = ants.phase_encode_displacement(
-            nib.load(str(aligned_t2w)).get_fdata(dtype=np.float32),
-            nib.load(str(fixed)).get_fdata(dtype=np.float32).reshape(mean_b0.shape),
+            target,
+            b0_for_registration,
             spacing, axis, work_dir / "b0_to_t2w_", nthreads=nthreads,
             **self.registration_options,
         )
@@ -269,10 +336,16 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
             payload = json.loads(out_json.read_text()) if out_json.exists() else {}
         except (OSError, json.JSONDecodeError):
             payload = {}
-        payload["SusceptibilityDistortionCorrection"] = "ANTs SyN registration of the mean b0 to a T2w"
+        is_t2w = t2w_source in {"acquired", "mri_super_synth"}
+        payload["SusceptibilityDistortionCorrection"] = (
+            f"ANTs SyN registration of the mean b0 to a {'T2w' if is_t2w else 'structural image'}"
+        )
         payload["T2wDistortionCorrection"] = {
-            "T2wImage": Path(t2w).name,
-            "T2wSource": t2w_source,
+            **(
+                {"T2wImage": Path(t2w).name, "T2wSource": t2w_source}
+                if is_t2w
+                else {"ReferenceImage": Path(t2w).name, "ReferenceContrast": t2w_source, "ContrastMatchedToB0": True}
+            ),
             "PhaseEncodingDirection": direction,
             "Interpolator": self.interpolator,
             "JacobianModulation": self.jacobian,
@@ -296,4 +369,4 @@ class T2wDistortionCorrectionStep(BaseProcessingStep):
         return ImageFile(img=out_mask, entities={**getattr(mask, "entities", {}), "suffix": "mask"})
 
 
-__all__ = ["T2W_DISTCORR_METHODS", "T2wDistortionCorrectionStep", "is_t2w_distcorr", "unwarp_volume"]
+__all__ = ["T2W_DISTCORR_METHODS", "T2wDistortionCorrectionStep", "is_t2w_distcorr", "match_contrast", "unwarp_volume"]

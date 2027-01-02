@@ -228,8 +228,14 @@ dmri:
 ```
 
 - `source: auto` uses the acquired T2w. Without one, SuperSynth makes a T2w
-  from the T1w. A T1w is not used directly, because its contrast is too
-  different from a b0.
+  from the T1w.
+- To use another structural image directly, without a synthetic T2w, set
+  `reference_image` under `registration`. It takes a BIDS suffix (`T1w`,
+  `FLAIR`, `PDw`, ...) or a NIfTI path, which may contain `{subject}` and
+  `{session}`. `t2w_fallback` is then ignored. After the rigid alignment its
+  intensities are matched to the b0, because the raw contrast misleads the
+  registration. An image given by path is always matched. Skull stripping
+  (`distcorr.skull_strip`) is recommended for a T1w.
 - The series must have one phase-encoding direction. With reverse
   phase-encoded data use `topup`.
 - With TORTOISE enabled use `tortoise_v4.epi: T2Wreg` instead.

@@ -117,16 +117,17 @@ def report_preprocessing_step(
 
     elif isinstance(step, T2wDistortionCorrectionStep):
         details = {
-            "Method": "Mean b0 registered to T2w (ANTs SyN, phase-encoding axis only)",
+            "Method": "Mean b0 registered to a structural image (ANTs SyN, phase-encoding axis only)",
+            "Reference Image": "T2w" if step.reference_image.lower() == "auto" else step.reference_image,
             "Interpolator": step.interpolator,
             "Jacobian Modulation": str(step.jacobian),
         }
         if curr_img_obj:
             work_dir = curr_img_obj.img.parent / f"{get_nifti_stem(curr_img_obj.img)}_work"
             for name, image, caption in (
-                ("Before", "before_meanb0", "Mean b0 before T2w distortion correction"),
-                ("After", "after_meanb0", "Mean b0 after T2w distortion correction"),
-                ("T2w", "t2w_to_b0_Warped", "T2w used as the target, aligned to the mean b0"),
+                ("Before", "before_meanb0", "Mean b0 before registration distortion correction"),
+                ("After", "after_meanb0", "Mean b0 after registration distortion correction"),
+                ("Reference", "t2w_to_b0_Warped", "Structural image used as the target, aligned to the mean b0"),
             ):
                 source = work_dir / f"{image}.nii.gz"
                 if source.exists():
@@ -134,7 +135,7 @@ def report_preprocessing_step(
                     create_ortho_view(source, fig_out, title=caption)
                     figures_list.append({
                         "path": str(fig_out),
-                        "title": f"T2w Distortion Correction: {name}",
+                        "title": f"Registration Distortion Correction: {name}",
                         "caption": caption,
                     })
 
