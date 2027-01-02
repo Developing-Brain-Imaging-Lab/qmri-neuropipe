@@ -323,7 +323,7 @@ and ANTs (`antsRegistration`) on `PATH`. `shard` needs the MRtrix3
 | `distcorr.synb0.supersynth_mode` | string | anatomical setting | SuperSynth mode. |
 | `distcorr.synb0.supersynth_device` | string/null | anatomical setting | SuperSynth device, independent of TensorFlow device. |
 | `distcorr.synb0.supersynth_sharpen_synths` | boolean | anatomical setting | Sharpen synthetic T1w. |
-| `distcorr.registration.reference_image` | string | `auto` | Structural image to register to. `auto` uses a T2w chosen by `t2w_fallback`. A BIDS suffix (`T1w`, `T2w`, `FLAIR`, `PDw`, ...) uses that acquired image, never a synthetic one. A NIfTI path may contain `{subject}` and `{session}`. |
+| `distcorr.registration.reference_image` | string | `auto` | Structural image to register to. `auto` uses a T2w chosen by `t2w_fallback`: the acquired T2w, else a synthetic one. `acquired` uses the subject's T2w, else the T1w, else the FLAIR, never a synthetic image. A BIDS suffix (`T1w`, `T2w`, `FLAIR`, `PDw`, ...) uses that acquired image, never a synthetic one. A NIfTI path may contain `{subject}` and `{session}`. |
 | `distcorr.registration.t2w_fallback.source` | string | `auto` | `auto` (acquired T2w, else SuperSynth), `acquired`, or `synthesized`. |
 | `distcorr.registration.t2w_fallback.enabled` | boolean | `true` | Allow SuperSynth to make a T2w. |
 | `distcorr.registration.t2w_fallback.anatomical_input` | string | `auto` | `auto`, `T1w`, `T2w`, or `other`. Image SuperSynth starts from. |

@@ -320,6 +320,7 @@ def test_only_other_contrasts_are_matched(tmp_path, fake_registration, monkeypat
     ("registration", "message"),
     [
         ({"reference_image": "FLAIR"}, "FLAIR was not found.*images found: T1w"),
+        ({"reference_image": "PDw"}, "PDw was not found"),
         ({"reference_image": "/missing/T1w.nii.gz"}, "not found: /missing/T1w.nii.gz"),
         ({"t2w_fallback": {"source": "acquired"}}, "no T2w.*reference_image"),
     ],
@@ -341,3 +342,27 @@ def test_match_contrast_gives_a_t1w_the_b0_contrast():
     assert not matched[tissue == 0].any()
     for label, expected in ((1, 300), (2, 150), (3, 100)):
         assert np.median(matched[tissue == label]) == pytest.approx(expected, abs=5)
+
+
+def test_acquired_reference_is_chosen_per_subject(tmp_path, fake_registration, monkeypatch):
+    """T2w, else T1w, else FLAIR; only a T2w is used without contrast matching."""
+    context, _ = _subject(tmp_path)
+    _with_image(context, tmp_path, "T1w", "t1w_files")
+    _with_image(context, tmp_path, "FLAIR", "anatomical_files")
+    monkeypatch.setattr(t2w_distcorr, "synthesize_t2w", lambda *args, **kwargs: pytest.fail("synthesized a T2w"))
+    step = T2wDistortionCorrectionStep(_config(tmp_path), LOGGER, options={"reference_image": "acquired"})
+    for unavailable, used, matched in (
+        (None, "sub-01_T2w.nii.gz", False),
+        ("t2w_files", "sub-01_T1w.nii.gz", True),
+        ("t1w_files", "sub-01_FLAIR.nii.gz", True),
+    ):
+        context.pop(unavailable, None)
+        step.check_reference(context)
+        result = step.run(dict(context), tmp_path / "work")
+        metadata = json.loads(result["current_image"].json.read_text())["T2wDistortionCorrection"]
+        assert metadata.get("ReferenceImage", metadata.get("T2wImage")) == used
+        assert metadata.get("ContrastMatchedToB0", False) is matched
+    assert len(fake_registration) == 3
+    context.pop("anatomical_files")
+    with pytest.raises(ValidationError, match="T2w, T1w or FLAIR was not found"):
+        step.check_reference(context)

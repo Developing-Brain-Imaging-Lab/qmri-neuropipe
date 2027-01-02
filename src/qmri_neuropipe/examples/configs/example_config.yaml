@@ -355,7 +355,7 @@ dmri:
       # `method: registration` (alias t2wreg) warps the mean b0 to a T2w after
       # motion correction. It needs no reverse-PE data and no TORTOISE.
       registration:
-        reference_image: auto  # auto (T2w), T1w, FLAIR, ... or a NIfTI path
+        reference_image: auto  # auto (real or synthetic T2w), acquired, T1w, FLAIR, ... or a path
         t2w_fallback:          # used only by reference_image: auto
           source: auto         # auto, acquired, synthesized (SuperSynth)
         interpolator: spline   # spline, linear

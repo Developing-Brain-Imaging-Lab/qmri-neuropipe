@@ -33,12 +33,17 @@ def first_context_path(context: dict | None, key: str) -> Path | None:
     return Path(getattr(values[0], "img", values[0]))
 
 
+_ACQUIRED_PREFERENCE = ("t2w", "t1w", "flair")
+"""Order in which ``reference_image: acquired`` looks for an image."""
+
+
 def find_structural_reference(context: dict | None, name: str) -> tuple[Path, str]:
     """Return the image a ``reference_image`` setting names, and its contrast.
 
     ``name`` is a BIDS suffix (``T1w``, ``T2w``, ``FLAIR``, ``PDw``, ...) or a
-    NIfTI path, which may contain ``{subject}`` and ``{session}``. The contrast
-    of a path is ``file``.
+    NIfTI path, which may contain ``{subject}`` and ``{session}``. ``acquired``
+    takes the subject's T2w, else the T1w, else the FLAIR. The contrast of a
+    path is ``file``.
     """
     context = context or {}
     name = str(name).strip()
@@ -60,14 +65,18 @@ def find_structural_reference(context: dict | None, name: str) -> tuple[Path, st
         if suffix and suffix.lower() not in {"t1w", "t2w"}:
             images.setdefault(suffix.lower(), []).append(image)
             labels[suffix.lower()] = suffix
-    found = images.get(name.lower())
+    key = name.lower()
+    if key == "acquired":
+        key = next((option for option in _ACQUIRED_PREFERENCE if images.get(option)), key)
+    found = images.get(key)
     if not found:
         available = ", ".join(labels[key] for key, values in images.items() if values) or "none"
         raise ValidationError(
-            f"distcorr.registration.reference_image: {name} was not found for this subject "
+            f"distcorr.registration.reference_image: {'T2w, T1w or FLAIR' if key == 'acquired' else name} "
+            "was not found for this subject "
             f"(structural images found: {available})"
         )
-    return Path(getattr(found[0], "img", found[0])), labels[name.lower()]
+    return Path(getattr(found[0], "img", found[0])), labels[key]
 
 
 def synthesize_t2w(

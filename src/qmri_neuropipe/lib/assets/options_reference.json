@@ -2723,7 +2723,7 @@
   "path": "dmri.preprocessing.distcorr.registration.reference_image",
   "type": "string",
   "default": "`auto`",
-  "description": "Structural image to register to. `auto` uses a T2w chosen by `t2w_fallback`. A BIDS suffix (`T1w`, `T2w`, `FLAIR`, `PDw`, ...) uses that acquired image, never a synthetic one. A NIfTI path may contain `{subject}` and `{session}`.",
+  "description": "Structural image to register to. `auto` uses a T2w chosen by `t2w_fallback`: the acquired T2w, else a synthetic one. `acquired` uses the subject's T2w, else the T1w, else the FLAIR, never a synthetic image. A BIDS suffix (`T1w`, `T2w`, `FLAIR`, `PDw`, ...) uses that acquired image, never a synthetic one. A NIfTI path may contain `{subject}` and `{session}`.",
   "section": "Synb0, T2w registration and DRBUDDI",
   "alias_of": ""
  },

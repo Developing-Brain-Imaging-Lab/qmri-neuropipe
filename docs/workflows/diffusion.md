@@ -230,7 +230,8 @@ dmri:
 - `source: auto` uses the acquired T2w. Without one, SuperSynth makes a T2w
   from the T1w.
 - To use another structural image directly, without a synthetic T2w, set
-  `reference_image` under `registration`. It takes a BIDS suffix (`T1w`,
+  `reference_image` under `registration`. `acquired` picks an image for each
+  subject: the T2w, else the T1w, else the FLAIR. It also takes a BIDS suffix (`T1w`,
   `FLAIR`, `PDw`, ...) or a NIfTI path, which may contain `{subject}` and
   `{session}`. `t2w_fallback` is then ignored. After the rigid alignment its
   intensities are matched to the b0, because the raw contrast misleads the
